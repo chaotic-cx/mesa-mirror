@@ -3266,6 +3266,11 @@ intrinsic("load_point_coord_maybe_flipped", dest_comp=2, bit_sizes=[32], src_com
 intrinsic("load_texture_size_etna", src_comp=[1], dest_comp=3,
           flags=[CAN_ELIMINATE, CAN_REORDER])
 
+# Load the system value BASE (enum ctn_sv). For values that exist once per
+# image, BINDING selects the image.
+intrinsic("load_sysval_etna", dest_comp=0, src_comp=[], bit_sizes=[32],
+          indices=[BASE, BINDING], flags=[CAN_ELIMINATE, CAN_REORDER])
+
 # Zink specific intrinsics
 
 # src[] = { field }.
