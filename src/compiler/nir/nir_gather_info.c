@@ -349,6 +349,8 @@ nir_intrinsic_writes_external_memory(const nir_intrinsic_instr *instr)
    case nir_intrinsic_global_atomic_pan:
    case nir_intrinsic_global_atomic_swap:
    case nir_intrinsic_global_atomic_swap_pan:
+   case nir_intrinsic_atomic_etna:
+   case nir_intrinsic_atomic_swap_etna:
    case nir_intrinsic_image_atomic:
    case nir_intrinsic_image_atomic_swap:
    case nir_intrinsic_image_deref_atomic:
