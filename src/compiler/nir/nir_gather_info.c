@@ -368,10 +368,10 @@ nir_intrinsic_writes_external_memory(const nir_intrinsic_instr *instr)
    case nir_intrinsic_store_global:
    case nir_intrinsic_store_global_bounded:
    case nir_intrinsic_store_global_offset:
-   case nir_intrinsic_store_global_etna:
    case nir_intrinsic_store_global_amd:
    case nir_intrinsic_store_global_pan:
    case nir_intrinsic_store_buffer_amd:
+   case nir_intrinsic_store_etna:
    case nir_intrinsic_store_ssbo:
    case nir_intrinsic_store_ssbo_ir3:
       return true;

@@ -1692,12 +1692,26 @@ store("shared_ir3", [1], [BASE, ALIGN_MUL, ALIGN_OFFSET])
 # src[] = { offset }.
 load("shared_ir3", [1], [BASE, ALIGN_MUL, ALIGN_OFFSET], [CAN_ELIMINATE])
 
-# Etnaviv-specific load/glboal intrinsics. They take a 32-bit base address and
-# a 32-bit offset, which doesn't need to be an immediate.
-# src[] = { value, address, 32-bit offset }.
-store("global_etna", [1, 1], [WRITE_MASK, ACCESS, ALIGN_MUL, ALIGN_OFFSET])
-# src[] = { address, 32-bit offset }.
-load("global_etna", [1, 1], [ACCESS, ALIGN_MUL, ALIGN_OFFSET], [CAN_ELIMINATE])
+# Etnaviv-specific load/store of global memory.
+#
+# The accessed address is address + (offset << OFFSET_SHIFT).
+#
+# load_constant_etna reads read-only memory.
+#
+# src[] = { address, offset }.
+#
+# DEST_TYPE is the type and size of the memory access. With float|16 the
+# memory unit converts f16 to f32, so the load reads 16 bits from memory
+# and writes a 32-bit f32 to the destination.
+load("etna",          [1, 1], [ACCESS, OFFSET_SHIFT, DEST_TYPE], [CAN_ELIMINATE])
+load("constant_etna", [1, 1], [ACCESS, OFFSET_SHIFT, DEST_TYPE], [CAN_ELIMINATE, CAN_REORDER])
+# src[] = { value, address, offset }.
+#
+# SRC_TYPE is the type and size of the memory access. With float|16 the
+# memory unit converts f32 to f16, so the store reads a 32-bit f32 value
+# and writes 16 bits to memory. ROUNDING_MODE=rtz makes this conversion
+# round toward zero.
+store("etna",        [1, 1], [ACCESS, OFFSET_SHIFT, SRC_TYPE, ROUNDING_MODE])
 
 # IR3-specific bindless handle specifier. Similar to vulkan_resource_index, but
 # without the binding because the hardware expects a single flattened index
