@@ -72,6 +72,12 @@ gfx_levels = {
         'asic_reg/gc/gc_12_0_0_sh_mask.h',
         'soc21_enum.h',
     ],
+    'gfx13': [
+        [0x00001260, 0x0000A000, 0x0001C000, 0x02402C00, 0, 0], # IP_BASE GC_BASE
+        'asic_reg/gc/gc_13_0_1_offset.h',
+        'asic_reg/gc/gc_13_0_1_sh_mask.h',
+        'soc24_enum.h',
+    ],
 }
 
 # match: #define mmSDMA0_DEC_START                              0x0000
@@ -125,7 +131,15 @@ def register_filter(gfx_level, name, offset, already_added):
             # only define SPI and COMPUTE registers in the 0xB000 range.
             (group != 0xB or name.startswith('SPI') or name.startswith('COMPUTE')) and
             # only define CP_COHER uconfig registers on CDNA
-            (not is_cdna or group != 0x30 or name.startswith('CP_COHER')))
+            (not is_cdna or group != 0x30 or name.startswith('CP_COHER')) and
+            # Remove these gfx13 definitions.
+            not name.startswith('CB1_') and
+            not name.startswith('DB1_') and
+            not name.startswith('GE_SE1_') and
+            not name.startswith('PA1_') and
+            not name.startswith('SC1_') and
+            not name.startswith('SPI1_') and
+            not name.startswith('WGS_'))
 
 # Mapping from field names to enum types
 enum_map = {
@@ -467,6 +481,45 @@ BinningModeGfx115Plus = {
  ]
 }
 
+BlendOpGfx13Plus = {
+ "entries": [
+  {"name": "BLEND_ZERO", "value": 0},
+  {"name": "BLEND_ONE", "value": 1},
+  {"name": "BLEND_SRC_COLOR", "value": 2},
+  {"name": "BLEND_ONE_MINUS_SRC_COLOR", "value": 3},
+  {"name": "BLEND_SRC_ALPHA", "value": 4},
+  {"name": "BLEND_ONE_MINUS_SRC_ALPHA", "value": 5},
+  {"name": "BLEND_DST_ALPHA", "value": 6},
+  {"name": "BLEND_ONE_MINUS_DST_ALPHA", "value": 7},
+  {"name": "BLEND_DST_COLOR", "value": 8},
+  {"name": "BLEND_ONE_MINUS_DST_COLOR", "value": 9},
+  {"name": "BLEND_SRC_ALPHA_SATURATE", "value": 10},
+  {"name": "BLEND_BOTH_SRC_ALPHA", "value": 11},
+  {"name": "BLEND_BOTH_INV_SRC_ALPHA", "value": 12},
+  {"name": "BLEND_CONSTANT_COLOR", "value": 13},
+  {"name": "BLEND_ONE_MINUS_CONSTANT_COLOR", "value": 14},
+  {"name": "BLEND_SRC1_COLOR", "value": 15},
+  {"name": "BLEND_INV_SRC1_COLOR", "value": 16},
+  {"name": "BLEND_SRC1_ALPHA", "value": 17},
+  {"name": "BLEND_INV_SRC1_ALPHA", "value": 18},
+  {"name": "BLEND_CONSTANT_ALPHA", "value": 19},
+  {"name": "BLEND_ONE_MINUS_CONSTANT_ALPHA", "value": 20},
+ ]
+}
+
+ColorControlModeGfx13Plus = {
+ "entries": [
+  {"name": "CB_DISABLE", "value": 0},
+  {"name": "CB_NORMAL", "value": 1},
+  {"name": "CB_ELIMINATE_FAST_CLEAR", "value": 2},
+  {"name": "CB_RESOLVE", "value": 3},
+  {"name": "CB_RENDER_FAST_CLEAR", "value": 4},
+  {"name": "CB_FMASK_DECOMPRESS", "value": 5},
+  {"name": "CB_DCC_DECOMPRESS", "value": 6},
+  {"name": "CB_RESERVED", "value": 7},
+ ]
+}
+
 missing_enums_all = {
   'FLOAT_MODE': {
     "entries": [
@@ -697,6 +750,12 @@ missing_enums_gfx115plus = {
   "BinningMode": BinningModeGfx115Plus,
 }
 
+missing_enums_gfx13plus = {
+  **missing_enums_gfx115plus,
+  "BlendOp": BlendOpGfx13Plus,
+  "CBMode": ColorControlModeGfx13Plus,
+}
+
 enums_missing = {
   'gfx6': {
     **missing_enums_all,
@@ -739,6 +798,10 @@ enums_missing = {
   },
   'gfx12': {
     **missing_enums_gfx115plus,
+  },
+  'gfx13': {
+    **missing_enums_gfx13plus,
+    "VRSHtileEncoding": VRSHtileEncoding,
   },
 }
 
@@ -813,6 +876,31 @@ fields_missing = {
 def bitcount(n):
     return bin(n).count('1')
 
+
+def strip_prefix(s, prefix):
+    return s[len(prefix):] if s.startswith(prefix) else s
+
+
+def strip_suffix(s, suffix):
+    return s[:-len(suffix)] if s.endswith(suffix) else s
+
+
+def strip_name(name):
+  name = strip_suffix(name, '_BASE_IDX')
+  name = strip_suffix(name, '_UMD')
+
+  name = strip_prefix(name, 'COMP0_')
+  name = strip_prefix(name, 'CB0_')
+  name = strip_prefix(name, 'DB0_')
+  name = strip_prefix(name, 'GE_SE0_')
+  name = strip_prefix(name, 'PA0_')
+  name = strip_prefix(name, 'SC0_')
+  name = strip_prefix(name, 'SPI0_')
+  name = strip_prefix(name, 'SX0_')
+
+  return name
+
+
 def generate_json(gfx_level, amd_headers_path):
     gc_base_offsets = gfx_levels[gfx_level][0]
 
@@ -832,29 +920,29 @@ def generate_json(gfx_level, amd_headers_path):
         if r is None:
             continue
 
-        if '_BASE_IDX' not in r.group('name'):
-            name = r.group('name')
+        read_name = r.group('name')
+        has_base_idx = '_BASE_IDX' in r.group('name')
+        stripped_name = strip_name(read_name)
+
+        if not has_base_idx:
+            name = stripped_name
             offset = int(r.group('value'), 0) * 4
             if len(gc_base_offsets) > 0 and r.group('mm') == 'mm':
                 continue
         else:
-            if name != r.group('name')[:-9]:
-                print('Warning: "{0}" not preceded by {1} but by {2}'.format(r.group('name'), r.group('name')[:-9], name))
+            if name != stripped_name:
+                print('Warning: "{0}" not preceded by {1} but by {2}'.format(stripped_name + '_BASE_IDX', stripped_name, name))
                 continue
             idx = int(r.group('value'))
             assert idx < len(gc_base_offsets)
             offset += gc_base_offsets[idx] * 4
 
-        # Remove the _UMD suffix because it was mistakenly added to indicate it's for a User-Mode Driver
-        if name[-4:] == '_UMD':
-            name = name[:-4]
-
         # Only accept writeable registers and debug registers
-        if register_filter(gfx_level, name, offset, offset in added_offsets):
-            regs[name] = {
+        if register_filter(gfx_level, stripped_name, offset, offset in added_offsets):
+            regs[stripped_name] = {
                 'chips': [gfx_level],
                 'map': {'at': offset, 'to': 'mm'},
-                'name': name,
+                'name': stripped_name,
             }
             added_offsets.add(offset)
 
@@ -869,7 +957,7 @@ def generate_json(gfx_level, amd_headers_path):
         if r is None:
             continue
 
-        name = r.group('name')
+        name = strip_name(r.group('name'))
         if name not in regs.keys():
             continue
 

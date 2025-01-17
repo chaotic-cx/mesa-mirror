@@ -33,7 +33,7 @@ void ac_parse_llvm_binary_config(const char *data, size_t nbytes, unsigned wave_
       case R_00B848_COMPUTE_PGM_RSRC1:
       case R_00B428_SPI_SHADER_PGM_RSRC1_HS:
          conf->num_vgprs = MAX2(conf->num_vgprs,
-                                (G_00B028_VGPRS(value) + 1) *
+                                (G_00B028_VGPRS_GFX6(value) + 1) *
                                 compiler_info->wave64_vgpr_encode_granularity *
                                 (wave_size == 32 ? 2 : 1));
 

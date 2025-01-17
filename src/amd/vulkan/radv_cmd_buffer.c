@@ -3323,8 +3323,8 @@ radv_emit_ps_epilog_state(struct radv_cmd_buffer *cmd_buffer)
       return;
 
    assert(ps_shader->config.num_shared_vgprs == 0);
-   if (G_00B848_VGPRS(ps_epilog->rsrc1) > G_00B848_VGPRS(ps_shader->config.rsrc1)) {
-      pgm_rsrc1 = (ps_shader->config.rsrc1 & C_00B848_VGPRS) | (ps_epilog->rsrc1 & ~C_00B848_VGPRS);
+   if (G_00B848_VGPRS_GFX6(ps_epilog->rsrc1) > G_00B848_VGPRS_GFX6(ps_shader->config.rsrc1)) {
+      pgm_rsrc1 = (ps_shader->config.rsrc1 & C_00B848_VGPRS_GFX6) | (ps_epilog->rsrc1 & ~C_00B848_VGPRS_GFX6);
    }
 
    const uint32_t epilog_pc_offset = radv_get_user_sgpr_loc(ps_shader, AC_UD_EPILOG_PC);
@@ -6606,8 +6606,8 @@ emit_prolog_regs(struct radv_cmd_buffer *cmd_buffer, const struct radv_shader *v
    if (chip < GFX10 && G_00B228_SGPRS(prolog->rsrc1) > G_00B228_SGPRS(rsrc1))
       rsrc1 = (rsrc1 & C_00B228_SGPRS) | (prolog->rsrc1 & ~C_00B228_SGPRS);
 
-   if (G_00B848_VGPRS(prolog->rsrc1) > G_00B848_VGPRS(rsrc1))
-      rsrc1 = (rsrc1 & C_00B848_VGPRS) | (prolog->rsrc1 & ~C_00B848_VGPRS);
+   if (G_00B848_VGPRS_GFX6(prolog->rsrc1) > G_00B848_VGPRS_GFX6(rsrc1))
+      rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX6) | (prolog->rsrc1 & ~C_00B848_VGPRS_GFX6);
 
    radeon_begin(cs);
    if (pdev->info.gfx_level >= GFX12) {
@@ -15633,8 +15633,12 @@ radv_get_dispatch_params(const struct radv_cmd_buffer *cmd_buffer, const struct 
       params->dispatch_initiator |= S_00B800_CS_W32_EN(1);
    }
 
-   if (info->ordered)
-      params->dispatch_initiator &= ~S_00B800_ORDER_MODE(1);
+   if (info->ordered) {
+      if (pdev->info.gfx_level >= GFX13)
+         params->dispatch_initiator &= C_00B800_ORDER_MODE_GFX13;
+      else
+         params->dispatch_initiator &= C_00B800_ORDER_MODE_GFX6;
+   }
 
    if (info->indirect_va) {
       if (info->unaligned)

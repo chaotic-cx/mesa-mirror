@@ -1751,12 +1751,13 @@ radv_CreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCr
 
    device->dispatch_initiator = S_00B800_COMPUTE_SHADER_EN(1);
 
-   if (pdev->info.gfx_level >= GFX7 && (pdev->info.family < CHIP_GFX940 || pdev->info.has_graphics)) {
-      /* If the KMD allows it (there is a KMD hw register for it),
-       * allow launching waves out-of-order.
-       */
-      device->dispatch_initiator |= S_00B800_ORDER_MODE(1);
+   /* If the KMD allows it (there is a KMD hw register for it), allow launching waves out-of-order. */
+   if (pdev->info.gfx_level >= GFX13) {
+      device->dispatch_initiator |= S_00B800_ORDER_MODE_GFX13(1);
+   } else if (pdev->info.gfx_level >= GFX7 && (pdev->info.family < CHIP_GFX940 || pdev->info.has_graphics)) {
+      device->dispatch_initiator |= S_00B800_ORDER_MODE_GFX6(1);
    }
+
    if (pdev->info.gfx_level >= GFX10) {
       /* Enable asynchronous compute tunneling. The KMD restricts this feature
        * to high-priority compute queues, so setting the bit on any other queue

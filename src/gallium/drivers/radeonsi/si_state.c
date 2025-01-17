@@ -4808,7 +4808,8 @@ void si_init_state_functions(struct si_context *sctx)
 
    sctx->custom_blend_dcc_decompress =
       si_create_blend_custom(sctx,
-                             sctx->gfx_level >= GFX12 ? V_028858_CB_DCC_DECOMPRESS :
+                             sctx->gfx_level >= GFX13 ? V_028858_CB_DCC_DECOMPRESS_GFX13 :
+                             sctx->gfx_level >= GFX12 ? V_028858_CB_DCC_DECOMPRESS_GFX12 :
                              sctx->gfx_level >= GFX11 ? V_028808_CB_DCC_DECOMPRESS_GFX11 :
                                                         V_028808_CB_DCC_DECOMPRESS_GFX8);
 

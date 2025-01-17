@@ -1076,7 +1076,7 @@ static void
 postprocess_rt_config(struct ac_shader_config *config, const struct radeon_info *info, unsigned wave_size)
 {
    config->rsrc1 =
-      (config->rsrc1 & C_00B848_VGPRS) | S_00B848_VGPRS((config->num_vgprs - 1) / (wave_size == 32 ? 8 : 4));
+      (config->rsrc1 & C_00B848_VGPRS_GFX6) | S_00B848_VGPRS_GFX6((config->num_vgprs - 1) / (wave_size == 32 ? 8 : 4));
    if (info->gfx_level < GFX10)
       config->rsrc1 = (config->rsrc1 & C_00B848_SGPRS) | S_00B848_SGPRS((config->num_sgprs - 1) / 8);
 

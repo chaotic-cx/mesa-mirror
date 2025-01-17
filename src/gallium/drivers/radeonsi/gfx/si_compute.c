@@ -68,7 +68,7 @@ static void si_create_compute_state_async(void *job, void *gdata, int thread_ind
          return;
       }
 
-      shader->config.rsrc1 = S_00B848_VGPRS(si_shader_encode_vgprs(shader)) |
+      shader->config.rsrc1 = S_00B848_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
                              S_00B848_SGPRS(si_shader_encode_sgprs(shader)) |
                              S_00B848_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                              S_00B848_MEM_ORDERED(shader->config.mem_ordered) |
@@ -76,7 +76,7 @@ static void si_create_compute_state_async(void *job, void *gdata, int thread_ind
                              /* This is needed for CWSR, but it causes halts to work differently. */
                              S_00B848_PRIV(sscreen->info.gfx_level == GFX11);
 
-      shader->config.rsrc2 = S_00B84C_USER_SGPR(shader->info.cs_num_user_sgprs) |
+      shader->config.rsrc2 = S_00B84C_USER_SGPR_GFX6(shader->info.cs_num_user_sgprs) |
                              S_00B84C_SCRATCH_EN(shader->config.scratch_bytes_per_wave > 0) |
                              S_00B84C_TGID_X_EN(shader->info.uses_sysval_workgroup_id_x) |
                              S_00B84C_TGID_Y_EN(shader->info.uses_sysval_workgroup_id_y) |
@@ -624,14 +624,17 @@ static void si_emit_dispatch_packets(struct si_context *sctx, const struct pipe_
    }
 
    unsigned dispatch_initiator = S_00B800_COMPUTE_SHADER_EN(1) | S_00B800_FORCE_START_AT_000(1) |
-                                 /* If the KMD allows it (there is a KMD hw register for it),
-                                  * allow launching waves out-of-order. (same as Vulkan)
-                                  * Not available in gfx940.
-                                  */
-                                 S_00B800_ORDER_MODE(!sctx->cs_shader_state.program->sel.info.uses_atomic_ordered_add &&
-                                                     sctx->gfx_level >= GFX7 &&
-                                                     (sctx->family < CHIP_GFX940 || sctx->screen->info.has_graphics)) |
                                  S_00B800_CS_W32_EN(sctx->cs_shader_state.program->shader.wave_size == 32);
+
+   /* If the KMD allows it (there is a KMD hw register for it), allow launching waves out-of-order. */
+   bool order_mode = !sctx->cs_shader_state.program->sel.info.uses_atomic_ordered_add;
+
+   if (sctx->gfx_level >= GFX13) {
+      dispatch_initiator |= S_00B800_ORDER_MODE_GFX13(order_mode);
+   } else if (sctx->gfx_level >= GFX7 &&
+              (sctx->family < CHIP_GFX940 || sctx->screen->info.has_graphics)) {
+      dispatch_initiator |= S_00B800_ORDER_MODE_GFX6(order_mode);
+   }
 
    const uint *last_block = info->last_block;
    bool partial_block_en = last_block[0] || last_block[1] || last_block[2];

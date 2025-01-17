@@ -7123,6 +7123,12 @@
   },
   {
    "chips": ["gfx103"],
+   "map": {"at": 197376, "to": "mm"},
+   "name": "CP_IB1_CMD_BUFSZ",
+   "type_ref": "CP_CE_IB1_CMD_BUFSZ"
+  },
+  {
+   "chips": ["gfx103"],
    "map": {"at": 197380, "to": "mm"},
    "name": "CP_IB2_CMD_BUFSZ",
    "type_ref": "CP_CE_IB2_CMD_BUFSZ"

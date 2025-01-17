@@ -14,6 +14,7 @@ amd_register_files = [
   '../registers/gfx11.json',
   '../registers/gfx115.json',
   '../registers/gfx12.json',
+  '../registers/gfx13.json',
 
   # Manually written:
   '../registers/pkt3.json',

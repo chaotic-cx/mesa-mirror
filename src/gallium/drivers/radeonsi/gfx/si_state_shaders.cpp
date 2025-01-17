@@ -356,7 +356,7 @@ static void si_shader_hs(struct si_screen *sscreen, struct si_shader *shader)
    }
 
    ac_pm4_set_reg(&pm4->base, R_00B428_SPI_SHADER_PGM_RSRC1_HS,
-                  S_00B428_VGPRS(si_shader_encode_vgprs(shader)) |
+                  S_00B428_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
                   S_00B428_SGPRS(si_shader_encode_sgprs(shader)) |
                   S_00B428_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                   S_00B428_MEM_ORDERED(shader->config.mem_ordered) |
@@ -623,7 +623,7 @@ static void si_shader_gs_legacy(struct si_screen *sscreen, struct si_shader *sha
          ac_pm4_set_reg(&pm4->base, R_00B210_SPI_SHADER_PGM_LO_ES, va >> 8);
       }
 
-      uint32_t rsrc1 = S_00B228_VGPRS(si_shader_encode_vgprs(shader)) |
+      uint32_t rsrc1 = S_00B228_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
                        S_00B228_SGPRS(si_shader_encode_sgprs(shader)) |
                        S_00B228_DX10_CLAMP(1) |
                        S_00B228_MEM_ORDERED(shader->config.mem_ordered) |
@@ -677,7 +677,7 @@ static void si_shader_gs_legacy(struct si_screen *sscreen, struct si_shader *sha
                      S_00B224_MEM_BASE(sscreen->info.address32_hi >> 8));
 
       ac_pm4_set_reg(&pm4->base, R_00B228_SPI_SHADER_PGM_RSRC1_GS,
-                     S_00B228_VGPRS(si_shader_encode_vgprs(shader)) |
+                     S_00B228_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
                      S_00B228_SGPRS(si_shader_encode_sgprs(shader)) |
                      S_00B228_DX10_CLAMP(1) |
                      S_00B228_FLOAT_MODE(shader->config.float_mode));
@@ -1135,7 +1135,7 @@ static void gfx10_shader_ngg(struct si_screen *sscreen, struct si_shader *shader
    }
 
    ac_pm4_set_reg(&pm4->base, R_00B228_SPI_SHADER_PGM_RSRC1_GS,
-                  S_00B228_VGPRS(si_shader_encode_vgprs(shader)) |
+                  S_00B228_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
                   S_00B228_FLOAT_MODE(shader->config.float_mode) |
                   S_00B228_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                   S_00B228_MEM_ORDERED(shader->config.mem_ordered) |
@@ -1826,7 +1826,7 @@ static void si_shader_ps(struct si_screen *sscreen, struct si_shader *shader)
                   S_00B024_MEM_BASE(sscreen->info.address32_hi >> 8));
 
    ac_pm4_set_reg(&pm4->base, R_00B028_SPI_SHADER_PGM_RSRC1_PS,
-                  S_00B028_VGPRS(si_shader_encode_vgprs(shader)) |
+                  S_00B028_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
                   S_00B028_SGPRS(si_shader_encode_sgprs(shader)) |
                   S_00B028_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                   S_00B028_MEM_ORDERED(shader->config.mem_ordered) |

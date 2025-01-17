@@ -1218,7 +1218,7 @@ ac_init_gfx12_ds_surface(const struct radeon_info *info, const struct ac_ds_stat
    ds->db_z_info = S_028018_FORMAT(db_format) |
                    S_028018_NUM_SAMPLES(util_logbase2(state->num_samples)) |
                    S_028018_SW_MODE(surf->u.gfx9.swizzle_mode) |
-                   S_028018_MAXMIP(state->num_levels - 1);
+                   S_028018_MAXMIP_GFX12(state->num_levels - 1);
    ds->db_stencil_info = S_02801C_FORMAT(stencil_format) |
                          S_02801C_SW_MODE(surf->u.gfx9.zs.stencil_swizzle_mode) |
                          S_02801C_TILE_STENCIL_DISABLE(1);

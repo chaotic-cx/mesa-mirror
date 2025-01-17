@@ -193,7 +193,7 @@ add_config(struct aco_elf_writer* elf, const ac_shader_config* config, unsigned 
    /* ac_parse_shader_binary_config() doesn't care whether the stage is correct */
 
    data[0] = R_00B848_COMPUTE_PGM_RSRC1;
-   data[1] = S_00B028_VGPRS(DIV_ROUND_UP(config->num_vgprs, vgpr_alloc) - 1) |
+   data[1] = S_00B028_VGPRS_GFX6(DIV_ROUND_UP(config->num_vgprs, vgpr_alloc) - 1) |
              S_00B028_SGPRS(DIV_ROUND_UP(config->num_sgprs, 8) - 1) |
              S_00B028_FLOAT_MODE(config->float_mode) | S_00B848_MEM_ORDERED(config->mem_ordered);
 

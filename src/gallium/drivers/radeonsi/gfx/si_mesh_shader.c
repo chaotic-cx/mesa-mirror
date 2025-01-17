@@ -161,9 +161,13 @@ static void si_emit_draw_mesh_tasks_ace_packets(struct si_context *sctx,
    unsigned dispatch_initiator =
       S_00B800_COMPUTE_SHADER_EN(1) |
       S_00B800_DISABLE_DISP_PREMPT_EN(1) |
-      S_00B800_ORDER_MODE(1) |
       S_00B800_TUNNEL_ENABLE(1) |
       S_00B800_CS_W32_EN(shader->wave_size == 32);
+
+   if (sctx->gfx_level >= GFX13)
+      dispatch_initiator |= S_00B800_ORDER_MODE_GFX13(1);
+   else
+      dispatch_initiator |= S_00B800_ORDER_MODE_GFX6(1);
 
    if (info->indirect) {
       si_emit_buffered_compute_sh_regs(sctx, cs);
