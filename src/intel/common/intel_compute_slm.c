@@ -48,6 +48,48 @@ static struct slm_encode xe2_slm_allocation_size_table[] = {
   { .encode = 0xE, .size_in_kb = 384, },
 };
 
+static struct slm_encode xe3p_slm_allocation_size_table[] = {
+  { .encode = 0x0, .size_in_kb = 0, },
+  { .encode = 0x1, .size_in_kb = 1, },
+  { .encode = 0x2, .size_in_kb = 2, },
+  { .encode = 0x3, .size_in_kb = 4, },
+  { .encode = 0x4, .size_in_kb = 8, },
+  { .encode = 0x5, .size_in_kb = 16, },
+  { .encode = 0x8, .size_in_kb = 24, },
+  { .encode = 0x6, .size_in_kb = 32, },
+  { .encode = 0x9, .size_in_kb = 48, },
+  { .encode = 0x7, .size_in_kb = 64, },
+  { .encode = 0xA, .size_in_kb = 96, },
+  { .encode = 0xB, .size_in_kb = 128, },
+  { .encode = 0xC, .size_in_kb = 192, },
+  { .encode = 0xD, .size_in_kb = 256, },
+  { .encode = 0xE, .size_in_kb = 320, },
+  { .encode = 0xF, .size_in_kb = 384, },
+};
+
+static inline struct slm_encode *
+get_slm_encode_from_table(unsigned gen, uint32_t bytes)
+{
+      struct slm_encode *slm_encode;
+      struct slm_encode *slm_alloc_table;
+      int table_len;
+
+      if (gen >= 35) {
+         slm_alloc_table = xe3p_slm_allocation_size_table;
+         table_len = ARRAY_SIZE(xe3p_slm_allocation_size_table);
+      } else {
+         slm_alloc_table = xe2_slm_allocation_size_table;
+         table_len = ARRAY_SIZE(xe2_slm_allocation_size_table);
+      }
+
+      slm_encode = slm_encode_lookup(slm_alloc_table,
+                                     table_len,
+                                     bytes);
+
+      return slm_encode;
+}
+
+
 /* Shared Local Memory Size is specified as powers of two,
  * and also have a Gen-dependent minimum value if not zero.
  */
@@ -57,9 +99,8 @@ intel_compute_slm_calculate_size(unsigned gen, uint32_t bytes)
    if (gen >= 20) {
       struct slm_encode *slm_encode;
 
-      slm_encode = slm_encode_lookup(xe2_slm_allocation_size_table,
-                                     ARRAY_SIZE(xe2_slm_allocation_size_table),
-                                     bytes);
+      slm_encode = get_slm_encode_from_table(gen, bytes);
+
       return slm_encode->size_in_kb * 1024;
    }
 
@@ -81,9 +122,8 @@ intel_compute_slm_encode_size(unsigned gen, uint32_t bytes)
    if (gen >= 20) {
       struct slm_encode *slm_encode;
 
-      slm_encode = slm_encode_lookup(xe2_slm_allocation_size_table,
-                                     ARRAY_SIZE(xe2_slm_allocation_size_table),
-                                     bytes);
+      slm_encode = get_slm_encode_from_table(gen, bytes);
+
       return slm_encode->encode;
    }
 
@@ -137,13 +177,30 @@ static struct slm_encode xe2_preferred_slm_allocation_size_table[] = {
   { .encode = 0xA, .size_in_kb = 384, },
 };
 
+static struct slm_encode xe3p_preferred_slm_allocation_size_table[] = {
+  { .encode = 0x0, .size_in_kb = 0, },
+  { .encode = 0x1, .size_in_kb = 16, },
+  { .encode = 0x2, .size_in_kb = 32, },
+  { .encode = 0x3, .size_in_kb = 64, },
+  { .encode = 0x4, .size_in_kb = 96, },
+  { .encode = 0x5, .size_in_kb = 128, },
+  { .encode = 0x6, .size_in_kb = 160, },
+  { .encode = 0x7, .size_in_kb = 192, },
+  { .encode = 0x8, .size_in_kb = 256, },
+  { .encode = 0x9, .size_in_kb = 320, },
+  { .encode = 0xA, .size_in_kb = 384, },
+};
+
 static uint32_t
 intel_compute_preferred_slm_encode_size(unsigned gen, uint32_t bytes)
 {
    struct slm_encode *table;
    unsigned int table_len;
 
-   if (gen >= 20) {
+   if (gen >= 35) {
+      table = xe3p_preferred_slm_allocation_size_table;
+      table_len = ARRAY_SIZE(xe3p_preferred_slm_allocation_size_table);
+   } else if (gen >= 20) {
       table = xe2_preferred_slm_allocation_size_table;
       table_len = ARRAY_SIZE(xe2_preferred_slm_allocation_size_table);
    } else {
