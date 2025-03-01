@@ -2298,7 +2298,9 @@ intel_device_info_get_max_slm_size(const struct intel_device_info *devinfo)
 {
    uint32_t bytes = 0;
 
-   if (devinfo->verx10 >= 300) {
+   if (devinfo->verx10 >= 350) {
+      bytes = devinfo->slm_size_per_ss_in_kb * 1024;
+   } else if (devinfo->verx10 >= 300) {
       bytes = 128 * 1024;
    } else if (devinfo->verx10 >= 200) {
       bytes = intel_device_info_get_max_preferred_slm_size(devinfo);
@@ -2314,7 +2316,14 @@ intel_device_info_get_max_preferred_slm_size(const struct intel_device_info *dev
 {
    uint32_t k_bytes = 0;
 
-   if (devinfo->verx10 >= 300) {
+   if (devinfo->verx10 >= 350) {
+      /* GT_DEV_SLM_PER_SS(max preferred slm size) and
+       * GT_DEV_SLM_PER_THREADGROUP(max slm size)
+       * are the same for Xe3P, so we can reuse
+       * max slm size as max preferred slm size for Xe3P.
+       */
+      k_bytes = devinfo->slm_size_per_ss_in_kb;
+   } else if (devinfo->verx10 >= 300) {
       k_bytes = 192;
    } else if (devinfo->verx10 >= 200) {
       if (intel_needs_workaround(devinfo, 16018610683))
