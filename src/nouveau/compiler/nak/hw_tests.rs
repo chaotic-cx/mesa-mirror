@@ -215,6 +215,7 @@ impl<'a> TestShaderBuilder<'a> {
             smem_size: self.shared_size,
         };
         let info = ShaderInfo {
+            internal: true,
             max_warps_per_sm: 0,
             num_gprs: 0,
             num_control_barriers: 0,

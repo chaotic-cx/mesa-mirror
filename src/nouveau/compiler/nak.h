@@ -158,6 +158,9 @@ struct nak_xfb_info {
 struct nak_shader_info {
    mesa_shader_stage stage;
 
+   /** True if this is an internal (meta) shader */
+   bool internal;
+
    /** Shader model */
    uint8_t sm;
 
@@ -172,8 +175,6 @@ struct nak_shader_info {
     * only use index zero for vulkan, which means this will be at most 1.
     */
    uint8_t num_control_barriers;
-
-   uint8_t _pad0;
 
    /** Maximum number of warps per SM based on static information */
    uint32_t max_warps_per_sm;
@@ -272,7 +273,7 @@ struct nak_shader_info {
       struct nak_xfb_info xfb;
    } vtg;
 
-   uint8_t _pad1[4];
+   uint8_t _pad0[4];
 
    /** Shader header for 3D stages */
    uint32_t hdr[32];

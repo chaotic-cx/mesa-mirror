@@ -54,6 +54,7 @@ fn init_info_from_nir(
                 | MESA_SHADER_CALLABLE
         );
     ShaderInfo {
+        internal: nir.info.internal,
         max_warps_per_sm: 0,
         num_gprs: 0,
         num_instrs: 0,

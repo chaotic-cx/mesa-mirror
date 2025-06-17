@@ -9811,6 +9811,7 @@ pub enum ShaderIoInfo {
 
 #[derive(Debug)]
 pub struct ShaderInfo {
+    pub internal: bool,
     pub max_warps_per_sm: u32,
     pub num_gprs: u8,
     pub num_control_barriers: u8,

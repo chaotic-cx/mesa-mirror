@@ -275,6 +275,7 @@ impl ShaderBin {
                 ShaderStageInfo::Task(_) => MESA_SHADER_TASK,
                 ShaderStageInfo::Mesh(_) => MESA_SHADER_MESH,
             },
+            internal: info.internal,
             sm: sm.sm(),
             num_gprs: {
                 max(4, info.num_gprs as u32 + sm.hw_reserved_gprs())
@@ -283,7 +284,6 @@ impl ShaderBin {
             },
             num_control_barriers: info.num_control_barriers,
             _pad0: Default::default(),
-            _pad1: Default::default(),
             max_warps_per_sm: info.max_warps_per_sm,
             num_instrs: info.num_instrs,
             num_static_cycles: info.num_static_cycles,
