@@ -103,7 +103,7 @@ print_help()
       "- surface:bti(), sampler:index()\n"
       "- arg (table with command line arguments)\n"
       "- dump(ARRAY|MEM, COUNT)\n"
-      "- devinfo = { ver, verx10, has_dpas, has_bfloat16, max_slm_size }\n"
+      "- devinfo = { ver, verx10, has_fp8, has_dpas, has_bfloat16, max_slm_size }\n"
       "\n"
       "ASSEMBLY MACROS:\n"
       "- @eot, @syncnop, @barrier\n"
@@ -2864,6 +2864,9 @@ main(int argc, char *argv[])
 
       lua_pushinteger(L, E.devinfo.verx10);
       lua_setfield(L, -2, "verx10");
+
+      lua_pushboolean(L, E.devinfo.has_fp8);
+      lua_setfield(L, -2, "has_fp8");
 
       lua_pushboolean(L, E.devinfo.has_systolic);
       lua_setfield(L, -2, "has_dpas");
