@@ -356,7 +356,9 @@ static void si_shader_hs(struct si_screen *sscreen, struct si_shader *shader)
    }
 
    ac_pm4_set_reg(&pm4->base, R_00B428_SPI_SHADER_PGM_RSRC1_HS,
-                  S_00B428_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
+                  (sscreen->info.gfx_level >= GFX13 ?
+                      S_00B428_VGPRS_GFX13(si_shader_encode_vgprs(shader)) :
+                      S_00B428_VGPRS_GFX6(si_shader_encode_vgprs(shader))) |
                   S_00B428_SGPRS(si_shader_encode_sgprs(shader)) |
                   S_00B428_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                   S_00B428_MEM_ORDERED(shader->config.mem_ordered) |
@@ -367,7 +369,9 @@ static void si_shader_hs(struct si_screen *sscreen, struct si_shader *shader)
    shader->config.rsrc2 = S_00B42C_SCRATCH_EN(shader->config.scratch_bytes_per_wave > 0) |
                           S_00B42C_USER_SGPR(num_user_sgprs);
 
-   if (sscreen->info.gfx_level >= GFX10) {
+   if (sscreen->info.gfx_level >= GFX13) {
+      shader->config.rsrc2 |= S_00B42C_USER_SGPR_MSB_GFX10(num_user_sgprs >> 5);
+   } else if (sscreen->info.gfx_level >= GFX10) {
       shader->config.rsrc2 |= S_00B42C_USER_SGPR_MSB_GFX10(num_user_sgprs >> 5) |
                               S_00B42C_SHARED_VGPR_CNT(shader->config.num_shared_vgprs / 8);
    } else if (sscreen->info.gfx_level >= GFX9) {
@@ -847,8 +851,8 @@ static void gfx12_emit_shader_ngg(struct si_context *sctx, unsigned index)
    radeon_begin(&sctx->gfx_cs);
    gfx12_begin_context_regs();
    if (HAS_TESS) {
-      gfx12_opt_set_context_reg(R_028AA4_VGT_TF_PARAM, AC_TRACKED_VGT_TF_PARAM,
-                                shader->vgt_tf_param);
+      gfx12_opt_set_context_reg((sctx->gfx_level >= GFX13 ? R_028A2C_VGT_TF_PARAM : R_028AA4_VGT_TF_PARAM),
+                                 AC_TRACKED_VGT_TF_PARAM, shader->vgt_tf_param);
    }
    gfx12_opt_set_context_reg(R_0287FC_GE_MAX_OUTPUT_PER_SUBGROUP,
                              AC_TRACKED_GE_MAX_OUTPUT_PER_SUBGROUP,
@@ -1135,7 +1139,9 @@ static void gfx10_shader_ngg(struct si_screen *sscreen, struct si_shader *shader
    }
 
    ac_pm4_set_reg(&pm4->base, R_00B228_SPI_SHADER_PGM_RSRC1_GS,
-                  S_00B228_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
+                  (sscreen->info.gfx_level >= GFX13 ?
+                      S_00B228_VGPRS_GFX13(si_shader_encode_vgprs(shader)) :
+                      S_00B228_VGPRS_GFX6(si_shader_encode_vgprs(shader))) |
                   S_00B228_FLOAT_MODE(shader->config.float_mode) |
                   S_00B228_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                   S_00B228_MEM_ORDERED(shader->config.mem_ordered) |
@@ -1147,7 +1153,8 @@ static void gfx10_shader_ngg(struct si_screen *sscreen, struct si_shader *shader
                   S_00B22C_OC_LDS_EN(es_stage == MESA_SHADER_TESS_EVAL) |
                   S_00B22C_LDS_SIZE(lds_alloc) |
                   S_00B22C_USER_SGPR_MSB_GFX10(num_user_sgprs >> 5) |
-                  S_00B22C_SHARED_VGPR_CNT(shader->config.num_shared_vgprs / 8));
+                  S_00B22C_SHARED_VGPR_CNT(sscreen->info.gfx_level >= GFX13 ?
+                                              0 : shader->config.num_shared_vgprs / 8));
 
    /* Set register values emitted conditionally in gfx10_emit_shader_ngg_*. */
    shader->ngg.spi_shader_pos_format =
@@ -1635,8 +1642,9 @@ static void gfx12_emit_shader_ps(struct si_context *sctx, unsigned index)
                              shader->ps.spi_ps_input_addr);
    gfx12_opt_set_context_reg(R_028854_CB_SHADER_MASK, AC_TRACKED_CB_SHADER_MASK,
                              shader->ps.cb_shader_mask);
-   gfx12_opt_set_context_reg(R_028BBC_PA_SC_HISZ_CONTROL, AC_TRACKED_PA_SC_HISZ_CONTROL,
-                             shader->ps.pa_sc_hisz_control);
+   if (sctx->gfx_level < GFX13)
+      gfx12_opt_set_context_reg(R_028BBC_PA_SC_HISZ_CONTROL, AC_TRACKED_PA_SC_HISZ_CONTROL,
+                                shader->ps.pa_sc_hisz_control);
    gfx12_end_context_regs();
    radeon_end(); /* don't track context rolls on GFX12 */
 }
@@ -1826,7 +1834,9 @@ static void si_shader_ps(struct si_screen *sscreen, struct si_shader *shader)
                   S_00B024_MEM_BASE(sscreen->info.address32_hi >> 8));
 
    ac_pm4_set_reg(&pm4->base, R_00B028_SPI_SHADER_PGM_RSRC1_PS,
-                  S_00B028_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
+                  (sscreen->info.gfx_level >= GFX13 ?
+                      S_00B028_VGPRS_GFX13(si_shader_encode_vgprs(shader)) :
+                      S_00B028_VGPRS_GFX6(si_shader_encode_vgprs(shader))) |
                   S_00B028_SGPRS(si_shader_encode_sgprs(shader)) |
                   S_00B028_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                   S_00B028_MEM_ORDERED(shader->config.mem_ordered) |
@@ -1837,7 +1847,8 @@ static void si_shader_ps(struct si_screen *sscreen, struct si_shader *shader)
                   S_00B02C_EXTRA_LDS_SIZE(lds_alloc) |
                   S_00B02C_USER_SGPR(SI_PS_NUM_USER_SGPR) |
                   S_00B02C_SCRATCH_EN(shader->config.scratch_bytes_per_wave > 0) |
-                  S_00B02C_SHARED_VGPR_CNT(shader->config.num_shared_vgprs / 8));
+                  S_00B02C_SHARED_VGPR_CNT(sscreen->info.gfx_level >= GFX13 ?
+                                              0 : shader->config.num_shared_vgprs / 8));
    ac_pm4_finalize(&pm4->base);
 }
 
@@ -4019,7 +4030,9 @@ static void si_emit_vgt_pipeline_state(struct si_context *sctx, unsigned index)
    struct radeon_cmdbuf *cs = &sctx->gfx_cs;
 
    radeon_begin(cs);
-   radeon_opt_set_context_reg(sctx->gfx_level >= GFX12 ?
+   radeon_opt_set_context_reg(sctx->gfx_level >= GFX13 ?
+                                 R_028A20_VGT_SHADER_STAGES_EN :
+                              sctx->gfx_level >= GFX12 ?
                                  R_028A98_VGT_SHADER_STAGES_EN :
                                  R_028B54_VGT_SHADER_STAGES_EN,
                               AC_TRACKED_VGT_SHADER_STAGES_EN, sctx->vgt_shader_stages_en);

@@ -273,6 +273,8 @@ enum ac_tracked_reg
     * Context register enums should be before AC_NUM_TRACKED_CONTEXT_REGS.
     */
 
+   AC_TRACKED_PA_SU_CULL_CNTL_UCONFIG,       /* GFX13+ */
+
    AC_NUM_ALL_TRACKED_REGS,
 };
 

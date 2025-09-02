@@ -207,10 +207,10 @@ static uint32_t si_translate_blend_factor(enum amd_gfx_level gfx_level, int blen
    case PIPE_BLENDFACTOR_SRC_ALPHA_SATURATE:
       return V_028780_BLEND_SRC_ALPHA_SATURATE;
    case PIPE_BLENDFACTOR_CONST_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_CONSTANT_COLOR_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_CONSTANT_COLOR_GFX11:
                                    V_028780_BLEND_CONSTANT_COLOR_GFX6;
    case PIPE_BLENDFACTOR_CONST_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_CONSTANT_ALPHA_GFX11 :
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_CONSTANT_ALPHA_GFX11 :
                                    V_028780_BLEND_CONSTANT_ALPHA_GFX6;
    case PIPE_BLENDFACTOR_ZERO:
       return V_028780_BLEND_ZERO;
@@ -223,22 +223,22 @@ static uint32_t si_translate_blend_factor(enum amd_gfx_level gfx_level, int blen
    case PIPE_BLENDFACTOR_INV_DST_COLOR:
       return V_028780_BLEND_ONE_MINUS_DST_COLOR;
    case PIPE_BLENDFACTOR_INV_CONST_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX11:
                                    V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX6;
    case PIPE_BLENDFACTOR_INV_CONST_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX11:
                                    V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX6;
    case PIPE_BLENDFACTOR_SRC1_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_SRC1_COLOR_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_SRC1_COLOR_GFX11:
                                    V_028780_BLEND_SRC1_COLOR_GFX6;
    case PIPE_BLENDFACTOR_SRC1_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_SRC1_ALPHA_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_SRC1_ALPHA_GFX11:
                                    V_028780_BLEND_SRC1_ALPHA_GFX6;
    case PIPE_BLENDFACTOR_INV_SRC1_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_INV_SRC1_COLOR_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_INV_SRC1_COLOR_GFX11:
                                    V_028780_BLEND_INV_SRC1_COLOR_GFX6;
    case PIPE_BLENDFACTOR_INV_SRC1_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_INV_SRC1_ALPHA_GFX11:
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_INV_SRC1_ALPHA_GFX11:
                                    V_028780_BLEND_INV_SRC1_ALPHA_GFX6;
    default:
       PRINT_ERR("Bad blend factor %d not supported!\n", blend_fact);
@@ -988,8 +988,15 @@ static void *si_create_rs_state(struct pipe_context *ctx, const struct pipe_rast
                                                           sscreen->info.gfx_level < GFX12 ?
                                                              polygon_mode_enabled ||
                                                              rs->perpendicular_end_caps : 0);
-   rs->pa_su_cull_bits = S_028814_CULL_FRONT((state->cull_face & PIPE_FACE_FRONT) ? 1 : 0) |
-                         S_028814_CULL_BACK((state->cull_face & PIPE_FACE_BACK) ? 1 : 0);
+   if (sscreen->info.gfx_level >= GFX13) {
+      rs->pa_su_cull_bits = S_0309FC_PAF_CULL_FRONT((state->cull_face & PIPE_FACE_FRONT) ? 1 : 0) |
+                            S_0309FC_PAF_CULL_BACK((state->cull_face & PIPE_FACE_BACK) ? 1 : 0) |
+                            S_0309FC_PAB_CULL_FRONT((state->cull_face & PIPE_FACE_FRONT) ? 1 : 0) |
+                            S_0309FC_PAB_CULL_BACK((state->cull_face & PIPE_FACE_BACK) ? 1 : 0); // TODO: benchmark
+   } else {
+      rs->pa_su_cull_bits = S_028814_CULL_FRONT((state->cull_face & PIPE_FACE_FRONT) ? 1 : 0) |
+                            S_028814_CULL_BACK((state->cull_face & PIPE_FACE_BACK) ? 1 : 0);
+   }
 
    if (sscreen->info.gfx_level >= GFX10) {
       rs->pa_cl_ngg_cntl = S_028838_INDEX_BUF_EDGE_FLAG_ENA(rs->polygon_mode_is_points ||
@@ -1042,22 +1049,42 @@ static void *si_create_rs_state(struct pipe_context *ctx, const struct pipe_rast
 static void si_pm4_emit_rasterizer(struct si_context *sctx, unsigned index)
 {
    struct si_state_rasterizer *state = sctx->queued.named.rasterizer;
-   const unsigned cull_bits = S_028814_CULL_FRONT(1) | S_028814_CULL_BACK(1);
-   unsigned last_pa_su_sc_mode_nctl = sctx->tracked_regs.reg_value[AC_TRACKED_PA_SU_SC_MODE_CNTL];
-   unsigned pa_su_sc_mode_cntl;
+   unsigned pa_su_sc_mode_cntl, pa_su_cull_cntl = 0;
 
-   if (!sctx->fixed_func_face_culling_has_effect &&
-       (last_pa_su_sc_mode_nctl & ~cull_bits) == state->pa_su_sc_mode_cntl) {
-      /* Keep the previous cull bits because they have no effect. */
-      pa_su_sc_mode_cntl = last_pa_su_sc_mode_nctl;
-   } else if (sctx->fixed_func_face_culling_needed) {
-      pa_su_sc_mode_cntl = state->pa_su_sc_mode_cntl | state->pa_su_cull_bits;
-   } else {
+   if (sctx->screen->info.gfx_level >= GFX13) {
+      unsigned last_pa_su_cull_cntl = sctx->tracked_regs.reg_value[AC_TRACKED_PA_SU_CULL_CNTL_UCONFIG];
+
+      if (!sctx->fixed_func_face_culling_has_effect) {
+         /* Keep the previous cull bits because they have no effect. */
+         pa_su_cull_cntl = last_pa_su_cull_cntl;
+      } else if (sctx->fixed_func_face_culling_needed) {
+         /* The shader doesn't cull. The fixed-func cull state must be set. */
+         pa_su_cull_cntl = state->pa_su_cull_bits;
+      } else {
+         /* The shader culls. Don't enable fixed-func culling, so that the register
+          * value doesn't change and the register update is eliminated.
+          */
+         pa_su_cull_cntl = 0;
+      }
+
       pa_su_sc_mode_cntl = state->pa_su_sc_mode_cntl;
-   }
+   } else {
+      unsigned last_pa_su_sc_mode_cntl = sctx->tracked_regs.reg_value[AC_TRACKED_PA_SU_SC_MODE_CNTL];
+      const unsigned cull_bits = S_028814_CULL_FRONT(1) | S_028814_CULL_BACK(1);
 
-   if (sctx->fixed_func_face_culling_needed)
-      pa_su_sc_mode_cntl |= state->pa_su_cull_bits;
+      if (!sctx->fixed_func_face_culling_has_effect &&
+          (last_pa_su_sc_mode_cntl & ~cull_bits) == state->pa_su_sc_mode_cntl) {
+         /* Keep the previous cull bits because they have no effect. */
+         pa_su_sc_mode_cntl = last_pa_su_sc_mode_cntl;
+      } else if (sctx->fixed_func_face_culling_needed) {
+         pa_su_sc_mode_cntl = state->pa_su_sc_mode_cntl | state->pa_su_cull_bits;
+      } else {
+         pa_su_sc_mode_cntl = state->pa_su_sc_mode_cntl;
+      }
+
+      if (sctx->fixed_func_face_culling_needed)
+         pa_su_sc_mode_cntl |= state->pa_su_cull_bits;
+   }
 
    if (sctx->screen->info.gfx_level >= GFX12) {
       radeon_begin(&sctx->gfx_cs);
@@ -1107,6 +1134,10 @@ static void si_pm4_emit_rasterizer(struct si_context *sctx, unsigned index)
                                    state->pa_su_poly_offset_frontback_offset[db_format_index]);
       }
       gfx12_end_context_regs();
+      if (sctx->screen->info.gfx_level >= GFX13) {
+         radeon_opt_set_uconfig_reg(R_0309FC_PA_SU_CULL_CNTL, AC_TRACKED_PA_SU_CULL_CNTL_UCONFIG,
+                                    pa_su_cull_cntl);
+      }
       radeon_end(); /* don't track context rolls on GFX12 */
    } else if (sctx->screen->info.has_set_context_pairs_packed) {
       radeon_begin(&sctx->gfx_cs);
@@ -1714,7 +1745,8 @@ static void si_emit_db_render_state(struct si_context *sctx, unsigned index)
    /* Program OREO_MODE optimally for GFX11+. */
    if (sctx->gfx_level >= GFX11) {
       bool z_export = G_02880C_Z_EXPORT_ENABLE(sctx->ps_db_shader_control);
-      db_render_control |= S_028000_OREO_MODE(z_export ? V_028000_OMODE_BLEND : V_028000_OMODE_O_THEN_B);
+      if (sctx->gfx_level < GFX13)
+         db_render_control |= S_028000_OREO_MODE(z_export ? V_028000_OMODE_BLEND : V_028000_OMODE_O_THEN_B);
    }
 
    if (sctx->gfx_level >= GFX12) {
@@ -1822,7 +1854,11 @@ static void si_emit_db_render_state(struct si_context *sctx, unsigned index)
          log_rate_x = log_rate_y = 0; /* 1x1 VRS (log2(1) == 0) */
       }
 
-      if (sctx->gfx_level >= GFX11) {
+      if (sctx->gfx_level >= GFX13) {
+         vrs_override_cntl = S_0280A8_VRS_OVERRIDE_RATE_COMBINER_MODE(mode) |
+                             S_0280A8_VRS_OVERRIDE_RATE_X(log_rate_x) |
+                             S_0280A8_VRS_OVERRIDE_RATE_Y(log_rate_y);
+      } else if (sctx->gfx_level >= GFX11) {
          vrs_override_cntl = S_0283D0_VRS_OVERRIDE_RATE_COMBINER_MODE(mode) |
                              S_0283D0_VRS_RATE(log_rate_x * 4 + log_rate_y);
       } else {
@@ -1861,8 +1897,13 @@ static void si_emit_db_render_state(struct si_context *sctx, unsigned index)
                                 db_count_control);
       gfx12_opt_set_context_reg(R_02806C_DB_SHADER_CONTROL, AC_TRACKED_DB_SHADER_CONTROL,
                                 db_shader_control);
-      gfx12_opt_set_context_reg(R_0283D0_PA_SC_VRS_OVERRIDE_CNTL,
+      if (sctx->gfx_level >= GFX13) {
+         gfx12_opt_set_context_reg(R_0280A8_DB_VRS_OVERRIDE_CNTL,
                                 AC_TRACKED_DB_PA_SC_VRS_OVERRIDE_CNTL, vrs_override_cntl);
+      } else {
+         gfx12_opt_set_context_reg(R_0283D0_PA_SC_VRS_OVERRIDE_CNTL,
+                                AC_TRACKED_DB_PA_SC_VRS_OVERRIDE_CNTL, vrs_override_cntl);
+      }
       gfx12_end_context_regs();
       radeon_end(); /* don't track context rolls on GFX12 */
    } else if (sctx->screen->info.has_set_context_pairs_packed) {
@@ -3136,17 +3177,27 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
       if (i == 0 &&
           sctx->screen->info.rbplus_allowed &&
           !sctx->queued.named.blend->cb_target_mask) {
-         gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4,
-                               S_028EC0_FORMAT(V_028C70_COLOR_32) |
-                               S_028EC0_NUMBER_TYPE(V_028C70_NUMBER_FLOAT));
+         if (sctx->gfx_level >= GFX13)
+            gfx12_set_context_reg(R_028F20_CB_COLOR0_INFO,
+                                  S_028F20_FORMAT(V_028F20_COLOR_32) |
+                                  S_028F20_NUMBER_TYPE(V_028F20_NUMBER_FLOAT));
+         else
+            gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO,
+                                  S_028EC0_FORMAT(V_028C70_COLOR_32) |
+                                  S_028EC0_NUMBER_TYPE(V_028C70_NUMBER_FLOAT));
          continue;
       }
 
       struct si_texture *tex = (struct si_texture *)sctx->framebuffer.state.cbufs[i].texture;
 
       if (!tex) {
-         gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4,
-                               S_028EC0_FORMAT(V_028C70_COLOR_INVALID));
+         if (sctx->gfx_level >= GFX13) {
+            gfx12_set_context_reg(R_028F20_CB_COLOR0_INFO + i * 4,
+                                  S_028F20_FORMAT(V_028F20_COLOR_INVALID));
+         } else {
+            gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4,
+                                  S_028EC0_FORMAT(V_028C70_COLOR_INVALID));
+         }
          continue;
       }
 
@@ -3159,25 +3210,43 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
          .surf = &tex->surface,
          .cb = &sctx->framebuffer.cb[i].cb,
          .va = tex->buffer.gpu_address,
+         .fmask_enabled = !!tex->surface.fmask_offset,
       };
       struct ac_cb_surface cb_surf;
 
       ac_set_mutable_cb_surface_fields(&sctx->screen->info, &mutable_cb_state, &cb_surf);
 
-      gfx12_set_context_reg(R_028C60_CB_COLOR0_BASE + i * 0x24, cb_surf.cb_color_base);
-      gfx12_set_context_reg(R_028C64_CB_COLOR0_VIEW + i * 0x24, cb_surf.cb_color_view);
-      gfx12_set_context_reg(R_028C68_CB_COLOR0_VIEW2 + i * 0x24, cb_surf.cb_color_view2);
-      gfx12_set_context_reg(R_028C6C_CB_COLOR0_ATTRIB + i * 0x24, cb_surf.cb_color_attrib);
-      gfx12_set_context_reg(R_028C70_CB_COLOR0_FDCC_CONTROL + i * 0x24, cb_surf.cb_dcc_control);
-      gfx12_set_context_reg(R_028C78_CB_COLOR0_ATTRIB2 + i * 0x24, cb_surf.cb_color_attrib2);
-      gfx12_set_context_reg(R_028C7C_CB_COLOR0_ATTRIB3 + i * 0x24, cb_surf.cb_color_attrib3);
       gfx12_set_context_reg(R_028E40_CB_COLOR0_BASE_EXT + i * 4, cb_surf.cb_color_base >> 32);
-      gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4, cb_surf.cb_color_info);
+      if (sctx->gfx_level >= GFX13) {
+         gfx12_set_context_reg(R_028C60_CB_COLOR0_BASE + i * 0x3C, cb_surf.cb_color_base);
+         gfx12_set_context_reg(R_02885C_CB_COLOR0_VIEW + i * 0x18, cb_surf.cb_color_view);
+         gfx12_set_context_reg(R_028860_CB_COLOR0_VIEW2 + i * 0x18, cb_surf.cb_color_view2);
+         gfx12_set_context_reg(R_028864_CB_COLOR0_ATTRIB + i * 0x18, cb_surf.cb_color_attrib);
+         gfx12_set_context_reg(R_028868_CB_COLOR0_ATTRIB2 + i * 0x18, cb_surf.cb_color_attrib2);
+         gfx12_set_context_reg(R_02886C_CB_COLOR0_ATTRIB3 + i * 0x18, cb_surf.cb_color_attrib3);
+         gfx12_set_context_reg(R_028870_CB_COLOR0_FDCC_CONTROL + i * 0x18, cb_surf.cb_dcc_control);
+         gfx12_set_context_reg(R_028F20_CB_COLOR0_INFO + i * 4, cb_surf.cb_color_info);
+         gfx12_set_context_reg(R_028C84_CB_COLOR0_FMASK + i * 0x3C, cb_surf.cb_color_fmask);
+         gfx12_set_context_reg(R_028E80_CB_COLOR0_FMASK_BASE_EXT + i * 4, cb_surf.cb_color_fmask >> 32);
+      } else {
+         gfx12_set_context_reg(R_028C60_CB_COLOR0_BASE + i * 0x24, cb_surf.cb_color_base);
+         gfx12_set_context_reg(R_028C64_CB_COLOR0_VIEW + i * 0x24, cb_surf.cb_color_view);
+         gfx12_set_context_reg(R_028C68_CB_COLOR0_VIEW2 + i * 0x24, cb_surf.cb_color_view2);
+         gfx12_set_context_reg(R_028C6C_CB_COLOR0_ATTRIB + i * 0x24, cb_surf.cb_color_attrib);
+         gfx12_set_context_reg(R_028C70_CB_COLOR0_FDCC_CONTROL + i * 0x24, cb_surf.cb_dcc_control);
+         gfx12_set_context_reg(R_028C78_CB_COLOR0_ATTRIB2 + i * 0x24, cb_surf.cb_color_attrib2);
+         gfx12_set_context_reg(R_028C7C_CB_COLOR0_ATTRIB3 + i * 0x24, cb_surf.cb_color_attrib3);
+         gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4, cb_surf.cb_color_info);
+      }
    }
    /* Set unbound colorbuffers. */
    for (; i < 8; i++)
-      if (sctx->framebuffer.dirty_cbufs & (1 << i))
-         gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4, 0);
+      if (sctx->framebuffer.dirty_cbufs & (1 << i)) {
+         if (sctx->gfx_level >= GFX13)
+            gfx12_set_context_reg(R_028F20_CB_COLOR0_INFO + i * 4, 0);
+         else
+            gfx12_set_context_reg(R_028EC0_CB_COLOR0_INFO + i * 4, 0);
+      }
 
    /* ZS buffer. */
    if (state->zsbuf.texture && sctx->framebuffer.dirty_zsbuf) {
@@ -3202,25 +3271,49 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
       gfx12_set_context_reg(R_028038_DB_STENCIL_WRITE_BASE, zb->ds.db_stencil_base);
       gfx12_set_context_reg(R_02803C_DB_STENCIL_WRITE_BASE_HI, zb->ds.db_stencil_base >> 32);
 
-      if (tex->gfx12_force_disable_hiz) {
-         gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
-      } else {
-         gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, zb->ds.u.gfx12.hiz_info);
+      /* HTILE setup for GFX13 */
+      if (sctx->gfx_level >= GFX13) {
+         const unsigned level = sctx->framebuffer.state.zsbuf.level;
+         /* Set mutable fields. */
+         const struct ac_mutable_ds_state mutable_ds_state = {
+            .ds = &zb->ds,
+            .format = tex->db_render_format,
+            .zrange_precision = tex->depth_clear_value[level] != 0,
+         };
 
-         if (zb->ds.u.gfx12.hiz_info) {
-            gfx12_set_context_reg(R_028B9C_PA_SC_HIZ_BASE, zb->ds.u.gfx12.hiz_base);
-            gfx12_set_context_reg(R_028BA0_PA_SC_HIZ_BASE_EXT, zb->ds.u.gfx12.hiz_base >> 32);
-            gfx12_set_context_reg(R_028BA4_PA_SC_HIZ_SIZE_XY, zb->ds.u.gfx12.hiz_size_xy);
+         struct ac_ds_surface ds;
+         ac_set_mutable_ds_surface_fields(&sctx->screen->info, &mutable_ds_state, &ds);
+         /* Update the Z buffer zrange_precision information with mutable fields. */
+         gfx12_set_context_reg(R_028018_DB_Z_INFO, ds.db_z_info);
+         gfx12_set_context_reg(R_028098_DB_HTILE_DATA_BASE, zb->ds.u.gfx13.db_htile_data_base);
+         gfx12_set_context_reg(R_02809C_DB_HTILE_DATA_BASE_HI, zb->ds.u.gfx13.db_htile_data_base >> 32);
+         gfx12_set_context_reg(R_028ABC_DB_HTILE_SURFACE, zb->ds.u.gfx13.db_htile_surface);
+      }
+      /* HiZ/S used only on gfx12 */
+      if (sctx->gfx_level < GFX13) {
+         if (tex->gfx12_force_disable_hiz) {
+            gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
+         } else {
+            gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, zb->ds.u.gfx12.hiz_info);
+
+            if (zb->ds.u.gfx12.hiz_info) {
+               gfx12_set_context_reg(R_028B9C_PA_SC_HIZ_BASE, zb->ds.u.gfx12.hiz_base);
+               gfx12_set_context_reg(R_028BA0_PA_SC_HIZ_BASE_EXT, zb->ds.u.gfx12.hiz_base >> 32);
+               gfx12_set_context_reg(R_028BA4_PA_SC_HIZ_SIZE_XY, zb->ds.u.gfx12.hiz_size_xy);
+            }
          }
       }
    } else if (sctx->framebuffer.dirty_zsbuf) {
       gfx12_set_context_reg(R_028018_DB_Z_INFO,
-                            S_028040_FORMAT(V_028040_Z_INVALID) |
-                            S_028040_NUM_SAMPLES(sctx->framebuffer.log_samples));
+                            S_028018_FORMAT(V_028018_Z_INVALID) |
+                            S_028018_NUM_SAMPLES(sctx->framebuffer.log_samples));
       gfx12_set_context_reg(R_02801C_DB_STENCIL_INFO,
-                            S_028044_FORMAT(V_028044_STENCIL_INVALID)|
-                            S_028044_TILE_STENCIL_DISABLE(1));
-      gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
+                            S_02801C_FORMAT(V_02801C_STENCIL_INVALID) |
+                            S_02801C_TILE_STENCIL_DISABLE(1));
+      if (sctx->gfx_level < GFX13) {
+         gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
+         gfx12_set_context_reg(R_028B98_PA_SC_HIS_INFO, S_028B98_SURFACE_ENABLE(0));
+      }
    }
 
    /* Framebuffer dimensions. */

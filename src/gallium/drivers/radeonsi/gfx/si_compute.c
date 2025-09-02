@@ -68,16 +68,19 @@ static void si_create_compute_state_async(void *job, void *gdata, int thread_ind
          return;
       }
 
-      shader->config.rsrc1 = S_00B848_VGPRS_GFX6(si_shader_encode_vgprs(shader)) |
-                             S_00B848_SGPRS(si_shader_encode_sgprs(shader)) |
+      shader->config.rsrc1 = S_00B848_SGPRS(si_shader_encode_sgprs(shader)) |
                              S_00B848_DX10_CLAMP(sscreen->info.gfx_level < GFX12) |
                              S_00B848_MEM_ORDERED(shader->config.mem_ordered) |
                              S_00B848_FLOAT_MODE(shader->config.float_mode) |
                              /* This is needed for CWSR, but it causes halts to work differently. */
                              S_00B848_PRIV(sscreen->info.gfx_level == GFX11);
 
-      shader->config.rsrc2 = S_00B84C_USER_SGPR_GFX6(shader->info.cs_num_user_sgprs) |
-                             S_00B84C_SCRATCH_EN(shader->config.scratch_bytes_per_wave > 0) |
+      if (sscreen->info.gfx_level >= GFX13)
+         shader->config.rsrc1 |= S_00B848_VGPRS_GFX13(si_shader_encode_vgprs(shader));
+      else
+         shader->config.rsrc1 |= S_00B848_VGPRS_GFX6(si_shader_encode_vgprs(shader));
+
+      shader->config.rsrc2 = S_00B84C_SCRATCH_EN(shader->config.scratch_bytes_per_wave > 0) |
                              S_00B84C_TGID_X_EN(shader->info.uses_sysval_workgroup_id_x) |
                              S_00B84C_TGID_Y_EN(shader->info.uses_sysval_workgroup_id_y) |
                              S_00B84C_TGID_Z_EN(shader->info.uses_sysval_workgroup_id_z) |
@@ -85,15 +88,26 @@ static void si_create_compute_state_async(void *job, void *gdata, int thread_ind
                              S_00B84C_TIDIG_COMP_CNT(shader->info.uses_sysval_local_invocation_id_z
                                                         ? 2
                                                         : shader->info.uses_sysval_local_invocation_id_y ? 1 : 0) |
-                             S_00B84C_LDS_SIZE(ac_shader_encode_lds_size(shader->config.lds_size, sscreen->info.gfx_level, sel->stage));
+                             S_00B84C_LDS_SIZE(ac_shader_encode_lds_size(shader->config.lds_size,
+                                                                         sscreen->info.gfx_level,
+                                                                         sel->stage));
+      if (sscreen->info.gfx_level >= GFX13)
+         shader->config.rsrc2 |= S_00B84C_USER_SGPR_GFX13(shader->info.cs_num_user_sgprs);
+      else
+         shader->config.rsrc2 |= S_00B84C_USER_SGPR_GFX6(shader->info.cs_num_user_sgprs);
 
-      /* COMPUTE_PGM_RSRC3 is only present on GFX10+ and GFX940+. */
-      shader->config.rsrc3 = S_00B8A0_SHARED_VGPR_CNT(shader->config.num_shared_vgprs / 8);
+      /* COMPUTE_PGM_RSRC3 is only present on GFX10-12 and GFX940+. */
+      shader->config.rsrc3 = 0;
+      if (sscreen->info.gfx_level < GFX13)
+         shader->config.rsrc3 |= S_00B8A0_SHARED_VGPR_CNT(shader->config.num_shared_vgprs / 8);
 
-      if (sscreen->info.gfx_level >= GFX12)
+      if (sscreen->info.gfx_level >= GFX13) {
+         shader->config.rsrc3 |= S_00B88C_INST_PREF_SIZE(si_get_shader_prefetch_size(shader));
+      } else if (sscreen->info.gfx_level >= GFX12) {
          shader->config.rsrc3 |= S_00B8A0_INST_PREF_SIZE_GFX12(si_get_shader_prefetch_size(shader));
-      else if (sscreen->info.gfx_level >= GFX11)
+      } else if (sscreen->info.gfx_level >= GFX11) {
          shader->config.rsrc3 |= S_00B8A0_INST_PREF_SIZE_GFX11(si_get_shader_prefetch_size(shader));
+      }
 
       simple_mtx_lock(&sscreen->shader_cache_mutex);
       si_shader_cache_insert_shader(sscreen, ir_blake3_cache_key, shader, true);
@@ -369,10 +383,17 @@ static bool si_switch_compute_shader(struct si_context *sctx, struct si_compute 
                                     AC_TRACKED_COMPUTE_PGM_RSRC1, config->rsrc1);
       gfx12_opt_push_compute_sh_reg(R_00B84C_COMPUTE_PGM_RSRC2,
                                     AC_TRACKED_COMPUTE_PGM_RSRC2, rsrc2);
-      gfx12_opt_push_compute_sh_reg(R_00B8A0_COMPUTE_PGM_RSRC3,
-                                    AC_TRACKED_COMPUTE_PGM_RSRC3, config->rsrc3);
-      gfx12_opt_push_compute_sh_reg(R_00B860_COMPUTE_TMPRING_SIZE,
-                                    AC_TRACKED_COMPUTE_TMPRING_SIZE, sctx->compute_tmpring_size);
+      if (sctx->gfx_level >= GFX13) {
+         gfx12_opt_push_compute_sh_reg(R_00B88C_COMPUTE_PGM_RSRC3,
+                                       AC_TRACKED_COMPUTE_PGM_RSRC3, config->rsrc3);
+         gfx12_opt_push_compute_sh_reg(R_00B858_COMPUTE_TMPRING_SIZE,
+                                       AC_TRACKED_COMPUTE_TMPRING_SIZE, sctx->compute_tmpring_size);
+      } else {
+         gfx12_opt_push_compute_sh_reg(R_00B8A0_COMPUTE_PGM_RSRC3,
+                                       AC_TRACKED_COMPUTE_PGM_RSRC3, config->rsrc3);
+         gfx12_opt_push_compute_sh_reg(R_00B860_COMPUTE_TMPRING_SIZE,
+                                       AC_TRACKED_COMPUTE_TMPRING_SIZE, sctx->compute_tmpring_size);
+      }
       if (config->scratch_bytes_per_wave) {
          gfx12_opt_push_compute_sh_reg(R_00B840_COMPUTE_DISPATCH_SCRATCH_BASE_LO,
                                        AC_TRACKED_COMPUTE_DISPATCH_SCRATCH_BASE_LO,
@@ -382,6 +403,7 @@ static bool si_switch_compute_shader(struct si_context *sctx, struct si_compute 
                                        sctx->compute_scratch_buffer->gpu_address >> 40);
       }
    } else if (sctx->screen->info.has_set_sh_pairs_packed) {
+      assert(sctx->gfx_level <= GFX11_5);
       gfx11_push_compute_sh_reg(R_00B830_COMPUTE_PGM_LO, shader_va >> 8);
       gfx11_opt_push_compute_sh_reg(R_00B848_COMPUTE_PGM_RSRC1,
                                     AC_TRACKED_COMPUTE_PGM_RSRC1, config->rsrc1);
@@ -722,18 +744,27 @@ static void si_emit_dispatch_packets(struct si_context *sctx, const struct pipe_
       if (sctx->is_gfx_queue && !partial_block_en &&
           (info->indirect || info->grid[1] >= 4) && MIN2(info->block[0], info->block[1]) >= 4 &&
           si_get_2d_interleave_size(info, &log_x, &log_y)) {
-         dispatch_interleave = S_00B8BC_INTERLEAVE_1D(1) || /* 1D is disabled */
-                               S_00B8BC_INTERLEAVE_2D_X_SIZE(log_x) |
-                               S_00B8BC_INTERLEAVE_2D_Y_SIZE(log_y);
+         if (sctx->gfx_level >= GFX13) { /* TODO: Benchmark for performance. */
+            dispatch_interleave = S_00B898_INTERLEAVE_1D(1) | /* 1D is disabled */
+                                  S_00B898_INTERLEAVE_2D_X_SIZE(log_x) |
+                                  S_00B898_INTERLEAVE_2D_Y_SIZE(log_y);
+         } else {
+            dispatch_interleave = S_00B8BC_INTERLEAVE_1D(1) | /* 1D is disabled */
+                                  S_00B8BC_INTERLEAVE_2D_X_SIZE(log_x) |
+                                  S_00B8BC_INTERLEAVE_2D_Y_SIZE(log_y);
+         }
          dispatch_initiator |= S_00B800_INTERLEAVE_2D_EN(1);
       }
 #endif
 
+      unsigned compute_dispatch_interleave_reg = sctx->gfx_level >= GFX13 ?
+                                                    R_00B898_COMPUTE_DISPATCH_INTERLEAVE :
+                                                    R_00B8BC_COMPUTE_DISPATCH_INTERLEAVE;
       if (sctx->is_gfx_queue) {
-         radeon_opt_set_sh_reg_idx(R_00B8BC_COMPUTE_DISPATCH_INTERLEAVE,
+         radeon_opt_set_sh_reg_idx(compute_dispatch_interleave_reg,
                                    AC_TRACKED_COMPUTE_DISPATCH_INTERLEAVE, 2, dispatch_interleave);
       } else {
-         gfx12_opt_push_compute_sh_reg(R_00B8BC_COMPUTE_DISPATCH_INTERLEAVE,
+         gfx12_opt_push_compute_sh_reg(compute_dispatch_interleave_reg,
                                        AC_TRACKED_COMPUTE_DISPATCH_INTERLEAVE, dispatch_interleave);
       }
    }

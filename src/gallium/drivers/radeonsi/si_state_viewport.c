@@ -217,6 +217,22 @@ static void si_emit_one_scissor(struct si_context *ctx, struct radeon_cmdbuf *cs
    if (scissor)
       si_clip_scissor(&final, scissor);
 
+   /* Note:
+    * The following conditions must be met:
+    *    -32768 <= TL_X - HW_SCREEN_OFFSET_X * 16 < 32768
+    *    -32768 <= TL_Y - HW_SCREEN_OFFSET_Y * 16 < 32768
+    *    -32768 <= BR_X - HW_SCREEN_OFFSET_X * 16 < 32768
+    *    -32768 <= BR_Y - HW_SCREEN_OFFSET_Y * 16 < 32768
+    *
+    * PA_SU_HARDWARE_SCREEN_OFFSET.HW_SCREEN_OFFSET_X/Y should be used to exactly center
+    * the viewport such that the viewport center is at (0, 0), which both improves clipping
+    * performance on all generations and is required for > 32K viewports on GFX12+. This applies
+    * to all scissor registers, not just the ones set here.
+    *
+    * Without PA_SU_HARDWARE_SCREEN_OFFSET centering the viewport in the signed viewport space,
+    * viewport clipping performance decreases as the viewport size increases.
+    */
+
    radeon_begin(cs);
    if (ctx->gfx_level >= GFX12) {
       if (final.maxx == 0 || final.maxy == 0) {
