@@ -1205,7 +1205,7 @@ ac_init_gfx12_ds_surface(const struct radeon_info *info, const struct ac_ds_stat
 {
    const struct radeon_surf *surf = state->surf;
 
-   assert(db_format != V_028040_Z_24);
+   assert(db_format != V_028040_Z_24 || info->gfx_level >= GFX13);
 
    ds->db_depth_view = S_028004_SLICE_START(state->first_layer) |
                        S_028004_SLICE_MAX(state->last_layer);
@@ -1217,13 +1217,30 @@ ac_init_gfx12_ds_surface(const struct radeon_info *info, const struct ac_ds_stat
                        S_028014_Y_MAX(state->height - 1);
    ds->db_z_info = S_028018_FORMAT(db_format) |
                    S_028018_NUM_SAMPLES(util_logbase2(state->num_samples)) |
-                   S_028018_SW_MODE(surf->u.gfx9.swizzle_mode) |
-                   S_028018_MAXMIP_GFX12(state->num_levels - 1);
+                   S_028018_SW_MODE(surf->u.gfx9.swizzle_mode);
    ds->db_stencil_info = S_02801C_FORMAT(stencil_format) |
-                         S_02801C_SW_MODE(surf->u.gfx9.zs.stencil_swizzle_mode) |
-                         S_02801C_TILE_STENCIL_DISABLE(1);
+                         S_02801C_SW_MODE(surf->u.gfx9.zs.stencil_swizzle_mode);
    ds->db_depth_base = state->va >> 8;
    ds->db_stencil_base = (state->va + surf->u.gfx9.zs.stencil_offset) >> 8;
+   if (info->gfx_level >= GFX13) {
+      ds->db_z_info |= S_028018_MAXMIP_GFX13(state->num_levels - 1) |
+                       S_028018_MAXMIP_HI((state->num_levels - 1) >> 4);
+      if (state->htile_enabled) {
+         ds->db_z_info |= S_028018_TILE_SURFACE_ENABLE(1);
+         /* Use Z-only HTILE encoding to increase HiZ precision if HiS and VRS image are not used. */
+         ds->db_stencil_info |= S_02801C_TILE_STENCIL_DISABLE(state->htile_stencil_disabled);
+         ds->u.gfx13.db_htile_data_base = (state->va + surf->meta_offset) >> 8;
+         ds->u.gfx13.db_htile_surface = S_028ABC_FULL_CACHE(1) |
+                                        S_028ABC_PIPE_ALIGNED(1);
+         if (state->vrs_enabled) {
+            ds->u.gfx13.db_htile_surface |= S_028ABC_VRS_HTILE_ENCODING(V_028ABC_VRS_HTILE_4BIT_ENCODING);
+         }
+      }
+      return;
+   }
+
+   ds->db_stencil_info |= S_02801C_TILE_STENCIL_DISABLE(1);
+   ds->db_z_info |= S_028018_MAXMIP_GFX12(state->num_levels - 1);
    ds->u.gfx12.hiz_info = 0;
 
    /* HiZ. */
@@ -1314,8 +1331,12 @@ ac_set_mutable_ds_surface_fields(const struct radeon_info *info, const struct ac
 
    memcpy(ds, state->ds, sizeof(*ds));
 
-   if (info->gfx_level >= GFX12)
+   if (info->gfx_level >= GFX12) {
+      if (info->gfx_level >= GFX13) {
+         ds->db_z_info |= S_028018_ZRANGE_PRECISION(state->zrange_precision);
+      }
       return;
+   }
 
    if (info->gfx_level >= GFX9) {
       log_num_samples = G_028038_NUM_SAMPLES(ds->db_z_info);
@@ -1506,11 +1527,23 @@ ac_init_gfx12_cb_surface(const struct radeon_info *info, const struct ac_cb_stat
    cb->cb_color_attrib3 = S_028C7C_MIP0_DEPTH(state->num_layers) |
                           S_028C7C_MAX_MIP(num_levels - 1) |
                           S_028C7C_RESOURCE_TYPE(surf->u.gfx9.resource_type);
-   cb->cb_dcc_control = S_028C70_MAX_UNCOMPRESSED_BLOCK_SIZE(1) | /* 256B */
-                        S_028C70_MAX_COMPRESSED_BLOCK_SIZE(surf->u.gfx9.color.dcc.max_compressed_block_size) |
-                        S_028C70_ENABLE_MAX_COMP_FRAG_OVERRIDE(1) |
-                        S_028C70_MAX_COMP_FRAGS(state->num_samples >= 8 ? 3 :
-                                                state->num_samples >= 4 ? 2 : 0);
+   if (info->gfx_level >= GFX13) {
+      cb->cb_color_info |= S_028F20_COMPRESSION(!!surf->fmask_offset);
+      cb->cb_dcc_control = S_028870_PHYS_DCC_MAX_UNCOMPRESSED_FMASK_BLOCK_SIZE(1) | /* 256B */
+                           S_028870_PHYS_DCC_MAX_UNCOMPRESSED_BLOCK_SIZE(1) | /* 256B */
+                           S_028870_PHYS_DCC_MAX_COMPRESSED_FMASK_BLOCK_SIZE(2) | /* 256B */
+                           S_028870_PHYS_DCC_MAX_COMPRESSED_BLOCK_SIZE(surf->u.gfx9.color.dcc.max_compressed_block_size) |
+                           S_028870_FMASK_READ_COMPRESSION_MODE(2) | /* 0 - bypassed, 2 - read decompressed */
+                           S_028870_FMASK_WRITE_COMPRESSION_MODE(1) | /* 0 - bypassed, 1 - write compressed, 2 - write compress disabled */
+                           S_028870_COLOR_READ_COMPRESSION_MODE(2) | /* 0 - bypassed, 2 - read decompressed */
+                           S_028870_COLOR_WRITE_COMPRESSION_MODE(1); /* 0 - bypassed, 1 - write compressed, 2 - write compress disabled */
+   } else {
+      cb->cb_dcc_control = S_028C70_MAX_UNCOMPRESSED_BLOCK_SIZE(1) | /* 256B */
+                           S_028C70_MAX_COMPRESSED_BLOCK_SIZE(surf->u.gfx9.color.dcc.max_compressed_block_size) |
+                           S_028C70_ENABLE_MAX_COMP_FRAG_OVERRIDE(1) |
+                           S_028C70_MAX_COMP_FRAGS(state->num_samples >= 8 ? 3 :
+                                                   state->num_samples >= 4 ? 2 : 0);
+   }
 }
 
 void
@@ -1615,7 +1648,18 @@ ac_set_mutable_cb_surface_fields(const struct radeon_info *info, const struct ac
    }
 
    if (info->gfx_level >= GFX12) {
-      cb->cb_color_attrib3 |= S_028C7C_COLOR_SW_MODE(surf->u.gfx9.swizzle_mode);
+      if (info->gfx_level >= GFX13) {
+         cb->cb_color_attrib3 |= S_02886C_COLOR_SW_MODE(surf->u.gfx9.swizzle_mode);
+         if (state->fmask_enabled) {
+            cb->cb_color_fmask = (va + surf->fmask_offset) >> 8;
+            cb->cb_color_fmask |= surf->fmask_tile_swizzle;
+            cb->cb_dcc_control |= S_028870_FMASK_SW_MODE(surf->u.gfx9.color.fmask_swizzle_mode);
+         } else {
+            cb->cb_color_fmask = cb->cb_color_base;
+         }
+      } else {
+         cb->cb_color_attrib3 |= S_028C7C_COLOR_SW_MODE(surf->u.gfx9.swizzle_mode);
+      }
       return;
    }
 

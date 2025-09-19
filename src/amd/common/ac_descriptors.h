@@ -546,6 +546,11 @@ struct ac_ds_surface {
 
    union {
       struct {
+         uint64_t db_htile_data_base;
+         uint32_t db_htile_surface;
+      } gfx13;
+
+      struct {
          uint64_t hiz_base;
          uint32_t hiz_info;
          uint32_t hiz_size_xy;
