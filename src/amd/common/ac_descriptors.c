@@ -559,10 +559,10 @@ ac_get_gfx10_img_format(const enum amd_gfx_level gfx_level, const struct ac_text
 
    if (desc->colorspace == UTIL_FORMAT_COLORSPACE_ZS &&
        state->gfx10.upgraded_depth && !util_format_has_stencil(desc)) {
-      if (gfx_level >= GFX13) {
-         assert(img_format == V_008F10_GFX13_FORMAT_32_FLOAT);
-         img_format = V_008F10_GFX13_FORMAT_32_FLOAT_CLAMP;
-      } else if (gfx_level >= GFX11) {
+      /* upgraded_depth should always be false with Z24 */
+      assert(gfx_level < GFX13);
+
+      if (gfx_level >= GFX11) {
          assert(img_format == V_008F0C_GFX11_FORMAT_32_FLOAT);
          img_format = V_008F0C_GFX11_FORMAT_32_FLOAT_CLAMP;
       } else {

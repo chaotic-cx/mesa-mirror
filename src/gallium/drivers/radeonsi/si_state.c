@@ -2420,7 +2420,7 @@ static void si_init_depth_surface(struct si_context *sctx)
 
    format = ac_translate_dbformat(tex->db_render_format);
 
-   assert(format != V_028040_Z_24 || sctx->gfx_level < GFX12);
+   assert(format != V_028040_Z_24 || sctx->gfx_level < GFX12 || sctx->gfx_level >= GFX13);
    assert(format != V_028040_Z_INVALID);
 
    if (format == V_028040_Z_INVALID)
