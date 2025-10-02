@@ -51,3 +51,4 @@ cl_khr_external_memory on freedreno
 cl_khr_external_memory_dma_buf on freedreno
 cl_khr_external_memory_opaque_fd on freedreno
 GL_EXT_YUV_target on panfrost/v9+
+cl_ext_buffer_device_address on asahi
