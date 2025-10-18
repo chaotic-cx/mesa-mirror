@@ -502,15 +502,17 @@ test_unary(unsigned verbose, FILE *fp, const struct unary_test_t *test, unsigned
             continue;
          }
 
-         if (test->ref == &nearbyintf && length == 2 &&
+         if (test->ref == &nearbyintf &&
              !util_get_cpu_caps()->has_altivec &&
              !util_get_cpu_caps()->has_neon &&
              DETECT_ARCH_S390 == false &&
              !util_get_cpu_caps()->has_sse4_1 &&
+             !(util_get_cpu_caps()->has_sse2 &&
+               (length == 1 || length == 4
+                || (util_get_cpu_caps()->has_avx && length == 8))) &&
              ref != roundf(testval)) {
-            /* FIXME: The generic (non SSE) path in lp_build_iround, which is
-             * always taken for length==2 regardless of native round support,
-             * does not round to even. */
+            /* FIXME: The generic (non SSE) path in lp_build_iround does
+             * not round to even. */
             expected_pass = false;
          }
 
