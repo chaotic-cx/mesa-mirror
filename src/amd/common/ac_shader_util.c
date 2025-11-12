@@ -1316,9 +1316,11 @@ union ac_hw_cache_flags ac_get_hw_cache_flags(enum amd_gfx_level gfx_level,
 
       if (access & ACCESS_NON_TEMPORAL) {
          if (type == ac_access_type_load) {
-            result.gfx12.temporal_hint = gfx12_load_non_temporal;
+            result.gfx12.temporal_hint = gfx_level >= GFX13 ? gfx12_load_regular_temporal
+                                                            : gfx12_load_non_temporal;
          } else if (is_store) {
-            result.gfx12.temporal_hint = gfx12_store_non_temporal;
+            result.gfx12.temporal_hint = gfx_level >= GFX13 ? gfx12_store_regular_temporal
+                                                            : gfx12_store_non_temporal;
          } else {
             result.gfx12.temporal_hint = gfx12_atomic_non_temporal;
          }

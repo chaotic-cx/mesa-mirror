@@ -671,7 +671,7 @@ gfx12_init_graphics_preamble_state(const struct ac_preamble_state *state,
    enum gfx12_store_temporal_hint color_write_temporal_hint, zs_write_temporal_hint;
    enum gfx12_load_temporal_hint color_read_temporal_hint, zs_read_temporal_hint;
 
-   if (state->gfx10.cache_cb_gl2) {
+   if (state->gfx10.cache_cb_gl2 || (info->gfx_level == GFX13 && info->has_dedicated_vram)) {
       color_write_policy = V_028410_CACHE_LRU_WR;
       color_read_policy = V_028410_CACHE_LRU_RD;
       color_write_temporal_hint = gfx12_store_regular_temporal;
@@ -683,7 +683,7 @@ gfx12_init_graphics_preamble_state(const struct ac_preamble_state *state,
       color_read_temporal_hint = gfx12_load_near_non_temporal_far_regular_temporal;
    }
 
-   if (state->gfx10.cache_db_gl2) {
+   if (state->gfx10.cache_db_gl2 || (info->gfx_level == GFX13 && info->has_dedicated_vram)) {
       zs_write_temporal_hint = gfx12_store_regular_temporal;
       zs_read_temporal_hint = gfx12_load_regular_temporal;
    } else {
