@@ -2052,6 +2052,7 @@ static void r300_set_viewport_states(struct pipe_context* pipe,
         (struct r300_viewport_state*)r300->viewport_state.state;
 
     r300->viewport = *state;
+    r300_mark_atom_dirty(r300, &r300->viewport_state);
 
     struct pipe_scissor_state vp_scissor;
     r300_get_scissor_from_viewport(state, &vp_scissor);
@@ -2094,7 +2095,6 @@ static void r300_set_viewport_states(struct pipe_context* pipe,
         viewport->vte_control |= R300_VPORT_Z_OFFSET_ENA;
     }
 
-    r300_mark_atom_dirty(r300, &r300->viewport_state);
     if (r300->fs.state && r300_fs(r300)->shader &&
         r300_fs(r300)->shader->inputs.wpos != ATTR_UNUSED) {
         r300_mark_atom_dirty(r300, &r300->fs_rc_constant_state);
