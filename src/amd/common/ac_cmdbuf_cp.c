@@ -304,26 +304,49 @@ ac_emit_cp_gfx11_ge_rings(struct ac_cmdbuf *cs, const struct radeon_info *info,
    ac_cmdbuf_emit(0x12355123);
    ac_cmdbuf_emit(0x1544D);
    ac_cmdbuf_emit(attr_ring_va >> 16);
-   ac_cmdbuf_emit(S_03111C_MEM_SIZE((info->attribute_ring_size_per_se >> 16) - 1) |
-                  S_03111C_BIG_PAGE(info->discardable_allows_big_page) |
-                  S_03111C_L1_POLICY(1));
+
+   if (info->gfx_level >= GFX13) {
+      ac_cmdbuf_emit(S_03111C_MEM_SIZE((info->attribute_ring_size_per_se >> 16) - 1) |
+                     S_03111C_FILL_CTRL(1) |
+                     S_03111C_CMM_USE_POLICY(gfx12_load_regular_temporal) |
+                     S_03111C_CMM_SCOPE(gfx12_scope_device)); /* SPI_ATTRIBUTE_RING_SIZE */
+   } else {
+      ac_cmdbuf_emit(S_03111C_MEM_SIZE((info->attribute_ring_size_per_se >> 16) - 1) |
+                     S_03111C_BIG_PAGE(info->discardable_allows_big_page) |
+                     S_03111C_L1_POLICY(1)); /* SPI_ATTRIBUTE_RING_SIZE */
+   }
 
    if (info->gfx_level >= GFX12) {
       const uint64_t pos_va = attr_ring_va + info->pos_ring_offset;
       const uint64_t prim_va = attr_ring_va + info->prim_ring_offset;
 
       /* When one of these 4 registers is updated, all 4 must be updated. */
-      ac_cmdbuf_set_ucfg_reg_seq(R_0309A0_GE_POS_RING_BASE, 4);
-      ac_cmdbuf_emit(pos_va >> 16);
-      ac_cmdbuf_emit(S_0309A4_MEM_SIZE(info->pos_ring_size_per_se >> 5));
-      ac_cmdbuf_emit(prim_va >> 16);
-      ac_cmdbuf_emit(S_0309AC_MEM_SIZE(info->prim_ring_size_per_se >> 5) |
-                     S_0309AC_SCOPE(gfx12_scope_device) |
-                     S_0309AC_PAF_TEMPORAL(gfx12_store_high_temporal_stay_dirty) |
-                     S_0309AC_PAB_TEMPORAL(gfx12_load_last_use_discard) |
-                     S_0309AC_SPEC_DATA_READ(gfx12_spec_read_auto) |
-                     S_0309AC_FORCE_SE_SCOPE(1) |
-                     S_0309AC_PAB_NOFILL(1));
+      if (info->gfx_level >= GFX13) {
+         ac_cmdbuf_set_ucfg_reg_seq(R_031210_GE_POS_RING_BASE, 4);
+         ac_cmdbuf_emit(pos_va >> 16);              /* R_031210_GE_POS_RING_BASE */
+         ac_cmdbuf_emit(S_031214_MEM_SIZE(info->pos_ring_size_per_se >> 8)); /* R_031214_GE_POS_RING_SIZE */
+         ac_cmdbuf_emit(prim_va >> 16);             /* R_031218_GE_PRIM_RING_BASE */
+         ac_cmdbuf_emit(S_03121C_MEM_SIZE(info->prim_ring_size_per_se >> 8) |
+                        S_03121C_SCOPE(gfx12_scope_device) |
+                        S_03121C_PAF_TEMPORAL(gfx12_store_high_temporal_stay_dirty) |
+                        S_03121C_PAB_TEMPORAL(gfx12_load_last_use_discard) |
+                        S_03121C_SPEC_DATA_READ(gfx12_spec_read_auto) |
+                        S_03121C_FORCE_SE_SCOPE(1) |
+                        S_03121C_PAB_NOFILL(1) |
+                        S_03121C_PAB_CSB_TEMPORAL(gfx12_store_high_temporal));   /* R_03121C_GE_PRIM_RING_SIZE */
+      } else {
+         ac_cmdbuf_set_ucfg_reg_seq(R_0309A0_GE_POS_RING_BASE, 4);
+         ac_cmdbuf_emit(pos_va >> 16);
+         ac_cmdbuf_emit(S_0309A4_MEM_SIZE(info->pos_ring_size_per_se >> 5));
+         ac_cmdbuf_emit(prim_va >> 16);
+         ac_cmdbuf_emit(S_0309AC_MEM_SIZE(info->prim_ring_size_per_se >> 5) |
+                        S_0309AC_SCOPE(gfx12_scope_device) |
+                        S_0309AC_PAF_TEMPORAL(gfx12_store_high_temporal_stay_dirty) |
+                        S_0309AC_PAB_TEMPORAL(gfx12_load_last_use_discard) |
+                        S_0309AC_SPEC_DATA_READ(gfx12_spec_read_auto) |
+                        S_0309AC_FORCE_SE_SCOPE(1) |
+                        S_0309AC_PAB_NOFILL(1));
+      }
 
       if (info->gfx_level == GFX12 && info->pfp_fw_version >= 2680) {
          /* Mitigate the HiZ GPU hang by increasing a timeout when
@@ -356,7 +379,13 @@ ac_emit_cp_tess_rings(struct ac_cmdbuf *cs, const struct radeon_info *info,
 
    ac_cmdbuf_begin(cs);
 
-   if (info->gfx_level >= GFX7) {
+   if (info->gfx_level >= GFX13) {
+      ac_cmdbuf_set_ucfg_reg_seq(R_031200_VGT_TF_RING_SIZE, 4);
+      ac_cmdbuf_emit(S_031200_SIZE(tf_ring_size)); /* R_031200_VGT_TF_RING_SIZE */
+      ac_cmdbuf_emit(info->hs_offchip_param);      /* R_031204_VGT_HS_OFFCHIP_PARAM */
+      ac_cmdbuf_emit(va >> 8);                     /* R_031208_VGT_TF_MEMORY_BASE */
+      ac_cmdbuf_emit(S_03120C_BASE_HI(va >> 40));  /* R_03120C_VGT_TF_MEMORY_BASE_HI */
+   } else if (info->gfx_level >= GFX7) {
       ac_cmdbuf_set_ucfg_reg_seq(R_030938_VGT_TF_RING_SIZE, 3);
       ac_cmdbuf_emit(S_030938_SIZE(tf_ring_size));
       ac_cmdbuf_emit(info->hs_offchip_param);
