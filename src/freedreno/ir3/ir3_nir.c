@@ -1633,12 +1633,10 @@ ir3_nir_lower_variant(struct ir3_shader_variant *so,
     * nir_opt_large_constants, because loading from a UBO is much, much less
     * expensive.
     */
-   if (so->compiler->has_pvtmem) {
-      struct ir3_pressure limit_pressure = ir3_ra_get_reg_file_limits(so);
-      progress |=
-         OPT(s, nir_lower_vars_to_scratch_global,
-             glsl_get_natural_size_align_bytes, ir3_vars_to_scratch_cb, &limit_pressure);
-   }
+   struct ir3_pressure limit_pressure = ir3_ra_get_reg_file_limits(so);
+   progress |= OPT(s, nir_lower_vars_to_scratch_global,
+                   glsl_get_natural_size_align_bytes, ir3_vars_to_scratch_cb,
+                   &limit_pressure);
 
    /* Lower scratch writemasks */
    progress |= OPT(s, nir_lower_atomics, atomic_supported);

@@ -176,9 +176,6 @@ struct ir3_compiler {
    /* Whether clip+cull distances are supported */
    bool has_clip_cull;
 
-   /* Whether private memory is supported */
-   bool has_pvtmem;
-
    /* Whether SSBOs have descriptors for sampling with ISAM */
    bool has_isam_ssbo;
 

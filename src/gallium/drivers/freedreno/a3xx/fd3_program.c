@@ -72,9 +72,36 @@ emit_shader(struct fd_ringbuffer *ring, const struct ir3_shader_variant *so)
    }
 }
 
+/* All stages share the screen's pvtmem buffer and its configuration. */
+static void
+emit_pvtmem(struct fd_context *ctx, struct fd_ringbuffer *ring,
+            const struct ir3_shader_variant *so, uint32_t param_reg) assert_dt
+{
+   struct fd_screen *screen = ctx->screen;
+
+   fd_screen_lock(screen);
+   ir3_get_private_mem(screen, so);
+
+   uint32_t per_fiber_size = screen->pvtmem[so->pvtmem_per_wave].per_fiber_size;
+   uint32_t per_sp_size = screen->pvtmem[so->pvtmem_per_wave].per_sp_size;
+
+   OUT_PKT0(ring, param_reg, 3);
+   OUT_RING(ring, A3XX_SP_VS_PVT_MEM_PARAM_MEMSIZEPERITEM(per_fiber_size) |
+                     A3XX_SP_VS_PVT_MEM_PARAM_HWSTACKOFFSET(per_sp_size));
+   if (so->pvtmem_size > 0) { /* SP_xS_PVT_MEM_ADDR */
+      OUT_RELOC(ring, screen->pvtmem[so->pvtmem_per_wave].bo, 0, 0, 0);
+      fd_ringbuffer_attach_bo(ring, screen->pvtmem[so->pvtmem_per_wave].bo);
+   } else {
+      OUT_RING(ring, 0);
+   }
+   OUT_RING(ring, A3XX_SP_VS_PVT_MEM_SIZE_TOTALPVTMEMSIZE(per_sp_size));
+
+   fd_screen_unlock(screen);
+}
+
 void
-fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
-                 struct pipe_surface *bufs)
+fd3_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                 struct fd3_emit *emit, int nr, struct pipe_surface *bufs)
 {
    const struct ir3_shader_variant *vp, *fp;
    const struct ir3_info *vsi, *fsi;
@@ -273,6 +300,8 @@ fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
                      A3XX_SP_VS_OBJ_OFFSET_REG_SHADEROBJOFFSET(0));
    OUT_RELOC(ring, vp->bo, 0, 0, 0); /* SP_VS_OBJ_START_REG */
 
+   emit_pvtmem(ctx, ring, vp, REG_A3XX_SP_VS_PVT_MEM_PARAM);
+
    if (emit->binning_pass) {
       OUT_PKT0(ring, REG_A3XX_SP_FS_LENGTH_REG, 1);
       OUT_RING(ring, 0x00000000);
@@ -311,6 +340,8 @@ fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
                         MAX2(128, vp->constlen)) |
                         A3XX_SP_FS_OBJ_OFFSET_REG_SHADEROBJOFFSET(fsoff));
       OUT_RELOC(ring, fp->bo, 0, 0, 0); /* SP_FS_OBJ_START_REG */
+
+      emit_pvtmem(ctx, ring, fp, REG_A3XX_SP_FS_PVT_MEM_PARAM);
    }
 
    OUT_PKT0(ring, REG_A3XX_SP_FS_OUTPUT_REG, 1);

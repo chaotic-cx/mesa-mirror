@@ -132,9 +132,36 @@ setup_stages(struct fd4_emit *emit, struct stage *s)
    s[HS].constoff = s[DS].constoff = s[GS].constoff = s[FS].constoff;
 }
 
+/* All stages share the screen's pvtmem buffer and its configuration. */
 void
-fd4_program_emit(struct fd_ringbuffer *ring, struct fd4_emit *emit, int nr,
-                 struct pipe_surface *bufs)
+fd4_emit_pvtmem(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                const struct ir3_shader_variant *so, uint32_t param_reg)
+{
+   struct fd_screen *screen = ctx->screen;
+
+   fd_screen_lock(screen);
+   ir3_get_private_mem(screen, so);
+
+   uint32_t per_fiber_size = screen->pvtmem[so->pvtmem_per_wave].per_fiber_size;
+   uint32_t per_sp_size = screen->pvtmem[so->pvtmem_per_wave].per_sp_size;
+
+   OUT_PKT0(ring, param_reg, 3);
+   OUT_RING(ring, A4XX_SP_VS_PVT_MEM_PARAM_MEMSIZEPERITEM(per_fiber_size) |
+                     A4XX_SP_VS_PVT_MEM_PARAM_HWSTACKOFFSET(per_sp_size));
+   if (so->pvtmem_size > 0) { /* SP_xS_PVT_MEM_ADDR */
+      OUT_RELOC(ring, screen->pvtmem[so->pvtmem_per_wave].bo, 0, 0, 0);
+      fd_ringbuffer_attach_bo(ring, screen->pvtmem[so->pvtmem_per_wave].bo);
+   } else {
+      OUT_RING(ring, 0);
+   }
+   OUT_RING(ring, A4XX_SP_VS_PVT_MEM_SIZE_TOTALPVTMEMSIZE(per_sp_size));
+
+   fd_screen_unlock(screen);
+}
+
+void
+fd4_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                 struct fd4_emit *emit, int nr, struct pipe_surface *bufs)
 {
    struct stage s[MAX_STAGES];
    uint32_t pos_regid, posz_regid, psize_regid, color_regid[8];
@@ -331,6 +358,8 @@ fd4_program_emit(struct fd_ringbuffer *ring, struct fd4_emit *emit, int nr,
                      A4XX_SP_VS_OBJ_OFFSET_REG_SHADEROBJOFFSET(s[VS].instroff));
    OUT_RELOC(ring, s[VS].v->bo, 0, 0, 0); /* SP_VS_OBJ_START_REG */
 
+   fd4_emit_pvtmem(ctx, ring, s[VS].v, REG_A4XX_SP_VS_PVT_MEM_PARAM);
+
    if (emit->binning_pass) {
       OUT_PKT0(ring, REG_A4XX_SP_FS_LENGTH_REG, 1);
       OUT_RING(ring, 0x00000000); /* SP_FS_LENGTH_REG */
@@ -380,6 +409,8 @@ fd4_program_emit(struct fd_ringbuffer *ring, struct fd4_emit *emit, int nr,
                A4XX_SP_FS_OBJ_OFFSET_REG_CONSTOBJECTOFFSET(s[FS].constoff) |
                   A4XX_SP_FS_OBJ_OFFSET_REG_SHADEROBJOFFSET(s[FS].instroff));
       OUT_RELOC(ring, s[FS].v->bo, 0, 0, 0); /* SP_FS_OBJ_START_REG */
+
+      fd4_emit_pvtmem(ctx, ring, s[FS].v, REG_A4XX_SP_FS_PVT_MEM_PARAM);
    }
 
    OUT_PKT0(ring, REG_A4XX_SP_HS_OBJ_OFFSET_REG, 1);

@@ -33,8 +33,11 @@ fd4_program_state(struct ir3_program_state *state)
 void fd4_emit_shader(struct fd_ringbuffer *ring,
                      const struct ir3_shader_variant *so);
 
-void fd4_program_emit(struct fd_ringbuffer *ring, struct fd4_emit *emit, int nr,
-                      struct pipe_surface *bufs);
+void fd4_emit_pvtmem(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                     const struct ir3_shader_variant *so, uint32_t param_reg) assert_dt;
+
+void fd4_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                      struct fd4_emit *emit, int nr, struct pipe_surface *bufs) assert_dt;
 
 void fd4_prog_init(struct pipe_context *pctx);
 

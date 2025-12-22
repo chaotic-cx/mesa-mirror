@@ -264,7 +264,7 @@ fd4_emit_tile_gmem2mem(struct fd_batch *batch,
    OUT_RING(ring, 0); /* VFD_INDEX_OFFSET */
    OUT_RING(ring, 0); /* ??? UNKNOWN_2209 */
 
-   fd4_program_emit(ring, &emit, 0, NULL);
+   fd4_program_emit(ctx, ring, &emit, 0, NULL);
    fd4_emit_vertex_bufs(ring, &emit);
 
    if (batch->resolve & (FD_BUFFER_DEPTH | FD_BUFFER_STENCIL)) {
@@ -456,7 +456,7 @@ fd4_emit_tile_mem2gmem(struct fd_batch *batch,
 
    if (fd_gmem_needs_restore(batch, tile, FD_BUFFER_COLOR)) {
       fd4_gmem_emit_set_prog(ctx, &emit, &ctx->blit_prog[pfb->nr_cbufs - 1]);
-      fd4_program_emit(ring, &emit, pfb->nr_cbufs, pfb->cbufs);
+      fd4_program_emit(ctx, ring, &emit, pfb->nr_cbufs, pfb->cbufs);
       emit_mem2gmem_surf(batch, gmem->cbuf_base, pfb->cbufs, pfb->nr_cbufs,
                          bin_w);
    }
@@ -491,7 +491,7 @@ fd4_emit_tile_mem2gmem(struct fd_batch *batch,
          fd4_gmem_emit_set_prog(ctx, &emit, &ctx->blit_prog[0]);
          break;
       }
-      fd4_program_emit(ring, &emit, 1, &pfb->zsbuf);
+      fd4_program_emit(ctx, ring, &emit, 1, &pfb->zsbuf);
       emit_mem2gmem_surf(batch, gmem->zsbuf_base, &pfb->zsbuf, 1, bin_w);
    }
 

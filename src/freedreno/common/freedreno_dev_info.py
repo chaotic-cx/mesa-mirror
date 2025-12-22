@@ -180,7 +180,9 @@ class A2xxGPUInfo(GPUInfo):
         )
 
 class A3xxGPUInfo(GPUInfo):
-    def __init__(self, gmem_size):
+    """The a3xx parts differ in GMEM size and in how many SP cores they
+       have."""
+    def __init__(self, gmem_size, num_sp_cores):
         super().__init__(
             CHIP.A3XX,
             gmem_align_w = 32,  gmem_align_h = 32,
@@ -189,9 +191,10 @@ class A3xxGPUInfo(GPUInfo):
             tile_max_h   = max_bitfield_val(9, 5, 5),
             num_vsc_pipes = 8,
             cs_shared_mem_size = 32 * 1024,
-            num_sp_cores = 0, # TODO
+            num_sp_cores = num_sp_cores,
             wave_granularity = 2,
-            fibers_per_sp = 0, # TODO
+            # Per-SP pvtmem size the blob programs, in units of per-fiber size.
+            fibers_per_sp = 512,
             threadsize_base = 8,
             reg_size_vec4 = 96, # TODO: confirm this
             gmem_size = gmem_size,
@@ -207,9 +210,13 @@ class A4xxGPUInfo(GPUInfo):
             tile_max_h   = max_bitfield_val(9, 5, 5),
             num_vsc_pipes = 8,
             cs_shared_mem_size = 32 * 1024,
-            num_sp_cores = 0, # TODO
+            # Upper bound: the blob's pvtmem BO is 16 times TOTALPVTMEMSIZE on
+            # everything from a405 to a430.
+            num_sp_cores = 16,
             wave_granularity = 2,
-            fibers_per_sp = 0, # TODO
+            # Per-SP pvtmem size the blob programs, in units of per-fiber size
+            # (FOUR_QUADS; a TWO_QUADS CS alone gets 128).
+            fibers_per_sp = 256,
             threadsize_base = 32, # TODO: Confirm this
             reg_size_vec4 = 48, # not measured the way a5xx was
             gmem_size = gmem_size,

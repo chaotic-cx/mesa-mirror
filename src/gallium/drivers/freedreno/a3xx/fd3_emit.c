@@ -740,7 +740,7 @@ fd3_emit_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
       if (fd3_blend_stateobj(ctx->blend)->rb_render_control &
           A3XX_RB_RENDER_CONTROL_DUAL_COLOR_IN_ENABLE)
          nr_cbufs++;
-      fd3_program_emit(ring, emit, nr_cbufs, pfb->cbufs);
+      fd3_program_emit(ctx, ring, emit, nr_cbufs, pfb->cbufs);
    }
 
    /* TODO we should not need this or fd_wfi() before emit_constants():
@@ -835,7 +835,6 @@ void
 fd3_emit_restore(struct fd_batch *batch, struct fd_ringbuffer *ring)
 {
    struct fd_context *ctx = batch->ctx;
-   struct fd3_context *fd3_ctx = fd3_context(ctx);
    int i;
 
    if (ctx->screen->gpu_id == 320) {
@@ -848,16 +847,6 @@ fd3_emit_restore(struct fd_batch *batch, struct fd_ringbuffer *ring)
    fd_wfi(batch, ring);
    OUT_PKT3(ring, CP_INVALIDATE_STATE, 1);
    OUT_RING(ring, 0x00007fff);
-
-   OUT_PKT0(ring, REG_A3XX_SP_VS_PVT_MEM_PARAM, 3);
-   OUT_RING(ring, 0x08000001);                    /* SP_VS_PVT_MEM_PARAM */
-   OUT_RELOC(ring, fd3_ctx->vs_pvt_mem, 0, 0, 0); /* SP_VS_PVT_MEM_ADDR */
-   OUT_RING(ring, 0x00000000);                    /* SP_VS_PVT_MEM_SIZE */
-
-   OUT_PKT0(ring, REG_A3XX_SP_FS_PVT_MEM_PARAM, 3);
-   OUT_RING(ring, 0x08000001);                    /* SP_FS_PVT_MEM_PARAM */
-   OUT_RELOC(ring, fd3_ctx->fs_pvt_mem, 0, 0, 0); /* SP_FS_PVT_MEM_ADDR */
-   OUT_RING(ring, 0x00000000);                    /* SP_FS_PVT_MEM_SIZE */
 
    OUT_PKT0(ring, REG_A3XX_PC_VERTEX_REUSE_BLOCK_CNTL, 1);
    OUT_RING(ring, 0x0000000b); /* PC_VERTEX_REUSE_BLOCK_CNTL */

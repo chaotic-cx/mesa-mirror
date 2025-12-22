@@ -835,7 +835,7 @@ fd4_emit_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
       /* if we have depth/stencil, we need at least on MRT: */
       if (pfb->zsbuf.texture)
          n = MAX2(1, n);
-      fd4_program_emit(ring, emit, n, pfb->cbufs);
+      fd4_program_emit(ctx, ring, emit, n, pfb->cbufs);
    }
 
    if (!emit->skip_consts) { /* evil hack to deal sanely with clear path */
@@ -946,9 +946,6 @@ fd4_emit_cs_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
 void
 fd4_emit_restore(struct fd_batch *batch, struct fd_ringbuffer *ring)
 {
-   struct fd_context *ctx = batch->ctx;
-   struct fd4_context *fd4_ctx = fd4_context(ctx);
-
    OUT_PKT0(ring, REG_A4XX_RBBM_PERFCTR_CTL, 1);
    OUT_RING(ring, 0x00000001);
 
@@ -1055,14 +1052,6 @@ fd4_emit_restore(struct fd_batch *batch, struct fd_ringbuffer *ring)
                      CP_SET_DRAW_STATE__0_DISABLE_ALL_GROUPS |
                      CP_SET_DRAW_STATE__0_GROUP_ID(0));
    OUT_RING(ring, CP_SET_DRAW_STATE__1_ADDR_LO(0));
-
-   OUT_PKT0(ring, REG_A4XX_SP_VS_PVT_MEM_PARAM, 2);
-   OUT_RING(ring, 0x08000001);                    /* SP_VS_PVT_MEM_PARAM */
-   OUT_RELOC(ring, fd4_ctx->vs_pvt_mem, 0, 0, 0); /* SP_VS_PVT_MEM_ADDR */
-
-   OUT_PKT0(ring, REG_A4XX_SP_FS_PVT_MEM_PARAM, 2);
-   OUT_RING(ring, 0x08000001);                    /* SP_FS_PVT_MEM_PARAM */
-   OUT_RELOC(ring, fd4_ctx->fs_pvt_mem, 0, 0, 0); /* SP_FS_PVT_MEM_ADDR */
 
    OUT_PKT0(ring, REG_A4XX_GRAS_SC_CONTROL, 1);
    OUT_RING(ring, A4XX_GRAS_SC_CONTROL_RENDER_MODE(RB_RENDERING_PASS) |

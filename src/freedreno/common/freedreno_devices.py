@@ -22,26 +22,28 @@ add_gpus([
         GPUId(225),
     ], A2xxGPUInfo(gmem_size = 512 * 1024))
 
+# The HW places each SP's pvtmem at SP id * TOTALPVTMEMSIZE (seen on a530),
+# and only the first such region gets written on a306.
 add_gpus([
         GPUId(305),
-    ], A3xxGPUInfo(gmem_size = 256 * 1024))
+    ], A3xxGPUInfo(gmem_size = 256 * 1024, num_sp_cores = 1))
 
 add_gpus([
         GPUId(chip_id=0x03000512, name="FD305B"),
         GPUId(chip_id=0x03000620, name="FD306A"),
-    ], A3xxGPUInfo(gmem_size = 128 * 1024))
+    ], A3xxGPUInfo(gmem_size = 128 * 1024, num_sp_cores = 1))
 
 add_gpus([
-        GPUId(307, 0x03000600),
-    ], A3xxGPUInfo(gmem_size = 128 * 1024))
+        GPUId(307, 0x03000600), # a306
+    ], A3xxGPUInfo(gmem_size = 128 * 1024, num_sp_cores = 1))
 
 add_gpus([
         GPUId(320),
-    ], A3xxGPUInfo(gmem_size = 512 * 1024))
+    ], A3xxGPUInfo(gmem_size = 512 * 1024, num_sp_cores = 4))
 
 add_gpus([
         GPUId(330),
-    ], A3xxGPUInfo(gmem_size = 1024 * 1024))
+    ], A3xxGPUInfo(gmem_size = 1024 * 1024, num_sp_cores = 4))
 
 add_gpus([
         GPUId(405),

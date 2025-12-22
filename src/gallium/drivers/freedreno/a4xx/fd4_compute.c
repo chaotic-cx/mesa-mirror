@@ -13,10 +13,12 @@
 #include "fd4_compute.h"
 #include "fd4_context.h"
 #include "fd4_emit.h"
+#include "fd4_program.h"
 
 /* maybe move to fd4_program? */
 static void
-cs_program_emit(struct fd_ringbuffer *ring, struct ir3_shader_variant *v)
+cs_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                struct ir3_shader_variant *v) assert_dt
 {
    const struct ir3_info *i = &v->info;
    enum a3xx_threadsize thrsz = i->double_threadsize ? FOUR_QUADS : TWO_QUADS;
@@ -90,6 +92,8 @@ cs_program_emit(struct fd_ringbuffer *ring, struct ir3_shader_variant *v)
    OUT_PKT0(ring, REG_A4XX_SP_CS_OBJ_START, 1);
    OUT_RELOC(ring, v->bo, 0, 0, 0); /* SP_CS_OBJ_START */
 
+   fd4_emit_pvtmem(ctx, ring, v, REG_A4XX_SP_CS_PVT_MEM_PARAM);
+
    OUT_PKT0(ring, REG_A4XX_SP_CS_LENGTH_REG, 1);
    OUT_RING(ring, v->instrlen);
 
@@ -122,7 +126,7 @@ fd4_launch_grid(struct fd_context *ctx,
       return;
 
    if (ctx->dirty_shader[MESA_SHADER_COMPUTE] & FD_DIRTY_SHADER_PROG)
-      cs_program_emit(ring, v);
+      cs_program_emit(ctx, ring, v);
 
    fd4_emit_cs_state(ctx, ring, v);
    fd4_emit_cs_consts(v, ring, ctx, info);

@@ -29,8 +29,6 @@ fd3_context_destroy(struct pipe_context *pctx) in_dt
 
    fd_context_destroy(pctx);
 
-   fd_bo_del(fd3_ctx->vs_pvt_mem);
-   fd_bo_del(fd3_ctx->fs_pvt_mem);
    fd_bo_del(fd3_ctx->vsc_size_mem);
 
    fd_context_cleanup_common_vbos(&fd3_ctx->base);
@@ -79,12 +77,6 @@ fd3_context_create(struct pipe_screen *pscreen, void *priv,
       return NULL;
 
    fd_hw_query_init(pctx);
-
-   fd3_ctx->vs_pvt_mem =
-      fd_bo_new(screen->dev, 0x2000, 0, "vs_pvt");
-
-   fd3_ctx->fs_pvt_mem =
-      fd_bo_new(screen->dev, 0x2000, 0, "fs_pvt");
 
    fd3_ctx->vsc_size_mem =
       fd_bo_new(screen->dev, 0x1000, 0, "vsc_size");

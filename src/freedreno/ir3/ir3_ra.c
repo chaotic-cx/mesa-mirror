@@ -2881,10 +2881,6 @@ ir3_ra(struct ir3_shader_variant *v)
    bool spilled = false;
    if (max_pressure.full > limit_pressure.full ||
        max_pressure.half > limit_pressure.half) {
-      if (!v->compiler->has_pvtmem) {
-         d("max pressure exceeded!");
-         goto fail;
-      }
       /* the spiller cannot get below one instruction's own footprint */
       struct ir3_pressure min_pressure;
       calc_min_limit_pressure(v, live, &min_pressure);

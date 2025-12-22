@@ -197,7 +197,7 @@ emit_binning_workaround(struct fd_batch *batch) assert_dt
                      A3XX_GRAS_SC_CONTROL_MSAA_SAMPLES(MSAA_ONE) |
                      A3XX_GRAS_SC_CONTROL_RASTER_MODE(1));
 
-   fd3_program_emit(ring, &emit, 0, NULL);
+   fd3_program_emit(ctx, ring, &emit, 0, NULL);
    fd3_emit_vertex_bufs(ring, &emit);
 
    OUT_PKT0(ring, REG_A3XX_HLSQ_CONTROL_0_REG, 4);
@@ -445,7 +445,7 @@ fd3_emit_tile_gmem2mem(struct fd_batch *batch,
    OUT_RING(ring, 0); /* VFD_INSTANCEID_OFFSET */
    OUT_RING(ring, 0); /* VFD_INDEX_OFFSET */
 
-   fd3_program_emit(ring, &emit, 0, NULL);
+   fd3_program_emit(ctx, ring, &emit, 0, NULL);
    fd3_emit_vertex_bufs(ring, &emit);
 
    if (batch->resolve & (FD_BUFFER_DEPTH | FD_BUFFER_STENCIL)) {
@@ -670,7 +670,7 @@ fd3_emit_tile_mem2gmem(struct fd_batch *batch,
 
    if (fd_gmem_needs_restore(batch, tile, FD_BUFFER_COLOR)) {
       fd3_gmem_emit_set_prog(ctx, &emit, &ctx->blit_prog[pfb->nr_cbufs - 1]);
-      fd3_program_emit(ring, &emit, pfb->nr_cbufs, pfb->cbufs);
+      fd3_program_emit(ctx, ring, &emit, pfb->nr_cbufs, pfb->cbufs);
       emit_mem2gmem_surf(batch, gmem->cbuf_base, pfb->cbufs, pfb->nr_cbufs,
                          bin_w);
    }
@@ -690,7 +690,7 @@ fd3_emit_tile_mem2gmem(struct fd_batch *batch,
          else
             fd3_gmem_emit_set_prog(ctx, &emit, &ctx->blit_zs);
       }
-      fd3_program_emit(ring, &emit, 1, &pfb->zsbuf);
+      fd3_program_emit(ctx, ring, &emit, 1, &pfb->zsbuf);
       emit_mem2gmem_surf(batch, gmem->zsbuf_base, &pfb->zsbuf, 1, bin_w);
    }
 

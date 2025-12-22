@@ -30,8 +30,8 @@ fd3_program_state(struct ir3_program_state *state)
    return (struct fd3_program_state *)state;
 }
 
-void fd3_program_emit(struct fd_ringbuffer *ring, struct fd3_emit *emit, int nr,
-                      struct pipe_surface *bufs);
+void fd3_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
+                      struct fd3_emit *emit, int nr, struct pipe_surface *bufs) assert_dt;
 
 void fd3_prog_init(struct pipe_context *pctx);
 
