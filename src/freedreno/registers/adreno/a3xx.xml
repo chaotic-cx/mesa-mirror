@@ -1369,18 +1369,42 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 		guess that is probably just re-using the same gpu buffer)
 	</doc>
 	<reg32 offset="0x22d5" name="SP_VS_OBJ_START_REG"/>
-	<reg32 offset="0x22d6" name="SP_VS_PVT_MEM_PARAM_REG">
+
+	<bitset name="a3xx_sp_xs_pvt_mem_param" inline="yes">
+		<doc>
+			The blob programs every stage with the same values, sharing one
+			buffer: MEMSIZEPERITEM is the stack frame size, and HWSTACKOFFSET
+			and TOTALPVTMEMSIZE are both the per-SP size, which is
+			MEMSIZEPERITEM times 512 fibers.
+		</doc>
 		<bitfield name="MEMSIZEPERITEM" low="0" high="7" shr="7">
 			<doc>The size of memory that ldp/stp can address, in 128 byte increments.</doc>
 		</bitfield>
-		<bitfield name="HWSTACKOFFSET" low="8" high="23" type="uint"/>
-		<bitfield name="HWSTACKSIZEPERTHREAD" low="24" high="31" type="uint"/>
-	</reg32>
-	<reg32 offset="0x22d7" name="SP_VS_PVT_MEM_ADDR_REG">
+		<bitfield name="HWSTACKOFFSET" low="8" high="23" shr="7" type="uint">
+			<doc>Start of the HW stack within each SP's region.</doc>
+		</bitfield>
+		<bitfield name="HWSTACKSIZEPERTHREAD" low="24" high="31" type="uint">
+			<doc>
+				Blob only uses br/jump, so this has always been 0.
+			</doc>
+		</bitfield>
+	</bitset>
+
+	<bitset name="a3xx_sp_xs_pvt_mem_size" inline="yes">
+		<bitfield name="TOTALPVTMEMSIZE" low="0" high="14" shr="10">
+			<doc>
+				Size of one SP's region, including both the private (SW)
+				stack and the HW stack.  Max 16K (KB).
+			</doc>
+		</bitfield>
+	</bitset>
+
+	<reg32 offset="0x22d6" name="SP_VS_PVT_MEM_PARAM" type="a3xx_sp_xs_pvt_mem_param"/>
+	<reg32 offset="0x22d7" name="SP_VS_PVT_MEM_ADDR">
 		<bitfield name="BURSTLEN" low="0" high="4"/>
 		<bitfield name="SHADERSTARTADDRESS" shr="5" low="5" high="31"/>
 	</reg32>
-	<reg32 offset="0x22d8" name="SP_VS_PVT_MEM_SIZE_REG"/>
+	<reg32 offset="0x22d8" name="SP_VS_PVT_MEM_SIZE" type="a3xx_sp_xs_pvt_mem_size"/>
 	<reg32 offset="0x22df" name="SP_VS_LENGTH_REG" type="a3xx_vs_fs_length_reg"/>
 	<reg32 offset="0x22e0" name="SP_FS_CTRL_REG0">
 		<bitfield name="THREADMODE" pos="0" type="a3xx_threadmode"/>
@@ -1423,16 +1447,12 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 	<reg32 offset="0x22e2" name="SP_FS_OBJ_OFFSET_REG" type="sp_vs_fs_obj_offset_reg"/>
 	<doc>SP_FS_OBJ_START_REG contains pointer to fragment shader program</doc>
 	<reg32 offset="0x22e3" name="SP_FS_OBJ_START_REG"/>
-	<reg32 offset="0x22e4" name="SP_FS_PVT_MEM_PARAM_REG">
-		<bitfield name="MEMSIZEPERITEM" low="0" high="7" type="uint"/>
-		<bitfield name="HWSTACKOFFSET" low="8" high="23" type="uint"/>
-		<bitfield name="HWSTACKSIZEPERTHREAD" low="24" high="31" type="uint"/>
-	</reg32>
-	<reg32 offset="0x22e5" name="SP_FS_PVT_MEM_ADDR_REG">
+	<reg32 offset="0x22e4" name="SP_FS_PVT_MEM_PARAM" type="a3xx_sp_xs_pvt_mem_param"/>
+	<reg32 offset="0x22e5" name="SP_FS_PVT_MEM_ADDR">
 		<bitfield name="BURSTLEN" low="0" high="4"/>
 		<bitfield name="SHADERSTARTADDRESS" shr="5" low="5" high="31"/>
 	</reg32>
-	<reg32 offset="0x22e6" name="SP_FS_PVT_MEM_SIZE_REG"/>
+	<reg32 offset="0x22e6" name="SP_FS_PVT_MEM_SIZE" type="a3xx_sp_xs_pvt_mem_size"/>
 	<reg32 offset="0x22e8" name="SP_FS_FLAT_SHAD_MODE_REG_0">
 		<doc>seems to be one bit per scalar, '1' for flat, '0' for smooth</doc>
 	</reg32>
