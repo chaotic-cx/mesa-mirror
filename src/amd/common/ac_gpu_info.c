@@ -1770,8 +1770,6 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
    }
 
    if (info->gfx_level >= GFX11) {
-      unsigned num_prim_exports = 0, num_pos_exports = 0;
-
       if (info->gfx_level >= GFX12) {
          /* Navi48 results:
           *
@@ -1788,8 +1786,6 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
           * - 1900 is the best for >=6 varyings.
           */
          info->attribute_ring_size_per_se = 1400 * 1024;
-         num_prim_exports = 16368; /* also includes gs_alloc_req */
-         num_pos_exports = 16384;
       } else if (info->l3_cache_size_mb) {
          info->attribute_ring_size_per_se = 1400 * 1024;
       } else {
@@ -1805,9 +1801,24 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
       info->attribute_ring_size_per_se = align(info->attribute_ring_size_per_se, 64 * 1024);
       assert(info->attribute_ring_size_per_se * info->max_se <= 16 * 1024 * 1024);
 
+      unsigned num_prim_exports = 0, num_pos_exports = 0;
+
+      if (info->gfx_level >= GFX13) {
+         num_prim_exports = 2047; /* also includes gs_alloc_req */
+         num_pos_exports = 16383;
+         info->pos_prim_ring_unit_size = 256;
+      } else if (info->gfx_level >= GFX12) {
+         num_prim_exports = 2046; /* also includes gs_alloc_req */
+         num_pos_exports = 8192;
+         assert(num_pos_exports % 2 == 0); /* must be even for 64B alignment on GFX12 */
+         assert(num_prim_exports % 2 == 0); /* must be even for 64B alignment on GFX12 */
+         info->pos_prim_ring_unit_size = 32;
+      }
+
       /* Compute the pos and prim ring sizes and offsets. */
-      info->pos_ring_size_per_se = align(num_pos_exports * 16, 32);
-      info->prim_ring_size_per_se = align(num_prim_exports * 4, 32);
+      info->pos_ring_size_per_se = num_pos_exports * info->pos_prim_ring_unit_size;
+      info->prim_ring_size_per_se = num_prim_exports * info->pos_prim_ring_unit_size;
+
       assert(info->gfx_level >= GFX12 ||
              (!info->pos_ring_size_per_se && !info->prim_ring_size_per_se));
 

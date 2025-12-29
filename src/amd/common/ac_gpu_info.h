@@ -446,6 +446,7 @@ struct radeon_info {
    uint32_t attribute_ring_size_per_se;   /* GFX11+ */
    uint32_t pos_ring_size_per_se;         /* GFX12+ */
    uint32_t prim_ring_size_per_se;        /* GFX12+ */
+   uint32_t pos_prim_ring_unit_size;      /* GFX12+ */
    uint32_t pos_ring_offset;              /* GFX12+ */
    uint32_t prim_ring_offset;             /* GFX12+ */
    uint32_t total_attribute_pos_prim_ring_size; /* GFX11+ */

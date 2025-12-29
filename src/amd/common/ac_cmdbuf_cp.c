@@ -319,14 +319,15 @@ ac_emit_cp_gfx11_ge_rings(struct ac_cmdbuf *cs, const struct radeon_info *info,
    if (info->gfx_level >= GFX12) {
       const uint64_t pos_va = attr_ring_va + info->pos_ring_offset;
       const uint64_t prim_va = attr_ring_va + info->prim_ring_offset;
+      const unsigned ring_shift = util_logbase2(info->pos_prim_ring_unit_size);
 
       /* When one of these 4 registers is updated, all 4 must be updated. */
       if (info->gfx_level >= GFX13) {
          ac_cmdbuf_set_ucfg_reg_seq(R_031210_GE_POS_RING_BASE, 4);
          ac_cmdbuf_emit(pos_va >> 16);              /* R_031210_GE_POS_RING_BASE */
-         ac_cmdbuf_emit(S_031214_MEM_SIZE(info->pos_ring_size_per_se >> 8)); /* R_031214_GE_POS_RING_SIZE */
+         ac_cmdbuf_emit(S_031214_MEM_SIZE(info->pos_ring_size_per_se >> ring_shift)); /* R_031214_GE_POS_RING_SIZE */
          ac_cmdbuf_emit(prim_va >> 16);             /* R_031218_GE_PRIM_RING_BASE */
-         ac_cmdbuf_emit(S_03121C_MEM_SIZE(info->prim_ring_size_per_se >> 8) |
+         ac_cmdbuf_emit(S_03121C_MEM_SIZE(info->prim_ring_size_per_se >> ring_shift) |
                         S_03121C_SCOPE(gfx12_scope_device) |
                         S_03121C_PAF_TEMPORAL(gfx12_store_high_temporal_stay_dirty) |
                         S_03121C_PAB_TEMPORAL(gfx12_load_last_use_discard) |
@@ -337,9 +338,9 @@ ac_emit_cp_gfx11_ge_rings(struct ac_cmdbuf *cs, const struct radeon_info *info,
       } else {
          ac_cmdbuf_set_ucfg_reg_seq(R_0309A0_GE_POS_RING_BASE, 4);
          ac_cmdbuf_emit(pos_va >> 16);
-         ac_cmdbuf_emit(S_0309A4_MEM_SIZE(info->pos_ring_size_per_se >> 5));
+         ac_cmdbuf_emit(S_0309A4_MEM_SIZE(info->pos_ring_size_per_se >> ring_shift));
          ac_cmdbuf_emit(prim_va >> 16);
-         ac_cmdbuf_emit(S_0309AC_MEM_SIZE(info->prim_ring_size_per_se >> 5) |
+         ac_cmdbuf_emit(S_0309AC_MEM_SIZE(info->prim_ring_size_per_se >> ring_shift) |
                         S_0309AC_SCOPE(gfx12_scope_device) |
                         S_0309AC_PAF_TEMPORAL(gfx12_store_high_temporal_stay_dirty) |
                         S_0309AC_PAB_TEMPORAL(gfx12_load_last_use_discard) |
