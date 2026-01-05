@@ -59,6 +59,9 @@ begin_debug_marker(VkCommandBuffer commandBuffer,
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_PLOC_BUILD_INTERNAL:
       trace_intel_begin_as_ploc_build_internal(&cmd_buffer->trace);
       break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_HPLOC_BUILD_INTERNAL:
+      trace_intel_begin_as_hploc_build_internal(&cmd_buffer->trace);
+      break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_PAIR_TRIANGLES:
       trace_intel_begin_as_pair_triangles(&cmd_buffer->trace);
       break;
@@ -96,6 +99,9 @@ end_debug_marker(VkCommandBuffer commandBuffer,
       break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_PLOC_BUILD_INTERNAL:
       trace_intel_end_as_ploc_build_internal(&cmd_buffer->trace);
+      break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_HPLOC_BUILD_INTERNAL:
+      trace_intel_end_as_hploc_build_internal(&cmd_buffer->trace);
       break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_PAIR_TRIANGLES:
       trace_intel_end_as_pair_triangles(&cmd_buffer->trace);
@@ -352,6 +358,9 @@ anv_get_build_config(VkDevice _device, struct vk_acceleration_structure_build_st
 
    state->config.u64_keys =
       state->build_info->type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+
+   if (state->build_info->type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR)
+      state->config.internal_type = VK_INTERNAL_BUILD_TYPE_HPLOC;
 }
 
 static void
