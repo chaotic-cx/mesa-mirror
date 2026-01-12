@@ -365,7 +365,8 @@ aco_is_gpu_supported(const struct radeon_info* info)
    case GFX11:
    case GFX11_5:
    case GFX11_7:
-   case GFX12: return true;
+   case GFX12:
+   case GFX13: return true;
    default: return false;
    }
 }

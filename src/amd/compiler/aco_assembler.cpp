@@ -57,8 +57,10 @@ struct asm_context {
          opcode = &instr_info.opcode_gfx11[0];
       else if (gfx_level <= GFX11_7)
          opcode = &instr_info.opcode_gfx11_7[0];
-      else
+      else if (gfx_level <= GFX12_1)
          opcode = &instr_info.opcode_gfx12[0];
+      else
+         opcode = &instr_info.opcode_gfx13[0];
    }
 
    int subvector_begin_pos = -1;
@@ -704,7 +706,10 @@ emit_mtbuf_instruction_gfx12(asm_context& ctx, std::vector<uint32_t>& out, const
    uint32_t img_format = ac_get_tbuffer_format(ctx.gfx_level, mtbuf.dfmt, mtbuf.nfmt);
 
    uint32_t encoding = 0b110001 << 26;
-   encoding |= 0b1000 << 18;
+   if (ctx.gfx_level >= GFX13)
+      encoding |= 0b1110 << 18;
+   else
+      encoding |= 0b1000 << 18;
    encoding |= opcode << 14;
    if (instr->operands[2].isConstant()) {
       assert(instr->operands[2].constantValue() == 0);
