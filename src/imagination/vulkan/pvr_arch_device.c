@@ -12,13 +12,16 @@
 
 #include "pvr_device.h"
 
+#include "pvr_iface.h"
 #include "vk_log.h"
 
 #include "hwdef/pvr_hw_utils.h"
 
 #include "pco_uscgen_programs.h"
+#include "pdsc/pdsc_isa_pack.h"
 #include "pdsc/pdsc_precomp_programs.h"
 #include "pdsc/programs/pdsc_fence.h"
+#include "pdsc/programs/pdsc_kick_usc.h"
 #include "pdsc/programs/pdsc_set_view_index.h"
 #include "pdsc/programs/pdsc_vertex.h"
 
@@ -406,10 +409,7 @@ static VkResult pvr_device_init_nop_program(struct pvr_device *device)
 {
    const uint32_t cache_line_size =
       pvr_get_slc_cache_line_size(&device->pdevice->dev_info);
-   struct pvr_pds_kickusc_program program = { 0 };
    const pco_precomp_data *precomp_data;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
    VkResult result;
 
    precomp_data = (pco_precomp_data *)pco_usclib_common[FS_NOP_COMMON];
@@ -421,47 +421,37 @@ static VkResult pvr_device_init_nop_program(struct pvr_device *device)
    if (result != VK_SUCCESS)
       return result;
 
-   /* Setup a PDS program that kicks the static USC program. */
-   pvr_pds_setup_doutu(&program.usc_task_control,
-                       device->nop_program.usc->dev_addr.addr,
-                       precomp_data->temps,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
+   struct pdsc_doutu_src0 doutu = {
+      .exe_off = device->nop_program.usc->dev_addr.addr,
+      .temps = precomp_data->temps,
+      .sample_rate = PDSC_DOUTU_SAMPLE_RATE_INSTANCE,
+   };
 
-   pvr_pds_set_sizes_pixel_shader(&program);
+   pdsc_program *p = device->pdsc_precomp_programs.kick_usc;
 
-   staging_buffer_size = PVR_DW_TO_BYTES(program.code_size + program.data_size);
-
-   staging_buffer = vk_alloc(&device->vk.alloc,
-                             staging_buffer_size,
-                             8U,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer) {
-      result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-      goto err_free_nop_usc_bo;
-   }
-
-   pvr_pds_generate_pixel_shader_program(&program, staging_buffer);
-
-   /* FIXME: Figure out the define for alignment of 16. */
-   result = pvr_gpu_upload_pds(device,
-                               staging_buffer,
-                               program.data_size,
-                               16U,
-                               &staging_buffer[program.data_size],
-                               program.code_size,
-                               16U,
-                               16U,
-                               &device->nop_program.pds);
+   unsigned code_offset = 32;
+   result = pvr_bo_suballoc(&device->suballoc_pds,
+                            pdsc_program_linked_size(p, code_offset),
+                            code_offset,
+                            true,
+                            &device->nop_program.pds.pvr_bo);
    if (result != VK_SUCCESS)
-      goto err_free_staging_buffer;
+      goto err_free_nop_usc_bo;
 
-   vk_free(&device->vk.alloc, staging_buffer);
+   device->nop_program.pds.code_offset =
+      (device->nop_program.pds.pvr_bo->dev_addr.addr + code_offset) -
+      device->heaps.pds_heap->base_addr.addr;
+   device->nop_program.pds.code_size = pdsc_program_code_size(p);
+   device->nop_program.pds.data_offset =
+      (device->nop_program.pds.pvr_bo->dev_addr.addr) -
+      device->heaps.pds_heap->base_addr.addr;
+   device->nop_program.pds.data_size = pdsc_program_data_size(p);
+
+   uint32_t *map = pvr_bo_suballoc_get_map_addr(device->nop_program.pds.pvr_bo);
+   void *patch_addr = pdsc_program_write_linked(p, map, code_offset);
+   pdsc_patch_kick_usc(p, &doutu, patch_addr);
 
    return VK_SUCCESS;
-
-err_free_staging_buffer:
-   vk_free(&device->vk.alloc, staging_buffer);
 
 err_free_nop_usc_bo:
    pvr_bo_suballoc_free(device->nop_program.usc);
@@ -621,6 +611,7 @@ pvr_device_finish_pdsc_precomp_programs(struct pvr_device *device)
    finish(shared_storing);
    finish(pixel_event_eor);
    finish(pixel_event);
+   finish(kick_usc);
    finish(fence_terminate);
    finish(fence);
    finish(descriptor);
@@ -722,6 +713,7 @@ static VkResult pvr_device_init_pdsc_precomp_programs(struct pvr_device *device)
    upload(descriptor);
    upload(fence);
    upload(fence_terminate);
+   upload(kick_usc);
    upload(pixel_event);
    upload(pixel_event_eor);
    upload(shared_storing);

@@ -167,6 +167,9 @@ struct pvr_device {
       pdsc_program *fence_terminate;
       struct pvr_pds_upload fence_terminate_code;
 
+      pdsc_program *kick_usc;
+      struct pvr_pds_upload kick_usc_code;
+
       pdsc_program *pixel_event;
       struct pvr_pds_upload pixel_event_code;
 

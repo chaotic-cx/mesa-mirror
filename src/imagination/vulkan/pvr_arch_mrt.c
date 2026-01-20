@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "pvr_iface.h"
 #include "pvr_mrt.h"
 
 #include "vk_log.h"
@@ -16,6 +17,9 @@
 #include "pvr_mrt.h"
 #include "pvr_pass.h"
 #include "pvr_physical_device.h"
+
+#include "pdsc/pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_kick_usc.h"
 
 #include "hwdef/rogue_hw_utils.h"
 #include "util/macros.h"
@@ -585,60 +589,42 @@ static VkResult pvr_pds_fragment_program_create_and_upload(
    struct pvr_pds_upload *pds_frag_prog,
    bool msaa)
 {
-   struct pvr_pds_kickusc_program program = { 0 };
    pco_data *fs_data = pco_shader_data(fs);
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
    VkResult result;
 
    const pvr_dev_addr_t exec_addr =
       PVR_DEV_ADDR_OFFSET(shader_bo->dev_addr, fs_data->common.entry_offset);
 
-   /* Note this is not strictly required to be done before calculating the
-    * staging_buffer_size in this particular case. It can also be done after
-    * allocating the buffer. The size from pvr_pds_kick_usc() is constant.
-    */
-   pvr_pds_setup_doutu(&program.usc_task_control,
-                       exec_addr.addr,
-                       fs_data->common.temps,
-                       msaa ? ROGUE_PDSINST_DOUTU_SAMPLE_RATE_FULL
-                            : ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       fs_data->fs.uses.phase_change);
+   pdsc_program *p = device->pdsc_precomp_programs.kick_usc;
 
-   pvr_pds_kick_usc(&program, NULL, 0, false, PDS_GENERATE_SIZES);
+   struct pdsc_doutu_src0 doutu = {
+      .exe_off = exec_addr.addr,
+      .temps = fs_data->common.temps,
+      .sample_rate = msaa ? PDSC_DOUTU_SAMPLE_RATE_FULL
+                          : PDSC_DOUTU_SAMPLE_RATE_INSTANCE,
+      .dual_phase = fs_data->fs.uses.phase_change
+   };
 
-   staging_buffer_size = PVR_DW_TO_BYTES(program.code_size + program.data_size);
-
-   staging_buffer = vk_alloc2(&device->vk.alloc,
-                              allocator,
-                              staging_buffer_size,
-                              8,
-                              VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   pvr_pds_kick_usc(&program,
-                    staging_buffer,
-                    0,
-                    false,
-                    PDS_GENERATE_CODEDATA_SEGMENTS);
-
-   /* FIXME: Figure out the define for alignment of 16. */
-   result = pvr_gpu_upload_pds(device,
-                               &staging_buffer[0],
-                               program.data_size,
-                               16,
-                               &staging_buffer[program.data_size],
-                               program.code_size,
-                               16,
-                               16,
-                               pds_frag_prog);
-   if (result != VK_SUCCESS) {
-      vk_free2(&device->vk.alloc, allocator, staging_buffer);
+   unsigned code_offset = 32;
+   result = pvr_bo_suballoc(&device->suballoc_pds,
+                            pdsc_program_linked_size(p, code_offset),
+                            code_offset,
+                            true,
+                            &pds_frag_prog->pvr_bo);
+   if (result != VK_SUCCESS)
       return result;
-   }
 
-   vk_free2(&device->vk.alloc, allocator, staging_buffer);
+   pds_frag_prog->code_offset =
+      (pds_frag_prog->pvr_bo->dev_addr.addr + code_offset) -
+      device->heaps.pds_heap->base_addr.addr;
+   pds_frag_prog->code_size = pdsc_program_code_size(p);
+   pds_frag_prog->data_offset = (pds_frag_prog->pvr_bo->dev_addr.addr) -
+                                device->heaps.pds_heap->base_addr.addr;
+   pds_frag_prog->data_size = pdsc_program_data_size(p);
+
+   uint32_t *map = pvr_bo_suballoc_get_map_addr(pds_frag_prog->pvr_bo);
+   void *patch_addr = pdsc_program_write_linked(p, map, code_offset);
+   pdsc_patch_kick_usc(p, &doutu, patch_addr);
 
    return VK_SUCCESS;
 }

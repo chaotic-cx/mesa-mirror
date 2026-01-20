@@ -31,7 +31,7 @@
 #include "pvr_common.h"
 #include "pvr_device.h"
 #include "pvr_device_info.h"
-#include "pvr_pds.h"
+#include "pvr_iface.h"
 #include "pvr_physical_device.h"
 #include "pvr_transfer_frag_store.h"
 #include "pvr_types.h"
@@ -42,6 +42,9 @@
 #include "util/u_dynarray.h"
 #include "util/u_math.h"
 #include "vk_log.h"
+
+#include "pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_kick_usc.h"
 
 #define PVR_TRANSFER_BYTE_UNWIND_MAX 16U
 
@@ -238,7 +241,7 @@ static VkResult pvr_transfer_frag_store_entry_data_create(
    const struct pvr_tq_shader_properties *shader_props,
    const struct pvr_transfer_frag_store_entry_data **const entry_data_out)
 {
-   struct pvr_pds_kickusc_program kick_usc_pds_prog = { 0 };
+   pdsc_program *p = device->pdsc_precomp_programs.kick_usc;
    struct pvr_transfer_frag_store_entry_data *entry_data;
    pvr_dev_addr_t dev_addr;
    uint32_t num_usc_temps;
@@ -258,30 +261,28 @@ static VkResult pvr_transfer_frag_store_entry_data_create(
    dev_addr = entry_data->usc_upload->dev_addr;
    dev_addr.addr -= device->heaps.usc_heap->base_addr.addr;
 
-   pvr_pds_setup_doutu(&kick_usc_pds_prog.usc_task_control,
-                       dev_addr.addr,
-                       num_usc_temps,
-                       get_doutu_sample_rate(&device->pdevice->dev_info,
-                                             shader_props->full_rate),
-                       false);
-
-   pvr_pds_kick_usc(&kick_usc_pds_prog, NULL, 0U, false, PDS_GENERATE_SIZES);
+   struct pdsc_doutu_src0 doutu = {
+      .exe_off = dev_addr.addr,
+      .temps = num_usc_temps,
+      .sample_rate = get_doutu_sample_rate(&device->pdevice->dev_info,
+                                           shader_props->full_rate),
+   };
 
    result = pvr_bo_alloc(device,
                          device->heaps.pds_heap,
-                         PVR_DW_TO_BYTES(kick_usc_pds_prog.data_size +
-                                         kick_usc_pds_prog.code_size),
+                         pdsc_program_linked_size(p, 32),
                          16,
                          PVR_BO_ALLOC_FLAG_CPU_MAPPED,
                          &entry_data->kick_usc_pds_upload);
    if (result != VK_SUCCESS)
       goto err_free_usc_upload;
 
-   pvr_pds_kick_usc(&kick_usc_pds_prog,
-                    entry_data->kick_usc_pds_upload->bo->map,
-                    0U,
-                    false,
-                    PDS_GENERATE_CODEDATA_SEGMENTS);
+   void *patch_addr =
+      pdsc_program_write_linked(p,
+                                entry_data->kick_usc_pds_upload->bo->map,
+                                32);
+
+   pdsc_patch_kick_usc(p, &doutu, patch_addr);
 
    dev_addr = entry_data->kick_usc_pds_upload->vma->dev_addr;
    dev_addr.addr -= device->heaps.pds_heap->base_addr.addr;

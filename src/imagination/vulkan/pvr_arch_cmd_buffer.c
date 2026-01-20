@@ -91,6 +91,7 @@
 #include "pdsc/programs/pdsc_compute.h"
 #include "pdsc/programs/pdsc_descriptor.h"
 #include "pdsc/programs/pdsc_draw_indirect.h"
+#include "pdsc/programs/pdsc_kick_usc.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
 
 /* Structure used to pass data into pvr_compute_generate_control_stream()
@@ -7499,46 +7500,48 @@ static VkResult
 setup_pds_fragment_program(struct pvr_cmd_buffer *const cmd_buffer,
                            struct pvr_pds_upload *pds_fragment_program)
 {
-   struct pvr_cmd_buffer_state *const state = &cmd_buffer->state;
-   const struct pvr_fragment_shader_state *const fragment_shader_state =
+   const struct pvr_cmd_buffer_state *state = &cmd_buffer->state;
+   const pco_data *fs_data = &state->gfx_pipeline->fs_data;
+   const struct pvr_fragment_shader_state *fragment_state =
       &state->gfx_pipeline->shader_state.fragment;
    const struct vk_dynamic_graphics_state *const dynamic_state =
       &cmd_buffer->vk.dynamic_graphics_state;
-   const struct pvr_pds_kickusc_program *program =
-      &fragment_shader_state->pds_fragment_program;
-   uint32_t *pds_fragment_program_buffer =
-      fragment_shader_state->pds_fragment_program_buffer;
 
-   memset(pds_fragment_program, 0, sizeof(*pds_fragment_program));
+   const pvr_dev_addr_t exec_addr =
+      PVR_DEV_ADDR_OFFSET(fragment_state->shader_bo->dev_addr,
+                          fs_data->common.entry_offset);
 
-   if (!pds_fragment_program_buffer)
-      return VK_SUCCESS;
+   pdsc_program *kick_usc = cmd_buffer->device->pdsc_precomp_programs.kick_usc;
+   struct pdsc_doutu_src0 doutu = {
+      .sample_rate = dynamic_state->ms.rasterization_samples >
+                           VK_SAMPLE_COUNT_1_BIT
+                        ? PDSC_DOUTU_SAMPLE_RATE_FULL
+                        : PDSC_DOUTU_SAMPLE_RATE_INSTANCE,
+      .exe_off = exec_addr.addr,
+      .temps = fs_data->common.temps,
+      .dual_phase = fs_data->fs.uses.phase_change,
+   };
+   VkResult result;
 
-   struct ROGUE_PDSINST_DOUTU_SRC0 doutu_src;
-   ROGUE_PDSINST_DOUTU_SRC0_unpack(
-      &pds_fragment_program_buffer[program->doutu_offset],
-      &doutu_src);
-
-   doutu_src.sample_rate = dynamic_state->ms.rasterization_samples >
-                                 VK_SAMPLE_COUNT_1_BIT
-                              ? ROGUE_PDSINST_DOUTU_SAMPLE_RATE_FULL
-                              : ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE;
-
-   ROGUE_PDSINST_DOUTU_SRC0_pack(
-      &pds_fragment_program_buffer[program->doutu_offset],
-      &doutu_src);
-
-   /* FIXME: Figure out the define for alignment of 16. */
-   return pvr_arch_cmd_buffer_upload_pds(
+   unsigned code_offset = ROGUE_TA_STATE_PDS_SHADERBASE_ADDR_CODE_OFFSET;
+   result = pvr_arch_cmd_buffer_upload_pds(
       cmd_buffer,
-      &pds_fragment_program_buffer[0],
-      program->data_size,
-      16,
-      &pds_fragment_program_buffer[program->data_size],
-      program->code_size,
-      16,
+      pdsc_program_data(kick_usc),
+      pdsc_program_data_size(kick_usc) / sizeof(uint32_t),
+      ROGUE_TA_STATE_PDS_SHADERBASE_ADDR_ALIGNMENT,
+      pdsc_program_code(kick_usc),
+      pdsc_program_code_size(kick_usc) / sizeof(uint32_t),
+      code_offset,
       16,
       pds_fragment_program);
+   if (result != VK_SUCCESS)
+      return result;
+
+   uint32_t *map = pvr_bo_suballoc_get_map_addr(pds_fragment_program->pvr_bo);
+   void *patch_addr = pdsc_program_write_linked(kick_usc, map, code_offset);
+   pdsc_patch_kick_usc(kick_usc, &doutu, patch_addr);
+
+   return VK_SUCCESS;
 }
 
 static VkResult

@@ -33,6 +33,7 @@ struct pdsc_precomp_info {
 #include "programs/pdsc_descriptor.h"
 #include "programs/pdsc_draw_indirect.h"
 #include "programs/pdsc_fence.h"
+#include "programs/pdsc_kick_usc.h"
 #include "programs/pdsc_pixel_event.h"
 #include "programs/pdsc_set_view_index.h"
 #include "programs/pdsc_vertex.h"
@@ -63,6 +64,7 @@ static const struct pdsc_precomp_info pdsc_precomp_infos[] = {
    PRECOMP_ALIGNS(draw_indexed_indirect, 0),
    PRECOMP(fence, 0),
    PRECOMP(fence_terminate, 0),
+   PRECOMP(kick_usc, 0),
    PRECOMP(pixel_event, 0),
    PRECOMP(pixel_event_eor, 0),
    PRECOMP(set_view_index, 0),

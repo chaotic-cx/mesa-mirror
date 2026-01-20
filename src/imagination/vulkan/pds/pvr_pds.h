@@ -499,15 +499,6 @@ void pvr_pds_setup_doutu(struct pvr_pds_usc_task_control *usc_task_control,
                          uint32_t sample_rate,
                          bool phase_rate_change);
 
-/* Pixel */
-#define pvr_pds_set_sizes_pixel_shader(X) \
-   pvr_pds_kick_usc(X, NULL, 0, false, PDS_GENERATE_SIZES)
-#define pvr_pds_generate_pixel_shader_program(X, Y) \
-   pvr_pds_kick_usc(X, Y, 0, false, PDS_GENERATE_CODEDATA_SEGMENTS)
-
-#define pvr_pds_generate_VDM_sync_program(X, Y) \
-   pvr_pds_kick_usc(X, Y, 0, false, PDS_GENERATE_CODEDATA_SEGMENTS)
-
 uint32_t *pvr_pds_generate_doutc(struct pvr_pds_fence_program *restrict program,
                                  uint32_t *restrict buffer,
                                  enum pvr_pds_generate_mode gen_mode);

@@ -24,6 +24,7 @@
  * SOFTWARE.
  */
 
+#include "pvr_iface.h"
 #include "pvr_pipeline.h"
 
 #include <assert.h>
@@ -79,57 +80,6 @@
 /*****************************************************************************
    PDS functions
 *****************************************************************************/
-
-/* If allocator == NULL, the internal one will be used. */
-static VkResult pvr_pds_fragment_program_create(
-   struct pvr_device *device,
-   const VkAllocationCallbacks *allocator,
-   pco_shader *fs,
-   struct pvr_fragment_shader_state *fragment_state)
-{
-   struct pvr_pds_kickusc_program *program =
-      &fragment_state->pds_fragment_program;
-   pco_data *fs_data = pco_shader_data(fs);
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
-
-   const pvr_dev_addr_t exec_addr =
-      PVR_DEV_ADDR_OFFSET(fragment_state->shader_bo->dev_addr,
-                          fs_data->common.entry_offset);
-
-   /* Note this is not strictly required to be done before calculating the
-    * staging_buffer_size in this particular case. It can also be done after
-    * allocating the buffer. The size from pvr_pds_kick_usc() is constant.
-    */
-   pvr_pds_setup_doutu(&program->usc_task_control,
-                       exec_addr.addr,
-                       fs_data->common.temps,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       fs_data->fs.uses.phase_change);
-
-   pvr_pds_kick_usc(program, NULL, 0, false, PDS_GENERATE_SIZES);
-
-   staging_buffer_size =
-      PVR_DW_TO_BYTES(program->code_size + program->data_size);
-
-   staging_buffer = vk_alloc2(&device->vk.alloc,
-                              allocator,
-                              staging_buffer_size,
-                              8,
-                              VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   pvr_pds_kick_usc(program,
-                    staging_buffer,
-                    0,
-                    false,
-                    PDS_GENERATE_CODEDATA_SEGMENTS);
-
-   fragment_state->pds_fragment_program_buffer = staging_buffer;
-
-   return VK_SUCCESS;
-}
 
 static inline size_t pvr_pds_get_max_vertex_program_const_map_size_in_bytes(
    const struct pvr_device_info *dev_info,
@@ -788,8 +738,6 @@ pvr_graphics_pipeline_destroy(struct pvr_device *const device,
 {
    const uint32_t num_vertex_attrib_programs =
       ARRAY_SIZE(gfx_pipeline->shader_state.vertex.pds_attrib_programs);
-   struct pvr_fragment_shader_state *fragment_state =
-      &gfx_pipeline->shader_state.fragment;
 
    pvr_pds_descriptor_program_destroy(
       device,
@@ -807,10 +755,6 @@ pvr_graphics_pipeline_destroy(struct pvr_device *const device,
 
       pvr_pds_vertex_attrib_program_destroy(device, allocator, attrib_program);
    }
-
-   vk_free2(&device->vk.alloc,
-            allocator,
-            fragment_state->pds_fragment_program_buffer);
 
    pvr_bo_suballoc_free(gfx_pipeline->shader_state.fragment.shader_bo);
    pvr_bo_suballoc_free(gfx_pipeline->shader_state.vertex.shader_bo);
@@ -2837,13 +2781,6 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
                                   &fragment_state->shader_bo);
       if (result != VK_SUCCESS)
          goto err_free_pipeline_xfb_state;
-
-      result = pvr_pds_fragment_program_create(device,
-                                               allocator,
-                                               *fs,
-                                               fragment_state);
-      if (result != VK_SUCCESS)
-         goto err_free_fragment_bo;
    }
 
    result = pvr_pds_vertex_attrib_programs_create_and_upload(
@@ -2854,7 +2791,7 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
       vtx_dma_count,
       &vertex_state->pds_attrib_programs);
    if (result != VK_SUCCESS)
-      goto err_free_frag_program;
+      goto err_free_fragment_bo;
 
    /* FIXME: When the temp_buffer_total_size is non-zero we need to allocate a
     * scratch buffer for both vertex and fragment stage.
@@ -2867,10 +2804,6 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
 
    return VK_SUCCESS;
 
-err_free_frag_program:
-   vk_free2(&device->vk.alloc,
-            allocator,
-            fragment_state->pds_fragment_program_buffer);
 err_free_fragment_bo:
    pvr_bo_suballoc_free(fragment_state->shader_bo);
 err_free_pipeline_xfb_state:
