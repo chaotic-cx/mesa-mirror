@@ -169,9 +169,10 @@ init_ray_query_vars(nir_shader *shader, const glsl_type *opaque_type, struct ray
       workgroup_size = align(workgroup_size, 32);
    uint32_t shared_stack_size = workgroup_size * shared_stack_entries * 4;
    uint32_t shared_offset = align(shader->info.shared_size, 4);
+   unsigned max_lds_size = ac_get_max_lds_size_per_wg(compiler_info->ac->gfx_level, shader->info.stage, false);
 
    if (shader->info.stage != MESA_SHADER_COMPUTE || glsl_type_is_array(opaque_type) ||
-       shared_offset + shared_stack_size > compiler_info->ac->lds_size_per_workgroup) {
+       shared_offset + shared_stack_size > max_lds_size) {
       dst->stack_entries = MAX_SCRATCH_STACK_ENTRY_COUNT;
    } else {
       if (radv_use_bvh_stack_rtn(compiler_info)) {

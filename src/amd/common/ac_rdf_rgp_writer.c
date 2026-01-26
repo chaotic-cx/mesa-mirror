@@ -124,7 +124,8 @@ rdf_fill_asic_info(const struct radeon_info *info, uint32_t trace_shader_core_cl
    rdf_asic_info->vram_bus_width = info->memory_bus_width;
    rdf_asic_info->l2_cache_size = info->l2_cache_size;
    rdf_asic_info->l1_cache_size = info->tcp_cache_size;
-   rdf_asic_info->lds_size = info->compiler_info.lds_size_per_workgroup;
+   rdf_asic_info->lds_size =
+      ac_get_max_lds_size_per_wg(info->gfx_level, MESA_SHADER_COMPUTE, false);
 
    /* GPU name - use family name like ac_rgp.c */
    strncpy(rdf_asic_info->gpu_name, ac_get_family_name(info->family), RDF_GPU_NAME_MAX_SIZE - 1);

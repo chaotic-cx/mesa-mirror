@@ -118,8 +118,6 @@ struct ac_compiler_info {
    uint32_t wave64_vgpr_alloc_granularity;
    uint32_t wave64_vgpr_encode_granularity;
 
-   uint32_t lds_size_per_workgroup;
-
    uint32_t hs_offchip_workgroup_dw_size;
 
    /* Flags */
