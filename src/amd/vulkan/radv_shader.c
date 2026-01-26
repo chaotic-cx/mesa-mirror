@@ -1804,7 +1804,8 @@ radv_postprocess_binary_config(const struct radv_compiler_info *compiler_info, s
 
    if (trap_enabled) {
       /* Configure the shader exceptions like memory violation, etc. */
-      if (compiler_info->debug.trap_excp_flags & RADV_TRAP_EXCP_MEM_VIOL) {
+      /* On GFX13, the bit changed the meaning to "sNaN or qNaN is consumed". */
+      if (gfx_level < GFX13 && compiler_info->debug.trap_excp_flags & RADV_TRAP_EXCP_MEM_VIOL) {
          excp_en |= 1 << 8;     /* for the graphics stages */
          excp_en_msb |= 1 << 1; /* for the compute stage */
       }

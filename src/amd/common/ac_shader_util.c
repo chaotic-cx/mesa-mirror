@@ -1217,6 +1217,10 @@ uint32_t ac_compute_num_tess_patches(const struct ac_compiler_info *info, uint32
 uint32_t ac_apply_cu_en(uint32_t value, uint32_t clear_mask, unsigned value_shift,
                         const struct radeon_info *info)
 {
+   /* Do nothing for GFX13+ since the AMD_CU_MASK env var is not needed. */
+   if (info->gfx_level >= GFX13)
+      return value;
+
    /* Register field position and mask. */
    uint32_t cu_en_mask = ~clear_mask;
    unsigned cu_en_shift = ffs(cu_en_mask) - 1;
