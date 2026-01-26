@@ -361,7 +361,9 @@ ac_shader_encode_lds_size(unsigned lds_size, enum amd_gfx_level gfx_level, mesa_
    unsigned lds_increment = ac_shader_get_lds_alloc_granularity(gfx_level);
    lds_size = align(lds_size, lds_increment);
 
-   unsigned lds_encode_granularity = gfx_level >= GFX11 && stage == MESA_SHADER_FRAGMENT ? 1024 : gfx_level >= GFX7 ? 512 : 256;
+   unsigned lds_encode_granularity = gfx_level >= GFX13 ? 1024 :
+                                     gfx_level >= GFX11 && stage == MESA_SHADER_FRAGMENT ? 1024 :
+                                     gfx_level >= GFX7 ? 512 : 256;
    return lds_size / lds_encode_granularity;
 }
 
