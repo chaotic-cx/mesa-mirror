@@ -37,6 +37,7 @@ if with_tests
       'etnaviv_layout_tests',
       files(
         'tests/format-test.cpp',
+        'tests/layout-test.cpp',
       ),
       c_args : [c_msvc_compat_args, no_override_init_args],
       gnu_symbol_visibility : 'hidden',
