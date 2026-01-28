@@ -14,6 +14,7 @@ eil_format_table_c = custom_target(
 layout_files = [
   'eil.h',
   'eil_format.c',
+  'eil_layout.c',
   eil_format_table_c,
 ]
 
