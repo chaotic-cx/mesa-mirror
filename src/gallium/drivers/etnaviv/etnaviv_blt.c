@@ -924,8 +924,8 @@ etna_try_blt_blit(struct pipe_context *pctx,
    if (src == dst && src_lev->ts_compress_fmt < 0) {
       /* Resolve-in-place */
       struct blt_inplace_op op = {};
-      size_t tile_size = etna_screen_get_tile_size(ctx->screen, src_lev->ts_mode,
-                                                   src->base.nr_samples > 1);
+      size_t tile_size = eil_ts_tile_size_B(ctx->screen->info, src_lev->ts_mode,
+                                            src->base.nr_samples > 1);
       const uint64_t clear_value = etna_resource_level_clear_value(src_lev);
 
       op.addr.bo = src->bo;

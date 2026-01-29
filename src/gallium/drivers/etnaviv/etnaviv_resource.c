@@ -182,8 +182,8 @@ etna_resource_is_render_compatible(struct pipe_screen *pscreen,
          return false;
 
       if (VIV_FEATURE(screen, ETNA_FEATURE_FAST_CLEAR)) {
-         unsigned int min_tilesize = etna_screen_get_tile_size(screen, TS_MODE_128B,
-                                                               rsc->base.nr_samples > 1);
+         unsigned int min_tilesize = eil_ts_tile_size_B(screen->info, TS_MODE_128B,
+                                                        rsc->base.nr_samples > 1);
 
          if (rsc->levels[rsc->base.last_level].stride % min_tilesize != 0)
             return false;
@@ -269,8 +269,7 @@ etna_screen_resource_alloc_ts(struct pipe_screen *pscreen,
    struct etna_screen *screen = etna_screen(pscreen);
    struct etna_resource_level *lvl = &rsc->levels[0];
    struct pipe_resource *prsc = &rsc->base;
-   size_t tile_size, ts_size, ts_bo_size, ts_layer_stride, ts_data_offset = 0;
-   uint8_t ts_mode = TS_MODE_128B;
+   size_t ts_size, ts_bo_size, ts_layer_stride, ts_data_offset = 0;
    int8_t ts_compress_fmt = -1;
 
    assert(!rsc->ts_bo);
@@ -287,35 +286,18 @@ etna_screen_resource_alloc_ts(struct pipe_screen *pscreen,
        (!modifier && prsc->nr_samples > 1))
       ts_compress_fmt = translate_ts_format(prsc->format);
 
-   /* enable 256B ts mode with compression, as it improves performance
-    * the size of the resource might also determine if we want to use it or not
-    */
-   if (VIV_FEATURE(screen, ETNA_FEATURE_CACHE128B256BPERLINE)) {
-      if ((modifier & VIVANTE_MOD_TS_MASK) == VIVANTE_MOD_TS_128_4)
-         ts_mode = TS_MODE_128B;
-      else if ((modifier & VIVANTE_MOD_TS_MASK) == VIVANTE_MOD_TS_256_4)
-         ts_mode = TS_MODE_256B;
-      else {
-         /* Without a TS modifier TS is only internal, so we can choose the
-          * mode to use freely. Enable 256B ts mode with compression, as it
-          * improves performance. The size of the resource might also determine
-          * if we want to use it or not.
-          */
-         if (ts_compress_fmt >= 0 &&
-             (rsc->layout != ETNA_LAYOUT_LINEAR || lvl->stride % 256 == 0))
-            ts_mode = TS_MODE_256B;
-         else
-            ts_mode = TS_MODE_128B;
-      }
-   } else if (VIV_FEATURE(screen, ETNA_FEATURE_SMALL_MSAA) &&
-              prsc->nr_samples > 1 && ts_compress_fmt >= 0) {
-      ts_mode = TS_MODE_256B;
-   }
+   const struct eil_ts_layout_init_info ts_init = {
+      .tiling = layout_to_eil_tiling(rsc->layout),
+      .samples = prsc->nr_samples,
+      .row_stride_B = lvl->stride,
+      .layer_stride_B = lvl->layer_stride,
+      .modifier = modifier,
+      .compression = ts_compress_fmt >= 0,
+   };
+   struct eil_ts_layout ts;
 
-   tile_size = etna_screen_get_tile_size(screen, ts_mode, prsc->nr_samples > 1);
-   ts_layer_stride = align(DIV_ROUND_UP(lvl->layer_stride,
-                                        tile_size * 8 / screen->specs.bits_per_tile),
-                           0x100 * screen->specs.pixel_pipes);
+   eil_ts_layout_init(screen->info, &ts, &ts_init);
+   ts_layer_stride = ts.size_B;
    ts_size = ts_bo_size = ts_layer_stride;
    if (ts_size == 0)
       return true;
@@ -366,7 +348,7 @@ etna_screen_resource_alloc_ts(struct pipe_screen *pscreen,
    lvl->ts_offset = ts_data_offset;
    lvl->ts_layer_stride = ts_layer_stride;
    lvl->ts_size = ts_size;
-   lvl->ts_mode = ts_mode;
+   lvl->ts_mode = ts.mode;
    lvl->ts_compress_fmt = ts_compress_fmt;
 
    /* fill software meta */
@@ -966,7 +948,7 @@ etna_resource_get_handle(struct pipe_screen *pscreen,
 
    if (wants_ts) {
       handle->stride = DIV_ROUND_UP(lvl->stride,
-                          etna_screen_get_tile_size(screen, lvl->ts_mode, false)
+                          eil_ts_tile_size_B(screen->info, lvl->ts_mode, false)
                           * 8 / screen->specs.bits_per_tile);
       handle->offset = lvl->ts_offset - lvl->ts_meta->v0.data_offset;
       scanout = rsc->ts_scanout;
@@ -1048,8 +1030,8 @@ etna_resource_get_param(struct pipe_screen *pscreen,
    case PIPE_RESOURCE_PARAM_STRIDE:
       if (wants_ts) {
          *value = DIV_ROUND_UP(lvl->stride,
-                               etna_screen_get_tile_size(screen, lvl->ts_mode,
-                                                         prsc->nr_samples > 1)
+                               eil_ts_tile_size_B(screen->info, lvl->ts_mode,
+                                                  prsc->nr_samples > 1)
                                * 8 / screen->specs.bits_per_tile);
       } else {
          *value = lvl->stride;

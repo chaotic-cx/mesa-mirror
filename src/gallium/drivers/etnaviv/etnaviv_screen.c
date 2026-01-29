@@ -853,9 +853,7 @@ etna_get_specs(struct etna_screen *screen)
    else
       DBG("etnaviv: GPU arch: pre-HALTI");
 
-   screen->specs.bits_per_tile =
-      !VIV_FEATURE(screen, ETNA_FEATURE_2BITPERTILE) ||
-      VIV_FEATURE(screen, ETNA_FEATURE_CACHE128B256BPERLINE) ? 4 : 2;
+   screen->specs.bits_per_tile = eil_ts_bits_per_tile(info);
 
    screen->specs.ts_clear_value =
       VIV_FEATURE(screen, ETNA_FEATURE_DEC400) ? 0xffffffff :
