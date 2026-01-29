@@ -398,69 +398,6 @@ etna_screen_can_create_resource(struct pipe_screen *pscreen,
    return true;
 }
 
-/* Compute the slice/miplevel alignment (in pixels) and the texture sampler
- * HALIGN parameter from the resource parameters and the target layout.
- */
-static void
-etna_layout_multiple(const struct etna_screen *screen,
-                     const struct pipe_resource *templat, unsigned layout,
-                     unsigned *paddingX, unsigned *paddingY, unsigned *halign)
-{
-   const struct etna_specs *specs = &screen->specs;
-   const bool use_blt = VIV_FEATURE(screen, ETNA_FEATURE_BLT_ENGINE);
-
-   /* If we have the TEXTURE_HALIGN feature, we can always align to the resolve
-    * engine's width.  If not, we must not align resources used only for
-    * textures. If this GPU uses the BLT engine, never do RS align.
-    */
-   bool rs_align = !use_blt && (!etna_resource_sampler_only(templat) ||
-                   VIV_FEATURE(screen, ETNA_FEATURE_TEXTURE_HALIGN));
-   int msaa_xscale = 1, msaa_yscale = 1;
-
-   /* Compressed textures are padded to their block size, but we don't have
-    * to do anything special for that.
-    */
-   if (unlikely(util_format_is_compressed(templat->format))) {
-      assert(layout == ETNA_LAYOUT_LINEAR);
-      *paddingX = 1;
-      *paddingY = 1;
-      *halign = TEXTURE_HALIGN_FOUR;
-      return;
-   }
-
-   translate_samples_to_xyscale(templat->nr_samples, &msaa_xscale, &msaa_yscale);
-
-   switch (layout) {
-   case ETNA_LAYOUT_LINEAR:
-      *paddingX = rs_align ? 16 : 4;
-      *paddingY = !use_blt ? 4 : 1;
-      *halign = rs_align ? TEXTURE_HALIGN_SIXTEEN : TEXTURE_HALIGN_FOUR;
-      break;
-   case ETNA_LAYOUT_TILED:
-      *paddingX = rs_align ? 16 * msaa_xscale : 4;
-      *paddingY = 4 * msaa_yscale;
-      *halign = rs_align ? TEXTURE_HALIGN_SIXTEEN : TEXTURE_HALIGN_FOUR;
-      break;
-   case ETNA_LAYOUT_SUPER_TILED:
-      *paddingX = 64;
-      *paddingY = 64;
-      *halign = TEXTURE_HALIGN_SUPER_TILED;
-      break;
-   case ETNA_LAYOUT_MULTI_TILED:
-      *paddingX = 16 * msaa_xscale;
-      *paddingY = 4 * msaa_yscale * specs->pixel_pipes;
-      *halign = TEXTURE_HALIGN_SPLIT_TILED;
-      break;
-   case ETNA_LAYOUT_MULTI_SUPERTILED:
-      *paddingX = 64;
-      *paddingY = 64 * specs->pixel_pipes;
-      *halign = TEXTURE_HALIGN_SPLIT_SUPER_TILED;
-      break;
-   default:
-      UNREACHABLE("Unhandled layout");
-   }
-}
-
 static struct etna_bo *
 etna_buffer_bo_new(struct etna_screen *screen, const struct pipe_resource *prsc)
 {
@@ -893,6 +830,7 @@ etna_resource_from_handle(struct pipe_screen *pscreen,
    struct etna_resource_level *level;
    struct pipe_resource *prsc;
    uint64_t modifier = handle->modifier;
+   const bool is_ts_plane = handle->plane >= util_format_get_num_planes(tmpl->format);
 
    DBG("target=%d, format=%s, %ux%ux%u, array_size=%u, last_level=%u, "
        "nr_samples=%u, usage=%u, bind=%x, flags=%x",
@@ -935,13 +873,33 @@ etna_resource_from_handle(struct pipe_screen *pscreen,
    level->offset = handle->offset;
    level->seqno = 1;
 
-   /* Determine padding of the imported resource. */
-   unsigned paddingX, paddingY;
-   etna_layout_multiple(screen, tmpl, rsc->layout,
-                        &paddingX, &paddingY, &rsc->halign);
+   /* The DDX must give us a BO which conforms to our padding size.
+    * The stride of the BO must be greater or equal to our padded
+    * stride. A TS plane has its own stride. */
+   const struct eil_layout_init_info init = {
+      .width_px = tmpl->width0,
+      .height_px = tmpl->height0,
+      .depth_px = tmpl->depth0,
+      .array_size = tmpl->array_size,
+      .levels = 1,
+      .samples = tmpl->nr_samples,
+      .format = tmpl->format,
+      .usage = bind_to_eil_usage(tmpl->bind),
+      .tiling = layout_to_eil_tiling(rsc->layout),
+      .is_import = !is_ts_plane,
+      .row_stride_B = handle->stride,
+   };
+   struct eil_layout eil;
 
-   level->padded_width = align(level->width, paddingX);
-   level->padded_height = align(level->height, paddingY);
+   if (!eil_layout_init(screen->info, &eil, &init)) {
+      BUG("BO layout not supported (stride %u, %u samples, format %s)",
+          handle->stride, tmpl->nr_samples, util_format_name(tmpl->format));
+      goto fail;
+   }
+
+   rsc->halign = eil.halign;
+   level->padded_width = eil.padded_widths_sa[0];
+   level->padded_height = eil.padded_heights_sa[0];
 
    level->layer_stride = level->stride * util_format_get_nblocksy(prsc->format,
                                                                   level->padded_height);
@@ -954,18 +912,10 @@ etna_resource_from_handle(struct pipe_screen *pscreen,
                                                                NULL);
 
    /* If the buffer is for a TS plane, skip the RS compatible checks */
-   if (handle->plane >= util_format_get_num_planes(prsc->format))
+   if (is_ts_plane)
       return prsc;
 
-   /* The DDX must give us a BO which conforms to our padding size.
-    * The stride of the BO must be greater or equal to our padded
-    * stride. The size of the BO must accomodate the padded height. */
-   if (level->stride < util_format_get_stride(tmpl->format, level->padded_width)) {
-      BUG("BO stride %u is too small for RS engine width padding (%u, format %s)",
-          level->stride, util_format_get_stride(tmpl->format, level->padded_width),
-          util_format_name(tmpl->format));
-      goto fail;
-   }
+   /* The size of the BO must accommodate the padded height. */
    if (etna_bo_size(rsc->bo) < level->stride * level->padded_height) {
       BUG("BO size %u is too small for RS engine height padding (%u, format %s)",
           etna_bo_size(rsc->bo), level->stride * level->padded_height,

@@ -291,15 +291,6 @@ etna_resource_older(struct etna_resource *a, struct etna_resource *b)
 /* returns TRUE if the resource needs a resolve to itself */
 bool etna_resource_needs_flush(struct etna_resource *res);
 
-/* is the resource only used on the sampler? */
-static inline bool
-etna_resource_sampler_only(const struct pipe_resource *pres)
-{
-   return (pres->bind & (PIPE_BIND_SAMPLER_VIEW | PIPE_BIND_RENDER_TARGET |
-                         PIPE_BIND_DEPTH_STENCIL | PIPE_BIND_BLENDABLE)) ==
-          PIPE_BIND_SAMPLER_VIEW;
-}
-
 bool
 etna_resource_needs_rb_swap(const struct etna_screen *screen,
                             const struct etna_resource *rsc);
