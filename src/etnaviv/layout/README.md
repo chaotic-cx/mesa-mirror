@@ -33,3 +33,10 @@ every mip level.
 
 The results depend on the features of the GPU core, so these functions take a
 `struct etna_core_info`.
+
+## Tile status
+
+The tile status of an image lives in a buffer of its own.
+`eil_ts_layout_init()` selects the tile status mode and computes the size of
+the tile status data for level 0. `eil_ts_bits_per_tile()` and
+`eil_ts_tile_size_B()` give the bits per tile and the tile size used for it.

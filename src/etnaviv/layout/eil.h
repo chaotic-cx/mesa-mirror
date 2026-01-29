@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "common/etna_core_info.h"
+#include "hw/common_3d.xml.h"
 #include "util/format/u_format.h"
 
 #ifdef __cplusplus
@@ -219,6 +220,54 @@ uint64_t eil_select_modifier(const struct etna_core_info *info, enum pipe_format
 
 bool eil_layout_init(const struct etna_core_info *info, struct eil_layout *layout,
                      const struct eil_layout_init_info *init);
+
+struct eil_ts_layout_init_info {
+   enum eil_tiling tiling;
+   uint8_t samples;
+
+   /* Of level 0 of the image */
+   uint32_t row_stride_B;
+   uint64_t layer_stride_B;
+
+   /* A modifier with tile status fixes the mode */
+   uint64_t modifier;
+
+   bool compression;
+};
+
+struct eil_ts_layout {
+   uint64_t size_B;
+   uint8_t mode; /* TS_MODE_* */
+};
+
+static inline unsigned
+eil_ts_bits_per_tile(const struct etna_core_info *info)
+{
+   if (!etna_core_has_feature(info, ETNA_FEATURE_2BITPERTILE) ||
+       etna_core_has_feature(info, ETNA_FEATURE_CACHE128B256BPERLINE))
+      return 4;
+
+   return 2;
+}
+
+/* Size in bytes of the image data that one tile status entry covers. */
+static inline unsigned
+eil_ts_tile_size_B(const struct etna_core_info *info, uint8_t ts_mode /* TS_MODE_* */, bool is_msaa)
+{
+   if (!etna_core_has_feature(info, ETNA_FEATURE_CACHE128B256BPERLINE)) {
+      if (etna_core_has_feature(info, ETNA_FEATURE_SMALL_MSAA) && is_msaa)
+         return 256;
+      return 64;
+   }
+
+   if (ts_mode == TS_MODE_256B)
+      return 256;
+
+   return 128;
+}
+
+void eil_ts_layout_init(const struct etna_core_info *info, struct eil_ts_layout *ts,
+                        const struct eil_ts_layout_init_info *init);
 
 #ifdef __cplusplus
 }

@@ -502,6 +502,135 @@ TEST(Layout, SampleCount)
    EXPECT_FALSE(eil_layout_init(&info, &layout, &init));
 }
 
+/* An RGBA8 render target of height 300. Width 496 needs no padding and its
+ * row stride is not a multiple of 256.
+ */
+static struct eil_ts_layout
+make_ts(const struct etna_core_info *info, enum eil_tiling tiling, unsigned width, unsigned samples,
+        uint64_t modifier, bool compression)
+{
+   struct eil_layout_init_info init =
+      make_init(width, 300, 1, PIPE_FORMAT_R8G8B8A8_UNORM, EIL_USAGE_RENDER_TARGET, tiling);
+   struct eil_ts_layout_init_info ts_init = {};
+   struct eil_layout layout;
+   struct eil_ts_layout ts;
+
+   init.samples = samples;
+
+   EXPECT_TRUE(eil_layout_init(info, &layout, &init));
+
+   ts_init.tiling = tiling;
+   ts_init.samples = samples;
+   ts_init.row_stride_B = layout.row_strides_B[0];
+   ts_init.layer_stride_B = layout.layer_strides_B[0];
+   ts_init.modifier = modifier;
+   ts_init.compression = compression;
+
+   eil_ts_layout_init(info, &ts, &ts_init);
+
+   return ts;
+}
+
+TEST(TileStatus, FourBitsPerTile)
+{
+   struct etna_core_info info = make_core_info(no_supertile);
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_TILED, 496, 1, 0, false);
+
+   EXPECT_EQ(eil_ts_bits_per_tile(&info), 4u);
+   EXPECT_EQ(eil_ts_tile_size_B(&info, TS_MODE_128B, false), 64u);
+   EXPECT_EQ(eil_ts_tile_size_B(&info, TS_MODE_256B, true), 64u);
+   EXPECT_EQ(ts.mode, TS_MODE_128B);
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(496u * 4u * 300u, 64u * 8u / 4u), 256u));
+}
+
+TEST(TileStatus, TwoBitsPerTile)
+{
+   struct etna_core_info info = make_core_info(no_supertile);
+
+   etna_core_enable_feature(&info, ETNA_FEATURE_2BITPERTILE);
+
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_TILED, 496, 1, 0, false);
+
+   EXPECT_EQ(eil_ts_bits_per_tile(&info), 2u);
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(496u * 4u * 300u, 64u * 8u / 2u), 256u));
+}
+
+TEST(TileStatus, AlignedPerPixelPipe)
+{
+   struct etna_core_info info = make_core_info(rs_dual);
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_MULTI_TILED, 496, 1, 0, false);
+
+   /* Two pixel pipes pad the height to 304 */
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(496u * 4u * 304u, 64u * 8u / 4u), 2u * 256u));
+}
+
+TEST(TileStatus, SmallMsaa)
+{
+   struct etna_core_info info = make_core_info(no_supertile);
+
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_TILED, 496, 4, 0, true);
+   EXPECT_EQ(ts.mode, TS_MODE_128B);
+
+   etna_core_enable_feature(&info, ETNA_FEATURE_SMALL_MSAA);
+
+   EXPECT_EQ(eil_ts_tile_size_B(&info, TS_MODE_128B, false), 64u);
+   EXPECT_EQ(eil_ts_tile_size_B(&info, TS_MODE_128B, true), 256u);
+
+   ts = make_ts(&info, EIL_TILING_TILED, 496, 4, 0, true);
+   EXPECT_EQ(ts.mode, TS_MODE_256B);
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(992u * 4u * 600u, 256u * 8u / 4u), 256u));
+
+   ts = make_ts(&info, EIL_TILING_TILED, 496, 4, 0, false);
+   EXPECT_EQ(ts.mode, TS_MODE_128B);
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(992u * 4u * 600u, 256u * 8u / 4u), 256u));
+}
+
+TEST(TileStatus, Cache128B256BPerLine)
+{
+   struct etna_core_info info = make_core_info(blt_single);
+
+   etna_core_enable_feature(&info, ETNA_FEATURE_2BITPERTILE);
+   etna_core_enable_feature(&info, ETNA_FEATURE_CACHE128B256BPERLINE);
+
+   EXPECT_EQ(eil_ts_bits_per_tile(&info), 4u);
+   EXPECT_EQ(eil_ts_tile_size_B(&info, TS_MODE_128B, false), 128u);
+   EXPECT_EQ(eil_ts_tile_size_B(&info, TS_MODE_256B, false), 256u);
+
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_TILED, 496, 1, 0, false);
+   EXPECT_EQ(ts.mode, TS_MODE_128B);
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(496u * 4u * 300u, 128u * 8u / 4u), 256u));
+
+   ts = make_ts(&info, EIL_TILING_TILED, 496, 1, 0, true);
+   EXPECT_EQ(ts.mode, TS_MODE_256B);
+   EXPECT_EQ(ts.size_B, align(DIV_ROUND_UP(496u * 4u * 300u, 256u * 8u / 4u), 256u));
+}
+
+TEST(TileStatus, ModifierFixesTheMode)
+{
+   struct etna_core_info info = make_core_info(blt_single);
+
+   etna_core_enable_feature(&info, ETNA_FEATURE_CACHE128B256BPERLINE);
+
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_TILED, 496, 1, VIVANTE_MOD_TS_128_4, true);
+   EXPECT_EQ(ts.mode, TS_MODE_128B);
+
+   ts = make_ts(&info, EIL_TILING_TILED, 496, 1, VIVANTE_MOD_TS_256_4, false);
+   EXPECT_EQ(ts.mode, TS_MODE_256B);
+}
+
+TEST(TileStatus, LinearNeeds256ByteStride)
+{
+   struct etna_core_info info = make_core_info(blt_single);
+
+   etna_core_enable_feature(&info, ETNA_FEATURE_CACHE128B256BPERLINE);
+
+   struct eil_ts_layout ts = make_ts(&info, EIL_TILING_LINEAR, 496, 1, 0, true);
+   EXPECT_EQ(ts.mode, TS_MODE_128B);
+
+   ts = make_ts(&info, EIL_TILING_LINEAR, 512, 1, 0, true);
+   EXPECT_EQ(ts.mode, TS_MODE_256B);
+}
+
 static const enum pipe_format test_formats[] = {
    PIPE_FORMAT_R8_UNORM,           PIPE_FORMAT_R8G8_UNORM,         PIPE_FORMAT_R8G8B8A8_UNORM,
    PIPE_FORMAT_R16G16B16A16_FLOAT, PIPE_FORMAT_R32G32B32A32_FLOAT, PIPE_FORMAT_DXT1_RGB,

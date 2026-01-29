@@ -16,6 +16,7 @@
 
 /* Levels are aligned to 64 bytes so the PE can render to them. */
 #define EIL_PE_ALIGNMENT 64
+#define EIL_TS_ALIGNMENT 0x100
 
 static bool
 eil_samples_to_xyscale(unsigned samples, unsigned *xscale, unsigned *yscale)
@@ -304,4 +305,41 @@ eil_layout_init(const struct etna_core_info *info, struct eil_layout *layout,
    layout->size_B = size;
 
    return true;
+}
+
+void
+eil_ts_layout_init(const struct etna_core_info *info, struct eil_ts_layout *ts,
+                   const struct eil_ts_layout_init_info *init)
+{
+   const bool is_msaa = init->samples > 1;
+   const unsigned bits_per_tile = eil_ts_bits_per_tile(info);
+   const uint64_t ts_modifier = init->modifier & VIVANTE_MOD_TS_MASK;
+   uint8_t mode = TS_MODE_128B;
+
+   if (etna_core_has_feature(info, ETNA_FEATURE_CACHE128B256BPERLINE)) {
+      if (ts_modifier == VIVANTE_MOD_TS_128_4) {
+         mode = TS_MODE_128B;
+      } else if (ts_modifier == VIVANTE_MOD_TS_256_4) {
+         mode = TS_MODE_256B;
+      } else if (init->compression &&
+                 (init->tiling != EIL_TILING_LINEAR || init->row_stride_B % 256 == 0)) {
+         /* Without a TS modifier TS is only internal, so we can choose the
+          * mode to use freely. Enable 256B ts mode with compression, as it
+          * improves performance. The size of the resource might also determine
+          * if we want to use it or not.
+          */
+         mode = TS_MODE_256B;
+      }
+   } else if (etna_core_has_feature(info, ETNA_FEATURE_SMALL_MSAA) && is_msaa &&
+              init->compression) {
+      mode = TS_MODE_256B;
+   }
+
+   const unsigned tile_size = eil_ts_tile_size_B(info, mode, is_msaa);
+   /* Image bytes that one byte of tile status covers */
+   const unsigned covered_B = tile_size * 8 / bits_per_tile;
+
+   ts->mode = mode;
+   ts->size_B = align64(DIV_ROUND_UP(init->layer_stride_B, covered_B),
+                        EIL_TS_ALIGNMENT * info->gpu.pixel_pipes);
 }
