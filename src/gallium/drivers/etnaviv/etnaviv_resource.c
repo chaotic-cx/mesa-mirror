@@ -43,6 +43,67 @@
 
 #include "etnaviv_transfer.h"
 
+static_assert(ETNA_NUM_LOD == EIL_MAX_MIP_LEVELS, "level count mismatch");
+
+static enum eil_usage
+bind_to_eil_usage(unsigned bind)
+{
+   unsigned usage = 0;
+
+   if (bind & PIPE_BIND_RENDER_TARGET)
+      usage |= EIL_USAGE_RENDER_TARGET;
+   if (bind & PIPE_BIND_DEPTH_STENCIL)
+      usage |= EIL_USAGE_DEPTH_STENCIL;
+   if (bind & PIPE_BIND_SAMPLER_VIEW)
+      usage |= EIL_USAGE_SAMPLED;
+   if (bind & PIPE_BIND_SCANOUT)
+      usage |= EIL_USAGE_SCANOUT;
+   if (bind & PIPE_BIND_LINEAR)
+      usage |= EIL_USAGE_LINEAR;
+   if (bind & PIPE_BIND_BLENDABLE)
+      usage |= EIL_USAGE_BLENDABLE;
+
+   return (enum eil_usage)usage;
+}
+
+static enum eil_tiling
+layout_to_eil_tiling(enum etna_surface_layout layout)
+{
+   switch (layout) {
+   case ETNA_LAYOUT_LINEAR:
+      return EIL_TILING_LINEAR;
+   case ETNA_LAYOUT_TILED:
+      return EIL_TILING_TILED;
+   case ETNA_LAYOUT_SUPER_TILED:
+      return EIL_TILING_SUPER_TILED;
+   case ETNA_LAYOUT_MULTI_TILED:
+      return EIL_TILING_MULTI_TILED;
+   case ETNA_LAYOUT_MULTI_SUPERTILED:
+      return EIL_TILING_MULTI_SUPER_TILED;
+   default:
+      UNREACHABLE("Unhandled layout");
+   }
+}
+
+static enum etna_surface_layout
+eil_tiling_to_layout(enum eil_tiling tiling)
+{
+   switch (tiling) {
+   case EIL_TILING_LINEAR:
+      return ETNA_LAYOUT_LINEAR;
+   case EIL_TILING_TILED:
+      return ETNA_LAYOUT_TILED;
+   case EIL_TILING_SUPER_TILED:
+      return ETNA_LAYOUT_SUPER_TILED;
+   case EIL_TILING_MULTI_TILED:
+      return ETNA_LAYOUT_MULTI_TILED;
+   case EIL_TILING_MULTI_SUPER_TILED:
+      return ETNA_LAYOUT_MULTI_SUPERTILED;
+   default:
+      UNREACHABLE("Unhandled tiling");
+   }
+}
+
 static enum etna_surface_layout modifier_to_layout(uint64_t modifier)
 {
    switch (modifier & ~VIVANTE_MOD_EXT_MASK) {
@@ -337,44 +398,6 @@ etna_screen_can_create_resource(struct pipe_screen *pscreen,
    return true;
 }
 
-static unsigned
-setup_miptree(struct etna_resource *rsc, unsigned paddingX, unsigned paddingY,
-              unsigned msaa_xscale, unsigned msaa_yscale)
-{
-   struct pipe_resource *prsc = &rsc->base;
-   enum pipe_format fmt = eil_format_emulated(prsc->format);
-   unsigned level, size = 0;
-   unsigned width = prsc->width0;
-   unsigned height = prsc->height0;
-   unsigned depth = prsc->depth0;
-
-   for (level = 0; level <= prsc->last_level; level++) {
-      struct etna_resource_level *mip = &rsc->levels[level];
-
-      mip->width = width;
-      mip->height = height;
-      mip->depth = depth;
-      mip->padded_width = align(width * msaa_xscale, paddingX);
-      mip->padded_height = align(height * msaa_yscale, paddingY);
-      mip->stride = util_format_get_stride(fmt, mip->padded_width);
-      mip->offset = size;
-      mip->layer_stride = mip->stride * util_format_get_nblocksy(fmt, mip->padded_height);
-      mip->size = prsc->array_size * mip->layer_stride;
-
-      if (eil_format_is_emulated_128bit(prsc->format))
-         mip->size *= 2;
-
-      /* align levels to 64 bytes to be able to render to them */
-      size += align(mip->size, ETNA_PE_ALIGNMENT) * depth;
-
-      width = u_minify(width, 1);
-      height = u_minify(height, 1);
-      depth = u_minify(depth, 1);
-   }
-
-   return size;
-}
-
 /* Compute the slice/miplevel alignment (in pixels) and the texture sampler
  * HALIGN parameter from the resource parameters and the target layout.
  */
@@ -558,16 +581,22 @@ etna_resource_alloc_layout(struct pipe_screen *pscreen, unsigned layout,
          templat->last_level, templat->nr_samples, templat->usage,
          templat->bind, templat->flags);
 
-   /* Determine scaling for antialiasing */
-   int msaa_xscale = 1, msaa_yscale = 1;
-   if (!translate_samples_to_xyscale(templat->nr_samples, &msaa_xscale, &msaa_yscale)) {
-      /* Number of samples not supported */
-      return NULL;
-   }
+   const struct eil_layout_init_info init = {
+      .width_px = templat->width0,
+      .height_px = templat->height0,
+      .depth_px = templat->depth0,
+      .array_size = templat->array_size,
+      .levels = templat->last_level + 1,
+      .samples = templat->nr_samples,
+      .format = templat->format,
+      .usage = bind_to_eil_usage(templat->bind),
+      .tiling = layout_to_eil_tiling(layout),
+   };
+   struct eil_layout eil;
 
-   /* Determine needed padding (alignment of height/width) */
-   unsigned paddingX, paddingY, halign;
-   etna_layout_multiple(screen, templat, layout, &paddingX, &paddingY, &halign);
+   /* Number of samples not supported */
+   if (!eil_layout_init(screen->info, &eil, &init))
+      return NULL;
 
    rsc = CALLOC_STRUCT(etna_resource);
    if (!rsc)
@@ -579,12 +608,26 @@ etna_resource_alloc_layout(struct pipe_screen *pscreen, unsigned layout,
    rsc->internal_format = templat->format;
    rsc->layout = layout;
    rsc->modifier = modifier;
-   rsc->halign = halign;
+   rsc->halign = eil.halign;
    rsc->explicit_flush = true;
 
    pipe_reference_init(&rsc->base.reference, 1);
 
-   size = setup_miptree(rsc, paddingX, paddingY, msaa_xscale, msaa_yscale);
+   for (unsigned level = 0; level <= templat->last_level; level++) {
+      struct etna_resource_level *mip = &rsc->levels[level];
+
+      mip->width = u_minify(templat->width0, level);
+      mip->height = u_minify(templat->height0, level);
+      mip->depth = u_minify(templat->depth0, level);
+      mip->padded_width = eil.padded_widths_sa[level];
+      mip->padded_height = eil.padded_heights_sa[level];
+      mip->stride = eil.row_strides_B[level];
+      mip->offset = eil.level_offsets_B[level];
+      mip->layer_stride = eil.layer_strides_B[level];
+      mip->size = eil.level_sizes_B[level];
+   }
+
+   size = eil.size_B;
 
    if (!(templat->bind & PIPE_BIND_SCANOUT) || !screen->ro)
       rsc->border_tail = etna_resource_border_tail(rsc);
@@ -596,8 +639,8 @@ etna_resource_alloc_layout(struct pipe_screen *pscreen, unsigned layout,
       struct pipe_resource scanout_templat = *templat;
       struct winsys_handle handle;
 
-      scanout_templat.width0 = align(scanout_templat.width0, paddingX);
-      scanout_templat.height0 = align(scanout_templat.height0, paddingY);
+      scanout_templat.width0 = rsc->levels[0].padded_width;
+      scanout_templat.height0 = rsc->levels[0].padded_height;
 
       rsc->scanout = renderonly_scanout_for_resource(&scanout_templat,
                                                      screen->ro, &handle);
@@ -711,7 +754,7 @@ etna_resource_create(struct pipe_screen *pscreen,
                      const struct pipe_resource *templat)
 {
    struct etna_screen *screen = etna_screen(pscreen);
-   unsigned layout = ETNA_LAYOUT_TILED;
+   enum eil_tiling tiling;
 
    if (templat->target == PIPE_BUFFER)
       return etna_buffer_resource_alloc(pscreen, templat);
@@ -719,50 +762,12 @@ etna_resource_create(struct pipe_screen *pscreen,
    if (etna_format_needs_yuv_tiler(templat->format))
       return etna_resource_alloc_planar(pscreen, templat);
 
-   /* At this point we don't know if the resource will be used as a texture,
-    * render target, or both, because gallium sets the bits whenever possible
-    * This matters because on some GPUs (GC2000) there is no tiling that is
-    * compatible with both TE and PE.
-    *
-    * We expect that depth/stencil buffers will always be used by PE (rendering),
-    * and any other non-scanout resource will be used as a texture at some point,
-    * So allocate a render-compatible base buffer for scanout/depthstencil buffers,
-    * and a texture-compatible base buffer in other cases
-    *
-    */
-   if (templat->bind & PIPE_BIND_DEPTH_STENCIL) {
-      if (screen->specs.pe_multitiled)
-         layout |= ETNA_LAYOUT_BIT_MULTI;
-      if (VIV_FEATURE(screen, ETNA_FEATURE_SUPER_TILED))
-         layout |= ETNA_LAYOUT_BIT_SUPER;
-   } else if (VIV_FEATURE(screen, ETNA_FEATURE_SUPER_TILED) &&
-              VIV_FEATURE(screen, ETNA_FEATURE_SUPERTILED_TEXTURE) &&
-              etna_resource_hw_tileable(VIV_FEATURE(screen, ETNA_FEATURE_BLT_ENGINE), templat)) {
-      layout |= ETNA_LAYOUT_BIT_SUPER;
-   }
-
-   if (/* MSAA render target */
-       (templat->nr_samples > 1) &&
-       (templat->bind & (PIPE_BIND_RENDER_TARGET | PIPE_BIND_DEPTH_STENCIL))) {
-      if (screen->specs.pixel_pipes > 1 && !VIV_FEATURE(screen, ETNA_FEATURE_SINGLE_BUFFER))
-         layout |= ETNA_LAYOUT_BIT_MULTI;
-      if (VIV_FEATURE(screen, ETNA_FEATURE_SUPER_TILED))
-         layout |= ETNA_LAYOUT_BIT_SUPER;
-   }
-
-   /* 128 bit format needs to be CPU tiled specially */
-   if (eil_format_is_emulated_128bit(templat->format))
-      layout = ETNA_LAYOUT_TILED;
-
-   if (/* linear base or scanout without modifier requested */
-       (templat->bind & (PIPE_BIND_LINEAR | PIPE_BIND_SCANOUT)) ||
-       /* compressed textures don't use tiling, they have their own "tiles" */
-       util_format_is_compressed(templat->format)) {
-      layout = ETNA_LAYOUT_LINEAR;
-   }
+   tiling = eil_select_tiling(screen->info, templat->format, templat->nr_samples,
+                              bind_to_eil_usage(templat->bind));
 
    /* modifier is only used for scanout surfaces, so safe to use LINEAR here */
-   return etna_resource_alloc(pscreen, layout, DRM_FORMAT_MOD_LINEAR, templat);
+   return etna_resource_alloc(pscreen, eil_tiling_to_layout(tiling),
+                              DRM_FORMAT_MOD_LINEAR, templat);
 }
 
 static struct pipe_resource *
