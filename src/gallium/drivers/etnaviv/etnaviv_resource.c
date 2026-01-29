@@ -241,7 +241,7 @@ etna_resource_can_use_ts(struct etna_screen *screen,
       return false;
 
    /* Can be handled by the resolve engine */
-   if (!etna_resource_hw_tileable(VIV_FEATURE(screen, ETNA_FEATURE_BLT_ENGINE), prsc))
+   if (!eil_format_hw_tileable(screen->info, prsc->format))
       return false;
 
    /* Do not use TS for emulated 128 bit formats */

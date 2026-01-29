@@ -947,8 +947,7 @@ etna_get_specs(struct etna_screen *screen)
 
    if (VIV_FEATURE(screen, ETNA_FEATURE_SINGLE_BUFFER))
       DBG("etnaviv: Single buffer mode enabled with %d pixel pipes", screen->specs.pixel_pipes);
-   screen->specs.pe_multitiled = screen->specs.pixel_pipes > 1 &&
-                                 !VIV_FEATURE(screen, ETNA_FEATURE_SINGLE_BUFFER);
+   screen->specs.pe_multitiled = eil_pe_multitiled(info);
 
    if (VIV_FEATURE(screen, ETNA_FEATURE_TEXTURE_ASTC)) {
       perf_debug_ctx(NULL, "Hardware ASTC disabled, ASTC is decoded on the CPU");
