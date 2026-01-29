@@ -765,97 +765,6 @@ etna_resource_create(struct pipe_screen *pscreen,
    return etna_resource_alloc(pscreen, layout, DRM_FORMAT_MOD_LINEAR, templat);
 }
 
-enum modifier_priority {
-   MODIFIER_PRIORITY_INVALID = 0,
-   MODIFIER_PRIORITY_LINEAR,
-   MODIFIER_PRIORITY_SPLIT_TILED,
-   MODIFIER_PRIORITY_SPLIT_SUPER_TILED,
-   MODIFIER_PRIORITY_TILED,
-   MODIFIER_PRIORITY_SUPER_TILED,
-};
-
-static const uint64_t priority_to_modifier[] = {
-   [MODIFIER_PRIORITY_INVALID] = DRM_FORMAT_MOD_INVALID,
-   [MODIFIER_PRIORITY_LINEAR] = DRM_FORMAT_MOD_LINEAR,
-   [MODIFIER_PRIORITY_SPLIT_TILED] = DRM_FORMAT_MOD_VIVANTE_SPLIT_TILED,
-   [MODIFIER_PRIORITY_SPLIT_SUPER_TILED] = DRM_FORMAT_MOD_VIVANTE_SPLIT_SUPER_TILED,
-   [MODIFIER_PRIORITY_TILED] = DRM_FORMAT_MOD_VIVANTE_TILED,
-   [MODIFIER_PRIORITY_SUPER_TILED] = DRM_FORMAT_MOD_VIVANTE_SUPER_TILED,
-};
-
-static uint64_t
-select_best_modifier(const struct etna_screen * screen,
-                     const struct pipe_resource *templat,
-                     const uint64_t *modifiers, const unsigned count)
-{
-   bool can_supertile = VIV_FEATURE(screen, ETNA_FEATURE_SUPER_TILED) &&
-                        etna_resource_hw_tileable(VIV_FEATURE(screen, ETNA_FEATURE_BLT_ENGINE), templat);
-   enum modifier_priority prio = MODIFIER_PRIORITY_INVALID;
-   uint64_t best_modifier, base_modifier;
-
-   for (int i = 0; i < count; i++) {
-      switch (modifiers[i] & ~VIVANTE_MOD_EXT_MASK) {
-      case DRM_FORMAT_MOD_VIVANTE_SUPER_TILED:
-         if ((screen->specs.pe_multitiled) || !can_supertile)
-            break;
-         prio = MAX2(prio, MODIFIER_PRIORITY_SUPER_TILED);
-         break;
-      case DRM_FORMAT_MOD_VIVANTE_TILED:
-         if (screen->specs.pe_multitiled)
-            break;
-         prio = MAX2(prio, MODIFIER_PRIORITY_TILED);
-         break;
-      case DRM_FORMAT_MOD_VIVANTE_SPLIT_SUPER_TILED:
-         if ((screen->specs.pixel_pipes < 2) || !can_supertile)
-            break;
-         prio = MAX2(prio, MODIFIER_PRIORITY_SPLIT_SUPER_TILED);
-         break;
-      case DRM_FORMAT_MOD_VIVANTE_SPLIT_TILED:
-         if (screen->specs.pixel_pipes < 2)
-            break;
-         prio = MAX2(prio, MODIFIER_PRIORITY_SPLIT_TILED);
-         break;
-      case DRM_FORMAT_MOD_LINEAR:
-         prio = MAX2(prio, MODIFIER_PRIORITY_LINEAR);
-         break;
-      case DRM_FORMAT_MOD_INVALID:
-      default:
-         break;
-      }
-   }
-
-   best_modifier = base_modifier = priority_to_modifier[prio];
-
-   if (!DBG_ENABLED(ETNA_DBG_SHARED_TS) ||
-       !VIV_FEATURE(screen, ETNA_FEATURE_FAST_CLEAR))
-      return best_modifier;
-
-   /* Make a second pass to try and find the best TS modifier if any. */
-   for (int i = 0; i < count; i++) {
-      if ((modifiers[i] & ~VIVANTE_MOD_EXT_MASK) == base_modifier)
-         if ((modifiers[i] & VIVANTE_MOD_TS_MASK) >
-             (best_modifier & VIVANTE_MOD_TS_MASK))
-            best_modifier = modifiers[i];
-   }
-
-   /* If no modifier with TS was found, there is no point in looking further,
-    * as compression depends on TS.
-    */
-   if (best_modifier == base_modifier)
-      return best_modifier;
-
-   /* Make a third pass to find a modifier allowing compression. */
-   base_modifier = best_modifier;
-   for (int i = 0; i < count; i++) {
-      if ((modifiers[i] & ~VIVANTE_MOD_COMP_MASK) == base_modifier)
-         if ((modifiers[i] & VIVANTE_MOD_COMP_MASK) >
-             (best_modifier & VIVANTE_MOD_COMP_MASK))
-            best_modifier = modifiers[i];
-   }
-
-   return best_modifier;
-}
-
 static struct pipe_resource *
 etna_resource_create_modifiers(struct pipe_screen *pscreen,
                                const struct pipe_resource *templat,
@@ -872,7 +781,8 @@ etna_resource_create_modifiers(struct pipe_screen *pscreen,
       return NULL;
    }
 
-   modifier = select_best_modifier(screen, templat, modifiers, count);
+   modifier = eil_select_modifier(screen->info, templat->format, modifiers, count,
+                                  DBG_ENABLED(ETNA_DBG_SHARED_TS));
    if (modifier == DRM_FORMAT_MOD_INVALID)
       return NULL;
 
