@@ -182,6 +182,9 @@ static const ac_block_extent gfx9_block_size_256B_3D_S[5] = {
    {1, 4, 4},
 };
 
+static_assert(ARRAY_SIZE(gfx13_hw_swizzle_mode) == ADDR3_MAX_TYPE,
+              "gfx13_hw_swizzle_mode must match with Addr3SwizzleMode");
+
 struct ac_addrlib {
    ADDR_HANDLE handle;
    simple_mtx_t lock;

@@ -244,6 +244,21 @@ struct gfx12_hiz_layout {
    } mip_levels[RADEON_SURF_MAX_LEVELS];
 };
 
+/* On GFX13, addrlib swizzle modes are different from hardware swizzle modes and
+ * they need to be converted to hardware swizzle modes for registers and packets.
+ */
+static const uint8_t gfx13_hw_swizzle_mode[] =
+{
+   0x0,   /* SW_LINEAR */
+   0x3,   /* SW_256B_R_2D */
+   0x7,   /* SW_4KB_R_2D */
+   0xb,   /* SW_64KB_R_2D */
+   0xf,   /* SW_256KB_R_2D */
+   0x4,   /* SW_4KB_3D */
+   0x8,   /* SW_64KB_3D */
+   0xc,   /* SW_256KB_3D */
+};
+
 struct gfx9_surf_layout {
    uint16_t epitch;           /* gfx9 only, not on gfx10 */
    uint8_t swizzle_mode;      /* color or depth */

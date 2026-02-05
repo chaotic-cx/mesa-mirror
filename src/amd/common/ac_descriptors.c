@@ -765,9 +765,11 @@ ac_set_mutable_tex_desc_fields(const struct radeon_info *info, const struct ac_m
       desc[0] |= swizzle;
 
       if (state->is_stencil) {
-         desc[3] |= S_00A00C_SW_MODE(surf->u.gfx9.zs.stencil_swizzle_mode);
+         desc[3] |= S_00A00C_SW_MODE(info->gfx_level >= GFX13 ? gfx13_hw_swizzle_mode[surf->u.gfx9.zs.stencil_swizzle_mode]
+                                                              : surf->u.gfx9.zs.stencil_swizzle_mode);
       } else {
-         desc[3] |= S_00A00C_SW_MODE(surf->u.gfx9.swizzle_mode);
+         desc[3] |= S_00A00C_SW_MODE(info->gfx_level >= GFX13 ? gfx13_hw_swizzle_mode[surf->u.gfx9.swizzle_mode]
+                                                              : surf->u.gfx9.swizzle_mode);
       }
 
       /* GFX10.3+ can set a custom pitch for 1D and 2D non-array, but it must be a multiple
@@ -1217,9 +1219,11 @@ ac_init_gfx12_ds_surface(const struct radeon_info *info, const struct ac_ds_stat
                        S_028014_Y_MAX(state->height - 1);
    ds->db_z_info = S_028018_FORMAT(db_format) |
                    S_028018_NUM_SAMPLES(util_logbase2(state->num_samples)) |
-                   S_028018_SW_MODE(surf->u.gfx9.swizzle_mode);
+                   S_028018_SW_MODE(info->gfx_level >= GFX13 ? gfx13_hw_swizzle_mode[surf->u.gfx9.swizzle_mode]
+                                                             : surf->u.gfx9.swizzle_mode);
    ds->db_stencil_info = S_02801C_FORMAT(stencil_format) |
-                         S_02801C_SW_MODE(surf->u.gfx9.zs.stencil_swizzle_mode);
+                         S_02801C_SW_MODE(info->gfx_level >= GFX13 ? gfx13_hw_swizzle_mode[surf->u.gfx9.zs.stencil_swizzle_mode]
+                                                                   : surf->u.gfx9.zs.stencil_swizzle_mode);
    ds->db_depth_base = state->va >> 8;
    ds->db_stencil_base = (state->va + surf->u.gfx9.zs.stencil_offset) >> 8;
    if (info->gfx_level >= GFX13) {
@@ -1649,11 +1653,12 @@ ac_set_mutable_cb_surface_fields(const struct radeon_info *info, const struct ac
 
    if (info->gfx_level >= GFX12) {
       if (info->gfx_level >= GFX13) {
-         cb->cb_color_attrib3 |= S_02886C_COLOR_SW_MODE(surf->u.gfx9.swizzle_mode);
+         cb->cb_color_attrib3 |= S_02886C_COLOR_SW_MODE(gfx13_hw_swizzle_mode[surf->u.gfx9.swizzle_mode]);
          if (state->fmask_enabled) {
             cb->cb_color_fmask = (va + surf->fmask_offset) >> 8;
             cb->cb_color_fmask |= surf->fmask_tile_swizzle;
-            cb->cb_dcc_control |= S_028870_FMASK_SW_MODE(surf->u.gfx9.color.fmask_swizzle_mode);
+            cb->cb_dcc_control |=
+               S_028870_FMASK_SW_MODE(gfx13_hw_swizzle_mode[surf->u.gfx9.color.fmask_swizzle_mode]);
          } else {
             cb->cb_color_fmask = cb->cb_color_base;
          }

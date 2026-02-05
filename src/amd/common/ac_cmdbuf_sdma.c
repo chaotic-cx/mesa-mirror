@@ -397,11 +397,13 @@ ac_sdma_get_tiled_info_dword(const struct radeon_info *info,
       const uint16_t epitch =
          tiled->is_stencil ? tiled->surf->u.gfx9.zs.stencil_epitch
                            : tiled->surf->u.gfx9.epitch;
+      const unsigned hw_swizzle_mode =
+         info->gfx_level >= GFX13 ? gfx13_hw_swizzle_mode[swizzle_mode] : swizzle_mode;
       const enum gfx9_resource_type dimension =
          ac_sdma_get_tiled_resource_dim_gfx9(info->sdma_ip_version, tiled);
 
       info_dword |= element_size;
-      info_dword |= swizzle_mode << 3;
+      info_dword |= hw_swizzle_mode << 3;
 
       if (info->sdma_ip_version >= SDMA_7_0) {
          return info_dword | (mip_max - 1) << 16 | mip_id << 24;
