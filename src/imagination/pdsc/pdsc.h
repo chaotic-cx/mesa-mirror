@@ -58,6 +58,7 @@ typedef struct _pdsc_patch {
    uint8_t patch_id;
    uint64_t value;
 } pdsc_patch;
+
 void pdsc_patch_program(pdsc_program *p,
                         unsigned num_patches,
                         const pdsc_patch patches[num_patches],

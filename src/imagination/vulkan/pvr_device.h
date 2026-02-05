@@ -73,8 +73,6 @@ struct pvr_device {
    /* Running count of the number of presentations across all queues. */
    uint32_t global_queue_present_count;
 
-   uint32_t pixel_event_data_size_in_dwords;
-
    uint64_t input_attachment_sampler;
 
    struct pvr_pds_upload pds_compute_fence_program;
@@ -156,12 +154,18 @@ struct pvr_device {
    } dummy_rt;
 
    struct {
+      pdsc_program *compute_shader;
+      struct pvr_pds_upload compute_shader_code;
+
+      pdsc_program *pixel_event;
+      struct pvr_pds_upload pixel_event_code;
+
+      pdsc_program *pixel_event_eor;
+      struct pvr_pds_upload pixel_event_eor_code;
+
       pdsc_program *set_view_index;
       struct pvr_pds_upload set_view_index_code;
       struct pvr_pds_upload set_view_index_data[PVR_MAX_MULTIVIEW];
-
-      pdsc_program *compute_shader;
-      struct pvr_pds_upload compute_shader_code;
 
       pdsc_program *xfb_init;
       pdsc_program *xfb_main;

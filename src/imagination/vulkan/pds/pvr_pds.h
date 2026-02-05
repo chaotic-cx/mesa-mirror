@@ -755,22 +755,6 @@ uint32_t *pvr_pds_vertex_shader_sa(
    enum pvr_pds_generate_mode gen_mode,
    const struct pvr_device_info *dev_info);
 
-/* Pixel Event */
-#define pvr_pds_set_sizes_pixel_event(X, Y) \
-   pvr_pds_generate_pixel_event(X, NULL, PDS_GENERATE_SIZES, Y)
-
-#define pvr_pds_generate_pixel_event_data_segment(X, Y, Z) \
-   pvr_pds_generate_pixel_event(X, Y, PDS_GENERATE_DATA_SEGMENT, Z)
-
-#define pvr_pds_generate_pixel_event_code_segment(X, Y, Z) \
-   pvr_pds_generate_pixel_event(X, Y, PDS_GENERATE_CODE_SEGMENT, Z)
-
-uint32_t *
-pvr_pds_generate_pixel_event(struct pvr_pds_event_program *restrict program,
-                             uint32_t *restrict buffer,
-                             enum pvr_pds_generate_mode gen_mode,
-                             const struct pvr_device_info *dev_info);
-
 /* Coefficient Loading */
 #define pvr_pds_set_sizes_coeff_loading(X) \
    pvr_pds_coefficient_loading(X, NULL, PDS_GENERATE_SIZES)

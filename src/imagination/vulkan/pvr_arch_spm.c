@@ -30,6 +30,10 @@
 #include "vk_alloc.h"
 #include "vk_log.h"
 
+#include "pdsc/pdsc.h"
+#include "pdsc/pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_pixel_event.h"
+
 struct pvr_spm_scratch_buffer {
    uint32_t ref_count;
    struct pvr_bo *bo;
@@ -417,40 +421,31 @@ static VkResult pvr_pds_pixel_event_program_create_and_upload(
    uint32_t usc_temp_count,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   struct pvr_pds_event_program program = { 0 };
-   uint32_t *staging_buffer;
+   pdsc_program *pixel_event = device->pdsc_precomp_programs.pixel_event_eor;
    VkResult result;
 
-   pvr_pds_setup_doutu(&program.task_control,
-                       usc_eot_program->dev_addr.addr,
-                       usc_temp_count,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
+   result =
+      pvr_gpu_upload_pds(device,
+                         pdsc_program_data(pixel_event),
+                         pdsc_program_data_size(pixel_event) / sizeof(uint32_t),
+                         4,
+                         NULL,
+                         0,
+                         0,
+                         4,
+                         pds_upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   staging_buffer =
-      vk_alloc(&device->vk.alloc,
-               PVR_DW_TO_BYTES(device->pixel_event_data_size_in_dwords),
-               8,
-               VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_pixel_event(pixel_event,
+                          usc_temp_count,
+                          usc_eot_program->dev_addr.addr,
+                          0,
+                          NULL,
+                          pds_data);
 
-   pvr_pds_generate_pixel_event_data_segment(&program,
-                                             staging_buffer,
-                                             dev_info);
-
-   result = pvr_gpu_upload_pds(device,
-                               staging_buffer,
-                               device->pixel_event_data_size_in_dwords,
-                               4,
-                               NULL,
-                               0,
-                               0,
-                               4,
-                               pds_upload_out);
-   vk_free(&device->vk.alloc, staging_buffer);
-   return result;
+   return VK_SUCCESS;
 }
 
 /**

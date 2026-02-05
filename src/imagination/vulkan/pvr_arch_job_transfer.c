@@ -53,6 +53,10 @@
 #include "vk_log.h"
 #include "vk_sync.h"
 
+#include "pdsc/pdsc.h"
+#include "pdsc/pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_pixel_event.h"
+
 #define PVR_TRANSFER_MAX_PASSES 10U
 #define PVR_TRANSFER_MAX_CLIP_RECTS 4U
 #define PVR_TRANSFER_MAX_PREPARES_PER_SUBMIT 16U
@@ -1156,74 +1160,51 @@ static VkResult pvr_pbe_setup_emit(const struct pvr_transfer_cmd *transfer_cmd,
                                    uint32_t *pbe_setup_words)
 {
    struct pvr_device *const device = ctx->device;
-   const struct pvr_device_info *const dev_info = &device->pdevice->dev_info;
+   VkResult result;
 
    struct pvr_winsys_transfer_regs *regs = &state->regs;
-   struct pvr_pds_event_program program = {
-      .emit_words = pbe_setup_words,
-      .num_emit_word_pairs = rt_count,
-   };
+   pdsc_program *pixel_event = device->pdsc_precomp_programs.pixel_event;
    struct pvr_pds_upload pds_upload;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
    pvr_dev_addr_t addr;
-   VkResult result;
+   addr.addr = ctx->usc_eot_bos[rt_count - 1U]->dev_addr.addr -
+               device->heaps.usc_heap->base_addr.addr;
 
    /* Precondition, make sure to use a valid index for ctx->usc_eot_bos. */
    assert(rt_count <= ARRAY_SIZE(ctx->usc_eot_bos));
    assert(rt_count > 0U);
 
-   addr.addr = ctx->usc_eot_bos[rt_count - 1U]->dev_addr.addr -
-               device->heaps.usc_heap->base_addr.addr;
-
-   pvr_pds_setup_doutu(&program.task_control,
-                       addr.addr,
-                       ctx->usc_eot_usc_temps[rt_count - 1U],
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
-
-   pvr_pds_set_sizes_pixel_event(&program, dev_info);
-
-   staging_buffer_size = PVR_DW_TO_BYTES(program.code_size + program.data_size);
-
-   staging_buffer = vk_alloc(&device->vk.alloc,
-                             staging_buffer_size,
-                             8U,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   pvr_pds_generate_pixel_event_data_segment(&program,
-                                             staging_buffer,
-                                             dev_info);
-
-   /* TODO: We can save some memory by generating a code segment for each
-    * rt_count, which at the time of writing is a maximum of 3, in
-    * pvr_setup_transfer_eot_shaders() when we setup the corresponding EOT
-    * USC programs.
-    */
-   pvr_pds_generate_pixel_event_code_segment(&program,
-                                             staging_buffer + program.data_size,
-                                             dev_info);
-
-   result = pvr_arch_cmd_buffer_upload_pds(
-      transfer_cmd->cmd_buffer,
-      staging_buffer,
-      program.data_size,
-      ROGUE_CR_EVENT_PIXEL_PDS_DATA_ADDR_ALIGNMENT,
-      staging_buffer + program.data_size,
-      program.code_size,
-      ROGUE_CR_EVENT_PIXEL_PDS_CODE_ADDR_ALIGNMENT,
-      ROGUE_CR_EVENT_PIXEL_PDS_DATA_ADDR_ALIGNMENT,
-      &pds_upload);
-   vk_free(&device->vk.alloc, staging_buffer);
+   result = pvr_arch_cmd_buffer_upload_pds(transfer_cmd->cmd_buffer,
+                                           pdsc_program_data(pixel_event),
+                                           pdsc_program_data_size(pixel_event) /
+                                              sizeof(uint32_t),
+                                           16,
+                                           NULL,
+                                           0,
+                                           0,
+                                           16,
+                                           &pds_upload);
    if (result != VK_SUCCESS)
       return result;
+
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload.pvr_bo);
+
+   uint64_t emit_words[3];
+   for (uint32_t rt = 0; rt < rt_count; rt++) {
+      emit_words[rt] = ((uint64_t)pbe_setup_words[rt * 2 + 1]) << 32 |
+                       pbe_setup_words[rt * 2];
+   }
+
+   pdsc_patch_pixel_event(pixel_event,
+                          ctx->usc_eot_usc_temps[rt_count - 1U],
+                          addr.addr,
+                          rt_count,
+                          emit_words,
+                          pds_data);
 
    pvr_csb_pack (&regs->event_pixel_pds_info, CR_EVENT_PIXEL_PDS_INFO, reg) {
       reg.temp_stride = 0U;
       reg.const_size =
-         DIV_ROUND_UP(program.data_size,
+         DIV_ROUND_UP(pdsc_program_data_size(pixel_event) / sizeof(uint32_t),
                       ROGUE_CR_EVENT_PIXEL_PDS_INFO_CONST_SIZE_UNIT_SIZE);
       reg.usc_sr_size =
          DIV_ROUND_UP(rt_count * PVR_STATE_PBE_DWORDS,
@@ -1235,7 +1216,8 @@ static VkResult pvr_pbe_setup_emit(const struct pvr_transfer_cmd *transfer_cmd,
    }
 
    pvr_csb_pack (&regs->event_pixel_pds_code, CR_EVENT_PIXEL_PDS_CODE, reg) {
-      reg.addr = PVR_DEV_ADDR(pds_upload.code_offset);
+      reg.addr = PVR_DEV_ADDR(
+         device->pdsc_precomp_programs.pixel_event_code.code_offset);
    }
 
    return VK_SUCCESS;

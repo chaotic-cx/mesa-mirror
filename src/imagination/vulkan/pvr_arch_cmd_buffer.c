@@ -88,6 +88,7 @@
 #include "vk_util.h"
 
 #include "pdsc/programs/pdsc_compute.h"
+#include "pdsc/programs/pdsc_pixel_event.h"
 
 /* Structure used to pass data into pvr_compute_generate_control_stream()
  * function.
@@ -578,13 +579,6 @@ static VkResult pvr_sub_cmd_gfx_per_job_fragment_programs_create_and_upload(
    unsigned pixel_output_width,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   struct pvr_pds_event_program pixel_event_program = {
-      /* No data to DMA, just a DOUTU needed. */
-      .num_emit_word_pairs = 0,
-   };
-   const uint32_t staging_buffer_size =
-      PVR_DW_TO_BYTES(cmd_buffer->device->pixel_event_data_size_in_dwords);
-   const VkAllocationCallbacks *const allocator = &cmd_buffer->vk.pool->alloc;
    struct pvr_device *const device = cmd_buffer->device;
    const struct pvr_device_tile_buffer_state *tile_buffer_state =
       &device->tile_buffer_state;
@@ -594,7 +588,6 @@ static VkResult pvr_sub_cmd_gfx_per_job_fragment_programs_create_and_upload(
       .shared_words = false,
       .state_words = pbe_cs_words,
    };
-   uint32_t *staging_buffer;
    uint32_t usc_temp_count;
    pco_shader *eot;
    VkResult result;
@@ -638,41 +631,24 @@ static VkResult pvr_sub_cmd_gfx_per_job_fragment_programs_create_and_upload(
    if (result != VK_SUCCESS)
       return result;
 
-   pvr_pds_setup_doutu(&pixel_event_program.task_control,
-                       usc_eot_program->dev_addr.addr,
-                       usc_temp_count,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
+   pdsc_program *pixel_event = device->pdsc_precomp_programs.pixel_event_eor;
 
-   /* TODO: We could skip allocating this and generate directly into the device
-    * buffer thus removing one allocation and memcpy() per job. Would this
-    * speed up things in a noticeable way?
-    */
-   staging_buffer = vk_alloc(allocator,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer) {
-      result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
+   result = pvr_cmd_buffer_upload_pds_data(cmd_buffer,
+                                           pdsc_program_data(pixel_event),
+                                           pdsc_program_data_size(pixel_event) /
+                                              sizeof(uint32_t),
+                                           16,
+                                           pds_upload_out);
+   if (result != VK_SUCCESS)
       goto err_free_usc_pixel_program;
-   }
 
-   /* Generate the data segment. The code segment was uploaded earlier when
-    * setting up the PDS static heap data.
-    */
-   pvr_pds_generate_pixel_event_data_segment(&pixel_event_program,
-                                             staging_buffer,
-                                             &device->pdevice->dev_info);
-
-   result = pvr_cmd_buffer_upload_pds_data(
-      cmd_buffer,
-      staging_buffer,
-      cmd_buffer->device->pixel_event_data_size_in_dwords,
-      4,
-      pds_upload_out);
-
-   vk_free(allocator, staging_buffer);
-
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_pixel_event(pixel_event,
+                          usc_temp_count,
+                          usc_eot_program->dev_addr.addr,
+                          0,
+                          NULL,
+                          pds_data);
    return result;
 
 err_free_usc_pixel_program:

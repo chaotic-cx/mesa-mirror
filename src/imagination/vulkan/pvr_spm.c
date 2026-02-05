@@ -40,6 +40,8 @@
 #include "vk_alloc.h"
 #include "vk_log.h"
 
+#include "pdsc/pdsc.h"
+
 struct pvr_spm_scratch_buffer {
    uint32_t ref_count;
    struct pvr_bo *bo;

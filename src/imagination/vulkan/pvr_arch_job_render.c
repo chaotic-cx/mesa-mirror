@@ -1184,9 +1184,10 @@ static void pvr_frag_state_stream_init(struct pvr_render_ctx *ctx,
    *stream_ptr |= isp_ctl;
    stream_ptr += pvr_cmd_length(CR_ISP_CTL);
 
+   pdsc_program *pixel_event = device->pdsc_precomp_programs.pixel_event;
    pvr_csb_pack (stream_ptr, CR_EVENT_PIXEL_PDS_INFO, value) {
       value.const_size =
-         DIV_ROUND_UP(ctx->device->pixel_event_data_size_in_dwords,
+         DIV_ROUND_UP(pdsc_program_data_size(pixel_event) / sizeof(uint32_t),
                       ROGUE_CR_EVENT_PIXEL_PDS_INFO_CONST_SIZE_UNIT_SIZE);
       value.temp_stride = 0;
       value.usc_sr_size =
