@@ -219,6 +219,14 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
                      (state->options & nir_divergence_across_subgroups);
       break;
 
+   case nir_intrinsic_clper_pan:
+      /* CLPER can be uniform when all its sources are uniform and
+       * the cluster_size is zero (AKA full warp). */
+      is_divergent |= nir_intrinsic_cluster_size(instr) != 0;
+      for (unsigned i = 0; i < nir_intrinsic_infos[instr->intrinsic].num_srcs; ++i)
+         is_divergent |= src_divergent(instr->src[i], state);
+      break;
+
    case nir_intrinsic_as_uniform:
    case nir_intrinsic_read_invocation:
    case nir_intrinsic_read_first_invocation:
@@ -779,6 +787,15 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
       /* Without fetch inactive, reads for inactive lanes have to return 0. */
       is_divergent = !nir_intrinsic_fetch_inactive(instr) ||
                      src_divergent(instr->src[0], state);
+      break;
+
+   case nir_intrinsic_clper_xor_pan:
+   case nir_intrinsic_clper_shift_pan:
+   case nir_intrinsic_clper_accum_pan:
+   case nir_intrinsic_clper_rotate_pan:
+      /* We can't know which lanes will be inactive and which ones won't
+       * so let's assume it's always divergent. */
+      is_divergent = true;
       break;
 
    /* Intrinsics with divergence depending on sources */

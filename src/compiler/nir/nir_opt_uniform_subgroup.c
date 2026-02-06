@@ -221,6 +221,20 @@ opt_uniform_subgroup_instr(nir_builder *b, nir_intrinsic_instr *intrin, void *_s
       }
       break;
 
+   case nir_intrinsic_clper_pan:
+   case nir_intrinsic_clper_xor_pan:
+   case nir_intrinsic_clper_shift_pan:
+   case nir_intrinsic_clper_accum_pan:
+   case nir_intrinsic_clper_rotate_pan:
+      /* If inactive_value is not undefined, user expects defined behavior,
+       * and we can't return value for inactive lanes. */
+      if (nir_src_is_divergent(&intrin->src[0]) ||
+          !nir_src_is_undef(intrin->src[2]))
+         return false;
+
+      replacement = intrin->src[0].ssa;
+      break;
+
    case nir_intrinsic_shuffle_up_intel:
    case nir_intrinsic_shuffle_down_intel:
       if (nir_src_is_divergent(&intrin->src[0]) ||

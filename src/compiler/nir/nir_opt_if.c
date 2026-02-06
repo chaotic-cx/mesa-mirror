@@ -1146,6 +1146,22 @@ rewrite_comp_uses_within_if(nir_builder *b, nir_if *nif, bool invert,
  *     if (c == (d=load_const))
  *        use(d)
  */
+
+static bool
+is_uniform_subgroup_op(nir_intrinsic_instr *intrin)
+{
+   switch (intrin->intrinsic) {
+   case nir_intrinsic_read_first_invocation:
+   case nir_intrinsic_read_invocation:
+      return true;
+   case nir_intrinsic_reduce:
+   case nir_intrinsic_clper_pan:
+      return nir_intrinsic_cluster_size(intrin) == 0;
+   default:
+      return false;
+   }
+}
+
 static bool
 opt_if_rewrite_uniform_uses(nir_builder *b, nir_if *nif, nir_scalar cond, unsigned iand_depth)
 {
@@ -1177,9 +1193,7 @@ opt_if_rewrite_uniform_uses(nir_builder *b, nir_if *nif, nir_scalar cond, unsign
       if (!nir_scalar_is_intrinsic(src_uni))
          continue;
       nir_intrinsic_instr *intrin = nir_def_as_intrinsic(src_uni.def);
-      if (intrin->intrinsic != nir_intrinsic_read_first_invocation &&
-          intrin->intrinsic != nir_intrinsic_read_invocation &&
-          (intrin->intrinsic != nir_intrinsic_reduce || nir_intrinsic_cluster_size(intrin)))
+      if (!is_uniform_subgroup_op(intrin))
          continue;
 
       nir_scalar intrin_src = { intrin->src[0].ssa, src_uni.comp };

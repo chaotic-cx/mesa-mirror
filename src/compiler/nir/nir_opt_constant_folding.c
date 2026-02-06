@@ -353,6 +353,19 @@ try_fold_intrinsic(nir_builder *b, nir_intrinsic_instr *intrin,
       return nir_build_imm(b, intrin->def.num_components, sz, imm);
    }
 
+   case nir_intrinsic_clper_pan:
+   case nir_intrinsic_clper_xor_pan:
+   case nir_intrinsic_clper_shift_pan:
+   case nir_intrinsic_clper_accum_pan:
+   case nir_intrinsic_clper_rotate_pan:
+      /* If value is constant and inactive_value is undefined, it means querying
+       * the value of an inactive lane is undefined behavior, and returning the
+       * constant value is just as good as any other value. */
+      if (nir_src_is_const(intrin->src[0]) && nir_src_is_undef(intrin->src[2]))
+         return intrin->src[0].ssa;
+
+      return NULL;
+
    case nir_intrinsic_vote_any:
    case nir_intrinsic_vote_all:
    case nir_intrinsic_read_invocation:

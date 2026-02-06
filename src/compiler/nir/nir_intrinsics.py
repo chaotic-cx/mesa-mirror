@@ -1997,6 +1997,24 @@ load("global_pan", [1], [BASE, ACCESS], [CAN_ELIMINATE])
 # src[] = { value, address }.
 store("global_pan", [1], [BASE, ACCESS])
 
+# Cross Lane PERmute intrinsics.
+# This is used to lower subgroup ops in a more efficient way on Mali.
+# src[] = { value, lane, inactive_default }
+#  lane must be invariant across the whole warp even if CLUSTER_SIZE is a subset of the subgroup
+#  inactive_default must be constant, and only certain values are accepted (see ClperInactiveResult
+#  for more details).
+# Each variant does something different to calculate the lane to retrieve the value from:
+#  clper (v6+): lane = lane_src
+#  clper_xor (v7+): lane = XOR(cur_lane, lane_src)
+#  clper_accum (v7+): lane = AND(XOR(cur_lane, lane_src), lane - 1)
+#  clper_shift (v7+): lane = ADD(cur_lane, lane_src)
+#  clper_rotate (v9+): lane = MOD(ADD(cur_lane, lane_src), CLUSTER_SIZE)
+intrinsic("clper_pan", src_comp=[0, 1, 0], dest_comp=0, indices=[CLUSTER_SIZE], flags=SUBGROUP_FLAGS)
+intrinsic("clper_xor_pan", src_comp=[0, 1, 0], dest_comp=0, indices=[CLUSTER_SIZE], flags=SUBGROUP_FLAGS)
+intrinsic("clper_accum_pan", src_comp=[0, 1, 0], dest_comp=0, indices=[CLUSTER_SIZE], flags=SUBGROUP_FLAGS)
+intrinsic("clper_shift_pan", src_comp=[0, 1, 0], dest_comp=0, indices=[CLUSTER_SIZE], flags=SUBGROUP_FLAGS)
+intrinsic("clper_rotate_pan", src_comp=[0, 1, 0], dest_comp=0, indices=[CLUSTER_SIZE], flags=SUBGROUP_FLAGS)
+
 # System values for SPV_ARM_core_builtins
 system_value("core_count_arm", 1, bit_sizes=[32])
 system_value("core_max_id_arm", 1, bit_sizes=[32])

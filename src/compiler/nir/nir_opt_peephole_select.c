@@ -210,6 +210,19 @@ block_check_for_allowed_instrs(nir_block *block, unsigned *count,
                return false;
             break;
 
+         case nir_intrinsic_clper_pan:
+         case nir_intrinsic_clper_xor_pan:
+         case nir_intrinsic_clper_shift_pan:
+         case nir_intrinsic_clper_accum_pan:
+         case nir_intrinsic_clper_rotate_pan:
+            /* If the inactive value is defined, moving the instruction out
+             * of the conditional branch will change the result. If it's
+             * undefined, we're allowed to return anything we want, so we're
+             * good.
+             */
+            if (!nir_src_is_undef(intrin->src[2]))
+               return false;
+            FALLTHROUGH;
          case nir_intrinsic_read_invocation:
          case nir_intrinsic_quad_broadcast:
             if (!alu_ok)

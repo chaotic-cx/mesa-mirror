@@ -1830,6 +1830,19 @@ get_intrinsic_uub(struct analysis_state *state, struct scalar_query q, uint32_t 
          *result = src[0];
       }
       break;
+   case nir_intrinsic_clper_pan:
+   case nir_intrinsic_clper_xor_pan:
+   case nir_intrinsic_clper_shift_pan:
+   case nir_intrinsic_clper_accum_pan:
+   case nir_intrinsic_clper_rotate_pan:
+      if (!q.head.pushed_queries) {
+         push_scalar_query(state, nir_scalar_resolved(intrin->src[0].ssa, q.scalar.comp));
+         push_scalar_query(state, nir_scalar_resolved(intrin->src[2].ssa, q.scalar.comp));
+         return;
+      } else {
+         *result = MAX2(src[0], src[2]);
+      }
+      break;
    case nir_intrinsic_write_invocation_amd:
       if (!q.head.pushed_queries) {
          push_scalar_query(state, nir_scalar_resolved(intrin->src[0].ssa, q.scalar.comp));
@@ -2600,6 +2613,17 @@ ssa_def_bits_used(const nir_def *def, unsigned comp, int recur)
             }
             break;
 
+         case nir_intrinsic_clper_pan:
+         case nir_intrinsic_clper_xor_pan:
+         case nir_intrinsic_clper_shift_pan:
+         case nir_intrinsic_clper_accum_pan:
+         case nir_intrinsic_clper_rotate_pan:
+            if (src_idx == 1)
+               bits_used |= (nir_intrinsic_cluster_size(use_intrin) * 2) - 1;
+            else
+               bits_used |= ssa_def_bits_used(&use_intrin->def, comp, recur);
+            break;
+
          case nir_intrinsic_reduce:
          case nir_intrinsic_inclusive_scan:
          case nir_intrinsic_exclusive_scan:
@@ -2663,6 +2687,18 @@ get_intrinsic_num_lsb(struct analysis_state *state, struct scalar_query q, uint3
          push_scalar_query(state, nir_scalar_resolved(intrin->src[0].ssa, q.scalar.comp));
       } else {
          *result = src[0];
+      }
+      break;
+   case nir_intrinsic_clper_pan:
+   case nir_intrinsic_clper_xor_pan:
+   case nir_intrinsic_clper_shift_pan:
+   case nir_intrinsic_clper_accum_pan:
+   case nir_intrinsic_clper_rotate_pan:
+      if (!q.head.pushed_queries) {
+         push_scalar_query(state, nir_scalar_resolved(intrin->src[0].ssa, q.scalar.comp));
+         push_scalar_query(state, nir_scalar_resolved(intrin->src[2].ssa, q.scalar.comp));
+      } else {
+         *result = MIN2(src[0], src[2]);
       }
       break;
    case nir_intrinsic_load_param:
