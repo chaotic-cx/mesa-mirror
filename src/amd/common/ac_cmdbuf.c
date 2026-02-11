@@ -728,13 +728,48 @@ gfx12_init_graphics_preamble_state(const struct ac_preamble_state *state,
                   S_00B024_MEM_BASE(info->address32_hi >> 8));
 
    /* Context registers */
-   ac_pm4_set_reg(pm4, R_028040_DB_GL1_INTERFACE_CONTROL, 0);
-   ac_pm4_set_reg(pm4, R_028048_DB_MEM_TEMPORAL,
-                  S_028048_Z_TEMPORAL_READ(zs_read_temporal_hint) |
-                  S_028048_Z_TEMPORAL_WRITE(zs_write_temporal_hint) |
-                  S_028048_STENCIL_TEMPORAL_READ(zs_read_temporal_hint) |
-                  S_028048_STENCIL_TEMPORAL_WRITE(zs_write_temporal_hint) |
-                  S_028048_OCCLUSION_TEMPORAL_WRITE(gfx12_store_regular_temporal));
+   if (info->gfx_level >= GFX13) {
+      /* Reads: 0 = bypass compression
+       *        1 = read raw compressed data
+       *        2 = read decompressed
+       *        3 = reserved
+       * Writes: 0 = bypass compression
+       *         1 = write compression enabled
+       *         2 = write compression disabled
+       *         3 = reserved
+       */
+      ac_pm4_set_reg(pm4, R_028040_DB_GL1_INTERFACE_CONTROL,
+                     S_028040_Z_READ_COMPRESSION_MODE(1) |
+                     S_028040_Z_WRITE_COMPRESSION_MODE(1) |
+                     S_028040_STENCIL_READ_COMPRESSION_MODE(1) |
+                     S_028040_STENCIL_WRITE_COMPRESSION_MODE(1) |
+                     S_028040_OCCLUSION_WRITE_COMPRESSION_MODE(2) |
+                     S_028040_PSD_COMPRESSION_MODE(2));
+      ac_pm4_set_reg(pm4, R_028044_DB_RENDER_OVERRIDE3, 0);
+      ac_pm4_set_reg(pm4, R_028048_DB_MEM_TEMPORAL,
+                     S_028048_Z_TEMPORAL_READ(zs_read_temporal_hint) |
+                     S_028048_Z_TEMPORAL_WRITE(zs_write_temporal_hint) |
+                     S_028048_STENCIL_TEMPORAL_READ(zs_read_temporal_hint) |
+                     S_028048_STENCIL_TEMPORAL_WRITE(zs_write_temporal_hint) |
+                     S_028048_OCCLUSION_TEMPORAL_WRITE(gfx12_store_regular_temporal) |
+                     S_028048_PSD_TEMPORAL_WRITE(gfx12_store_regular_temporal) |
+                     S_028048_Z_SPECULATIVE_READ(gfx12_spec_read_auto) |
+                     S_028048_STENCIL_SPECULATIVE_READ(gfx12_spec_read_auto) |
+                     S_028048_HTILE_SPECULATIVE_READ(gfx12_spec_read_force_on) |
+                     S_028048_Z_MAX_COMPRESSED_BLK_SIZE(2) |         /* 256B */
+                     S_028048_STENCIL_MAX_COMPRESSED_BLK_SIZE(2) |   /* 256B */
+                     S_028048_Z_MAX_UNCOMPRESSED_BLK_SIZE(1) |       /* 256B */
+                     S_028048_STENCIL_MAX_UNCOMPRESSED_BLK_SIZE(1)); /* 256B */
+   } else {
+      ac_pm4_set_reg(pm4, R_028040_DB_GL1_INTERFACE_CONTROL, 0);
+      ac_pm4_set_reg(pm4, R_028048_DB_MEM_TEMPORAL,
+                     S_028048_Z_TEMPORAL_READ(zs_read_temporal_hint) |
+                     S_028048_Z_TEMPORAL_WRITE(zs_write_temporal_hint) |
+                     S_028048_STENCIL_TEMPORAL_READ(zs_read_temporal_hint) |
+                     S_028048_STENCIL_TEMPORAL_WRITE(zs_write_temporal_hint) |
+                     S_028048_OCCLUSION_TEMPORAL_WRITE(gfx12_store_regular_temporal));
+   }
+
    ac_pm4_set_reg(pm4, R_028064_DB_VIEWPORT_CONTROL, 0);
    ac_pm4_set_reg(pm4, R_028068_DB_SPI_VRS_CENTER_LOCATION, 0);
    ac_pm4_set_reg(pm4, R_028080_TA_BC_BASE_ADDR, state->border_color_va >> 8);
@@ -832,8 +867,12 @@ gfx12_init_graphics_preamble_state(const struct ac_preamble_state *state,
    if (info->gfx_level >= GFX13) {
       for (unsigned i = 0; i < 8; i++) {
          ac_pm4_set_reg(pm4, R_028F00_CB_MEM0_INFO + i * 4,
+                        S_028F00_TEMPORAL_FMASK_READ(gfx12_load_regular_temporal) |
+                        S_028F00_TEMPORAL_FMASK_WRITE(gfx12_store_regular_temporal) |
                         S_028F00_TEMPORAL_COLOR_READ(color_read_temporal_hint) |
-                        S_028F00_TEMPORAL_COLOR_WRITE(color_write_temporal_hint));
+                        S_028F00_TEMPORAL_COLOR_WRITE(color_write_temporal_hint) |
+                        S_028F00_SPECULATIVE_FMASK_READ(gfx12_spec_read_auto) |
+                        S_028F00_SPECULATIVE_COLOR_READ(gfx12_spec_read_auto));
       }
    } else {
       for (unsigned i = 0; i < 8; i++) {
