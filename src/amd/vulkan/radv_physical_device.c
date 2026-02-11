@@ -1001,7 +1001,8 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device 
       .NV_cooperative_matrix2 = radv_cooperative_matrix2_nv_enabled(pdev),
       .NV_cooperative_matrix_decode_vector = radv_cooperative_matrix2_nv_enabled(pdev),
       .VALVE_mutable_descriptor_type = true,
-      .VALVE_shader_mixed_float_dot_product = pdev->info.compiler_info.has_accelerated_dot_product,
+      .VALVE_shader_mixed_float_dot_product =
+         pdev->info.compiler_info.has_accelerated_dot_product && pdev->info.gfx_level < GFX13,
       .VALVE_video_encode_rgb_conversion =
          pdev->video_encode_enabled && pdev->info.video_caps.enc[AC_VIDEO_CODEC_AVC].efc,
    };
