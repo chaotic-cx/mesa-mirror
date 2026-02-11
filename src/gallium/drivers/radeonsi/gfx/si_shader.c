@@ -1176,7 +1176,8 @@ static void si_postprocess_nir(struct si_nir_shader_ctx *ctx)
     * to args and lowering int64.
     */
    if (nir->info.use_aco_amd)
-      progress |= ac_nir_optimize_uniform_atomics(nir);
+      progress |= ac_nir_optimize_uniform_atomics(nir, sel->screen->info.gfx_level,
+                                                  shader->wave_size);
 
    NIR_PASS(progress, nir, nir_opt_uniform_subgroup,
          &(struct nir_lower_subgroups_options){

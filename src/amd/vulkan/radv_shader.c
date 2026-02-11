@@ -3149,7 +3149,7 @@ radv_postprocess_nir(const struct radv_compiler_info *compiler_info, const struc
     * to args and lowering int64.
     */
    if (!use_llvm)
-      ac_nir_optimize_uniform_atomics(stage->nir);
+      ac_nir_optimize_uniform_atomics(stage->nir, gfx_level, stage->info.wave_size);
 
    NIR_PASS(_, stage->nir, nir_opt_uniform_subgroup,
             &(struct nir_lower_subgroups_options){

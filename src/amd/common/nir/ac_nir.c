@@ -510,10 +510,14 @@ ac_nir_varying_expression_max_cost(nir_shader *producer, nir_shader *consumer)
 }
 
 bool
-ac_nir_optimize_uniform_atomics(nir_shader *nir)
+ac_nir_optimize_uniform_atomics(nir_shader *nir, enum amd_gfx_level gfx_level, unsigned wave_size)
 {
    bool progress = false;
-   NIR_PASS(progress, nir, ac_nir_opt_shared_append);
+
+   /* GFX13 && Wave64 shouldn't use ds_append/ds_consume. */
+   if (gfx_level < GFX13 || wave_size == 32)
+      NIR_PASS(progress, nir, ac_nir_opt_shared_append);
+
    NIR_PASS(progress, nir, nir_opt_uniform_atomics, false);
 
    return progress;
