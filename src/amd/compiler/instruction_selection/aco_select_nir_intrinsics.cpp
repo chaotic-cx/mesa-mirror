@@ -85,12 +85,13 @@ emit_bpermute(isel_context* ctx, Builder& bld, Temp index, Temp data)
       return bld.readlane(bld.def(s1), data, index);
 
    if ((ctx->options->gfx_level >= GFX8 && ctx->options->gfx_level < GFX10) ||
-       ctx->options->gfx_level >= GFX12 || ctx->program->wave_size == 32) {
-      /* wave32 or GFX8-9, GFX12+: bpermute works normally */
+       (ctx->options->gfx_level >= GFX12 && ctx->options->gfx_level < GFX13) ||
+       ctx->program->wave_size == 32) {
+      /* wave32 or GFX8-9, GFX12: bpermute works normally */
       Temp index_x4 = bld.vop2(aco_opcode::v_lshlrev_b32, bld.def(v1), Operand::c32(2u), index);
       return bld.ds(aco_opcode::ds_bpermute_b32, bld.def(v1), index_x4, data);
    } else if (ctx->options->gfx_level >= GFX11 || can_use_shared_vgprs(ctx)) {
-      /* GFX10-11.5 wave64 mode: emulate full-wave bpermute */
+      /* GFX10-11.5, GFX13 wave64 mode: emulate full-wave bpermute */
       Temp index_is_lo =
          bld.vopc(aco_opcode::v_cmp_ge_u32, bld.def(bld.lm), Operand::c32(31u), index);
       Builder::Result index_is_lo_split =
@@ -4360,9 +4361,10 @@ visit_intrinsic(isel_context* ctx, nir_intrinsic_instr* instr)
          Temp tid = emit_mbcnt(ctx, bld.tmp(v1));
          Temp src_lane = bld.vadd32(bld.def(v1), tid, delta);
 
-         if (ctx->program->gfx_level >= GFX10 && ctx->program->gfx_level < GFX12 &&
+         if (((ctx->program->gfx_level >= GFX10 && ctx->program->gfx_level < GFX12) ||
+              ctx->program->gfx_level >= GFX13) &&
              cluster_size == 32) {
-            /* ds_bpermute is restricted to 32 lanes on GFX10-GFX11.7. */
+            /* ds_bpermute is restricted to 32 lanes on GFX10-GFX11.7 and GFX13. */
             Temp index_x4 =
                bld.vop2(aco_opcode::v_lshlrev_b32, bld.def(v1), Operand::c32(2u), src_lane);
             tmp = bld.ds(aco_opcode::ds_bpermute_b32, bld.def(v1), index_x4, src);
