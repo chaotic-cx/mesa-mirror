@@ -27,6 +27,7 @@ ac_compute_guardband(const struct radeon_info *info, int minx, int miny,
 
    /* GFX6-GFX7 need to align the offset to an ubertile consisting of all SEs. */
    const unsigned hw_screen_offset_alignment =
+      info->gfx_level >= GFX13 ? 16 :
       info->gfx_level >= GFX11 ? 32 :
       info->gfx_level >= GFX8 ? 16 : MAX2(info->se_tile_repeat, 16);
    const unsigned max_hw_screen_offset = info->gfx_level >= GFX12 ? 32768 : 8176;
