@@ -146,42 +146,15 @@ void pvr_pds_clear_vertex_shader_program_init_base(
    const struct pvr_suballoc_bo *usc_shader_bo);
 
 VkResult pvr_pds_clear_vertex_shader_program_create_and_upload(
-   struct pvr_pds_vertex_shader_program *program,
    struct pvr_device *device,
+   const struct pvr_suballoc_bo *usc_shader_bo,
    const struct pvr_suballoc_bo *vertices_bo,
    struct pvr_pds_upload *const upload_out);
-VkResult pvr_pds_clear_vertex_shader_program_create_and_upload_data(
-   struct pvr_pds_vertex_shader_program *program,
-   struct pvr_cmd_buffer *cmd_buffer,
-   struct pvr_suballoc_bo *vertices_bo,
-   struct pvr_pds_upload *const pds_upload_out);
-
-void pvr_pds_clear_rta_vertex_shader_program_init_base(
-   struct pvr_pds_vertex_shader_program *program,
-   const struct pvr_suballoc_bo *usc_shader_bo);
-
-/* Each code and data upload function clears the other's fields in the
- * pds_upload_out. So when uploading the code, the data fields will be 0.
- */
-VkResult pvr_pds_clear_rta_vertex_shader_program_create_and_upload_code(
-   struct pvr_pds_vertex_shader_program *program,
-   struct pvr_cmd_buffer *cmd_buffer,
-   uint32_t base_array_layer,
-   struct pvr_pds_upload *const pds_upload_out);
-
-static inline VkResult
-pvr_pds_clear_rta_vertex_shader_program_create_and_upload_data(
-   struct pvr_pds_vertex_shader_program *program,
-   struct pvr_cmd_buffer *cmd_buffer,
-   struct pvr_suballoc_bo *vertices_bo,
-   struct pvr_pds_upload *const pds_upload_out)
-{
-   return pvr_pds_clear_vertex_shader_program_create_and_upload_data(
-      program,
-      cmd_buffer,
-      vertices_bo,
-      pds_upload_out);
-}
+VkResult pvr_pds_clear_rta_vertex_shader_program_create_and_upload(
+   struct pvr_device *device,
+   const struct pvr_suballoc_bo *usc_shader_bo,
+   const struct pvr_suballoc_bo *vertices_bo,
+   struct pvr_pds_upload *const upload_out);
 
 static inline uint32_t
 pvr_clear_vdm_state_get_size_in_dw(const struct pvr_device_info *const dev_info,
@@ -202,9 +175,8 @@ pvr_clear_vdm_state_get_size_in_dw(const struct pvr_device_info *const dev_info,
    return size_in_dw;
 }
 
-void pvr_pack_clear_vdm_state(const struct pvr_device_info *const dev_info,
+void pvr_pack_clear_vdm_state(struct pvr_device *device,
                               const struct pvr_pds_upload *const program,
-                              uint32_t temps,
                               uint32_t index_count,
                               uint32_t vs_output_size_in_bytes,
                               uint32_t layer_count,

@@ -37,6 +37,10 @@
 #include "vk_alloc.h"
 #include "vk_log.h"
 
+#include "pdsc/pdsc.h"
+#include "pdsc/pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_vertex.h"
+
 #define PVR_STATIC_CLEAR_PDS_STATE_COUNT          \
    (pvr_cmd_length(TA_STATE_PDS_SHADERBASE) +     \
     pvr_cmd_length(TA_STATE_PDS_TEXUNICODEBASE) + \
@@ -485,7 +489,6 @@ VkResult pvr_device_init_graphics_static_clear_state(struct pvr_device *device)
       return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
 
    const uint32_t cache_line_size = pvr_get_slc_cache_line_size(dev_info);
-   struct pvr_pds_vertex_shader_program pds_program;
    const pco_precomp_data *precomp_data;
    uint32_t *state_buffer;
    VkResult result;
@@ -519,21 +522,16 @@ VkResult pvr_device_init_graphics_static_clear_state(struct pvr_device *device)
    if (result != VK_SUCCESS)
       goto err_free_usc_shader;
 
-   pvr_pds_clear_vertex_shader_program_init_base(&pds_program,
-                                                 state->usc_vertex_shader_bo);
-
-   result =
-      pvr_pds_clear_vertex_shader_program_create_and_upload(&pds_program,
-                                                            device,
-                                                            state->vertices_bo,
-                                                            &state->pds);
+   result = pvr_pds_clear_vertex_shader_program_create_and_upload(
+      device,
+      state->usc_vertex_shader_bo,
+      state->vertices_bo,
+      &state->pds);
    if (result != VK_SUCCESS)
       goto err_free_vertices_buffer;
 
    pvr_device_setup_graphics_static_clear_ppp_base(&state->ppp_base);
    pvr_device_setup_graphics_static_clear_ppp_templates(state->ppp_templates);
-
-   assert(pds_program.code_size <= state->pds.code_size);
 
    state_buffer = vk_alloc(&device->vk.alloc,
                            PVR_DW_TO_BYTES(vdm_state_size_in_dw * 2),
@@ -558,9 +556,8 @@ VkResult pvr_device_init_graphics_static_clear_state(struct pvr_device *device)
    /* TODO: Replace 4 * sizeof(uint32_t) with a defines from the compiler or
     * hook up the value directly to it using some compiler info.
     */
-   pvr_pack_clear_vdm_state(&device->pdevice->dev_info,
+   pvr_pack_clear_vdm_state(device,
                             &state->pds,
-                            pds_program.temps_used,
                             3,
                             4 * sizeof(uint32_t),
                             1,
@@ -568,9 +565,8 @@ VkResult pvr_device_init_graphics_static_clear_state(struct pvr_device *device)
    state->vdm_words = state_buffer;
    state_buffer += vdm_state_size_in_dw;
 
-   pvr_pack_clear_vdm_state(&device->pdevice->dev_info,
+   pvr_pack_clear_vdm_state(device,
                             &state->pds,
-                            pds_program.temps_used,
                             4,
                             4 * sizeof(uint32_t),
                             1,
@@ -625,223 +621,82 @@ void pvr_device_finish_graphics_static_clear_state(struct pvr_device *device)
    vk_free(&device->vk.alloc, state);
 }
 
-void pvr_pds_clear_vertex_shader_program_init_base(
-   struct pvr_pds_vertex_shader_program *program,
-   const struct pvr_suballoc_bo *usc_shader_bo)
-{
-   *program = (struct pvr_pds_vertex_shader_program){
-      .num_streams = 1,
-      .streams = {
-         [0] = {
-            /* We'll get this from this interface's client when generating the
-             * data segment. This will be the address of the vertex buffer.
-             */
-            .address = 0,
-            .stride = PVR_CLEAR_VERTEX_COORDINATES * sizeof(uint32_t),
-            .num_elements = 1,
-            .elements = {
-               [0] = {
-                  .size = PVR_CLEAR_VERTEX_COUNT * PVR_CLEAR_VERTEX_COORDINATES,
-               },
-            },
-         },
-      },
-   };
-
-   pvr_pds_setup_doutu(&program->usc_task_control,
-                       usc_shader_bo->dev_addr.addr,
-                       0,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
-}
-
-VkResult pvr_pds_clear_vertex_shader_program_create_and_upload(
-   struct pvr_pds_vertex_shader_program *program,
+VkResult pvr_pds_clear_rta_vertex_shader_program_create_and_upload(
    struct pvr_device *device,
+   const struct pvr_suballoc_bo *usc_shader_bo,
    const struct pvr_suballoc_bo *vertices_bo,
    struct pvr_pds_upload *const upload_out)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
+   pdsc_program *vertex_shader = device->pdsc_precomp_programs.vertex_shader;
    VkResult result;
 
-   program->streams[0].address = vertices_bo->dev_addr.addr;
-
-   pvr_pds_vertex_shader(program, NULL, PDS_GENERATE_SIZES, dev_info);
-
-   staging_buffer_size =
-      PVR_DW_TO_BYTES(program->code_size + program->data_size);
-
-   staging_buffer = vk_alloc(&device->vk.alloc,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer) {
-      result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-      goto err_exit;
-   }
-
-   pvr_pds_vertex_shader(program,
-                         staging_buffer,
-                         PDS_GENERATE_DATA_SEGMENT,
-                         dev_info);
-   pvr_pds_vertex_shader(program,
-                         &staging_buffer[program->data_size],
-                         PDS_GENERATE_CODE_SEGMENT,
-                         dev_info);
-
-   /* FIXME: Figure out the define for alignment of 16. */
    result = pvr_gpu_upload_pds(device,
-                               &staging_buffer[0],
-                               program->data_size,
+                               pdsc_program_data(vertex_shader),
+                               pdsc_program_data_size(vertex_shader) /
+                                  sizeof(uint32_t),
                                16,
-                               &staging_buffer[program->data_size],
-                               program->code_size,
-                               16,
+                               NULL,
+                               0,
+                               0,
                                16,
                                upload_out);
    if (result != VK_SUCCESS)
-      goto err_free_staging_buffer;
+      return result;
 
-   vk_free(&device->vk.alloc, staging_buffer);
-   return VK_SUCCESS;
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(upload_out->pvr_bo);
+   uint32_t stream_count =
+      PVR_CLEAR_VERTEX_COUNT * PVR_CLEAR_VERTEX_COORDINATES / sizeof(uint32_t);
+   uint32_t stream_stride = PVR_CLEAR_VERTEX_COORDINATES * sizeof(uint32_t);
+   pdsc_patch_vertex_shader(vertex_shader,
+                            stream_count,
+                            vertices_bo->dev_addr.addr,
+                            stream_stride,
+                            true,
+                            3,
+                            0,
+                            usc_shader_bo->dev_addr.addr,
+                            pds_data);
 
-err_free_staging_buffer:
-   vk_free(&device->vk.alloc, staging_buffer);
-
-err_exit:
-   *upload_out = (struct pvr_pds_upload){ 0 };
    return result;
 }
 
-VkResult pvr_pds_clear_vertex_shader_program_create_and_upload_data(
-   struct pvr_pds_vertex_shader_program *program,
-   struct pvr_cmd_buffer *cmd_buffer,
-   struct pvr_suballoc_bo *vertices_bo,
-   struct pvr_pds_upload *const pds_upload_out)
+VkResult pvr_pds_clear_vertex_shader_program_create_and_upload(
+   struct pvr_device *device,
+   const struct pvr_suballoc_bo *usc_shader_bo,
+   const struct pvr_suballoc_bo *vertices_bo,
+   struct pvr_pds_upload *const upload_out)
 {
-   struct pvr_device_info *dev_info = &cmd_buffer->device->pdevice->dev_info;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
+   pdsc_program *vertex_shader = device->pdsc_precomp_programs.vertex_shader;
    VkResult result;
 
-   program->streams[0].address = vertices_bo->dev_addr.addr;
+   result = pvr_gpu_upload_pds(device,
+                               pdsc_program_data(vertex_shader),
+                               pdsc_program_data_size(vertex_shader) /
+                                  sizeof(uint32_t),
+                               16,
+                               NULL,
+                               0,
+                               0,
+                               16,
+                               upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   pvr_pds_vertex_shader(program, NULL, PDS_GENERATE_SIZES, dev_info);
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(upload_out->pvr_bo);
+   uint32_t stream_count =
+      PVR_CLEAR_VERTEX_COUNT * PVR_CLEAR_VERTEX_COORDINATES / sizeof(uint32_t);
+   uint32_t stream_stride = PVR_CLEAR_VERTEX_COORDINATES * sizeof(uint32_t);
+   pdsc_patch_vertex_shader(vertex_shader,
+                            stream_count,
+                            vertices_bo->dev_addr.addr,
+                            stream_stride,
+                            false,
+                            0,
+                            0,
+                            usc_shader_bo->dev_addr.addr,
+                            pds_data);
 
-   staging_buffer_size = PVR_DW_TO_BYTES(program->data_size);
-
-   staging_buffer = vk_alloc(&cmd_buffer->device->vk.alloc,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer) {
-      *pds_upload_out = (struct pvr_pds_upload){ 0 };
-
-      return vk_command_buffer_set_error(&cmd_buffer->vk,
-                                         VK_ERROR_OUT_OF_HOST_MEMORY);
-   }
-
-   pvr_pds_vertex_shader(program,
-                         staging_buffer,
-                         PDS_GENERATE_DATA_SEGMENT,
-                         dev_info);
-
-   result = pvr_arch_cmd_buffer_upload_pds(cmd_buffer,
-                                           staging_buffer,
-                                           program->data_size,
-                                           4,
-                                           NULL,
-                                           0,
-                                           0,
-                                           4,
-                                           pds_upload_out);
-   if (result != VK_SUCCESS) {
-      vk_free(&cmd_buffer->device->vk.alloc, staging_buffer);
-
-      *pds_upload_out = (struct pvr_pds_upload){ 0 };
-
-      return pvr_cmd_buffer_set_error_unwarned(cmd_buffer, result);
-   }
-
-   vk_free(&cmd_buffer->device->vk.alloc, staging_buffer);
-
-   return VK_SUCCESS;
-}
-
-void pvr_pds_clear_rta_vertex_shader_program_init_base(
-   struct pvr_pds_vertex_shader_program *program,
-   const struct pvr_suballoc_bo *usc_shader_bo)
-{
-   pvr_pds_clear_vertex_shader_program_init_base(program, usc_shader_bo);
-
-   /* We'll set the render target index to be the instance id + base array
-    * layer. Since the base array layer can change in between clear rects, we
-    * don't set it here and ask for it when generating the code and data
-    * section.
-    */
-   /* This is 3 because the instance id register will follow the xyz coordinate
-    * registers in the register file.
-    * TODO: Maybe we want this to be hooked up to the compiler?
-    */
-   program->iterate_instance_id = true;
-   program->instance_id_register = 3;
-}
-
-VkResult pvr_pds_clear_rta_vertex_shader_program_create_and_upload_code(
-   struct pvr_pds_vertex_shader_program *program,
-   struct pvr_cmd_buffer *cmd_buffer,
-   uint32_t base_array_layer,
-   struct pvr_pds_upload *const pds_upload_out)
-{
-   struct pvr_device_info *dev_info = &cmd_buffer->device->pdevice->dev_info;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
-   VkResult result;
-
-   program->instance_id_modifier = base_array_layer;
-
-   pvr_pds_vertex_shader(program, NULL, PDS_GENERATE_SIZES, dev_info);
-
-   staging_buffer_size = PVR_DW_TO_BYTES(program->code_size);
-
-   staging_buffer = vk_alloc(&cmd_buffer->device->vk.alloc,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer) {
-      *pds_upload_out = (struct pvr_pds_upload){ 0 };
-
-      return vk_command_buffer_set_error(&cmd_buffer->vk,
-                                         VK_ERROR_OUT_OF_HOST_MEMORY);
-   }
-
-   pvr_pds_vertex_shader(program,
-                         staging_buffer,
-                         PDS_GENERATE_CODE_SEGMENT,
-                         dev_info);
-
-   result = pvr_arch_cmd_buffer_upload_pds(cmd_buffer,
-                                           NULL,
-                                           0,
-                                           0,
-                                           staging_buffer,
-                                           program->code_size,
-                                           4,
-                                           4,
-                                           pds_upload_out);
-   if (result != VK_SUCCESS) {
-      vk_free(&cmd_buffer->device->vk.alloc, staging_buffer);
-
-      *pds_upload_out = (struct pvr_pds_upload){ 0 };
-
-      return pvr_cmd_buffer_set_error_unwarned(cmd_buffer, result);
-   }
-
-   vk_free(&cmd_buffer->device->vk.alloc, staging_buffer);
-
-   return VK_SUCCESS;
+   return result;
 }
 
 /**
@@ -850,14 +705,14 @@ VkResult pvr_pds_clear_rta_vertex_shader_program_create_and_upload_code(
  * The size of the `state_buffer` provided is expected to point to a buffer of
  * size equal to what is returned by `pvr_clear_vdm_state_get_size_in_dw()`.
  */
-void pvr_pack_clear_vdm_state(const struct pvr_device_info *const dev_info,
+void pvr_pack_clear_vdm_state(struct pvr_device *device,
                               const struct pvr_pds_upload *const program,
-                              uint32_t temps,
                               uint32_t index_count,
                               uint32_t vs_output_size_in_bytes,
                               uint32_t layer_count,
                               uint32_t *const state_buffer)
 {
+   const struct pvr_device_info *const dev_info = &device->pdevice->dev_info;
    const uint32_t vs_output_size =
       DIV_ROUND_UP(vs_output_size_in_bytes,
                    ROGUE_VDMCTRL_VDM_STATE4_VS_OUTPUT_SIZE_UNIT_SIZE);
@@ -902,7 +757,8 @@ void pvr_pack_clear_vdm_state(const struct pvr_device_info *const dev_info,
    stream += pvr_cmd_length(VDMCTRL_VDM_STATE2);
 
    pvr_csb_pack (stream, VDMCTRL_VDM_STATE3, state3) {
-      state3.vs_pds_code_base_addr = PVR_DEV_ADDR(program->code_offset);
+      state3.vs_pds_code_base_addr = PVR_DEV_ADDR(
+         device->pdsc_precomp_programs.vertex_shader_code.code_offset);
    }
    stream += pvr_cmd_length(VDMCTRL_VDM_STATE3);
 
@@ -919,9 +775,9 @@ void pvr_pack_clear_vdm_state(const struct pvr_device_info *const dev_info,
       state5.vs_usc_unified_size =
          DIV_ROUND_UP(PVR_CLEAR_VERTEX_COORDINATES * sizeof(uint32_t),
                       ROGUE_VDMCTRL_VDM_STATE5_VS_USC_UNIFIED_SIZE_UNIT_SIZE);
-      state5.vs_pds_temp_size =
-         DIV_ROUND_UP(temps,
-                      ROGUE_VDMCTRL_VDM_STATE5_VS_PDS_TEMP_SIZE_UNIT_SIZE);
+      state5.vs_pds_temp_size = DIV_ROUND_UP(
+         pdsc_program_temps_used(device->pdsc_precomp_programs.vertex_shader),
+         ROGUE_VDMCTRL_VDM_STATE5_VS_PDS_TEMP_SIZE_UNIT_SIZE);
       state5.vs_pds_data_size =
          DIV_ROUND_UP(PVR_DW_TO_BYTES(program->data_size),
                       ROGUE_VDMCTRL_VDM_STATE5_VS_PDS_DATA_SIZE_UNIT_SIZE);

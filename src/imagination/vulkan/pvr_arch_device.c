@@ -19,6 +19,7 @@
 #include "pco_uscgen_programs.h"
 #include "pdsc/pdsc_precomp_programs.h"
 #include "pdsc/programs/pdsc_set_view_index.h"
+#include "pdsc/programs/pdsc_vertex.h"
 
 #include "pvr_border.h"
 #include "pvr_clear.h"
@@ -249,126 +250,31 @@ static VkResult pvr_pds_idfwdf_programs_create_and_upload(
    uint32_t shareds,
    uint32_t temps,
    pvr_dev_addr_t shareds_buffer_addr,
-   struct pvr_pds_upload *const upload_out,
-   struct pvr_pds_upload *const sw_compute_barrier_upload_out)
+   struct pvr_pds_upload *const upload_out)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   struct pvr_pds_vertex_shader_sa_program program = {
-      .kick_usc = true,
-      .clear_pds_barrier = PVR_NEED_SW_COMPUTE_PDS_BARRIER(dev_info),
-   };
-   size_t staging_buffer_size;
-   uint32_t *staging_buffer;
+   pdsc_program *vertex_shader = device->pdsc_precomp_programs.vertex_shader_sa;
    VkResult result;
 
-   /* We'll need to DMA the shareds into the USC's Common Store. */
-   program.num_dma_kicks = pvr_pds_encode_dma_burst(program.dma_control,
-                                                    program.dma_address,
-                                                    0,
-                                                    shareds,
-                                                    shareds_buffer_addr.addr,
-                                                    false,
-                                                    dev_info);
-
-   /* DMA temp regs. */
-   pvr_pds_setup_doutu(&program.usc_task_control,
-                       usc_addr.addr,
-                       temps,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
-
-   pvr_pds_vertex_shader_sa(&program, NULL, PDS_GENERATE_SIZES, dev_info);
-
-   staging_buffer_size = PVR_DW_TO_BYTES(program.code_size + program.data_size);
-
-   staging_buffer = vk_alloc(&device->vk.alloc,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   /* FIXME: Add support for PDS_GENERATE_CODEDATA_SEGMENTS? */
-   pvr_pds_vertex_shader_sa(&program,
-                            staging_buffer,
-                            PDS_GENERATE_DATA_SEGMENT,
-                            dev_info);
-   pvr_pds_vertex_shader_sa(&program,
-                            &staging_buffer[program.data_size],
-                            PDS_GENERATE_CODE_SEGMENT,
-                            dev_info);
-
-   /* At the time of writing, the SW_COMPUTE_PDS_BARRIER variant of the program
-    * is bigger so we handle it first (if needed) and realloc() for a smaller
-    * size.
-    */
-   if (PVR_NEED_SW_COMPUTE_PDS_BARRIER(dev_info)) {
-      /* FIXME: Figure out the define for alignment of 16. */
-      result = pvr_gpu_upload_pds(device,
-                                  &staging_buffer[0],
-                                  program.data_size,
-                                  16,
-                                  &staging_buffer[program.data_size],
-                                  program.code_size,
-                                  16,
-                                  16,
-                                  sw_compute_barrier_upload_out);
-      if (result != VK_SUCCESS) {
-         vk_free(&device->vk.alloc, staging_buffer);
-         return result;
-      }
-
-      program.clear_pds_barrier = false;
-
-      pvr_pds_vertex_shader_sa(&program, NULL, PDS_GENERATE_SIZES, dev_info);
-
-      staging_buffer_size =
-         PVR_DW_TO_BYTES(program.code_size + program.data_size);
-
-      staging_buffer = vk_realloc(&device->vk.alloc,
-                                  staging_buffer,
-                                  staging_buffer_size,
-                                  8,
-                                  VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-      if (!staging_buffer) {
-         pvr_bo_suballoc_free(sw_compute_barrier_upload_out->pvr_bo);
-
-         return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-      }
-
-      /* FIXME: Add support for PDS_GENERATE_CODEDATA_SEGMENTS? */
-      pvr_pds_vertex_shader_sa(&program,
-                               staging_buffer,
-                               PDS_GENERATE_DATA_SEGMENT,
-                               dev_info);
-      pvr_pds_vertex_shader_sa(&program,
-                               &staging_buffer[program.data_size],
-                               PDS_GENERATE_CODE_SEGMENT,
-                               dev_info);
-   } else {
-      *sw_compute_barrier_upload_out = (struct pvr_pds_upload){
-         .pvr_bo = NULL,
-      };
-   }
-
-   /* FIXME: Figure out the define for alignment of 16. */
    result = pvr_gpu_upload_pds(device,
-                               &staging_buffer[0],
-                               program.data_size,
-                               16,
-                               &staging_buffer[program.data_size],
-                               program.code_size,
-                               16,
-                               16,
+                               pdsc_program_data(vertex_shader),
+                               pdsc_program_data_size(vertex_shader) /
+                                  sizeof(uint32_t),
+                               4,
+                               NULL,
+                               0,
+                               0,
+                               4,
                                upload_out);
-   if (result != VK_SUCCESS) {
-      vk_free(&device->vk.alloc, staging_buffer);
-      pvr_bo_suballoc_free(sw_compute_barrier_upload_out->pvr_bo);
-
+   if (result != VK_SUCCESS)
       return result;
-   }
 
-   vk_free(&device->vk.alloc, staging_buffer);
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(upload_out->pvr_bo);
+   pdsc_patch_vertex_shader_sa(vertex_shader,
+                               shareds,
+                               shareds_buffer_addr.addr,
+                               temps,
+                               usc_addr.addr,
+                               pds_data);
 
    return VK_SUCCESS;
 }
@@ -473,8 +379,7 @@ static VkResult pvr_device_init_compute_idfwdf_state(struct pvr_device *device)
       _PVR_IDFWDF_DATA_COUNT,
       precomp_data->temps,
       device->idfwdf_state.shareds_bo->vma->dev_addr,
-      &device->idfwdf_state.pds,
-      &device->idfwdf_state.sw_compute_barrier_pds);
+      &device->idfwdf_state.pds);
 
    if (result != VK_SUCCESS)
       goto err_free_shareds_buffer;
@@ -496,7 +401,6 @@ err_free_usc_program:
 static void pvr_device_finish_compute_idfwdf_state(struct pvr_device *device)
 {
    pvr_bo_suballoc_free(device->idfwdf_state.pds.pvr_bo);
-   pvr_bo_suballoc_free(device->idfwdf_state.sw_compute_barrier_pds.pvr_bo);
    pvr_bo_free(device, device->idfwdf_state.shareds_bo);
    pvr_bo_free(device, device->idfwdf_state.store_bo);
    pvr_bo_suballoc_free(device->idfwdf_state.usc);
@@ -700,6 +604,8 @@ pvr_device_finish_pdsc_precomp_programs(struct pvr_device *device)
       device->pdsc_precomp_programs.p = NULL;                              \
    } while (0)
 
+   finish(vertex_shader_sa);
+   finish(vertex_shader);
    finish(pixel_event_eor);
    finish(pixel_event);
    finish(compute_shader);
@@ -788,6 +694,9 @@ static VkResult pvr_device_init_pdsc_precomp_programs(struct pvr_device *device)
    upload(compute_shader);
    upload(pixel_event);
    upload(pixel_event_eor);
+   upload(vertex_shader);
+   upload(vertex_shader_sa);
+
 #undef upload
    return result;
 

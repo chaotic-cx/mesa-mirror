@@ -284,56 +284,6 @@ struct pvr_pds_coeff_loading_program {
    uint32_t temps_used;
 };
 
-/* Structure representing the PDS vertex shader secondary attribute program.
- *
- * data_segment - pointer to the data segment
- * num_dma_kicks - number of DMA kicks
- * dma_control - array of DMA control words
- * dma_address - array of DMA address words
- *
- * data_size - size of data segment
- * code_size - size of code segment
- */
-struct pvr_pds_vertex_shader_sa_program {
-   uint32_t *data_segment;
-
-   /* num_uniform_dma_kicks, uniform_dma_address, uniform_dma_control, are not
-    * used for generating PDS data section and code section, they are currently
-    * only used to simpler the driver implementation. The driver should correct
-    * these information into num_dma_kicks, dma_address and dma_control to get
-    * the PDS properly generated.
-    */
-
-   uint32_t num_dword_doutw;
-   uint32_t dword_doutw_value[PVR_PDS_MAX_TOTAL_NUM_DWORD_DOUTW];
-   uint32_t dword_doutw_control[PVR_PDS_MAX_TOTAL_NUM_DWORD_DOUTW];
-
-   uint32_t num_q_word_doutw;
-   uint32_t q_word_doutw_value[2 * PVR_PDS_MAX_TOTAL_NUM_QWORD_DOUTW];
-   uint32_t q_word_doutw_control[PVR_PDS_MAX_TOTAL_NUM_QWORD_DOUTW];
-
-   uint32_t num_uniform_dma_kicks;
-   uint64_t uniform_dma_address[PVR_PDS_MAX_NUM_DMA_KICKS];
-   uint32_t uniform_dma_control[PVR_PDS_MAX_NUM_DMA_KICKS];
-
-   uint32_t num_texture_dma_kicks;
-   uint64_t texture_dma_address[PVR_PDS_MAX_NUM_DMA_KICKS];
-   uint32_t texture_dma_control[PVR_PDS_MAX_NUM_DMA_KICKS];
-
-   uint32_t num_dma_kicks;
-   uint64_t dma_address[PVR_PDS_MAX_NUM_DMA_KICKS];
-   uint32_t dma_control[PVR_PDS_MAX_NUM_DMA_KICKS];
-
-   bool kick_usc;
-   struct pvr_pds_usc_task_control usc_task_control;
-
-   /* Shared register buffer base address (VDM/CDM context load case only). */
-   bool clear_pds_barrier;
-
-   uint32_t data_size;
-   uint32_t code_size;
-};
-
 /* Structure representing a PDS vertex stream element.
  *
  * There are two types of element, repeat DMA and non-repeat DMA.
@@ -395,73 +345,6 @@ struct pvr_pds_vertex_stream {
    struct pvr_pds_vertex_element elements[PVR_PDS_NUM_VERTEX_ELEMENTS];
 
    bool use_ddmadt;
-};
-
-/* Structure representing the PDS vertex shader program.
- *
- * This structure describes the USC code and vertex buffers required
- * by the PDS vertex loading program.
- *
- * data_segment - Pointer to the data segment.
- * usc_task_control - Description of USC task for vertex shader program.
- * num_streams - Number of vertex streams.
- * iterate_vtx_id - If set, the vertex id should be iterated.
- * vtx_id_register - The register to iterate the VertexID into (if applicable)
- * vtx_id_modifier - Value to pvr_add/SUB from index value received by PDS.
- *                   This is used because the index value received by PDS has
- *                   INDEX_OFFSET added, and generally VertexID wouldn't.
- * vtx_id_sub_modifier - If true, vtx_id_modifier is subtracted, else added.
- * iterate_instance_id - If set, the instance id should be iterated.
- * instance_id_register - The register to iterate the InstanceID into (if
- *                        applicable). The vertex and instance id will both be
- *                        iterated as unsigned ints
- *
- * iterate_remap_id - Should be set to true if vertex shader needs
- *                    VS_REMAPPED_INDEX_ID (e.g. Another TA shader runs after
- *                    it).
- * null_idx - Indicates no index buffer is bound, so every index should be
- *            null_idx_value.
- * null_idx_value - The value to use as index if null_idx set.
- * data_size - Size of data segment, in dwords. Output by call to
- *             pvr_pds_vertex_shader, and used as input when generating data.
- * code_size - Size of code segment. Output by call to pvr_pds_vertex_shader.
- *             This is the number of dword instructions that are/were generated.
- * temps_used - Number of temporaries used. Output by call to
- *              pvr_pds_vertex_shader.
- */
-struct pvr_pds_vertex_shader_program {
-   uint32_t *data_segment;
-   struct pvr_pds_usc_task_control usc_task_control;
-   uint32_t num_streams;
-
-   bool iterate_vtx_id;
-   uint32_t vtx_id_register;
-   uint32_t vtx_id_modifier;
-   bool vtx_id_sub_modifier;
-
-   bool iterate_instance_id;
-   uint32_t instance_id_register;
-   uint32_t instance_id_modifier;
-   uint32_t base_instance;
-
-   bool iterate_remap_id;
-
-   bool null_idx;
-   uint32_t null_idx_value;
-
-   uint32_t *stream_patch_offsets;
-   uint32_t num_stream_patches;
-
-   uint32_t data_size;
-   uint32_t code_size;
-   uint32_t temps_used;
-   uint32_t ddmadt_enables;
-   uint32_t skip_stream_flag;
-
-   bool draw_indirect;
-   bool indexed;
-
-   struct pvr_pds_vertex_stream streams[PVR_PDS_NUM_VERTEX_STREAMS];
 };
 
 /* Structure representing PDS shared reg storing program. */
@@ -716,44 +599,12 @@ uint32_t *pvr_pds_pixel_shader_uniform_texture_code(
    uint32_t *restrict buffer,
    enum pvr_pds_generate_mode gen_mode);
 
-/* Vertex */
-#define pvr_pds_set_sizes_vertex_shader(X, Y) \
-   pvr_pds_vertex_shader(X, NULL, PDS_GENERATE_SIZES, Y)
-
-#define pvr_pds_generate_vertex_shader_data_segment(X, Y, Z) \
-   pvr_pds_vertex_shader(X, Y, PDS_GENERATE_DATA_SEGMENT, Z)
-
-#define pvr_pds_generate_vertex_shader_code_segment(X, Y, Z) \
-   pvr_pds_vertex_shader(X, Y, PDS_GENERATE_CODE_SEGMENT, Z)
-
-uint32_t *
-pvr_pds_vertex_shader(struct pvr_pds_vertex_shader_program *restrict program,
-                      uint32_t *restrict buffer,
-                      enum pvr_pds_generate_mode gen_mode,
-                      const struct pvr_device_info *dev_info);
-
 /* Compute */
 uint32_t *
 pvr_pds_compute_shader(struct pvr_pds_compute_shader_program *restrict program,
                        uint32_t *restrict buffer,
                        enum pvr_pds_generate_mode gen_mode,
                        const struct pvr_device_info *dev_info);
-
-/* Vertex Secondary */
-#define pvr_pds_set_sizes_vertex_shader_sa(X, Y) \
-   pvr_pds_vertex_shader_sa(X, NULL, PDS_GENERATE_SIZES, Y)
-
-#define pvr_pds_generate_vertex_shader_sa_data_segment(X, Y, Z) \
-   pvr_pds_vertex_shader_sa(X, Y, PDS_GENERATE_DATA_SEGMENT, Z)
-
-#define pvr_pds_generate_vertex_shader_sa_code_segment(X, Y, Z) \
-   pvr_pds_vertex_shader_sa(X, Y, PDS_GENERATE_CODE_SEGMENT, Z)
-
-uint32_t *pvr_pds_vertex_shader_sa(
-   struct pvr_pds_vertex_shader_sa_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
 
 /* Coefficient Loading */
 #define pvr_pds_set_sizes_coeff_loading(X) \

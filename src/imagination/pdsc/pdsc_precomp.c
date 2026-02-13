@@ -32,6 +32,7 @@ struct pdsc_precomp_info {
 #include "programs/pdsc_compute.h"
 #include "programs/pdsc_pixel_event.h"
 #include "programs/pdsc_set_view_index.h"
+#include "programs/pdsc_vertex.h"
 
 #include "programs/pdsc_xfb_end.h"
 #include "programs/pdsc_xfb_init.h"
@@ -51,6 +52,8 @@ static const struct pdsc_precomp_info pdsc_precomp_infos[] = {
    PRECOMP(pixel_event, 0),
    PRECOMP(pixel_event_eor, 0),
    PRECOMP(set_view_index, 0),
+   PRECOMP(vertex_shader, 0),
+   PRECOMP(vertex_shader_sa, 0),
 
    PRECOMP(xfb_end, 0),
    PRECOMP(xfb_init, 0),

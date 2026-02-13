@@ -2221,9 +2221,7 @@ static void pvr_clear_attachments(struct pvr_cmd_buffer *cmd_buffer,
 
    for (uint32_t i = 0; i < attachment_count; i++) {
       const VkClearAttachment *attachment = &attachments[i];
-      struct pvr_pds_vertex_shader_program pds_program;
       struct pvr_pds_upload pds_program_upload = { 0 };
-      uint64_t current_base_array_layer = ~0;
       VkResult result;
       float depth;
 
@@ -2363,47 +2361,7 @@ static void pvr_clear_attachments(struct pvr_cmd_buffer *cmd_buffer,
       else
          depth = 1.0f;
 
-      if (vs_has_rt_id_output) {
-         const struct pvr_device_static_clear_state *dev_clear_state =
-            cmd_buffer->device->static_clear_state;
-         const struct pvr_suballoc_bo *multi_layer_vert_bo =
-            dev_clear_state->usc_multi_layer_vertex_shader_bo;
-
-         /* We can't use the device's passthrough pds program since it doesn't
-          * have iterate_instance_id enabled. We'll be uploading code sections
-          * per each clear rect.
-          */
-
-         /* TODO: See if we can allocate all the code section memory in one go.
-          * We'd need to make sure that changing instance_id_modifier doesn't
-          * change the code section size.
-          * Also check if we can reuse the same code segment for each rect.
-          * Seems like the instance_id_modifier is written into the data section
-          * and used by the pds ADD instruction that way instead of it being
-          * embedded into the code section.
-          */
-
-         pvr_pds_clear_rta_vertex_shader_program_init_base(&pds_program,
-                                                           multi_layer_vert_bo);
-      } else {
-         /* We can reuse the device's code section but we'll need to upload data
-          * sections so initialize the program.
-          */
-         pvr_pds_clear_vertex_shader_program_init_base(
-            &pds_program,
-            cmd_buffer->device->static_clear_state->usc_vertex_shader_bo);
-
-         pds_program_upload.code_offset =
-            cmd_buffer->device->static_clear_state->pds.code_offset;
-         /* TODO: The code size doesn't get used by pvr_clear_vdm_state() maybe
-          * let's change its interface to make that clear and not set this?
-          */
-         pds_program_upload.code_size =
-            cmd_buffer->device->static_clear_state->pds.code_size;
-      }
-
       for (uint32_t j = 0; j < rect_count; j++) {
-         struct pvr_pds_upload pds_program_data_upload;
          const VkClearRect *clear_rect = &rects[j];
          struct pvr_suballoc_bo *vertices_bo;
          uint32_t vdm_cs_size_in_dw;
@@ -2438,52 +2396,20 @@ static void pvr_clear_attachments(struct pvr_cmd_buffer *cmd_buffer,
          list_add(&vertices_bo->link, &cmd_buffer->bo_list);
 
          if (vs_has_rt_id_output) {
-            if (current_base_array_layer != clear_rect->baseArrayLayer) {
-               const uint32_t base_array_layer = clear_rect->baseArrayLayer;
-               struct pvr_pds_upload pds_program_code_upload;
-
-               result =
-                  pvr_pds_clear_rta_vertex_shader_program_create_and_upload_code(
-                     &pds_program,
-                     cmd_buffer,
-                     base_array_layer,
-                     &pds_program_code_upload);
-               if (result != VK_SUCCESS) {
-                  pvr_cmd_buffer_set_error_unwarned(cmd_buffer, result);
-                  return;
-               }
-
-               pds_program_upload.code_offset =
-                  pds_program_code_upload.code_offset;
-               /* TODO: The code size doesn't get used by pvr_clear_vdm_state()
-                * maybe let's change its interface to make that clear and not
-                * set this?
-                */
-               pds_program_upload.code_size = pds_program_code_upload.code_size;
-
-               current_base_array_layer = base_array_layer;
-            }
-
-            result =
-               pvr_pds_clear_rta_vertex_shader_program_create_and_upload_data(
-                  &pds_program,
-                  cmd_buffer,
-                  vertices_bo,
-                  &pds_program_data_upload);
-            if (result != VK_SUCCESS)
-               return;
-         } else {
-            result = pvr_pds_clear_vertex_shader_program_create_and_upload_data(
-               &pds_program,
-               cmd_buffer,
+            result = pvr_pds_clear_rta_vertex_shader_program_create_and_upload(
+               cmd_buffer->device,
+               cmd_buffer->device->static_clear_state->usc_vertex_shader_bo,
                vertices_bo,
-               &pds_program_data_upload);
-            if (result != VK_SUCCESS)
-               return;
+               &pds_program_upload);
+         } else {
+            result = pvr_pds_clear_vertex_shader_program_create_and_upload(
+               cmd_buffer->device,
+               cmd_buffer->device->static_clear_state->usc_vertex_shader_bo,
+               vertices_bo,
+               &pds_program_upload);
          }
-
-         pds_program_upload.data_offset = pds_program_data_upload.data_offset;
-         pds_program_upload.data_size = pds_program_data_upload.data_size;
+         if (result != VK_SUCCESS)
+            return;
 
          vdm_cs_size_in_dw =
             pvr_clear_vdm_state_get_size_in_dw(dev_info,
@@ -2499,9 +2425,8 @@ static void pvr_clear_attachments(struct pvr_cmd_buffer *cmd_buffer,
             return;
          }
 
-         pvr_pack_clear_vdm_state(dev_info,
+         pvr_pack_clear_vdm_state(cmd_buffer->device,
                                   &pds_program_upload,
-                                  pds_program.temps_used,
                                   4,
                                   vs_output_size_in_bytes,
                                   clear_rect->layerCount,

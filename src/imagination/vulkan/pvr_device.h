@@ -105,7 +105,6 @@ struct pvr_device {
       struct pvr_bo *shareds_bo;
 
       struct pvr_pds_upload pds;
-      struct pvr_pds_upload sw_compute_barrier_pds;
    } idfwdf_state;
 
    struct pvr_device_static_clear_state *static_clear_state;
@@ -166,6 +165,12 @@ struct pvr_device {
       pdsc_program *set_view_index;
       struct pvr_pds_upload set_view_index_code;
       struct pvr_pds_upload set_view_index_data[PVR_MAX_MULTIVIEW];
+
+      pdsc_program *vertex_shader;
+      struct pvr_pds_upload vertex_shader_code;
+
+      pdsc_program *vertex_shader_sa;
+      struct pvr_pds_upload vertex_shader_sa_code;
 
       pdsc_program *xfb_init;
       pdsc_program *xfb_main;

@@ -2237,20 +2237,11 @@ static void
 pvr_compute_generate_idfwdf(struct pvr_cmd_buffer *cmd_buffer,
                             struct pvr_sub_cmd_compute *const sub_cmd)
 {
-   struct pvr_cmd_buffer_state *state = &cmd_buffer->state;
-   bool *const is_sw_barrier_required =
-      &state->current_sub_cmd->compute.pds_sw_barrier_requires_clearing;
    const struct pvr_physical_device *pdevice = cmd_buffer->device->pdevice;
    struct pvr_csb *csb = &sub_cmd->control_stream;
    const struct pvr_pds_upload *program;
 
-   if (PVR_NEED_SW_COMPUTE_PDS_BARRIER(&pdevice->dev_info) &&
-       *is_sw_barrier_required) {
-      *is_sw_barrier_required = false;
-      program = &cmd_buffer->device->idfwdf_state.sw_compute_barrier_pds;
-   } else {
-      program = &cmd_buffer->device->idfwdf_state.pds;
-   }
+   program = &cmd_buffer->device->idfwdf_state.pds;
 
    struct pvr_compute_kernel_info info = {
       .indirect_buffer_addr = PVR_DEV_ADDR_INVALID,
@@ -2266,9 +2257,10 @@ pvr_compute_generate_idfwdf(struct pvr_cmd_buffer *cmd_buffer,
       .usc_target = ROGUE_CDMCTRL_USC_TARGET_ALL,
       .is_fence = false,
       .pds_data_offset = program->data_offset,
+      .pds_code_offset = cmd_buffer->device->pdsc_precomp_programs
+                            .vertex_shader_sa_code.code_offset,
       .sd_type = ROGUE_CDMCTRL_SD_TYPE_USC,
       .usc_common_shared = true,
-      .pds_code_offset = program->code_offset,
       .global_size = { 1U, 1U, 1U },
       .local_size = { 1U, 1U, 1U },
    };
