@@ -968,7 +968,8 @@ static void *si_create_rs_state(struct pipe_context *ctx, const struct pipe_rast
                            S_028A48_MSAA_ENABLE(state->multisample || state->poly_smooth ||
                                                 state->line_smooth) |
                            S_028A48_VPORT_SCISSOR_ENABLE(1) |
-                           S_028A48_ALTERNATE_RBS_PER_TILE(sscreen->info.gfx_level >= GFX9);
+                           S_028A48_ALTERNATE_RBS_PER_TILE(sscreen->info.gfx_level >= GFX9 &&
+                                                           sscreen->info.gfx_level <= GFX12);
 
    bool polygon_mode_enabled =
       (state->fill_front != PIPE_POLYGON_MODE_FILL && !(state->cull_face & PIPE_FACE_FRONT)) ||
