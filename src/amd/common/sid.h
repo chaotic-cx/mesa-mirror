@@ -11,6 +11,7 @@
 
 #include "amd_cp_packets_gfx11.h"
 #include "amd_cp_packets_gfx12.h"
+#include "amd_cp_packets_gfx13.h"
 
 /* si values */
 #define SI_CONFIG_REG_OFFSET       0x00008000

@@ -7,6 +7,7 @@
 #include "ac_debug.h"
 #include "amd_cp_print_packet_gfx11.h"
 #include "amd_cp_print_packet_gfx12.h"
+#include "amd_cp_print_packet_gfx13.h"
 #include "sid.h"
 #define SID_TABLE_IMPLEMENTATION
 #include "sid_tables.h"
@@ -302,7 +303,9 @@ static void print_addr(struct ac_ib_parser *ib, const char *name, uint64_t addr,
 
 static void ac_cp_print_packet_generated(struct ac_ib_parser *ib, unsigned opcode, unsigned count)
 {
-   if (ib->gfx_level >= GFX12)
+   if (ib->gfx_level >= GFX13)
+      amd_cp_print_packet_gfx13(ib, opcode, count);
+   else if (ib->gfx_level >= GFX12)
       amd_cp_print_packet_gfx12(ib, opcode, count);
    else
       amd_cp_print_packet_gfx11(ib, opcode, count);

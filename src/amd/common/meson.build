@@ -32,12 +32,15 @@ amd_packet_files = [
 
   '../packets/cp_pm4_table_data_gfx12.json',
   '../packets/pm4_it_opcodes_gfx12.h',
+
+  '../packets/cp_pm4_table_data_gfx13.json',
+  '../packets/pm4_it_opcodes_gfx13.h',
 ]
 
 amd_packet_headers = []
 amd_ib_parsers = []
 
-foreach gen : ['gfx11', 'gfx12']
+foreach gen : ['gfx11', 'gfx12', 'gfx13']
   amd_packet_headers += custom_target(
     'amd_cp_packets_' + gen + '.h',
     input : ['../packets/parse_cp_pm4_table_data_json.py', amd_packet_files],
