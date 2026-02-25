@@ -717,7 +717,17 @@ pandecode_run_compute(struct pandecode_context *ctx, FILE *fp,
       GENX(pandecode_fau)(ctx, fau & BITFIELD64_MASK(48), fau >> 56, "FAU");
 
    uint64_t spd = cs_get_u64(qctx, reg_spd);
-#if PAN_ARCH >= 14
+#if PAN_ARCH >= 15
+   const struct mali_shader_program_pointer_packed spp_packed = {
+      .opaque[0] = spd & 0xFFFFFFFF,
+      .opaque[1] = (spd >> 32) & 0xFFFFFFFF,
+   };
+   pan_unpack(&spp_packed, SHADER_PROGRAM_POINTER, spp)
+      ;
+   DUMP_UNPACKED(ctx, SHADER_PROGRAM_POINTER, spp,
+                 "Shader Program Pointer (%" PRIx64 "):\n", spd);
+   spd = spp.pointer;
+#elif PAN_ARCH == 14
    spd &= ~0x3;
 #endif
    GENX(pandecode_shader)(ctx, spd, "Shader", qctx->gpu_id);
@@ -762,7 +772,17 @@ pandecode_run_compute_indirect(struct pandecode_context *ctx, FILE *fp,
       GENX(pandecode_fau)(ctx, fau & BITFIELD64_MASK(48), fau >> 56, "FAU");
 
    uint64_t spd = cs_get_u64(qctx, reg_spd);
-#if PAN_ARCH >= 14
+#if PAN_ARCH >= 15
+   const struct mali_shader_program_pointer_packed spp_packed = {
+      .opaque[0] = spd & 0xFFFFFFFF,
+      .opaque[1] = (spd >> 32) & 0xFFFFFFFF,
+   };
+   pan_unpack(&spp_packed, SHADER_PROGRAM_POINTER, spp)
+      ;
+   DUMP_UNPACKED(ctx, SHADER_PROGRAM_POINTER, spp,
+                 "Shader Program Pointer (%" PRIx64 "):\n", spd);
+   spd = spp.pointer;
+#elif PAN_ARCH == 14
    spd &= ~0x3;
 #endif
    GENX(pandecode_shader)(ctx, spd, "Shader", qctx->gpu_id);
