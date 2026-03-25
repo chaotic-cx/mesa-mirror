@@ -630,6 +630,12 @@ typedef struct nir_shader_compiler_options {
    /** Backend supports 32-bit imad */
    bool has_imad32;
 
+   /** Backend supports 16-bit imad */
+   bool has_imad16;
+
+   /** Backend supports 8-bit imad */
+   bool has_imad8;
+
    /** Backend supports umad24, if not set  umad24 will automatically be lowered
     * to imul with masked inputs and iadd */
    bool has_umad24;

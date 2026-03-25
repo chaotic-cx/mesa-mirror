@@ -3854,6 +3854,8 @@ late_optimizations = [
 
    # combine imul and iadd to imad
    (('iadd@32', ('imul(is_only_used_by_iadd)', a, b), c), ('imad', a, b, c), 'options->has_imad32'),
+   (('iadd@16', ('imul(is_only_used_by_iadd)', a, b), c), ('imad', a, b, c), 'options->has_imad16'),
+   (('iadd@8', ('imul(is_only_used_by_iadd)', a, b), c), ('imad', a, b, c), 'options->has_imad8'),
 
    # Drivers do not actually implement udiv_aligned_4, it is just used to
    # optimize scratch lowering.
