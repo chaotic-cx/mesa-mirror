@@ -6674,6 +6674,35 @@ batch_emit_fast_color_dummy_blit(struct iris_batch *batch)
 #endif
 }
 
+static inline void
+genX(emit_semaphore_wait)(struct iris_batch *batch, uint8_t compare_op,
+                          bool register_poll, uint64_t value,
+                          struct iris_address addr)
+{
+#if GFX_VERx10 >= 350
+   if (batch->screen->devinfo->has_64bit_semaphore_token) {
+      iris_emit_cmd(batch, GENX(MI_SEMAPHORE_WAIT_64), sem) {
+         sem.CompareOperation = compare_op;
+         sem.RegisterPollMode = register_poll;
+         sem.__64bCompareDisable = register_poll;
+         sem.SemaphoreDataDword = value;
+         sem.SemaphoreAddress = addr;
+      }
+      return;
+   }
+#endif
+
+   iris_emit_cmd(batch, GENX(MI_SEMAPHORE_WAIT), sem) {
+      sem.CompareOperation = compare_op;
+      sem.WaitMode = PollingMode;
+#if GFX_VER > 8
+      sem.RegisterPollMode = register_poll;
+#endif
+      sem.SemaphoreDataDword = value;
+      sem.SemaphoreAddress = addr;
+   }
+}
+
 #if GFX_VER >= 12
 static void
 invalidate_aux_map_state_per_engine(struct iris_batch *batch)
@@ -6775,13 +6804,8 @@ invalidate_aux_map_state_per_engine(struct iris_batch *batch)
        *    "Poll Aux Invalidation bit once the invalidation is set (Register
        *     4208 bit 0)"
        */
-      iris_emit_cmd(batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-         sem.CompareOperation = COMPARE_SAD_EQUAL_SDD;
-         sem.WaitMode = PollingMode;
-         sem.RegisterPollMode = true;
-         sem.SemaphoreDataDword = 0x0;
-         sem.SemaphoreAddress = ro_bo(NULL, register_addr);
-      }
+      genX(emit_semaphore_wait)(
+         batch, COMPARE_SAD_EQUAL_SDD, true, 0x0, ro_bo(NULL, register_addr));
    }
 }
 
@@ -9013,13 +9037,9 @@ genX(emit_breakpoint)(struct iris_batch *batch, bool emit_before_draw)
          emit_before_draw) ||
         (draw_count == intel_debug_bkp_after_draw_count &&
          !emit_before_draw)))  {
-      iris_emit_cmd(batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-         sem.WaitMode            = PollingMode;
-         sem.CompareOperation    = COMPARE_SAD_EQUAL_SDD;
-         sem.SemaphoreDataDword  = 0x1;
-         sem.SemaphoreAddress    = rw_bo(batch->screen->breakpoint_bo, 0,
-                                         IRIS_DOMAIN_OTHER_WRITE);
-      };
+      genX(emit_semaphore_wait)(
+         batch, COMPARE_SAD_EQUAL_SDD, false, 0x1,
+         rw_bo(batch->screen->breakpoint_bo, 0, IRIS_DOMAIN_OTHER_WRITE));
    }
 }
 

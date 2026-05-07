@@ -732,7 +732,7 @@ iris_screen_create(int fd, const struct pipe_screen_config *config)
    if (!screen->workaround_bo)
       return NULL;
 
-   screen->breakpoint_bo = iris_bo_alloc(screen->bufmgr, "breakpoint", 4, 4,
+   screen->breakpoint_bo = iris_bo_alloc(screen->bufmgr, "breakpoint", 8, 8,
                                          IRIS_MEMZONE_OTHER, BO_ALLOC_ZEROED);
    if (!screen->breakpoint_bo)
       return NULL;
