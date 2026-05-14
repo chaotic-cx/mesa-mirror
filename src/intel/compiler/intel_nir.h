@@ -34,6 +34,11 @@ bool intel_nir_cleanup_resource_intel(nir_shader *shader);
 bool intel_nir_lower_cmat(nir_shader *nir,
                           const struct intel_device_info *devinfo);
 
+struct glsl_cmat_description
+intel_nir_cmat_tile(const struct intel_device_info *devinfo,
+                    struct glsl_cmat_description desc,
+                    unsigned subgroup_size);
+
 bool intel_nir_lower_fragment_outputs(nir_shader *shader,
                                       unsigned nr_colour_regions,
                                       bool replicate_alpha,

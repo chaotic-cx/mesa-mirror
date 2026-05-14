@@ -64,3 +64,21 @@ if with_intel_elk
 else
   idep_intel_compiler_elk = null_dep
 endif
+
+if with_tests
+  test(
+    'intel_compiler_tests',
+    executable(
+      'intel_compiler_tests',
+      files(
+        'tests/test_cmat_helpers.cpp',
+      ),
+      include_directories : [inc_include, inc_src, inc_intel],
+      cpp_args : ['-Werror=vla'],
+      link_with : [libintel_compiler_nir],
+      dependencies : [idep_gtest, idep_nir, idep_mesautil, idep_intel_dev],
+    ),
+    suite : ['intel'],
+    protocol : 'gtest',
+  )
+endif

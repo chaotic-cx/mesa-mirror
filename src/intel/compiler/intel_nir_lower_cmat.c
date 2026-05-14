@@ -52,6 +52,111 @@
 #include "compiler/nir/nir_builder.h"
 #include "intel/dev/intel_device_info.h"
 
+
+/* Number of 32-bit components in a per-invocation slice for a cmat or
+ * tile.  After this lowering pass, cooperative matrix operations work on
+ * these per-invocation slice vectors.
+ */
+static UNUSED unsigned
+intel_nir_cmat_slice_components(struct glsl_cmat_description desc,
+                                unsigned subgroup_size)
+{
+   assert(subgroup_size != 0);
+
+   const unsigned bits = glsl_base_type_get_bit_size(desc.element_type);
+   const unsigned packing_factor = 32 / bits;
+   const uint32_t elems = (uint32_t)desc.rows * desc.cols;
+   assert(elems % subgroup_size == 0);
+   const unsigned per_invoc = elems / subgroup_size;
+   assert(per_invoc % packing_factor == 0);
+   return per_invoc / packing_factor;
+}
+
+/* Description of a smaller cmat (a tile) that can be used to build up
+ * a larger cmat.  Such large matrices are split up so it is possible to
+ * use DPAS to perform the multiplications.
+ */
+struct glsl_cmat_description
+intel_nir_cmat_tile(const struct intel_device_info *devinfo,
+                    struct glsl_cmat_description desc,
+                    unsigned subgroup_size)
+{
+   assert(devinfo != NULL);
+   assert(desc.scope == SCOPE_SUBGROUP);
+   assert(desc.rows != 0 && desc.cols != 0);
+   assert(subgroup_size != 0);
+
+   const unsigned exec_size = devinfo->ver >= 20 ? 16 : 8;
+
+   unsigned tile_rows = 0;
+   unsigned tile_cols = 0;
+
+   switch (desc.use) {
+   case GLSL_CMAT_USE_A:
+      switch (desc.element_type) {
+      case GLSL_TYPE_FLOAT16:
+      case GLSL_TYPE_BFLOAT16:
+         tile_rows = 8;
+         tile_cols = 16;
+         break;
+      case GLSL_TYPE_INT8:
+      case GLSL_TYPE_UINT8:
+         tile_rows = 8;
+         tile_cols = 32;
+         break;
+      default:
+         UNREACHABLE("Invalid MatrixA element type");
+      }
+      break;
+
+   case GLSL_CMAT_USE_B:
+      switch (desc.element_type) {
+      case GLSL_TYPE_FLOAT16:
+      case GLSL_TYPE_BFLOAT16:
+         tile_rows = 16;
+         tile_cols = exec_size;
+         break;
+      case GLSL_TYPE_INT8:
+      case GLSL_TYPE_UINT8:
+         tile_rows = 32;
+         tile_cols = exec_size;
+         break;
+      default:
+         UNREACHABLE("Invalid MatrixB element type");
+      }
+      break;
+
+   case GLSL_CMAT_USE_ACCUMULATOR:
+      switch (desc.element_type) {
+      case GLSL_TYPE_FLOAT:
+      case GLSL_TYPE_FLOAT16:
+      case GLSL_TYPE_BFLOAT16:
+      case GLSL_TYPE_INT:
+      case GLSL_TYPE_UINT:
+         tile_rows = 8;
+         tile_cols = exec_size;
+         break;
+      default:
+         UNREACHABLE("Invalid accumulator element type");
+      }
+      break;
+
+   default:
+      UNREACHABLE("Invalid cooperative matrix use");
+   }
+
+   assert(desc.rows % tile_rows == 0);
+   assert(desc.cols % tile_cols == 0);
+
+   struct glsl_cmat_description tile = desc;
+   tile.rows = tile_rows;
+   tile.cols = tile_cols;
+
+   assert(intel_nir_cmat_slice_components(tile, subgroup_size) != 0);
+
+   return tile;
+}
+
 typedef struct {
    /* Vector type that holds the elements packed. */
    const glsl_type *type;
