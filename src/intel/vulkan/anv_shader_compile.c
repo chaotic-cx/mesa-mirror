@@ -1498,7 +1498,7 @@ anv_shader_lower_nir(struct anv_device *device,
                   nir_var_function_temp | nir_var_shader_temp, NULL);
       }
 
-      NIR_PASS(_, nir, intel_nir_lower_cmat, nir->info.api_subgroup_size);
+      NIR_PASS(_, nir, intel_nir_lower_cmat, devinfo);
 
       /* Lowering of nir_instr_type_cmat_call will produce new
        * nir_instr_type_call instructions that need to be inlined.
