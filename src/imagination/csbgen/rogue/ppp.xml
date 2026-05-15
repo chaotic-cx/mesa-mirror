@@ -505,7 +505,10 @@ SOFTWARE.
   <struct name="STATE_PDS_SHADERBASE" length="1">
     <doc> The pixel shader base is the base address of the PDS Data Segment. The code segment is address is PDS_PIXEL_SHADERBASE + PDS_PIXELSHADERSIZE. The pixel shader program issues the DOUTU for the Fragment Shader only.</doc>
     <!-- This is an offset actually. Note for when we auto-generate the xmls. -->
-    <field name="addr" start="4" end="31" shift="4" type="address"/>
+    <field name="addr" start="4" end="31" shift="4" type="address">
+      <!-- This requires a linked program with code at a fixed byte offset. -->
+      <define name="CODE_OFFSET" value="32"/>
+    </field>
   </struct>
 
   <struct name="STATE_PDS_TEXUNICODEBASE" length="1">
