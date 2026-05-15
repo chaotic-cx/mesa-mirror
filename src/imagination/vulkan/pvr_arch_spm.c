@@ -18,10 +18,10 @@
 #include "pvr_formats.h"
 #include "pvr_framebuffer.h"
 #include "pvr_hw_pass.h"
+#include "pvr_iface.h"
 #include "pvr_job_common.h"
 #include "pvr_macros.h"
 #include "pvr_pass.h"
-#include "pvr_pds.h"
 #include "pvr_physical_device.h"
 #include "pvr_spm.h"
 #include "pvr_tex_state.h"
@@ -35,6 +35,7 @@
 #include "pdsc/pdsc_isa_pack.h"
 #include "pdsc/programs/pdsc_kick_usc.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
+#include "pdsc/programs/pdsc_texture_uniform.h"
 
 struct pvr_spm_scratch_buffer {
    uint32_t ref_count;
@@ -82,9 +83,7 @@ uint64_t pvr_arch_spm_scratch_buffer_calc_required_size(
 
 VkResult pvr_arch_device_init_spm_load_state(struct pvr_device *device)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
    pdsc_program *kick_usc = device->pdsc_precomp_programs.kick_usc;
-   uint32_t pds_texture_aligned_offsets[PVR_NUM_SPM_LOAD_SHADERS];
    uint32_t pds_kick_aligned_offsets[PVR_NUM_SPM_LOAD_SHADERS];
    uint32_t usc_aligned_offsets[PVR_NUM_SPM_LOAD_SHADERS];
    pco_shader *shaders[PVR_NUM_SPM_LOAD_SHADERS];
@@ -158,30 +157,6 @@ VkResult pvr_arch_device_init_spm_load_state(struct pvr_device *device)
    /* Upload PDS programs. */
 
    for (unsigned u = 0; u < ARRAY_SIZE(shaders); ++u) {
-      struct pvr_pds_pixel_shader_sa_program pds_texture_program = {
-         /* DMA for clear colors and tile buffer address parts. */
-         .num_texture_dma_kicks = 1,
-      };
-
-      /* TODO: This looks a bit odd and isn't consistent with other code where
-       * we're getting the size of the PDS program. Can we improve this?
-       */
-      pvr_pds_set_sizes_pixel_shader_uniform_texture_code(&pds_texture_program);
-      pvr_pds_set_sizes_pixel_shader_sa_texture_data(&pds_texture_program,
-                                                     dev_info);
-
-      /* TODO: Looking at the pvr_pds_generate_...() functions and the run-time
-       * behavior the data size is always the same here. Should we try saving
-       * some memory by adjusting things based on that?
-       */
-      device->spm_load_state.load_program[u].pds_texture_program_data_size =
-         pds_texture_program.data_size;
-
-      pds_texture_aligned_offsets[u] = pds_allocation_size;
-      /* FIXME: Figure out the define for alignment of 16. */
-      pds_allocation_size +=
-         ALIGN_POT(PVR_DW_TO_BYTES(pds_texture_program.code_size), 16);
-
       pds_kick_aligned_offsets[u] = pds_allocation_size;
       pds_allocation_size +=
          ALIGN_POT(pdsc_program_linked_size(
@@ -204,27 +179,10 @@ VkResult pvr_arch_device_init_spm_load_state(struct pvr_device *device)
    mem_ptr = (uint8_t *)pvr_bo_suballoc_get_map_addr(pds_bo);
 
    for (unsigned u = 0; u < ARRAY_SIZE(shaders); ++u) {
-      struct pvr_pds_pixel_shader_sa_program pds_texture_program = {
-         /* DMA for clear colors and tile buffer address parts. */
-         .num_texture_dma_kicks = 1,
-      };
       const pvr_dev_addr_t usc_program_dev_addr =
          PVR_DEV_ADDR_OFFSET(usc_bo->dev_addr, usc_aligned_offsets[u]);
-      struct pvr_pds_kickusc_program pds_kick_program = { 0 };
 
       pco_data *shader_data = pco_shader_data(shaders[u]);
-
-      pvr_pds_generate_pixel_shader_sa_code_segment(
-         &pds_texture_program,
-         (uint32_t *)(mem_ptr + pds_texture_aligned_offsets[u]));
-
-      pvr_pds_setup_doutu(&pds_kick_program.usc_task_control,
-                          usc_program_dev_addr.addr,
-                          shader_data->common.temps,
-                          shader_data->fs.uses.sample_shading
-                             ? ROGUE_PDSINST_DOUTU_SAMPLE_RATE_FULL
-                             : ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                          false);
 
       struct pdsc_doutu_src0 doutu = {
          .exe_off = usc_program_dev_addr.addr,
@@ -243,15 +201,6 @@ VkResult pvr_arch_device_init_spm_load_state(struct pvr_device *device)
 
       device->spm_load_state.load_program[u].pds_pixel_program_offset =
          PVR_DEV_ADDR_OFFSET(pds_bo->dev_addr, pds_kick_aligned_offsets[u]);
-      device->spm_load_state.load_program[u].pds_uniform_program_offset =
-         PVR_DEV_ADDR_OFFSET(pds_bo->dev_addr, pds_texture_aligned_offsets[u]);
-
-      /* TODO: From looking at the pvr_pds_generate_...() functions, it seems
-       * like temps_used is always 1. Should we remove this and hard code it
-       * with a define in the PDS code?
-       */
-      device->spm_load_state.load_program[u].pds_texture_program_temps_count =
-         pds_texture_program.temps_used;
    }
 
    device->spm_load_state.usc_programs = usc_bo;
@@ -700,68 +649,39 @@ pvr_spm_setup_texture_state_words(struct pvr_device *device,
 }
 
 /* FIXME: Can we dedup this with pvr_load_op_pds_data_create_and_upload() ? */
-static VkResult pvr_pds_bgnd_program_create_and_upload(
-   struct pvr_device *device,
-   uint32_t texture_program_data_size_in_dwords,
-   const struct pvr_bo *consts_buffer,
-   uint32_t const_shared_regs,
-   struct pvr_pds_upload *pds_upload_out)
+static VkResult
+pvr_pds_bgnd_program_create_and_upload(struct pvr_device *device,
+                                       const struct pvr_bo *consts_buffer,
+                                       uint32_t const_shared_regs,
+                                       struct pvr_pds_upload *pds_upload_out)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   struct pvr_pds_pixel_shader_sa_program texture_program = { 0 };
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
    VkResult result;
 
-   pvr_csb_pack (&texture_program.texture_dma_address[0],
-                 PDSINST_DOUT_FIELDS_DOUTD_SRC0,
-                 doutd_src0) {
-      doutd_src0.sbase = consts_buffer->vma->dev_addr;
-   }
+   struct pdsc_texture_uniform_arguments args = {
+      .buffer_addr = consts_buffer->vma->dev_addr.addr,
+      .buffer_count = const_shared_regs,
+   };
 
-   pvr_csb_pack (&texture_program.texture_dma_control[0],
-                 PDSINST_DOUT_FIELDS_DOUTD_SRC1,
-                 doutd_src1) {
-      doutd_src1.dest = ROGUE_PDSINST_DOUTD_DEST_COMMON_STORE;
-      doutd_src1.bsize = const_shared_regs;
-   }
-
-   texture_program.num_texture_dma_kicks += 1;
-
-#if MESA_DEBUG
-   pvr_pds_set_sizes_pixel_shader_sa_texture_data(&texture_program, dev_info);
-   assert(texture_program_data_size_in_dwords == texture_program.data_size);
-#endif
-
-   staging_buffer_size = PVR_DW_TO_BYTES(texture_program_data_size_in_dwords);
-
-   staging_buffer = vk_alloc(&device->vk.alloc,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   pvr_pds_generate_pixel_shader_sa_texture_state_data(&texture_program,
-                                                       staging_buffer,
-                                                       dev_info);
+   pdsc_program *texture_uniform =
+      device->pdsc_precomp_programs.texture_uniform;
 
    /* FIXME: Figure out the define for alignment of 16. */
    result = pvr_gpu_upload_pds(device,
-                               &staging_buffer[0],
-                               texture_program_data_size_in_dwords,
+                               pdsc_program_data(texture_uniform),
+                               pdsc_program_data_size(texture_uniform) /
+                                  sizeof(uint32_t),
                                16,
                                NULL,
                                0,
                                0,
                                16,
                                pds_upload_out);
-   if (result != VK_SUCCESS) {
-      vk_free(&device->vk.alloc, staging_buffer);
-      return result;
-   }
 
-   vk_free(&device->vk.alloc, staging_buffer);
+   if (result != VK_SUCCESS)
+      return result;
+
+   void *map = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_texture_uniform(texture_uniform, &args, map);
 
    return VK_SUCCESS;
 }
@@ -882,12 +802,11 @@ VkResult pvr_arch_spm_init_bgobj_state(
    load_program_state =
       &device->spm_load_state.load_program[spm_load_program_idx];
 
-   result = pvr_pds_bgnd_program_create_and_upload(
-      device,
-      load_program_state->pds_texture_program_data_size,
-      spm_bgobj_state->consts_buffer,
-      consts_buffer_size,
-      &pds_texture_data_upload);
+   result =
+      pvr_pds_bgnd_program_create_and_upload(device,
+                                             spm_bgobj_state->consts_buffer,
+                                             consts_buffer_size,
+                                             &pds_texture_data_upload);
    if (result != VK_SUCCESS)
       goto err_free_consts_buffer;
 
@@ -901,7 +820,8 @@ VkResult pvr_arch_spm_init_bgobj_state(
                  value) {
       /* clang-format on */
       value.shader_addr = load_program_state->pds_pixel_program_offset;
-      value.texunicode_addr = load_program_state->pds_uniform_program_offset;
+      value.texunicode_addr = PVR_DEV_ADDR(
+         device->pdsc_precomp_programs.texture_uniform_code.code_offset);
    }
 
    /* clang-format off */
@@ -913,6 +833,9 @@ VkResult pvr_arch_spm_init_bgobj_state(
          PVR_DEV_ADDR(pds_texture_data_upload.data_offset);
    }
 
+   pdsc_program *texture_uniform =
+      device->pdsc_precomp_programs.texture_uniform;
+
    /* clang-format off */
    pvr_csb_pack (&spm_bgobj_state->pds_reg_values[2],
                  CR_PDS_BGRND3_SIZEINFO,
@@ -922,10 +845,10 @@ VkResult pvr_arch_spm_init_bgobj_state(
          DIV_ROUND_UP(consts_buffer_size,
                       ROGUE_CR_PDS_BGRND3_SIZEINFO_USC_SHAREDSIZE_UNIT_SIZE);
       value.pds_texturestatesize = DIV_ROUND_UP(
-         pds_texture_data_upload.data_size,
+         pdsc_program_data_size(texture_uniform),
          ROGUE_CR_PDS_BGRND3_SIZEINFO_PDS_TEXTURESTATESIZE_UNIT_SIZE);
       value.pds_tempsize =
-         DIV_ROUND_UP(load_program_state->pds_texture_program_temps_count,
+         DIV_ROUND_UP(MAX2(pdsc_program_temps_used(texture_uniform), 1),
                       ROGUE_CR_PDS_BGRND3_SIZEINFO_PDS_TEMPSIZE_UNIT_SIZE);
    }
 

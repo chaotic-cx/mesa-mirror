@@ -54,6 +54,8 @@
 #include "vk_format.h"
 #include "vk_log.h"
 
+#include "pdsc/programs/pdsc_texture_uniform.h"
+
 /* TODO: Investigate where this limit comes from. */
 #define PVR_MAX_TRANSFER_SIZE_IN_TEXELS 2048U
 #define PVR_RESOLVE_DEFAULT PVR_RESOLVE_BLEND
@@ -1786,9 +1788,8 @@ static VkResult pvr_clear_color_attachment_static(
    const bool uses_tile_buffer = mrt_resource->type ==
                                  USC_MRT_RESOURCE_TYPE_MEMORY;
    const struct pvr_pds_clear_attachment_program_info *clear_attachment_program;
-   struct pvr_pds_pixel_shader_sa_program texture_program;
    uint32_t pds_state[PVR_PDS_STATE_LENGTH];
-   struct pvr_suballoc_bo *pds_texture_program_bo;
+   struct pvr_pds_upload pds_texture_upload;
    struct pvr_static_clear_ppp_template template;
    struct pvr_suballoc_bo *const_shareds_buffer;
    uint64_t pds_texture_program_addr;
@@ -1830,31 +1831,24 @@ static VkResult pvr_clear_color_attachment_static(
    if (result != VK_SUCCESS)
       return result;
 
-   texture_program =
-      (struct pvr_pds_pixel_shader_sa_program){ .num_texture_dma_kicks = 1,
-                                                .texture_dma_address = {
-                                                   [0] = const_shareds_buffer
-                                                            ->dev_addr.addr,
-                                                } };
-
-   pvr_csb_pack (&texture_program.texture_dma_control[0],
-                 PDSINST_DOUT_FIELDS_DOUTD_SRC1,
-                 doutd_src1) {
-      doutd_src1.dest = ROGUE_PDSINST_DOUTD_DEST_COMMON_STORE;
-      doutd_src1.bsize = _PVR_CLEAR_ATTACH_DATA_COUNT;
-   }
-
    clear_attachment_program =
       &dev_clear_state->pds_clear_attachment_program_info[program_idx];
 
    /* TODO: This doesn't need to be aligned to slc size. Alignment to 4 is fine.
     * Change pvr_arch_cmd_buffer_alloc_mem() to take in an alignment?
     */
-   result = pvr_arch_cmd_buffer_alloc_mem(
+   pdsc_program *texture_uniform =
+      device->pdsc_precomp_programs.texture_uniform;
+   result = pvr_arch_cmd_buffer_upload_pds(
       cmd_buffer,
-      device->heaps.pds_heap,
-      clear_attachment_program->texture_program_data_size,
-      &pds_texture_program_bo);
+      pdsc_program_data(texture_uniform),
+      pdsc_program_data_size(texture_uniform) / sizeof(uint32_t),
+      16,
+      NULL,
+      0,
+      16,
+      16,
+      &pds_texture_upload);
    if (result != VK_SUCCESS) {
       list_del(&const_shareds_buffer->link);
       pvr_bo_suballoc_free(const_shareds_buffer);
@@ -1862,14 +1856,14 @@ static VkResult pvr_clear_color_attachment_static(
       return result;
    }
 
-   buffer = pvr_bo_suballoc_get_map_addr(pds_texture_program_bo);
-   pds_texture_program_addr = pds_texture_program_bo->dev_addr.addr -
-                              device->heaps.pds_heap->base_addr.addr;
+   buffer = pvr_bo_suballoc_get_map_addr(pds_texture_upload.pvr_bo);
+   pds_texture_program_addr = pds_texture_upload.data_offset;
 
-   pvr_pds_generate_pixel_shader_sa_texture_state_data(
-      &texture_program,
-      buffer,
-      &device->pdevice->dev_info);
+   struct pdsc_texture_uniform_arguments args = {
+      .buffer_addr = const_shareds_buffer->dev_addr.addr,
+      .buffer_count = _PVR_CLEAR_ATTACH_DATA_COUNT,
+   };
+   pdsc_patch_texture_uniform(texture_uniform, &args, buffer);
 
    pvr_csb_pack (&pds_state[PVR_STATIC_CLEAR_PPP_PDS_TYPE_SHADERBASE],
                  TA_STATE_PDS_SHADERBASE,
@@ -1880,18 +1874,19 @@ static VkResult pvr_clear_color_attachment_static(
    pvr_csb_pack (&pds_state[PVR_STATIC_CLEAR_PPP_PDS_TYPE_TEXUNICODEBASE],
                  TA_STATE_PDS_TEXUNICODEBASE,
                  texunicodebase) {
-      texunicodebase.addr = clear_attachment_program->texture_program_offset;
+      texunicodebase.addr = PVR_DEV_ADDR(
+         device->pdsc_precomp_programs.texture_uniform_code.code_offset);
    }
 
    pvr_csb_pack (&pds_state[PVR_STATIC_CLEAR_PPP_PDS_TYPE_SIZEINFO1],
                  TA_STATE_PDS_SIZEINFO1,
                  sizeinfo1) {
       sizeinfo1.pds_texturestatesize = DIV_ROUND_UP(
-         clear_attachment_program->texture_program_data_size,
+         pdsc_program_data_size(texture_uniform),
          ROGUE_TA_STATE_PDS_SIZEINFO1_PDS_TEXTURESTATESIZE_UNIT_SIZE);
 
       sizeinfo1.pds_tempsize =
-         DIV_ROUND_UP(clear_attachment_program->texture_program_pds_temps_count,
+         DIV_ROUND_UP(pdsc_program_temps_used(texture_uniform),
                       ROGUE_TA_STATE_PDS_SIZEINFO1_PDS_TEMPSIZE_UNIT_SIZE);
    }
 
@@ -1938,9 +1933,6 @@ static VkResult pvr_clear_color_attachment_static(
       &template,
       &pvr_bo);
    if (result != VK_SUCCESS) {
-      list_del(&pds_texture_program_bo->link);
-      pvr_bo_suballoc_free(pds_texture_program_bo);
-
       list_del(&const_shareds_buffer->link);
       pvr_bo_suballoc_free(const_shareds_buffer);
 

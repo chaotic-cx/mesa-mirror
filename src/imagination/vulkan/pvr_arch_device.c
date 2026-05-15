@@ -608,6 +608,7 @@ pvr_device_finish_pdsc_precomp_programs(struct pvr_device *device)
 
    finish(vertex_shader_sa);
    finish(vertex_shader);
+   finish(texture_uniform);
    finish(shared_storing);
    finish(pixel_event_eor);
    finish(pixel_event);
@@ -717,6 +718,7 @@ static VkResult pvr_device_init_pdsc_precomp_programs(struct pvr_device *device)
    upload(pixel_event);
    upload(pixel_event_eor);
    upload(shared_storing);
+   upload(texture_uniform);
    upload(vertex_shader);
    upload(vertex_shader_sa);
 

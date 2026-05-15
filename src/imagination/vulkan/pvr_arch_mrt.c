@@ -532,55 +532,6 @@ VkResult pvr_arch_mrt_load_ops_setup(struct pvr_cmd_buffer *cmd_buffer,
    return result;
 }
 
-VkResult pvr_arch_pds_unitex_state_program_create_and_upload(
-   struct pvr_device *device,
-   const VkAllocationCallbacks *allocator,
-   uint32_t texture_kicks,
-   uint32_t uniform_kicks,
-   struct pvr_pds_upload *const pds_upload_out)
-{
-   struct pvr_pds_pixel_shader_sa_program program = {
-      .num_texture_dma_kicks = texture_kicks,
-      .num_uniform_dma_kicks = uniform_kicks,
-   };
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
-   VkResult result;
-
-   pvr_pds_set_sizes_pixel_shader_uniform_texture_code(&program);
-
-   staging_buffer_size = PVR_DW_TO_BYTES(program.code_size);
-
-   staging_buffer = vk_alloc2(&device->vk.alloc,
-                              allocator,
-                              staging_buffer_size,
-                              8U,
-                              VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   pvr_pds_generate_pixel_shader_sa_code_segment(&program, staging_buffer);
-
-   /* FIXME: Figure out the define for alignment of 16. */
-   result = pvr_gpu_upload_pds(device,
-                               NULL,
-                               0U,
-                               0U,
-                               staging_buffer,
-                               program.code_size,
-                               16U,
-                               16U,
-                               pds_upload_out);
-   if (result != VK_SUCCESS) {
-      vk_free2(&device->vk.alloc, allocator, staging_buffer);
-      return result;
-   }
-
-   vk_free2(&device->vk.alloc, allocator, staging_buffer);
-
-   return VK_SUCCESS;
-}
-
 static VkResult pvr_pds_fragment_program_create_and_upload(
    struct pvr_device *device,
    const VkAllocationCallbacks *allocator,
@@ -667,23 +618,7 @@ pvr_arch_load_op_shader_generate(struct pvr_device *device,
    if (result != VK_SUCCESS)
       goto err_free_usc_frag_prog_bo;
 
-   /* Manually hard coding `texture_kicks` to 1 since we'll pack everything into
-    * one buffer to be DMAed. See `pvr_load_op_data_create_and_upload()`, where
-    * we upload the buffer and upload the code section.
-    */
-   result = pvr_arch_pds_unitex_state_program_create_and_upload(
-      device,
-      allocator,
-      1U,
-      0U,
-      &load_op->pds_tex_state_prog);
-   if (result != VK_SUCCESS)
-      goto err_free_pds_frag_prog;
-
    return VK_SUCCESS;
-
-err_free_pds_frag_prog:
-   pvr_bo_suballoc_free(load_op->pds_frag_prog.pvr_bo);
 
 err_free_usc_frag_prog_bo:
    pvr_bo_suballoc_free(load_op->usc_frag_prog_bo);

@@ -93,6 +93,7 @@
 #include "pdsc/programs/pdsc_draw_indirect.h"
 #include "pdsc/programs/pdsc_kick_usc.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
+#include "pdsc/programs/pdsc_texture_uniform.h"
 
 /* Structure used to pass data into pvr_compute_generate_control_stream()
  * function.
@@ -938,54 +939,27 @@ static VkResult pvr_load_op_pds_data_create_and_upload(
    struct pvr_pds_upload *const pds_upload_out)
 {
    struct pvr_device *device = cmd_buffer->device;
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   struct pvr_pds_pixel_shader_sa_program program = { 0 };
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
+   pdsc_program *texture_uniform =
+      device->pdsc_precomp_programs.texture_uniform;
    VkResult result;
 
-   program.num_texture_dma_kicks = 1;
+   struct pdsc_texture_uniform_arguments args = {
+      .buffer_addr = constants_addr.addr,
+      .buffer_count = load_op->shareds_count,
+   };
 
-   pvr_csb_pack (&program.texture_dma_address[0],
-                 PDSINST_DOUT_FIELDS_DOUTD_SRC0,
-                 value) {
-      value.sbase = constants_addr;
-   }
-
-   pvr_csb_pack (&program.texture_dma_control[0],
-                 PDSINST_DOUT_FIELDS_DOUTD_SRC1,
-                 value) {
-      value.dest = ROGUE_PDSINST_DOUTD_DEST_COMMON_STORE;
-      value.bsize = load_op->shareds_count;
-   }
-
-   pvr_pds_set_sizes_pixel_shader_sa_texture_data(&program, dev_info);
-
-   staging_buffer_size = PVR_DW_TO_BYTES(program.data_size);
-
-   staging_buffer = vk_alloc(&cmd_buffer->vk.pool->alloc,
-                             staging_buffer_size,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   pvr_pds_generate_pixel_shader_sa_texture_state_data(&program,
-                                                       staging_buffer,
-                                                       dev_info);
-
-   result = pvr_cmd_buffer_upload_pds_data(cmd_buffer,
-                                           staging_buffer,
-                                           program.data_size,
-                                           1,
-                                           pds_upload_out);
+   result = pvr_cmd_buffer_upload_pds_data(
+      cmd_buffer,
+      pdsc_program_data(texture_uniform),
+      pdsc_program_data_size(texture_uniform) / sizeof(uint32_t),
+      1,
+      pds_upload_out);
    if (result != VK_SUCCESS) {
-      vk_free(&cmd_buffer->vk.pool->alloc, staging_buffer);
       return result;
    }
 
-   vk_free(&cmd_buffer->vk.pool->alloc, staging_buffer);
-
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_texture_uniform(texture_uniform, &args, pds_data);
    return VK_SUCCESS;
 }
 
@@ -1016,6 +990,7 @@ pvr_load_op_data_create_and_upload(struct pvr_cmd_buffer *cmd_buffer,
 }
 
 static void pvr_pds_bgnd_pack_state(
+   const struct pvr_cmd_buffer *cmd_buffer,
    const struct pvr_load_op *load_op,
    const struct pvr_pds_upload *load_op_program,
    uint64_t pds_reg_values[static const ROGUE_NUM_CR_PDS_BGRND_WORDS])
@@ -1023,7 +998,8 @@ static void pvr_pds_bgnd_pack_state(
    pvr_csb_pack (&pds_reg_values[0], CR_PDS_BGRND0_BASE, value) {
       value.shader_addr = PVR_DEV_ADDR(load_op->pds_frag_prog.data_offset);
       value.texunicode_addr =
-         PVR_DEV_ADDR(load_op->pds_tex_state_prog.code_offset);
+         PVR_DEV_ADDR(cmd_buffer->device->pdsc_precomp_programs
+                         .texture_uniform_code.code_offset);
    }
 
    pvr_csb_pack (&pds_reg_values[1], CR_PDS_BGRND1_BASE, value) {
@@ -1038,7 +1014,7 @@ static void pvr_pds_bgnd_pack_state(
          load_op_program->data_size,
          ROGUE_CR_PDS_BGRND3_SIZEINFO_PDS_TEXTURESTATESIZE_UNIT_SIZE);
       value.pds_tempsize =
-         DIV_ROUND_UP(load_op->temps_count,
+         DIV_ROUND_UP(MAX2(load_op->temps_count, 1),
                       ROGUE_CR_PDS_BGRND3_SIZEINFO_PDS_TEMPSIZE_UNIT_SIZE);
    }
 }
@@ -1062,7 +1038,10 @@ static inline VkResult pvr_load_op_state_data_create_and_upload_for_view(
    if (result != VK_SUCCESS)
       return result;
 
-   pvr_pds_bgnd_pack_state(load_op, &load_op_program, pds_reg_values);
+   pvr_pds_bgnd_pack_state(cmd_buffer,
+                           load_op,
+                           &load_op_program,
+                           pds_reg_values);
 
    return VK_SUCCESS;
 }
@@ -3868,8 +3847,8 @@ static VkResult pvr_cs_write_load_op_for_view(struct pvr_cmd_buffer *cmd_buffer,
    pvr_csb_pack (&pds_state[PVR_STATIC_CLEAR_PPP_PDS_TYPE_TEXUNICODEBASE],
                  TA_STATE_PDS_TEXUNICODEBASE,
                  texunicodebase) {
-      texunicodebase.addr =
-         PVR_DEV_ADDR(load_op->pds_tex_state_prog.code_offset);
+      texunicodebase.addr = PVR_DEV_ADDR(
+         device->pdsc_precomp_programs.texture_uniform_code.code_offset);
    }
 
    pvr_csb_pack (&pds_state[PVR_STATIC_CLEAR_PPP_PDS_TYPE_SIZEINFO1],

@@ -124,12 +124,7 @@ struct pvr_device_static_clear_state {
     * memory.
     */
    struct pvr_pds_clear_attachment_program_info {
-      pvr_dev_addr_t texture_program_offset;
       pvr_dev_addr_t pixel_program_offset;
-
-      uint32_t texture_program_pds_temps_count;
-      /* Size in dwords. */
-      uint32_t texture_program_data_size;
    } pds_clear_attachment_program_info[PVR_NUM_CLEAR_ATTACH_SHADERS];
 };
 

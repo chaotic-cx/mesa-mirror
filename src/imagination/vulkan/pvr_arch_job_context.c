@@ -1239,39 +1239,9 @@ VkResult pvr_arch_transfer_ctx_create(struct pvr_device *const device,
    if (result != VK_SUCCESS)
       goto err_destroy_transfer_ctx;
 
-   /* Create the PDS Uniform/Tex state code segment array. */
-   for (uint32_t i = 0U; i < ARRAY_SIZE(ctx->pds_unitex_code); i++) {
-      for (uint32_t j = 0U; j < ARRAY_SIZE(ctx->pds_unitex_code[0U]); j++) {
-         if (i == 0U && j == 0U)
-            continue;
-
-         result = pvr_arch_pds_unitex_state_program_create_and_upload(
-            device,
-            NULL,
-            i,
-            j,
-            &ctx->pds_unitex_code[i][j]);
-         if (result != VK_SUCCESS) {
-            goto err_free_pds_unitex_bos;
-         }
-      }
-   }
-
    *ctx_out = ctx;
 
    return VK_SUCCESS;
-
-err_free_pds_unitex_bos:
-   for (uint32_t i = 0U; i < ARRAY_SIZE(ctx->pds_unitex_code); i++) {
-      for (uint32_t j = 0U; j < ARRAY_SIZE(ctx->pds_unitex_code[0U]); j++) {
-         if (!ctx->pds_unitex_code[i][j].pvr_bo)
-            continue;
-
-         pvr_bo_suballoc_free(ctx->pds_unitex_code[i][j].pvr_bo);
-      }
-   }
-
-   pvr_transfer_ctx_shaders_fini(device, ctx);
 
 err_destroy_transfer_ctx:
    device->ws->ops->transfer_ctx_destroy(ctx->ws_ctx);
@@ -1288,15 +1258,6 @@ err_free_ctx:
 void pvr_arch_transfer_ctx_destroy(struct pvr_transfer_ctx *const ctx)
 {
    struct pvr_device *device = ctx->device;
-
-   for (uint32_t i = 0U; i < ARRAY_SIZE(ctx->pds_unitex_code); i++) {
-      for (uint32_t j = 0U; j < ARRAY_SIZE(ctx->pds_unitex_code[0U]); j++) {
-         if (!ctx->pds_unitex_code[i][j].pvr_bo)
-            continue;
-
-         pvr_bo_suballoc_free(ctx->pds_unitex_code[i][j].pvr_bo);
-      }
-   }
 
    pvr_transfer_ctx_shaders_fini(device, ctx);
    device->ws->ops->transfer_ctx_destroy(ctx->ws_ctx);
