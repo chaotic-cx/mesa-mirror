@@ -1679,6 +1679,7 @@ struct drm_amdgpu_info_uq_metadata {
 #define AMDGPU_FAMILY_GC_11_5_0			150 /* GC 11.5.0 */
 #define AMDGPU_FAMILY_GC_11_5_4			154 /* GC 11.5.4 */
 #define AMDGPU_FAMILY_GC_12_0_0			152 /* GC 12.0.0 */
+#define AMDGPU_FAMILY_GC_13_0_0			153 /* GC 13.0.0 */
 
 /*
  * Definition of user options
