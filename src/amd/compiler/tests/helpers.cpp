@@ -78,6 +78,8 @@ get_family(enum amd_gfx_level gfx_level, enum radeon_family family)
       case GFX11_5: return CHIP_STRIX_HALO;
       case GFX11_7: return CHIP_GFX1170;
       case GFX12: return CHIP_GFX1201;
+      case GFX12_1: return CHIP_GFX1210;
+      case GFX13: return CHIP_GFX1310;
       default: return CHIP_UNKNOWN;
       }
    }
@@ -712,6 +714,8 @@ get_vk_device(enum amd_gfx_level gfx_level)
    case GFX10_3: family = CHIP_NAVI21; break;
    case GFX11: family = CHIP_NAVI31; break;
    case GFX12: family = CHIP_GFX1201; break;
+   case GFX12_1: family = CHIP_GFX1210; break;
+   case GFX13: family = CHIP_GFX1310; break;
    default: family = CHIP_UNKNOWN; break;
    }
    return get_vk_device(family);
