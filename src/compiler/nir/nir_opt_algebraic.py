@@ -166,6 +166,11 @@ def add_fabs_fneg(pattern, replacements, commutative = True):
         result.append(to_tuple(curr))
     return result
 
+# Convenience function for use in replacement patterns that need to know
+# a->bit_size as a contant value in the replacement.
+def bit_size(a):
+    return ('bit_count', ('ior', a, -1))
+
 optimize_fcanonicalize = [
    # Eliminate all fcanonicalize if we are not required to flush denormals.
    # Technically this is inexact for the case where we don't know the denorms
@@ -502,6 +507,19 @@ optimizations.extend([
 
    (('udot_2x16_uadd_sat', a, b, c), ('uadd_sat', udot_2x16_a_b, c), '!options->has_dot_2x16'),
    (('sdot_2x16_iadd_sat', a, b, c), ('iadd_sat', sdot_2x16_a_b, c), '!options->has_dot_2x16'),
+])
+
+# Canonicalize shift counts.
+for op in ['ishr', 'ushr', 'ishl', 'urol', 'uror']:
+    optimizations.append(((op, a, '#b(uint)'), (op, a, ('iand', b, ('iadd', bit_size(a), -1))), when('b >= a->bit_size')))
+
+optimizations.extend([
+    (('bfm', '#a(uint)', b), ('bfm', ('iand', a, 31), b), when('a >= 32')),
+    (('bfm', a, '#b(uint)'), ('bfm', a, ('iand', b, 31)), when('b >= 32')),
+    (('ibfe', a, '#b(uint)', c), ('ibfe', a, ('iand', b, 31), c), when('b >= 32')),
+    (('ibfe', a, b, '#c(uint)'), ('ibfe', a, b, ('iand', c, 31)), when('c >= 32')),
+    (('ubfe', a, '#b(uint)', c), ('ubfe', a, ('iand', b, 31), c), when('b >= 32')),
+    (('ubfe', a, b, '#c(uint)'), ('ubfe', a, b, ('iand', c, 31)), when('c >= 32')),
 ])
 
 # Float sizes
