@@ -1,0 +1,87 @@
+# Please include a comment with the log message and a testcase triggering each
+# VUID at the bottom of the file.
+khronos_validation.message_id_filter = VUID-VkPhysicalDeviceProperties2-pNext-pNext,VUID-VkDeviceCreateInfo-pNext-pNext,VUID-vkDestroyDevice-device-05137,VUID-RuntimeSpirv-Location-06272,VUID-VkShaderModuleCreateInfo-pCode-08740,UNASSIGNED-non-acquired-swapchain-image-used,VUID-vkCmdDraw-None-09600,VUID-VkSwapchainCreateInfoKHR-imageColorSpace-parameter,VUID-VkSwapchainCreateInfoKHR-imageFormat-01273,VUID-VkRenderingInfo-None-08994,VUID-VkRenderingInfo-viewMask-06069
+khronos_validation.report_flags = error
+khronos_validation.debug_action = VK_DBG_LAYER_ACTION_LOG_MSG,VK_DBG_LAYER_ACTION_BREAK
+VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT
+khronos_validation.printf_buffer_size = 40960
+khronos_validation.printf_to_stdout = true
+khronos_validation.log_filename = stdout
+
+# VUID-VkPhysicalDeviceProperties2-pNext-pNext
+# VUID-VkDeviceCreateInfo-pNext-pNext
+# never error due to unrecognized extensions
+
+# VUID-vkDestroyDevice-device-05137
+# dEQP-GLES2.info.* (and similar info tests)
+#
+# Validation Error: [ VUID-vkDestroyDevice-device-05137 ] | MessageID = 0x4872eaa0
+# vkDestroyDevice(): Object Tracking - For VkDevice 0xaaab09ea5e50, VkImage 0x210000000021 has not been destroyed.
+# The Vulkan spec states: All child objects created on device that can be destroyed or freed must have been destroyed or freed prior to destroying device
+# (https://docs.vulkan.org/spec/latest/chapters/devsandqueues.html#VUID-vkDestroyDevice-device-05137)
+
+# VUID-RuntimeSpirv-Location-06272
+# dEQP-GLES2.functional.buffer.write.recreate_store.different_usage
+#
+# Validation Error: [ VUID-RuntimeSpirv-Location-06272 ] | MessageID = 0xa3614f8b
+# vkCreateShaderModule(): shader [VK_SHADER_STAGE_FRAGMENT_BIT] output interface variable at Location 7 exceeds
+# the limit maxFragmentOutputAttachments (4)
+# Zink generates fragment shader outputs beyond maxFragmentOutputAttachments on PowerVR BXS-4-64.
+
+# VUID-VkShaderModuleCreateInfo-pCode-08740
+# dEQP-GLES2.functional.shaders.conversions.matrix_combine.*
+#
+# Validation Error: [ VUID-VkShaderModuleCreateInfo-pCode-08740 ] | MessageID = 0x6e224e9
+# vkCreateShaderModule(): SPIR-V Capability ShaderLayer was declared, but shaderOutputLayer is not supported.
+# Zink uses ShaderLayer capability without checking shaderOutputLayer feature support on PowerVR BXS-4-64.
+
+# UNASSIGNED-non-acquired-swapchain-image-used
+# dEQP-EGL.functional.buffer_age.no_preserve.resize_before_swap.odd_none_even_none
+#
+# Validation Error: [ UNASSIGNED-non-acquired-swapchain-image-used ] | MessageID = 0x1cecb534
+# vkQueueSubmit(): pSubmits[0] performs a layout transition on presentable VkImage, but the semaphore signaled by
+# image acquire was not waited on before modifying the image.
+
+# VUID-vkCmdDraw-None-09600
+# dEQP-EGL.functional.sharing.gles2.multithread.simple.images.texture_source.copyteximage2d_render
+#
+# Validation Error: [ VUID-vkCmdDraw-None-09600 ] | MessageID = 0x46582f7b
+# vkQueueSubmit(): pSubmits[1] command buffer VkCommandBuffer expects VkImage to be in layout
+# VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL--instead, current layout is VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL.
+# Zink uses an image as a sampled descriptor before its layout has been transitioned away from transfer destination.
+
+# VUID-VkSwapchainCreateInfoKHR-imageColorSpace-parameter
+# dEQP-EGL.functional.query_context.query_context.rgb888_window
+#
+# Validation Error: [ VUID-VkSwapchainCreateInfoKHR-imageColorSpace-parameter ] | MessageID = 0x7df43dca
+# vkCreateSwapchainKHR(): pCreateInfo->imageColorSpace (VK_COLOR_SPACE_PASS_THROUGH_EXT) requires the extensions
+# VK_EXT_swapchain_colorspace.
+# Zink uses VK_COLOR_SPACE_PASS_THROUGH_EXT without verifying the extension is available.
+
+# VUID-VkSwapchainCreateInfoKHR-imageFormat-01273
+# dEQP-EGL.functional.color_clears.multi_thread.gles2.rgba5551_window
+#
+# Validation Error: [ VUID-VkSwapchainCreateInfoKHR-imageFormat-01273 ] | MessageID = 0x9cf8f42b
+# vkCreateSwapchainKHR(): pCreateInfo->imageFormat is VK_FORMAT_A1R5G5B5_UNORM_PACK16.
+# The Vulkan spec states: imageFormat and imageColorSpace must match the format and colorSpace members, respectively,
+# of one of the VkSurfaceFormatKHR structures returned by vkGetPhysicalDeviceSurfaceFormatsKHR for the surface
+# (https://docs.vulkan.org/spec/latest/chapters/VK_KHR_surface/wsi.html#VUID-VkSwapchainCreateInfoKHR-imageFormat-01273)
+
+# VUID-VkRenderingInfo-None-08994
+# dEQP-EGL.functional.image.modify.renderbuffer_rgb5_a1_tex_subimage_rgb5_a1
+#
+# Validation Error: [ VUID-VkRenderingInfo-None-08994 ] | MessageID = 0x4d6e2de0
+# vkCmdBeginRenderingKHR(): pRenderingInfo->renderArea.
+# The Vulkan spec states: If VkDeviceGroupRenderPassBeginInfo::deviceRenderAreaCount is 0,
+# renderArea.extent.width must be greater than 0
+# (https://docs.vulkan.org/spec/latest/chapters/renderpass.html#VUID-VkRenderingInfo-None-08994)
+
+# VUID-VkRenderingInfo-viewMask-06069
+# dEQP-EGL.functional.sharing.gles2.shader.render_frag
+#
+# Validation Error: [ VUID-VkRenderingInfo-viewMask-06069 ] | MessageID = 0x392a4954
+# vkCmdBeginRenderingKHR(): pRenderingInfo viewMask and layerCount are both zero.
+# The Vulkan spec states: If viewMask is 0, layerCount must not be 0
+# (https://docs.vulkan.org/spec/latest/chapters/renderpass.html#VUID-VkRenderingInfo-viewMask-06069)
+
+

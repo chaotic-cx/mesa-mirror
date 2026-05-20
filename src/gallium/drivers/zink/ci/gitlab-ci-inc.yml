@@ -232,6 +232,16 @@
     - !reference [.zink-common-manual-rules, rules]
     - !reference [.rusticl-manual-rules, rules]
 
+.zink-imagination-manual-rules:
+  stage: layered-backends-nightly
+  extends: .no-auto-retry
+  rules:
+    - !reference [.enforce-hw-jobs-zink-rules, rules]
+    - !reference [.enforce-hw-jobs-imagination-rules, rules]
+    - !reference [.test, rules]
+    - !reference [.imagination-manual-rules, rules]
+    - !reference [.zink-common-manual-rules, rules]
+
 .zink-test:
   variables:
     MESA_LOADER_DRIVER_OVERRIDE: "zink"

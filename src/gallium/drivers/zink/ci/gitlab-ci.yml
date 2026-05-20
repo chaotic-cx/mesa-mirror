@@ -352,3 +352,21 @@ zink-radv-raven-va:
     DEQP_SUITE: zink-vaapi
     GPU_VERSION: zink-radv-raven
     RADV_EXPERIMENTAL: video_decode,video_encode
+
+zink-pvr-bxs-4-64-full:
+  extends:
+    - .ci-tron-arm64-test-gl
+    - .imagination-ti-am68-sk:arm64
+    - .zink-imagination-manual-rules
+  parallel: 3
+  timeout: 125m
+  variables:
+    HWCI_START_WESTON: 1
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 120 # Allow full GLES/EGL runs and flake retries to finish
+    ZINK_DEBUG: validation
+    DEQP_SUITE: zink-pvr
+    GPU_VERSION: zink-pvr-bxs-4-64
+    MESA_LOADER_DRIVER_OVERRIDE: zink
+    VK_DRIVER: powervr_mesa
+    MESA_VK_IGNORE_CONFORMANCE_WARNING: 1
+    PVR_I_WANT_A_BROKEN_VULKAN_DRIVER: 1
