@@ -15,7 +15,7 @@ filter_gfx_levels(std::vector<amd_gfx_level> src)
 {
    std::vector<amd_gfx_level> res;
    for (amd_gfx_level gfx : src) {
-      if (gfx < GFX12 || LLVM_VERSION_MAJOR >= 19)
+      if (gfx < GFX12 || (gfx == GFX12 && LLVM_VERSION_MAJOR >= 19) || LLVM_VERSION_MAJOR >= 23)
          res.push_back(gfx);
    }
    return res;
@@ -204,13 +204,14 @@ BEGIN_TEST(assembler.long_jump.many_blocks.two_chained_branches)
 END_TEST
 
 BEGIN_TEST(assembler.long_jump.conditional_forwards)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX10, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX10, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
       //! BB0:
       //~gfx10! s_cbranch_scc0 16369                                  ; bf843ff1
       //~gfx12! s_cbranch_scc0 16368                                  ; bfa13ff0
+      //~gfx13! s_cbranch_scc0 16368                                  ; bf843ff0
       bld.sopp(aco_opcode::s_cbranch_scc0, 2);
 
       bld.reset(program->create_and_insert_block());
@@ -483,7 +484,7 @@ BEGIN_TEST(assembler.vopc_sdwa)
 END_TEST
 
 BEGIN_TEST(assembler.smem)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -501,13 +502,14 @@ BEGIN_TEST(assembler.smem)
 
       //~gfx11>> s_dcache_inv                                                ; f4840000 f8000000
       //~gfx12>> s_dcache_inv                                                ; f4042000 f8000000
+      //~gfx13>> s_dcache_inv                                                ; f4040000 f8000000
       bld.smem(aco_opcode::s_dcache_inv);
 
       //! s_load_b32 s4, s[16:17], 0x2a                               ; f4000108 f800002a
       bld.smem(aco_opcode::s_load_dword, dst, op_s2, Operand::c32(42));
 
       //~gfx11! s_load_b32 s4, s[16:17], s8                                 ; f4000108 10000000
-      //~gfx12! s_load_b32 s4, s[16:17], s8 offset:0x0                      ; f4000108 10000000
+      //~gfx(12|13)! s_load_b32 s4, s[16:17], s8 offset:0x0                ; f4000108 10000000
       bld.smem(aco_opcode::s_load_dword, dst, op_s2, op_s1);
 
       //! s_load_b32 s4, s[16:17], s8 offset:0x2a                     ; f4000108 1000002a
@@ -525,10 +527,12 @@ BEGIN_TEST(assembler.smem)
 
       //~gfx11! s_buffer_load_b32 s4, s[32:35], s8 glc                      ; f4204110 10000000
       //~gfx12! s_buffer_load_b32 s4, s[32:35], s8 offset:0x0 scope:SCOPE_DEV ; f4420110 10000000
+      //~gfx13! s_buffer_load_b32 s4, s[32:35], s8 offset:0x0 scope:SCOPE_DEV ; f4410110 10000000
       bld.smem(aco_opcode::s_buffer_load_dword, dst, op_s4, op_s1)->smem().cache = cache_coherent;
 
       //~gfx11! s_buffer_load_b32 s4, s[32:35], s8 dlc                      ; f4202110 10000000
       //~gfx12! s_buffer_load_b32 s4, s[32:35], s8 offset:0x0 th:TH_LOAD_NT ; f4820110 10000000
+      //~gfx13! s_buffer_load_b32 s4, s[32:35], s8 offset:0x0 th:TH_LOAD_NT ; f4810110 10000000
       bld.smem(aco_opcode::s_buffer_load_dword, dst, op_s4, op_s1)->smem().cache =
          cache_non_temporal;
 
@@ -537,7 +541,7 @@ BEGIN_TEST(assembler.smem)
 END_TEST
 
 BEGIN_TEST(assembler.mubuf)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -565,10 +569,12 @@ BEGIN_TEST(assembler.mubuf)
       /* Addressing */
       //~gfx11>> buffer_load_b32 v42, off, s[32:35], s30                     ; e0500000 1e082a80
       //~gfx12>> buffer_load_b32 v42, off, s[32:35], s30                     ; c405001e 0080402a 00000000
+      //~gfx13>> buffer_load_b32 v42, off, s[32:35], s30                     ; c403001e 0080402a 00000000
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), op_s1, 0, false);
 
       //~gfx11! buffer_load_b32 v42, off, s[32:35], 0                       ; e0500000 80082a80
       //~gfx12! buffer_load_b32 v42, off, s[32:35], null                    ; c405007c 0080402a 00000000
+      //~gfx13! buffer_load_b32 v42, off, s[32:35], null                    ; c403007c 0080402a 00000000
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), Operand::zero(), 0, false);
 
       //~gfx11! buffer_load_b32 v42, off, s[32:35], 42                      ; e0500000 aa082a80
@@ -578,20 +584,24 @@ BEGIN_TEST(assembler.mubuf)
 
       //~gfx11! buffer_load_b32 v42, v10, s[32:35], s30 offen               ; e0500000 1e482a0a
       //~gfx12! buffer_load_b32 v42, v10, s[32:35], s30 offen               ; c405001e 4080402a 0000000a
+      //~gfx13! buffer_load_b32 v42, v10, s[32:35], s30 offen               ; c403001e 4080402a 0000000a
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, op_v1, op_s1, 0, true);
 
       //~gfx11! buffer_load_b32 v42, v10, s[32:35], s30 idxen               ; e0500000 1e882a0a
       //~gfx12! buffer_load_b32 v42, v10, s[32:35], s30 idxen               ; c405001e 8080402a 0000000a
+      //~gfx13! buffer_load_b32 v42, v10, s[32:35], s30 idxen               ; c403001e 8080402a 0000000a
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, op_v1, op_s1, 0, false)->mubuf().idxen =
          true;
 
       //~gfx11! buffer_load_b32 v42, v[20:21], s[32:35], s30 idxen offen    ; e0500000 1ec82a14
       //~gfx12! buffer_load_b32 v42, v[20:21], s[32:35], s30 idxen offen    ; c405001e c080402a 00000014
+      //~gfx13! buffer_load_b32 v42, v[20:21], s[32:35], s30 idxen offen    ; c403001e c080402a 00000014
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, op_v2, op_s1, 0, true)->mubuf().idxen =
          true;
 
       //~gfx11! buffer_load_b32 v42, off, s[32:35], s30 offset:84           ; e0500054 1e082a80
       //~gfx12! buffer_load_b32 v42, off, s[32:35], s30 offset:84           ; c405001e 0080402a 00005400
+      //~gfx13! buffer_load_b32 v42, off, s[32:35], s30 offset:84           ; c403001e 0080402a 00005400
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), op_s1, 84, false);
 
       /* Various flags */
@@ -613,18 +623,21 @@ BEGIN_TEST(assembler.mubuf)
 
       //~gfx11! buffer_load_b32 v42, off, s[32:35], 0 glc                   ; e0504000 80082a80
       //~gfx12! buffer_load_b32 v42, off, s[32:35], null scope:SCOPE_DEV    ; c405007c 0088402a 00000000
+      //~gfx13! buffer_load_b32 v42, off, s[32:35], null scope:SCOPE_DEV    ; c403007c 0088402a 00000000
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), Operand::zero(), 0, false)
          ->mubuf()
          .cache = cache_coherent;
 
       //~gfx11! buffer_load_b32 v42, off, s[32:35], 0 dlc                   ; e0502000 80082a80
       //~gfx12! buffer_load_b32 v42, off, s[32:35], null th:TH_LOAD_NT      ; c405007c 0090402a 00000000
+      //~gfx13! buffer_load_b32 v42, off, s[32:35], null th:TH_LOAD_NT      ; c403007c 0090402a 00000000
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), Operand::zero(), 0, false)
          ->mubuf()
          .cache = cache_non_temporal;
 
       //~gfx11! buffer_load_b32 v42, off, s[32:35], 0 slc                   ; e0501000 80082a80
       //~gfx12! buffer_load_b32 v42, off, s[32:35], null scope:SCOPE_SYS    ; c405007c 008c402a 00000000
+      //~gfx13! buffer_load_b32 v42, off, s[32:35], null scope:SCOPE_SYS    ; c403007c 008c402a 00000000
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), Operand::zero(), 0, false)
          ->mubuf()
          .cache = cache_sys_coherent;
@@ -634,6 +647,7 @@ BEGIN_TEST(assembler.mubuf)
       //; elif variant == 'gfx11':
       //;    insert_pattern('buffer_load_b32 v42, off, s[32:35], 0 tfe                   ; e0500000 80282a80')
       //~gfx12! buffer_load_b32 v[42:43], off, s[32:35], null tfe           ; c445007c 0080402a 00000000
+      //~gfx13! buffer_load_b32 v[42:43], off, s[32:35], null tfe           ; c443007c 0080402a 00000000
       bld.mubuf(aco_opcode::buffer_load_dword, dst, op_s4, Operand(v1), Operand::zero(), 0, false)
          ->mubuf()
          .tfe = true;
@@ -641,15 +655,18 @@ BEGIN_TEST(assembler.mubuf)
       /* Stores */
       //~gfx11! buffer_store_b32 v10, off, s[32:35], s30                    ; e0680000 1e080a80
       //~gfx12! buffer_store_b32 v10, off, s[32:35], s30                    ; c406801e 0080400a 00000000
+      //~gfx13! buffer_store_b32 v10, off, s[32:35], s30                    ; c407001e 0080400a 00000000
       bld.mubuf(aco_opcode::buffer_store_dword, op_s4, Operand(v1), op_s1, op_v1, 0, false);
 
       //~gfx11! buffer_store_b64 v[20:21], v10, s[32:35], s30 offen         ; e06c0000 1e48140a
       //~gfx12! buffer_store_b64 v[20:21], v10, s[32:35], s30 offen         ; c406c01e 40804014 0000000a
+      //~gfx13! buffer_store_b64 v[20:21], v10, s[32:35], s30 offen         ; c407401e 40804014 0000000a
       bld.mubuf(aco_opcode::buffer_store_dwordx2, op_s4, op_v1, op_s1, op_v2, 0, true);
 
       /* Atomic with return */
       //~gfx11! buffer_atomic_add_u32 v10, off, s[32:35], 0 glc             ; e0d44000 80080a80
       //~gfx12! buffer_atomic_add_u32 v10, off, s[32:35], null th:TH_ATOMIC_RETURN ; c40d407c 0090400a 00000000
+      //~gfx13! buffer_atomic_add_u32 v10, off, s[32:35], null th:TH_ATOMIC_RETURN ; c40c807c 0090400a 00000000
       bld.mubuf(aco_opcode::buffer_atomic_add, Definition(op_v1.physReg(), v1), op_s4, Operand(v1),
                 Operand::zero(), op_v1, 0, false)
          ->mubuf()
@@ -660,7 +677,7 @@ BEGIN_TEST(assembler.mubuf)
 END_TEST
 
 BEGIN_TEST(assembler.mtbuf)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -688,11 +705,13 @@ BEGIN_TEST(assembler.mtbuf)
       /* Addressing */
       //~gfx11>> tbuffer_load_format_x v42, off, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] ; e9900000 1e082a80
       //~gfx12>> tbuffer_load_format_x v42, off, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] ; c420001e 1900402a 00000080
+      //~gfx13>> tbuffer_load_format_x v42, off, s[32:35], s30 format:64 ; c438001e 2000402a 00000080
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, Operand(v1), op_s1, dfmt, nfmt, 0,
                 false);
 
       //~gfx11! tbuffer_load_format_x v42, off, s[32:35], 0 format:[BUF_FMT_32_32_FLOAT] ; e9900000 80082a80
       //~gfx12! tbuffer_load_format_x v42, off, s[32:35], null format:[BUF_FMT_32_32_FLOAT] ; c420007c 1900402a 00000080
+      //~gfx13! tbuffer_load_format_x v42, off, s[32:35], null format:64 ; c438007c 2000402a 00000080
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, Operand(v1), Operand::zero(), dfmt,
                 nfmt, 0, false);
 
@@ -703,22 +722,26 @@ BEGIN_TEST(assembler.mtbuf)
 
       //~gfx11! tbuffer_load_format_x v42, v10, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] offen ; e9900000 1e482a0a
       //~gfx12! tbuffer_load_format_x v42, v10, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] offen ; c420001e 5900402a 0000000a
+      //~gfx13! tbuffer_load_format_x v42, v10, s[32:35], s30 format:64 offen ; c438001e 6000402a 0000000a
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, op_v1, op_s1, dfmt, nfmt, 0, true);
 
       //~gfx11! tbuffer_load_format_x v42, v10, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] idxen ; e9900000 1e882a0a
       //~gfx12! tbuffer_load_format_x v42, v10, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] idxen ; c420001e 9900402a 0000000a
+      //~gfx13! tbuffer_load_format_x v42, v10, s[32:35], s30 format:64 idxen ; c438001e a000402a 0000000a
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, op_v1, op_s1, dfmt, nfmt, 0, false)
          ->mtbuf()
          .idxen = true;
 
       //~gfx11! tbuffer_load_format_x v42, v[20:21], s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] idxen offen ; e9900000 1ec82a14
       //~gfx12! tbuffer_load_format_x v42, v[20:21], s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] idxen offen ; c420001e d900402a 00000014
+      //~gfx13! tbuffer_load_format_x v42, v[20:21], s[32:35], s30 format:64 idxen offen ; c438001e e000402a 00000014
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, op_v2, op_s1, dfmt, nfmt, 0, true)
          ->mtbuf()
          .idxen = true;
 
       //~gfx11! tbuffer_load_format_x v42, off, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] offset:84 ; e9900054 1e082a80
       //~gfx12! tbuffer_load_format_x v42, off, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] offset:84 ; c420001e 1900402a 00005480
+      //~gfx13! tbuffer_load_format_x v42, off, s[32:35], s30 format:64 offset:84 ; c438001e 2000402a 00005480
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, Operand(v1), op_s1, dfmt, nfmt, 84,
                 false);
 
@@ -738,6 +761,7 @@ BEGIN_TEST(assembler.mtbuf)
 
       //~gfx11! tbuffer_load_format_x v42, off, s[32:35], 0 format:[BUF_FMT_32_32_FLOAT] glc ; e9904000 80082a80
       //~gfx12! tbuffer_load_format_x v42, off, s[32:35], null format:[BUF_FMT_32_32_FLOAT] scope:SCOPE_DEV ; c420007c 1908402a 00000080
+      //~gfx13! tbuffer_load_format_x v42, off, s[32:35], null format:64 scope:SCOPE_DEV ; c438007c 2008402a 00000080
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, Operand(v1), Operand::zero(), dfmt,
                 nfmt, 0, false)
          ->mtbuf()
@@ -745,6 +769,7 @@ BEGIN_TEST(assembler.mtbuf)
 
       //~gfx11! tbuffer_load_format_x v42, off, s[32:35], 0 format:[BUF_FMT_32_32_FLOAT] dlc ; e9902000 80082a80
       //~gfx12! tbuffer_load_format_x v42, off, s[32:35], null format:[BUF_FMT_32_32_FLOAT] th:TH_LOAD_NT ; c420007c 1910402a 00000080
+      //~gfx13! tbuffer_load_format_x v42, off, s[32:35], null format:64 th:TH_LOAD_NT ; c438007c 2010402a 00000080
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, Operand(v1), Operand::zero(), dfmt,
                 nfmt, 0, false)
          ->mtbuf()
@@ -752,6 +777,7 @@ BEGIN_TEST(assembler.mtbuf)
 
       //~gfx11! tbuffer_load_format_x v42, off, s[32:35], 0 format:[BUF_FMT_32_32_FLOAT] slc ; e9901000 80082a80
       //~gfx12! tbuffer_load_format_x v42, off, s[32:35], null format:[BUF_FMT_32_32_FLOAT] scope:SCOPE_SYS ; c420007c 190c402a 00000080
+      //~gfx13! tbuffer_load_format_x v42, off, s[32:35], null format:64 scope:SCOPE_SYS ; c438007c 200c402a 00000080
       bld.mtbuf(aco_opcode::tbuffer_load_format_x, dst, op_s4, Operand(v1), Operand::zero(), dfmt,
                 nfmt, 0, false)
          ->mtbuf()
@@ -763,6 +789,10 @@ BEGIN_TEST(assembler.mtbuf)
       //; elif llvm_ver >= 19 and variant == 'gfx12':
       //;    insert_pattern('(invalid instruction) ; c460007c')
       //;    insert_pattern('v_mul_hi_u32_u24_e32 v128, s42, v32 ; 1900402a')
+      //;    insert_pattern('(invalid instruction) ; 00000080')
+      //; elif variant == 'gfx13':
+      //;    insert_pattern('(invalid instruction) ; c478007c')
+      //;    insert_pattern('v_max_num_f32_e32 v0, s42, v32 ; 2000402a')
       //;    insert_pattern('(invalid instruction) ; 00000080')
       //; elif llvm_ver >= 16 and variant == 'gfx11':
       //;    insert_pattern('tbuffer_load_format_x v42, off, s[32:35], 0 format:[BUF_FMT_32_32_FLOAT] ; e9900000 80282a80')
@@ -778,11 +808,13 @@ BEGIN_TEST(assembler.mtbuf)
       /* Stores */
       //~gfx11! tbuffer_store_format_x v10, off, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] ; e9920000 1e080a80
       //~gfx12! tbuffer_store_format_x v10, off, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] ; c421001e 1900400a 00000080
+      //~gfx13! tbuffer_store_format_x v10, off, s[32:35], s30 format:64 ; c439001e 2000400a 00000080
       bld.mtbuf(aco_opcode::tbuffer_store_format_x, op_s4, Operand(v1), op_s1, op_v1, dfmt, nfmt, 0,
                 false);
 
       //~gfx11! tbuffer_store_format_xy v[20:21], v10, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] offen ; e9928000 1e48140a
       //~gfx12! tbuffer_store_format_xy v[20:21], v10, s[32:35], s30 format:[BUF_FMT_32_32_FLOAT] offen ; c421401e 59004014 0000000a
+      //~gfx13! tbuffer_store_format_xy v[20:21], v10, s[32:35], s30 format:64 offen ; c439401e 60004014 0000000a
       bld.mtbuf(aco_opcode::tbuffer_store_format_xy, op_s4, op_v1, op_s1, op_v2, dfmt, nfmt, 0,
                 true);
 
@@ -791,7 +823,7 @@ BEGIN_TEST(assembler.mtbuf)
 END_TEST
 
 BEGIN_TEST(assembler.mimg)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -818,15 +850,18 @@ BEGIN_TEST(assembler.mimg)
 
       //~gfx11>> image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D ; f06c0f00 2010540a
       //~gfx12>> image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D ; e7c6c000 10008054 0000000a
+      //~gfx13>> image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D ; e7c80000 10008054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1);
 
       //~gfx11! image_sample v[84:87], v[20:21], s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_2D ; f06c0f04 20105414
       //~gfx12! image_sample v[84:87], [v20, v21], s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_2D ; e7c6c001 10008054 00001514
+      //~gfx13! image_sample v[84:87], [v20, v21], s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_2D ; e7c80001 10008054 00001514
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v2)->mimg().dim =
          ac_image_2d;
 
       //~gfx11! image_sample v42, v10, s[64:71], s[32:35] dmask:0x1 dim:SQ_RSRC_IMG_1D ; f06c0100 20102a0a
       //~gfx12! image_sample v42, v10, s[64:71], s[32:35] dmask:0x1 dim:SQ_RSRC_IMG_1D ; e446c000 1000802a 0000000a
+      //~gfx13! image_sample v42, v10, s[64:71], s[32:35] dmask:0x1 dim:SQ_RSRC_IMG_1D ; e4480000 1000802a 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v1, op_s8, op_s4, Operand(v1), op_v1)->mimg().dmask =
          0x1;
 
@@ -849,77 +884,90 @@ BEGIN_TEST(assembler.mimg)
 
       //~gfx11! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D dlc ; f06c2f00 2010540a
       //~gfx12! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D th:TH_LOAD_NT ; e7c6c000 10108054 0000000a
+      //~gfx13! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D th:TH_LOAD_NT ; e7c80000 10108054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().cache =
          cache_non_temporal;
 
       //~gfx11! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D glc ; f06c4f00 2010540a
       //~gfx12! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D scope:SCOPE_DEV ; e7c6c000 10088054 0000000a
+      //~gfx13! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D scope:SCOPE_DEV ; e7c80000 10088054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().cache =
          cache_coherent;
 
       //~gfx11! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D slc ; f06c1f00 2010540a
       //~gfx12! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D scope:SCOPE_SYS ; e7c6c000 100c8054 0000000a
+      //~gfx13! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D scope:SCOPE_SYS ; e7c80000 100c8054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().cache =
          cache_sys_coherent;
 
       //~gfx11! image_sample v[84:88], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D tfe ; f06c0f00 2030540a
       //~gfx12! image_sample v[84:88], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D tfe ; e7c6c008 10008054 0000000a
+      //~gfx13! image_sample v[84:88], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D tfe ; e7c80008 10008054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().tfe =
          true;
 
       //~gfx11! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D lwe ; f06c0f00 2050540a
       //~gfx12! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D lwe ; e7c6c000 10008154 0000000a
+      //~gfx13! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D lwe ; e7c80000 10008154 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().lwe =
          true;
 
       //~gfx11! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D r128 ; f06c8f00 2010540a
       //~gfx12! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D r128 ; e7c6c010 10008054 0000000a
+      //~gfx13! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D r128 ; e7c80010 10008054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().r128 =
          true;
 
       //~gfx11! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D a16 ; f06d0f00 2010540a
       //~gfx12! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D a16 ; e7c6c040 10008054 0000000a
+      //~gfx13! image_sample v[84:87], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D a16 ; e7c80040 10008054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().a16 =
          true;
 
       //~gfx11! image_sample v[84:85], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D d16 ; f06e0f00 2010540a
       //~gfx12! image_sample v[84:85], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D d16 ; e7c6c020 10008054 0000000a
+      //~gfx13! image_sample v[84:85], v10, s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_1D d16 ; e7c80020 10008054 0000000a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1)->mimg().d16 =
          true;
 
       /* NSA */
       //~gfx11! image_sample v[84:87], [v10, v40], s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_2D ; f06c0f05 2010540a 00000028
       //~gfx12! image_sample v[84:87], [v10, v40], s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_2D ; e7c6c001 10008054 0000280a
+      //~gfx13! image_sample v[84:87], [v10, v40], s[64:71], s[32:35] dmask:0xf dim:SQ_RSRC_IMG_2D ; e7c80001 10008054 0000280a
       bld.mimg(aco_opcode::image_sample, dst_v4, op_s8, op_s4, Operand(v1), op_v1,
                Operand(bld.tmp(v1), PhysReg(256 + 40)))
          ->mimg()
          .dim = ac_image_2d;
 
-      //~gfx11! image_bvh_intersect_ray v[84:87], [v40, v42, v[44:46], v[48:50], v[52:54]], s[32:35] ; f0648f81 00085428 34302c2a
-      //~gfx12! image_bvh_intersect_ray v[84:87], [v40, v42, v[44:46], v[48:50], v[52:54]], s[32:35] ; d3c64010 34004054 302c2a28
-      aco_ptr<Instruction> instr{
-         create_instruction(aco_opcode::image_bvh_intersect_ray, Format::MIMG, 8, 1)};
-      instr->definitions[0] = dst_v4;
-      instr->operands[0] = op_s4;
-      instr->operands[1] = Operand(s4);
-      instr->operands[2] = Operand(v1);
-      instr->operands[3] = Operand(PhysReg(256 + 40), v1); /* node */
-      instr->operands[4] = Operand(PhysReg(256 + 42), v1); /* tmax */
-      instr->operands[5] = Operand(PhysReg(256 + 44), v3); /* origin */
-      instr->operands[6] = Operand(PhysReg(256 + 48), v3); /* dir */
-      instr->operands[7] = Operand(PhysReg(256 + 52), v3); /* inv dir */
-      instr->mimg().dmask = 0xf;
-      instr->mimg().unrm = true;
-      instr->mimg().r128 = true;
-      bld.insert(std::move(instr));
+      if (gfx < GFX13) {
+         //~gfx11! image_bvh_intersect_ray v[84:87], [v40, v42, v[44:46], v[48:50], v[52:54]], s[32:35] ; f0648f81 00085428 34302c2a
+         //~gfx12! image_bvh_intersect_ray v[84:87], [v40, v42, v[44:46], v[48:50], v[52:54]], s[32:35] ; d3c64010 34004054 302c2a28
+         aco_ptr<Instruction> instr{
+            create_instruction(aco_opcode::image_bvh_intersect_ray, Format::MIMG, 8, 1)};
+         instr->definitions[0] = dst_v4;
+         instr->operands[0] = op_s4;
+         instr->operands[1] = Operand(s4);
+         instr->operands[2] = Operand(v1);
+         instr->operands[3] = Operand(PhysReg(256 + 40), v1); /* node */
+         instr->operands[4] = Operand(PhysReg(256 + 42), v1); /* tmax */
+         instr->operands[5] = Operand(PhysReg(256 + 44), v3); /* origin */
+         instr->operands[6] = Operand(PhysReg(256 + 48), v3); /* dir */
+         instr->operands[7] = Operand(PhysReg(256 + 52), v3); /* inv dir */
+         instr->mimg().dmask = 0xf;
+         instr->mimg().unrm = true;
+         instr->mimg().r128 = true;
+         bld.insert(std::move(instr));
+      }
 
       /* Stores */
       //~gfx11! image_store v[30:33], v10, s[64:71] dmask:0xf dim:SQ_RSRC_IMG_1D ; f0180f00 00101e0a
       //~gfx12! image_store v[30:33], v10, s[64:71] dmask:0xf dim:SQ_RSRC_IMG_1D ; d3c18000 0000801e 0000000a
+      //~gfx13! image_store v[30:33], v10, s[64:71] dmask:0xf dim:SQ_RSRC_IMG_1D ; d3c20000 0000801e 0000000a
       bld.mimg(aco_opcode::image_store, op_s8, Operand(s4), op_v4, op_v1);
 
       //~gfx11! image_atomic_add v10, v[20:21], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D ; f0300104 00100a14
       //~gfx12! image_atomic_add_uint v10, [v20, v21], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D ; d0430001 0000800a 00001514
+      //~gfx13! image_atomic_add_uint v10, [v20, v21], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D ; d0444001 0000800a 00001514
       bld.mimg(aco_opcode::image_atomic_add, Definition(op_v1.physReg(), v1), op_s8, Operand(s4),
                op_v1, op_v2, 0x1)
          ->mimg()
@@ -928,18 +976,20 @@ BEGIN_TEST(assembler.mimg)
       /* Atomic with return */
       //~gfx11! image_atomic_add v10, v[20:21], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D glc ; f0304104 00100a14
       //~gfx12! image_atomic_add_uint v10, [v20, v21], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D th:TH_ATOMIC_RETURN ; d0430001 0010800a 00001514
+      //~gfx13! image_atomic_add_uint v10, [v20, v21], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D th:TH_ATOMIC_RETURN ; d0444001 0010800a 00001514
       bld.mimg(aco_opcode::image_atomic_add, Definition(op_v1.physReg(), v1), op_s8, Operand(s4),
                op_v1, op_v2, 0x1, false, false, false, cache_atomic_rtn)
          ->mimg()
          .dim = ac_image_2d;
 
       //~gfx11! image_load v[84:87], v[20:21], s[64:71] dmask:0xf dim:SQ_RSRC_IMG_2D ; f0000f04 00105414
-      //~gfx12! image_load v[84:87], [v20, v21], s[64:71] dmask:0xf dim:SQ_RSRC_IMG_2D ; d3c00001 00008054 00001514
+      //~gfx(12|13)! image_load v[84:87], [v20, v21], s[64:71] dmask:0xf dim:SQ_RSRC_IMG_2D ; d3c00001 00008054 00001514
       bld.mimg(aco_opcode::image_load, dst_v4, op_s8, Operand(s4), Operand(v1), op_v2)->mimg().dim =
          ac_image_2d;
 
       //~gfx11! image_msaa_load v[84:87], v[30:33], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D_MSAA_ARRAY ; f060011c 0010541e
       //~gfx12! image_msaa_load v[84:87], [v30, v31, v32, v33], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D_MSAA_ARRAY ; e4460007 00008054 21201f1e
+      //~gfx13! image_msaa_load v[84:87], [v30, v31, v32, v33], s[64:71] dmask:0x1 dim:SQ_RSRC_IMG_2D_MSAA_ARRAY ; e4600007 00008054 21201f1e
       bld.mimg(aco_opcode::image_msaa_load, dst_v4, op_s8, Operand(s4), Operand(v1), op_v4, 0x1)
          ->mimg()
          .dim = ac_image_2darraymsaa;
@@ -949,7 +999,7 @@ BEGIN_TEST(assembler.mimg)
 END_TEST
 
 BEGIN_TEST(assembler.flat)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -971,38 +1021,47 @@ BEGIN_TEST(assembler.flat)
       /* Addressing */
       //~gfx11>> flat_load_b32 v42, v[20:21]                                 ; dc500000 2a7c0014
       //~gfx12>> flat_load_b32 v42, v[20:21]                                 ; ec05007c 0000002a 00000014
+      //~gfx13>> flat_load_b32 v42, v[20:21]                                 ; ec03007c 0000002a 00000014
       bld.flat(aco_opcode::flat_load_dword, dst_v1, op_v2, Operand(s1));
 
       //~gfx11! global_load_b32 v42, v[20:21], off                          ; dc520000 2a7c0014
       //~gfx12! global_load_b32 v42, v[20:21], off                          ; ee05007c 0000002a 00000014
+      //~gfx13! global_load_b32 v42, v[20:21], off                          ; ee03007c 0000002a 00000014
       bld.global(aco_opcode::global_load_dword, dst_v1, op_v2, Operand(s1));
 
       //~gfx11! global_load_b32 v42, v10, s[64:65]                          ; dc520000 2a40000a
       //~gfx12! global_load_b32 v42, v10, s[64:65]                          ; ee050040 0000002a 0000000a
+      //~gfx13! global_load_b32 v42, v10, s[64:65]                          ; ee030040 0000002a 0000000a
       bld.global(aco_opcode::global_load_dword, dst_v1, op_v1, op_s2);
 
       //~gfx11! scratch_load_b32 v42, v10, off                              ; dc510000 2afc000a
       //~gfx12! scratch_load_b32 v42, v10, off                              ; ed05007c 0002002a 0000000a
+      //~gfx13! scratch_load_b32 v42, v10, off                              ; ed03007c 0002002a 0000000a
       bld.scratch(aco_opcode::scratch_load_dword, dst_v1, op_v1, Operand(s1));
 
       //~gfx11! scratch_load_b32 v42, off, s32                              ; dc510000 2a200080
       //~gfx12! scratch_load_b32 v42, off, s32                              ; ed050020 0000002a 00000000
+      //~gfx13! scratch_load_b32 v42, off, s32                              ; ed030020 0000002a 00000000
       bld.scratch(aco_opcode::scratch_load_dword, dst_v1, Operand(v1), op_s1);
 
       //~gfx11! scratch_load_b32 v42, v10, s32                              ; dc510000 2aa0000a
       //~gfx12! scratch_load_b32 v42, v10, s32                              ; ed050020 0002002a 0000000a
+      //~gfx13! scratch_load_b32 v42, v10, s32                              ; ed030020 0002002a 0000000a
       bld.scratch(aco_opcode::scratch_load_dword, dst_v1, op_v1, op_s1);
 
       //~gfx11! scratch_load_b32 v42, off, off                              ; dc510000 2a7c0080
       //~gfx12! scratch_load_b32 v42, off, off                              ; ed05007c 0000002a 00000000
+      //~gfx13! scratch_load_b32 v42, off, off                              ; ed03007c 0000002a 00000000
       bld.scratch(aco_opcode::scratch_load_dword, dst_v1, Operand(v1), Operand(s1));
 
       //~gfx11! global_load_b32 v42, v[20:21], off offset:-42               ; dc521fd6 2a7c0014
       //~gfx12! global_load_b32 v42, v[20:21], off offset:-42               ; ee05007c 0000002a ffffd614
+      //~gfx13! global_load_b32 v42, v[20:21], off offset:-42               ; ee03007c 0000002a ffffd614
       bld.global(aco_opcode::global_load_dword, dst_v1, op_v2, Operand(s1), -42);
 
       //~gfx11! global_load_b32 v42, v[20:21], off offset:84                ; dc520054 2a7c0014
       //~gfx12! global_load_b32 v42, v[20:21], off offset:84                ; ee05007c 0000002a 00005414
+      //~gfx13! global_load_b32 v42, v[20:21], off offset:84                ; ee03007c 0000002a 00005414
       bld.global(aco_opcode::global_load_dword, dst_v1, op_v2, Operand(s1), 84);
 
       /* Various flags */
@@ -1024,27 +1083,32 @@ BEGIN_TEST(assembler.flat)
 
       //~gfx11! flat_load_b32 v42, v[20:21] slc                             ; dc508000 2a7c0014
       //~gfx12! flat_load_b32 v42, v[20:21] scope:SCOPE_SYS                 ; ec05007c 000c002a 00000014
+      //~gfx13! flat_load_b32 v42, v[20:21] scope:SCOPE_SYS                 ; ec03007c 000c002a 00000014
       bld.flat(aco_opcode::flat_load_dword, dst_v1, op_v2, Operand(s1))->flat().cache =
          cache_sys_coherent;
 
       //~gfx11! flat_load_b32 v42, v[20:21] glc                             ; dc504000 2a7c0014
       //~gfx12! flat_load_b32 v42, v[20:21] scope:SCOPE_DEV                 ; ec05007c 0008002a 00000014
+      //~gfx13! flat_load_b32 v42, v[20:21] scope:SCOPE_DEV                 ; ec03007c 0008002a 00000014
       bld.flat(aco_opcode::flat_load_dword, dst_v1, op_v2, Operand(s1))->flat().cache =
          cache_coherent;
 
       //~gfx11! flat_load_b32 v42, v[20:21] dlc                             ; dc502000 2a7c0014
       //~gfx12! flat_load_b32 v42, v[20:21] th:TH_LOAD_NT                   ; ec05007c 0010002a 00000014
+      //~gfx13! flat_load_b32 v42, v[20:21] th:TH_LOAD_NT                   ; ec03007c 0010002a 00000014
       bld.flat(aco_opcode::flat_load_dword, dst_v1, op_v2, Operand(s1))->flat().cache =
          cache_non_temporal;
 
       /* Stores */
       //~gfx11! flat_store_b32 v[20:21], v10                                ; dc680000 007c0a14
       //~gfx12! flat_store_b32 v[20:21], v10                                ; ec06807c 05000000 00000014
+      //~gfx13! flat_store_b32 v[20:21], v10                                ; ec07007c 05000000 00000014
       bld.flat(aco_opcode::flat_store_dword, op_v2, Operand(s1), op_v1);
 
       /* Atomic with return */
       //~gfx11! global_atomic_add_u32 v42, v[20:21], v10, off glc           ; dcd64000 2a7c0a14
       //~gfx12! global_atomic_add_u32 v42, v[20:21], v10, off th:TH_ATOMIC_RETURN ; ee0d407c 0510002a 00000014
+      //~gfx13! global_atomic_add_u32 v42, v[20:21], v10, off th:TH_ATOMIC_RETURN ; ee0c807c 0510002a 00000014
       bld.global(aco_opcode::global_atomic_add, dst_v1, op_v2, Operand(s1), op_v1)->global().cache =
          cache_atomic_rtn;
 
@@ -1053,7 +1117,7 @@ BEGIN_TEST(assembler.flat)
 END_TEST
 
 BEGIN_TEST(assembler.exp)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -1068,19 +1132,19 @@ BEGIN_TEST(assembler.exp)
       fprintf(output, "mrt3: mrt3%s\n", LLVM_VERSION_MAJOR >= 23 ? "," : "");
 
       //~gfx11>> exp @mrt3 v1, v0, v3, v2                                   ; f800003f 02030001
-      //~gfx12>> export @mrt3 v1, v0, v3, v2                                ; f800003f 02030001
+      //~gfx(12|13)>> export @mrt3 v1, v0, v3, v2                                ; f800003f 02030001
       bld.exp(aco_opcode::exp, op[1], op[0], op[3], op[2], 0xf, 3);
 
       //~gfx11! exp @mrt3 v1, off, v0, off                                  ; f8000035 80008001
-      //~gfx12! export @mrt3 v1, off, v0, off                               ; f8000035 80008001
+      //~gfx(12|13)! export @mrt3 v1, off, v0, off                               ; f8000035 80008001
       bld.exp(aco_opcode::exp, op[1], Operand(v1), op[0], Operand(v1), 0x5, 3);
 
       //~gfx11! exp @mrt3 v1, v0, v3, v2 done                               ; f800083f 02030001
-      //~gfx12! export @mrt3 v1, v0, v3, v2 done                            ; f800083f 02030001
+      //~gfx(12|13)! export @mrt3 v1, v0, v3, v2 done                            ; f800083f 02030001
       bld.exp(aco_opcode::exp, op[1], op[0], op[3], op[2], 0xf, 3, false, true);
 
       //~gfx11! exp @mrt3 v1, v0, v3, v2 row_en                             ; f800203f 02030001
-      //~gfx12! export @mrt3 v1, v0, v3, v2 row_en                          ; f800203f 02030001
+      //~gfx(12|13)! export @mrt3 v1, v0, v3, v2 row_en                          ; f800203f 02030001
       bld.exp(aco_opcode::exp, op[1], op[0], op[3], op[2], op_m0, 0xf, 3)->exp().row_en = true;
 
       finish_assembler_test();
@@ -1088,7 +1152,7 @@ BEGIN_TEST(assembler.exp)
 END_TEST
 
 BEGIN_TEST(assembler.vinterp)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -1168,7 +1232,7 @@ BEGIN_TEST(assembler.vinterp)
 END_TEST
 
 BEGIN_TEST(assembler.ldsdir)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -1182,41 +1246,41 @@ BEGIN_TEST(assembler.ldsdir)
       fprintf(output, "llvm_version: %u\n", LLVM_VERSION_MAJOR);
 
       //~gfx11>> lds_direct_load v42 wait_vdst:15                           ; ce1f002a
-      //~gfx12>> ds_direct_load v42 wait_va_vdst:15 wait_vm_vsrc:1          ; ce9f002a
+      //~gfx(12|13)>> ds_direct_load v42 wait_va_vdst:15 wait_vm_vsrc:1          ; ce9f002a
       bld.ldsdir(aco_opcode::lds_direct_load, dst, op)->ldsdir().wait_vdst = 15;
 
       //~gfx11! lds_direct_load v42 wait_vdst:6                             ; ce16002a
-      //~gfx12! ds_direct_load v42 wait_va_vdst:6 wait_vm_vsrc:1            ; ce96002a
+      //~gfx(12|13)! ds_direct_load v42 wait_va_vdst:6 wait_vm_vsrc:1            ; ce96002a
       bld.ldsdir(aco_opcode::lds_direct_load, dst, op)->ldsdir().wait_vdst = 6;
 
       //; if llvm_ver >= 18 and variant == 'gfx11':
       //;    insert_pattern('lds_direct_load v42 wait_vdst:0                             ; ce10002a')
       //; elif variant == 'gfx11':
       //;    insert_pattern('lds_direct_load v42                                         ; ce10002a')
-      //~gfx12! ds_direct_load v42 wait_va_vdst:0 wait_vm_vsrc:1            ; ce90002a
+      //~gfx(12|13)! ds_direct_load v42 wait_va_vdst:0 wait_vm_vsrc:1            ; ce90002a
       bld.ldsdir(aco_opcode::lds_direct_load, dst, op)->ldsdir().wait_vdst = 0;
 
       //~gfx11! lds_param_load v42, attr56.x wait_vdst:8                    ; ce08e02a
-      //~gfx12! ds_param_load v42, attr56.x wait_va_vdst:8 wait_vm_vsrc:1   ; ce88e02a
+      //~gfx(12|13)! ds_param_load v42, attr56.x wait_va_vdst:8 wait_vm_vsrc:1   ; ce88e02a
       bld.ldsdir(aco_opcode::lds_param_load, dst, op, 56, 0)->ldsdir().wait_vdst = 8;
 
       //; if llvm_ver >= 18 and variant == 'gfx11':
       //;    insert_pattern('lds_param_load v42, attr56.x wait_vdst:0                    ; ce00e02a')
       //; elif variant == 'gfx11':
       //;    insert_pattern('lds_param_load v42, attr56.x                                ; ce00e02a')
-      //~gfx12! ds_param_load v42, attr56.x wait_va_vdst:0 wait_vm_vsrc:1   ; ce80e02a
+      //~gfx(12|13)! ds_param_load v42, attr56.x wait_va_vdst:0 wait_vm_vsrc:1   ; ce80e02a
       bld.ldsdir(aco_opcode::lds_param_load, dst, op, 56, 0)->ldsdir().wait_vdst = 0;
 
       //~gfx11! lds_param_load v42, attr34.y wait_vdst:8                    ; ce08892a
-      //~gfx12! ds_param_load v42, attr34.y wait_va_vdst:8 wait_vm_vsrc:1   ; ce88892a
+      //~gfx(12|13)! ds_param_load v42, attr34.y wait_va_vdst:8 wait_vm_vsrc:1   ; ce88892a
       bld.ldsdir(aco_opcode::lds_param_load, dst, op, 34, 1)->ldsdir().wait_vdst = 8;
 
       //~gfx11! lds_param_load v42, attr12.z wait_vdst:8                    ; ce08322a
-      //~gfx12! ds_param_load v42, attr12.z wait_va_vdst:8 wait_vm_vsrc:1   ; ce88322a
+      //~gfx(12|13)! ds_param_load v42, attr12.z wait_va_vdst:8 wait_vm_vsrc:1   ; ce88322a
       bld.ldsdir(aco_opcode::lds_param_load, dst, op, 12, 2)->ldsdir().wait_vdst = 8;
 
       //~gfx11>> lds_direct_load v42 wait_vdst:15                           ; ce1f002a
-      //~gfx12>> ds_direct_load v42 wait_va_vdst:15 wait_vm_vsrc:0          ; ce1f002a
+      //~gfx(12|13)>> ds_direct_load v42 wait_va_vdst:15 wait_vm_vsrc:0          ; ce1f002a
       bld.ldsdir(aco_opcode::lds_direct_load, dst, op)->ldsdir().wait_vsrc = 0;
 
       finish_assembler_test();
@@ -1227,7 +1291,7 @@ BEGIN_TEST(assembler.vop12c_v128)
    if (LLVM_VERSION_MAJOR < 22)
       return;
 
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -1289,10 +1353,12 @@ BEGIN_TEST(assembler.vop12c_v128)
       //! v_mul_f16_e64_dpp v0.l, v1.l, v130.l dpp8:[0,0,0,0,0,0,0,0] fi:1  ; d5350000 020304ea 00000001
       bld.vop2_dpp8(aco_opcode::v_mul_f16, dst_v0, op_v1, op_v130);
 
-      //! v_fma_f16 v128.l, v1.l, v2.l, 0x60                          ; d6480080 03fe0501 00000060
+      //~gfx(11|12)! v_fma_f16 v128.l, v1.l, v2.l, 0x60                          ; d6480080 03fe0501 00000060
+      //~gfx13! v_fma_f16 v128.l, v1.l, v2.l, 0x60                               ; d74b0080 03fe0501 00000060
       bld.vop2(aco_opcode::v_fmaak_f16, dst_v128, op_v1, op_v2, Operand::literal32(96));
 
-      //! v_fma_f16 v128.l, v1.l, 0x60, v2.l                          ; d6480080 0409ff01 00000060
+      //~gfx(11|12)! v_fma_f16 v128.l, v1.l, 0x60, v2.l                          ; d6480080 0409ff01 00000060
+      //~gfx13! v_fma_f16 v128.l, v1.l, 0x60, v2.l                               ; d74b0080 0409ff01 00000060
       bld.vop2(aco_opcode::v_fmamk_f16, dst_v128, op_v1, op_v2, Operand::literal32(96));
 
       //! v_rcp_f16_e64_dpp v128.l, -v1.l row_ror:1 row_mask:0xf bank_mask:0xf bound_ctrl:1 fi:1 ; d5d40080 220100fa ff1d2101
@@ -1327,7 +1393,7 @@ BEGIN_TEST(assembler.vop3_dpp)
    if (LLVM_VERSION_MAJOR < 22)
       return;
 
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -1389,7 +1455,7 @@ BEGIN_TEST(assembler.vop3_dpp)
 END_TEST
 
 BEGIN_TEST(assembler.vopd)
-   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12})) {
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX11, GFX12, GFX13})) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -1440,9 +1506,11 @@ BEGIN_TEST(assembler.vopd)
       bld.vopd(aco_opcode::v_dual_fmac_f32, dst_v0, dst_v1, op_v1, op_v2, op_v0, op_v3,
                aco_opcode::v_dual_mov_b32);
 
-      //! v_dual_mov_b32 v0, v0 :: v_dual_and_b32 v1, v1, v2 ; ca240100 00000501
-      bld.vopd(aco_opcode::v_dual_mov_b32, dst_v0, dst_v1, op_v0, op_v1, op_v2,
-               aco_opcode::v_dual_and_b32);
+      if (gfx < GFX13) {
+         //~gfx(11|12)! v_dual_mov_b32 v0, v0 :: v_dual_and_b32 v1, v1, v2 ; ca240100 00000501
+         bld.vopd(aco_opcode::v_dual_mov_b32, dst_v0, dst_v1, op_v0, op_v1, op_v2,
+                  aco_opcode::v_dual_and_b32);
+      }
 
       //! v_dual_cndmask_b32 v0, v0, v1 :: v_dual_cndmask_b32 v1, v2, v3 ; ca520300 00000702
       bld.vopd(aco_opcode::v_dual_cndmask_b32, dst_v0, dst_v1, op_v0, op_v1, op_vcc, op_v2, op_v3,
@@ -1453,13 +1521,18 @@ BEGIN_TEST(assembler.vopd)
 END_TEST
 
 BEGIN_TEST(assembler.pseudo_scalar_trans)
-   if (LLVM_VERSION_MAJOR < 22 || !setup_cs(NULL, GFX12))
+   if (LLVM_VERSION_MAJOR < 22)
       return;
 
-   //>> v_s_sqrt_f32 s5, s1                                         ; d6880005 02010001
-   bld.vop3(aco_opcode::v_s_sqrt_f32, Definition(PhysReg(5), s1), Operand(PhysReg(1), s1));
+   for (amd_gfx_level gfx : filter_gfx_levels({GFX12, GFX13})) {
+      if (!setup_cs(NULL, gfx))
+         continue;
 
-   finish_assembler_test();
+      //>> v_s_sqrt_f32 s5, s1                                         ; d6880005 02010001
+      bld.vop3(aco_opcode::v_s_sqrt_f32, Definition(PhysReg(5), s1), Operand(PhysReg(1), s1));
+
+      finish_assembler_test();
+   }
 END_TEST
 
 BEGIN_TEST(assembler.vintrp_high_16bits)
