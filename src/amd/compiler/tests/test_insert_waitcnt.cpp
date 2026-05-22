@@ -490,7 +490,7 @@ BEGIN_TEST(insert_waitcnt.vmem)
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.lds_smem)
-   for (amd_gfx_level gfx : {GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -516,14 +516,14 @@ BEGIN_TEST(insert_waitcnt.lds_smem)
       bld.smem(aco_opcode::s_buffer_load_dword, def_s5, desc_s4, op_s0);
 
       //~gfx11! s_waitcnt lgkmcnt(1)
-      //~gfx12! s_wait_dscnt imm:1
+      //~gfx(12|13)! s_wait_dscnt imm:1
       //! p_unit_test 0, %0:v[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(0), op_v4);
       //~gfx11! s_waitcnt lgkmcnt(0)
-      //~gfx12! s_wait_kmcnt imm:0
+      //~gfx(12|13)! s_wait_kmcnt imm:0
       //! p_unit_test 1, %0:s[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(1), op_s4);
-      //~gfx12! s_wait_dscnt imm:0
+      //~gfx(12|13)! s_wait_dscnt imm:0
       //! p_unit_test 2, %0:v[5]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(2), op_v5);
       //! p_unit_test 3, %0:s[5]
@@ -534,7 +534,7 @@ BEGIN_TEST(insert_waitcnt.lds_smem)
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.sendmsg_smem)
-   for (amd_gfx_level gfx : {GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -558,11 +558,11 @@ BEGIN_TEST(insert_waitcnt.sendmsg_smem)
       bld.sop1(aco_opcode::s_sendmsg_rtn_b32, def_s6, Operand::c32(sendmsg_rtn_get_realtime));
       bld.smem(aco_opcode::s_buffer_load_dword, def_s7, desc_s4, op_s0);
 
-      //~gfx12! s_wait_kmcnt imm:1
+      //~gfx(12|13)! s_wait_kmcnt imm:1
       //~gfx11! s_waitcnt lgkmcnt(1)
       //! p_unit_test 0, %0:s[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(0), op_s4);
-      //~gfx12! s_wait_kmcnt imm:0
+      //~gfx(12|13)! s_wait_kmcnt imm:0
       //~gfx11! s_waitcnt lgkmcnt(0)
       //! p_unit_test 1, %0:s[5]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(1), op_s5);
@@ -576,48 +576,50 @@ BEGIN_TEST(insert_waitcnt.sendmsg_smem)
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.vmem_ds)
-   if (!setup_cs(NULL, GFX12))
-      return;
+   for (amd_gfx_level gfx : {GFX12, GFX13}) {
+      if (!setup_cs(NULL, gfx))
+         continue;
 
-   Definition def_v4(PhysReg(260), v1);
-   Definition def_v5(PhysReg(261), v1);
-   Operand op_v0(PhysReg(256), v1);
-   Operand op_v1(PhysReg(257), v1);
-   Operand op_v4(PhysReg(260), v1);
-   Operand op_v5(PhysReg(261), v1);
-   Operand desc_s4(PhysReg(0), s4);
+      Definition def_v4(PhysReg(260), v1);
+      Definition def_v5(PhysReg(261), v1);
+      Operand op_v0(PhysReg(256), v1);
+      Operand op_v1(PhysReg(257), v1);
+      Operand op_v4(PhysReg(260), v1);
+      Operand op_v5(PhysReg(261), v1);
+      Operand desc_s4(PhysReg(0), s4);
 
-   program->workgroup_size = 128;
-   program->wgp_mode = true;
+      program->workgroup_size = 128;
+      program->wgp_mode = true;
 
-   //>> v1: %0:v[4] = buffer_load_dword %0:s[0-3], %0:v[0], 0
-   //! v1: %0:v[5] = ds_read_b32 %0:v[0]
-   bld.mubuf(aco_opcode::buffer_load_dword, def_v4, desc_s4, op_v0, Operand::zero(), 0, false);
-   bld.ds(aco_opcode::ds_read_b32, def_v5, op_v0);
+      //>> v1: %0:v[4] = buffer_load_dword %0:s[0-3], %0:v[0], 0
+      //! v1: %0:v[5] = ds_read_b32 %0:v[0]
+      bld.mubuf(aco_opcode::buffer_load_dword, def_v4, desc_s4, op_v0, Operand::zero(), 0, false);
+      bld.ds(aco_opcode::ds_read_b32, def_v5, op_v0);
 
-   //! s_wait_loadcnt_dscnt dscnt(0) loadcnt(0)
-   //! p_unit_test 0, %0:v[4], %0:v[5]
-   bld.pseudo(aco_opcode::p_unit_test, Operand::c32(0), op_v4, op_v5);
+      //! s_wait_loadcnt_dscnt dscnt(0) loadcnt(0)
+      //! p_unit_test 0, %0:v[4], %0:v[5]
+      bld.pseudo(aco_opcode::p_unit_test, Operand::c32(0), op_v4, op_v5);
 
-   //! buffer_store_dword %0:s[0-3], %0:v[0], 0, %0:v[1] storage:buffer
-   //! v1: %0:v[5] = ds_write_b32 %0:v[0], %0:v[1] storage:shared
-   Instruction* instr =
-      bld.mubuf(aco_opcode::buffer_store_dword, desc_s4, op_v0, Operand::zero(), op_v1, 0, false)
-         .instr;
-   instr->mubuf().sync = memory_sync_info(storage_buffer);
-   instr = bld.ds(aco_opcode::ds_write_b32, def_v5, op_v0, op_v1).instr;
-   instr->ds().sync = memory_sync_info(storage_shared);
+      //! buffer_store_dword %0:s[0-3], %0:v[0], 0, %0:v[1] storage:buffer
+      //! v1: %0:v[5] = ds_write_b32 %0:v[0], %0:v[1] storage:shared
+      Instruction* instr =
+         bld.mubuf(aco_opcode::buffer_store_dword, desc_s4, op_v0, Operand::zero(), op_v1, 0, false)
+            .instr;
+      instr->mubuf().sync = memory_sync_info(storage_buffer);
+      instr = bld.ds(aco_opcode::ds_write_b32, def_v5, op_v0, op_v1).instr;
+      instr->ds().sync = memory_sync_info(storage_shared);
 
-   //! s_wait_storecnt_dscnt dscnt(0) storecnt(0)
-   bld.barrier(aco_opcode::p_barrier,
-               memory_sync_info(storage_buffer | storage_shared, semantic_acqrel, scope_workgroup),
-               scope_workgroup);
+      //! s_wait_storecnt_dscnt dscnt(0) storecnt(0)
+      bld.barrier(aco_opcode::p_barrier,
+                  memory_sync_info(storage_buffer | storage_shared, semantic_acqrel, scope_workgroup),
+                  scope_workgroup);
 
-   finish_waitcnt_test();
+      finish_waitcnt_test();
+   }
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.waw.vmem_ds_valu)
-   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -639,14 +641,14 @@ BEGIN_TEST(insert_waitcnt.waw.vmem_ds_valu)
          {
             //>> p_unit_test 2
             //~gfx11! s_waitcnt vmcnt(0)
-            //~gfx12! s_wait_loadcnt imm:0
+            //~gfx(12|13)! s_wait_loadcnt imm:0
             //! v1: %0:v[4] = v_mov_b32 0
             bld.pseudo(aco_opcode::p_unit_test, Operand::c32(2));
             bld.vop1(aco_opcode::v_mov_b32, def_v4, Operand::zero());
          });
       //>> p_unit_test 3
       //~gfx(10_3|11)! s_waitcnt vmcnt(0)
-      //~gfx12! s_wait_loadcnt imm:0
+      //~gfx(12|13)! s_wait_loadcnt imm:0
       //! p_unit_test %0:v[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(3));
       bld.pseudo(aco_opcode::p_unit_test, Operand(PhysReg(260), v1));
@@ -664,14 +666,14 @@ BEGIN_TEST(insert_waitcnt.waw.vmem_ds_valu)
          {
             //>> p_unit_test 5
             //~gfx11! s_waitcnt lgkmcnt(0)
-            //~gfx12! s_wait_dscnt imm:0
+            //~gfx(12|13)! s_wait_dscnt imm:0
             //! v1: %0:v[4] = v_mov_b32 0
             bld.pseudo(aco_opcode::p_unit_test, Operand::c32(5));
             bld.vop1(aco_opcode::v_mov_b32, def_v4, Operand::zero());
          });
       //>> p_unit_test 6
       //~gfx(10_3|11)! s_waitcnt lgkmcnt(0)
-      //~gfx12! s_wait_dscnt imm:0
+      //~gfx(12|13)! s_wait_dscnt imm:0
       //! p_unit_test %0:v[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(6));
       bld.pseudo(aco_opcode::p_unit_test, Operand(PhysReg(260), v1));
@@ -681,86 +683,88 @@ BEGIN_TEST(insert_waitcnt.waw.vmem_ds_valu)
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.waw.vmem_different_halves)
-   if (!setup_cs(NULL, GFX12))
-      return;
+   for (amd_gfx_level gfx : {GFX12, GFX13}) {
+      if (!setup_cs(NULL, gfx))
+         continue;
 
-   Definition def_v4_lo(PhysReg(260), v2b);
-   Definition def_v4_hi(PhysReg(260).advance(2), v2b);
-   Operand op_v0(PhysReg(256), v1);
-   Operand desc_s4(PhysReg(0), s4);
-   Operand desc_s8(PhysReg(8), s8);
+      Definition def_v4_lo(PhysReg(260), v2b);
+      Definition def_v4_hi(PhysReg(260).advance(2), v2b);
+      Operand op_v0(PhysReg(256), v1);
+      Operand desc_s4(PhysReg(0), s4);
+      Operand desc_s8(PhysReg(8), s8);
 
-   //>> p_unit_test 0
-   //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
-   //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
-   bld.pseudo(aco_opcode::p_unit_test, Operand::zero());
-   bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
-             false);
-   bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
-             false);
+      //>> p_unit_test 0
+      //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
+      //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
+      bld.pseudo(aco_opcode::p_unit_test, Operand::zero());
+      bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
+                false);
+      bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
+                false);
 
-   //>> p_unit_test 1
-   //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
-   //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
-   bld.reset(program->create_and_insert_block());
-   bld.pseudo(aco_opcode::p_unit_test, Operand::c32(1));
-   bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
-             false);
-   bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
-             false);
+      //>> p_unit_test 1
+      //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
+      //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
+      bld.reset(program->create_and_insert_block());
+      bld.pseudo(aco_opcode::p_unit_test, Operand::c32(1));
+      bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
+                false);
+      bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
+                false);
 
-   //>> p_unit_test 2
-   //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
-   //! s_wait_loadcnt imm:0
-   //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
-   bld.reset(program->create_and_insert_block());
-   bld.pseudo(aco_opcode::p_unit_test, Operand::c32(2));
-   bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
-             false);
-   bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
-             false);
+      //>> p_unit_test 2
+      //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
+      //! s_wait_loadcnt imm:0
+      //! v2b: %0:v[4][0:16] = buffer_load_short_d16 %0:s[0-3], %0:v[0], 0
+      bld.reset(program->create_and_insert_block());
+      bld.pseudo(aco_opcode::p_unit_test, Operand::c32(2));
+      bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
+                false);
+      bld.mubuf(aco_opcode::buffer_load_short_d16, def_v4_lo, desc_s4, op_v0, Operand::zero(), 0,
+                false);
 
-   //>> p_unit_test 3
-   //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
-   //! s_wait_loadcnt imm:0
-   //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
-   bld.reset(program->create_and_insert_block());
-   bld.pseudo(aco_opcode::p_unit_test, Operand::c32(3));
-   bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
-             false);
-   bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
-             false);
+      //>> p_unit_test 3
+      //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
+      //! s_wait_loadcnt imm:0
+      //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
+      bld.reset(program->create_and_insert_block());
+      bld.pseudo(aco_opcode::p_unit_test, Operand::c32(3));
+      bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
+                false);
+      bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
+                false);
 
-   //>> p_unit_test 4
-   //! v2b: %0:v[4][0:16] = image_sample %0:s[8-15], %0:s[0-3],  v1: undef, %0:v[0] 1d d16
-   //! s_wait_samplecnt imm:0
-   //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
-   bld.reset(program->create_and_insert_block());
-   bld.pseudo(aco_opcode::p_unit_test, Operand::c32(4));
-   Instruction* instr =
-      bld.mimg(aco_opcode::image_sample, def_v4_lo, desc_s8, desc_s4, Operand(v1), op_v0);
-   instr->mimg().dmask = 0x1;
-   instr->mimg().d16 = true;
-   bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
-             false);
+      //>> p_unit_test 4
+      //! v2b: %0:v[4][0:16] = image_sample %0:s[8-15], %0:s[0-3],  v1: undef, %0:v[0] 1d d16
+      //! s_wait_samplecnt imm:0
+      //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
+      bld.reset(program->create_and_insert_block());
+      bld.pseudo(aco_opcode::p_unit_test, Operand::c32(4));
+      Instruction* instr =
+         bld.mimg(aco_opcode::image_sample, def_v4_lo, desc_s8, desc_s4, Operand(v1), op_v0);
+      instr->mimg().dmask = 0x1;
+      instr->mimg().d16 = true;
+      bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
+                false);
 
-   //>> p_unit_test 5
-   //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
-   //! s_wait_loadcnt imm:0
-   //! v2b: %0:v[4][0:16] = image_sample %0:s[8-15], %0:s[0-3],  v1: undef, %0:v[0] 1d d16
-   bld.reset(program->create_and_insert_block());
-   bld.pseudo(aco_opcode::p_unit_test, Operand::c32(5));
-   bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
-             false);
-   instr = bld.mimg(aco_opcode::image_sample, def_v4_lo, desc_s8, desc_s4, Operand(v1), op_v0);
-   instr->mimg().dmask = 0x1;
-   instr->mimg().d16 = true;
+      //>> p_unit_test 5
+      //! v2b: %0:v[4][16:32] = buffer_load_short_d16_hi %0:s[0-3], %0:v[0], 0
+      //! s_wait_loadcnt imm:0
+      //! v2b: %0:v[4][0:16] = image_sample %0:s[8-15], %0:s[0-3],  v1: undef, %0:v[0] 1d d16
+      bld.reset(program->create_and_insert_block());
+      bld.pseudo(aco_opcode::p_unit_test, Operand::c32(5));
+      bld.mubuf(aco_opcode::buffer_load_short_d16_hi, def_v4_hi, desc_s4, op_v0, Operand::zero(), 0,
+                false);
+      instr = bld.mimg(aco_opcode::image_sample, def_v4_lo, desc_s8, desc_s4, Operand(v1), op_v0);
+      instr->mimg().dmask = 0x1;
+      instr->mimg().d16 = true;
 
-   finish_waitcnt_test();
+      finish_waitcnt_test();
+   }
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.waw.vmem_different_lanes)
-   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -789,7 +793,7 @@ BEGIN_TEST(insert_waitcnt.waw.vmem_different_lanes)
          });
       //>> p_unit_test 3
       //~gfx(10_3|11)! s_waitcnt vmcnt(0)
-      //~gfx12! s_wait_loadcnt imm:0
+      //~gfx(12|13)! s_wait_loadcnt imm:0
       //! p_unit_test %0:v[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(3));
       bld.pseudo(aco_opcode::p_unit_test, Operand(PhysReg(260), v1));
@@ -807,15 +811,15 @@ BEGIN_TEST(insert_waitcnt.waw.vmem_different_lanes)
          [&]()
          {
             //>> p_unit_test 5
-            //~gfx12! s_wait_loadcnt imm:0
+            //~gfx(12|13)! s_wait_loadcnt imm:0
             //! v1: %0:v[4] = image_sample %0:s[8-15], %0:s[0-3],  v1: undef, %0:v[0] 1d
             bld.pseudo(aco_opcode::p_unit_test, Operand::c32(5));
             bld.mimg(aco_opcode::image_sample, def_v4, desc_s8, desc_s4, Operand(v1), op_v0);
          });
       //>> p_unit_test 6
       //~gfx(10_3|11)! s_waitcnt vmcnt(0)
-      //~gfx12! s_wait_loadcnt imm:0
-      //~gfx12! s_wait_samplecnt imm:0
+      //~gfx(12|13)! s_wait_loadcnt imm:0
+      //~gfx(12|13)! s_wait_samplecnt imm:0
       //! p_unit_test %0:v[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(6));
       bld.pseudo(aco_opcode::p_unit_test, Operand(PhysReg(260), v1));
@@ -825,7 +829,7 @@ BEGIN_TEST(insert_waitcnt.waw.vmem_different_lanes)
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.divergent_branch.inc_counter)
-   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -858,7 +862,7 @@ BEGIN_TEST(insert_waitcnt.divergent_branch.inc_counter)
          });
       //>> p_unit_test 3
       //~gfx(10_3|11)! s_waitcnt vmcnt(1)
-      //~gfx12! s_wait_loadcnt imm:1
+      //~gfx(12|13)! s_wait_loadcnt imm:1
       //! p_unit_test %0:v[4]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(3));
       bld.pseudo(aco_opcode::p_unit_test, Operand(PhysReg(260), v1));
@@ -868,7 +872,7 @@ BEGIN_TEST(insert_waitcnt.divergent_branch.inc_counter)
 END_TEST
 
 BEGIN_TEST(insert_waitcnt.divergent_branch.no_skip)
-   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX10_3, GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx))
          continue;
 
@@ -882,7 +886,7 @@ BEGIN_TEST(insert_waitcnt.divergent_branch.no_skip)
 
       //>> p_unit_test 1
       //~gfx(10_3|11)! s_waitcnt vmcnt(0)
-      //~gfx12! s_wait_loadcnt imm:0
+      //~gfx(12|13)! s_wait_loadcnt imm:0
       //! p_unit_test %0:v[4]
       bld.reset(program->create_and_insert_block());
       program->blocks[1].linear_preds.push_back(0);

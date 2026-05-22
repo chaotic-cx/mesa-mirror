@@ -165,7 +165,7 @@ BEGIN_TEST(vopd_sched.mov_to_add_bfrev)
 END_TEST
 
 BEGIN_TEST(vopd_sched.war)
-   for (amd_gfx_level gfx : {GFX11, GFX12}) {
+   for (amd_gfx_level gfx : {GFX11, GFX12, GFX13}) {
       if (!setup_cs(NULL, gfx, CHIP_UNKNOWN, "", 32))
          continue;
 
@@ -175,7 +175,7 @@ BEGIN_TEST(vopd_sched.war)
 
       //>> p_unit_test 0
       //~gfx11! v1: %0:v[1] = v_dual_add_f32 %0:v[2], %0:v[1] :: v1: %0:v[0] = v_dual_mul_f32 %0:v[1], %0:v[2]
-      //~gfx12! v1: %0:v[0] = v_dual_mul_f32 %0:v[1], %0:v[2] :: v1: %0:v[1] = v_dual_add_f32 %0:v[2], %0:v[1]
+      //~gfx(12|13)! v1: %0:v[0] = v_dual_mul_f32 %0:v[1], %0:v[2] :: v1: %0:v[1] = v_dual_add_f32 %0:v[2], %0:v[1]
       bld.pseudo(aco_opcode::p_unit_test, Operand::zero());
       bld.vop2(aco_opcode::v_mul_f32, Definition(reg_v0, v1), Operand(reg_v1, v1),
                Operand(reg_v2, v1));
@@ -186,8 +186,8 @@ BEGIN_TEST(vopd_sched.war)
        * v_add_u32 because that opcode is OPY-only. */
       //>> p_unit_test 1
       //~gfx11! v1: %0:v[1] = v_dual_mul_f32 %0:v[2], %0:v[1] :: v1: %0:v[0] = v_dual_add_nc_u32 %0:v[1], %0:v[2]
-      //~gfx12! v1: %0:v[0] = v_add_u32 %0:v[1], %0:v[2]
-      //~gfx12! v1: %0:v[1] = v_mul_f32 %0:v[2], %0:v[1]
+      //~gfx(12|13)! v1: %0:v[0] = v_add_u32 %0:v[1], %0:v[2]
+      //~gfx(12|13)! v1: %0:v[1] = v_mul_f32 %0:v[2], %0:v[1]
       bld.pseudo(aco_opcode::p_unit_test, Operand::c32(1));
       bld.vop2(aco_opcode::v_add_u32, Definition(reg_v0, v1), Operand(reg_v1, v1),
                Operand(reg_v2, v1));
