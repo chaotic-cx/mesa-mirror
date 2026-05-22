@@ -172,59 +172,6 @@ struct pvr_pds_event_program {
    uint32_t code_size;
 };
 
-/*
- * Structure representing the PDS pixel shader secondary attribute program.
- *
- * data_segment - pointer to the data segment
- *
- * num_uniform_dma_kicks - number of Uniform DMA kicks
- * uniform_dma_control - array of Uniform DMA control words
- * uniform_dma_address - array of Uniform DMA address words
- *
- * num_texture_dma_kicks - number of Texture State DMA kicks
- * texture_dma_control - array of Texture State DMA control words
- * texture_dma_address - array of Texture State DMA address words
- *
- * data_size - size of data segment
- * code_size - size of code segment
- *
- * temps_used - PDS Temps
- */
-struct pvr_pds_pixel_shader_sa_program {
-   uint32_t *data_segment;
-
-   uint32_t num_dword_doutw;
-   uint32_t dword_doutw_value[PVR_PDS_MAX_TOTAL_NUM_DWORD_DOUTW];
-   uint32_t dword_doutw_control[PVR_PDS_MAX_TOTAL_NUM_DWORD_DOUTW];
-
-   uint32_t num_q_word_doutw;
-   uint32_t q_word_doutw_value[2 * PVR_PDS_MAX_TOTAL_NUM_QWORD_DOUTW];
-   uint32_t q_word_doutw_control[PVR_PDS_MAX_TOTAL_NUM_QWORD_DOUTW];
-
-   uint32_t num_uniform_dma_kicks;
-   uint64_t uniform_dma_address[PVR_PDS_MAX_NUM_DMA_KICKS];
-   uint32_t uniform_dma_control[PVR_PDS_MAX_NUM_DMA_KICKS];
-
-   uint32_t num_texture_dma_kicks;
-   uint64_t texture_dma_address[PVR_PDS_MAX_NUM_DMA_KICKS];
-   uint32_t texture_dma_control[PVR_PDS_MAX_NUM_DMA_KICKS];
-
-   bool kick_usc;
-   bool write_tile_position;
-   uint32_t tile_position_attr_dest;
-   struct pvr_pds_usc_task_control usc_task_control;
-
-   bool clear;
-   uint32_t *clear_color;
-   uint32_t clear_color_dest_reg;
-   bool packed_clear;
-
-   uint32_t data_size;
-   uint32_t code_size;
-
-   uint32_t temps_used;
-};
-
 /* Structure representing the PDS pixel shader program.
  *
  * data_segment - pointer to the data segment
@@ -388,9 +335,6 @@ struct pvr_pds_ldst_control {
  Constructors
 *****************************************************************************/
 
-void pvr_pds_pixel_shader_sa_initialize(
-   struct pvr_pds_pixel_shader_sa_program *program);
-
 /* Utility */
 
 uint32_t pvr_pds_append_constant64(uint32_t *constants,
@@ -426,44 +370,6 @@ uint32_t *pvr_pds_kick_usc(struct pvr_pds_kickusc_program *restrict program,
                            uint32_t start_next_constant,
                            bool cc_enabled,
                            enum pvr_pds_generate_mode gen_mode);
-
-/* Pixel Secondary */
-#define pvr_pds_set_sizes_pixel_shader_sa_uniform_data(X, Y)     \
-   pvr_pds_pixel_shader_uniform_texture_data(X,                  \
-                                             NULL,               \
-                                             PDS_GENERATE_SIZES, \
-                                             true,               \
-                                             Y)
-#define pvr_pds_set_sizes_pixel_shader_sa_texture_data(X, Y)     \
-   pvr_pds_pixel_shader_uniform_texture_data(X,                  \
-                                             NULL,               \
-                                             PDS_GENERATE_SIZES, \
-                                             false,              \
-                                             Y)
-#define pvr_pds_set_sizes_pixel_shader_uniform_texture_code(X) \
-   pvr_pds_pixel_shader_uniform_texture_code(X, NULL, PDS_GENERATE_SIZES)
-
-#define pvr_pds_generate_pixel_shader_sa_texture_state_data(X, Y, Z)    \
-   pvr_pds_pixel_shader_uniform_texture_data(X,                         \
-                                             Y,                         \
-                                             PDS_GENERATE_DATA_SEGMENT, \
-                                             false,                     \
-                                             Z)
-
-#define pvr_pds_generate_pixel_shader_sa_code_segment(X, Y) \
-   pvr_pds_pixel_shader_uniform_texture_code(X, Y, PDS_GENERATE_CODE_SEGMENT)
-
-uint32_t *pvr_pds_pixel_shader_uniform_texture_data(
-   struct pvr_pds_pixel_shader_sa_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   bool uniform,
-   const struct pvr_device_info *dev_info);
-
-uint32_t *pvr_pds_pixel_shader_uniform_texture_code(
-   struct pvr_pds_pixel_shader_sa_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode);
 
 /* Compute DM barrier-specific conditional code */
 uint32_t *pvr_pds_generate_compute_barrier_conditional(
