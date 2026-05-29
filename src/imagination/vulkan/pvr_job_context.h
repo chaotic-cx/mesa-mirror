@@ -26,7 +26,6 @@
 
 #include "pvr_common.h"
 #include "pvr_macros.h"
-#include "pvr_pds.h"
 #include "pvr_transfer_frag_store.h"
 #include "pvr_types.h"
 #include "pvr_usc.h"
@@ -126,17 +125,6 @@ struct pvr_compute_ctx {
 /******************************************************************************
    Transfer context
  ******************************************************************************/
-
-/* TODO: Can we move these to pds code headers? */
-/* Maximum number of DMAs in the PDS TexState/Uniform program. */
-#define PVR_TRANSFER_MAX_UNIFORM_DMA 1U
-#define PVR_TRANSFER_MAX_TEXSTATE_DMA 2U
-
-#if (PVR_TRANSFER_MAX_TEXSTATE_DMA >= PVR_PDS_MAX_NUM_DMA_KICKS) || \
-   (PVR_TRANSFER_MAX_UNIFORM_DMA >= PVR_PDS_MAX_NUM_DMA_KICKS)
-#   error \
-      "Transfer queue can not support more DMA kicks than supported by PDS codegen."
-#endif
 
 struct pvr_transfer_ctx {
    struct pvr_device *device;
