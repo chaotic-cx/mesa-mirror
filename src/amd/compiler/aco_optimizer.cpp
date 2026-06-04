@@ -2595,8 +2595,14 @@ label_instruction(opt_ctx& ctx, aco_ptr<Instruction>& instr)
           * never works. Since swizzling is the only thing that separates
           * scratch accesses and other accesses and swizzling changing how
           * addressing works significantly, this probably applies to swizzled
-          * MUBUF accesses. */
-         bool vaddr_prevent_overflow = swizzled && ctx.program->gfx_level < GFX9;
+          * MUBUF accesses.
+          *
+          * On GFX13, MUBUF uses 45-bit wrapping for offset arithmetic. Folding a
+          * wrapping 32-bit offset arithmetic into MUBUF offset can change the result
+          * if unsigned overflow happens.
+          */
+         bool vaddr_prevent_overflow =
+            (swizzled && ctx.program->gfx_level < GFX9) || ctx.program->gfx_level >= GFX13;
 
          /* Bounds checking is different on GFX6-7:
           * The constant offset that is encoded in the instruction
