@@ -22,6 +22,9 @@
 #include "pvr_pds.h"
 #include "util/shader_stats.h"
 
+#include "pdsc/pdsc.h"
+#include "pdsc/pdsc_isa_pack.h"
+
 struct pvr_suballoc_bo;
 
 struct pvr_pipeline_stage_state {
@@ -67,6 +70,17 @@ struct pvr_vertex_shader_state {
    struct pvr_stage_allocation_descriptor_state descriptor_state;
 };
 
+typedef struct _pdsc_program pdsc_program;
+
+struct pvr_varying_state {
+   pdsc_program *p;
+   unsigned num_iterations;
+   struct pdsc_douti_src0 douti[PVR_MAXIMUM_ITERATIONS];
+   bool has_z;
+   bool has_w;
+   bool has_pntc;
+};
+
 struct pvr_fragment_shader_state {
    /* Pointer to a buffer object that contains the shader binary. */
    struct pvr_suballoc_bo *shader_bo;
@@ -76,8 +90,7 @@ struct pvr_fragment_shader_state {
    struct pvr_stage_allocation_descriptor_state descriptor_state;
    enum ROGUE_TA_PASSTYPE pass_type;
 
-   struct pvr_pds_coeff_loading_program pds_coeff_program;
-   uint32_t *pds_coeff_program_buffer;
+   struct pvr_varying_state varyings;
 
    struct pvr_pds_kickusc_program pds_fragment_program;
    uint32_t *pds_fragment_program_buffer;

@@ -55,6 +55,7 @@
 
 #include "pdsc/pdsc.h"
 #include "pdsc/pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_coeff.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
 
 #define PVR_TRANSFER_MAX_PASSES 10U
@@ -3077,21 +3078,12 @@ pvr_pds_coeff_task(struct pvr_transfer_ctx *ctx,
                    struct pvr_transfer_prep_data *prep_data)
 {
    struct pvr_transfer_3d_state *state = &prep_data->state;
-   struct pvr_pds_coeff_loading_program program = { 0U };
-   struct pvr_suballoc_bo *pvr_bo;
    VkResult result;
 
-   program.num_fpu_iterators = 1U;
+   pdsc_program *p = pdsc_coeff_loading(NULL, 0, 1);
 
-   pvr_csb_pack (&program.FPU_iterators[0U],
-                 PDSINST_DOUT_FIELDS_DOUTI_SRC,
-                 reg) {
-      if (sample_3d)
-         reg.size = ROGUE_PDSINST_DOUTI_SIZE_3D;
-      else
-         reg.size = ROGUE_PDSINST_DOUTI_SIZE_2D;
-
-      reg.perspective = false;
+   struct pdsc_douti_src0 val = {
+      .size = sample_3d ? PDSC_DOUTI_SIZE_3D : PDSC_DOUTI_SIZE_2D,
 
       /* Varying wrap on the TSP means that the TSP chooses the shorter path
        * out of the normal and the wrapping path i.e. chooses between u0->u1
@@ -3104,33 +3096,42 @@ pvr_pds_coeff_task(struct pvr_transfer_ctx *ctx,
        * l1 U    <= offs 4
        * ...
        */
-      reg.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_GOURUAD;
-      reg.f32_offset = 0U;
-   }
+      .shademodel = PDSC_DOUTI_SHADEMODEL_GOURAUD,
+      .f32_offset = 0,
+      .last_issue = true,
+   };
 
    if (sample_3d)
       state->usc_coeff_regs = 12U;
    else
       state->usc_coeff_regs = 8U;
 
-   pvr_pds_set_sizes_coeff_loading(&program);
+   struct pvr_pds_upload upload;
 
-   result = pvr_arch_cmd_buffer_alloc_mem(
+   result = pvr_arch_cmd_buffer_upload_pds(
       transfer_cmd->cmd_buffer,
-      ctx->device->heaps.pds_heap,
-      PVR_DW_TO_BYTES(program.data_size + program.code_size),
-      &pvr_bo);
+      pdsc_program_data(p),
+      pdsc_program_data_size(p) / sizeof(uint32_t),
+      16,
+      pdsc_program_code(p),
+      pdsc_program_code_size(p) / sizeof(uint32_t),
+      16,
+      16,
+      &upload);
    if (result != VK_SUCCESS)
       return result;
 
-   state->pds_coeff_task_offset =
-      pvr_bo->dev_addr.addr - ctx->device->heaps.pds_heap->base_addr.addr;
+   pdsc_patch_coeff_loading(p,
+                            pvr_bo_suballoc_get_map_addr(upload.pvr_bo),
+                            1,
+                            &val);
 
-   pvr_pds_generate_coeff_loading_program(&program,
-                                          pvr_bo_suballoc_get_map_addr(pvr_bo));
+   state->pds_coeff_task_offset = upload.pvr_bo->dev_addr.addr -
+                                  ctx->device->heaps.pds_heap->base_addr.addr;
 
-   state->coeff_data_size = program.data_size;
-   state->pds_temps = program.temps_used;
+   state->coeff_data_size = pdsc_program_data_size(p) / sizeof(uint32_t);
+
+   state->pds_temps = pdsc_program_temps_used(p);
 
    return VK_SUCCESS;
 }

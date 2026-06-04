@@ -87,6 +87,7 @@
 #include "vk_synchronization.h"
 #include "vk_util.h"
 
+#include "pdsc/programs/pdsc_coeff.h"
 #include "pdsc/programs/pdsc_compute.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
 
@@ -7629,60 +7630,50 @@ setup_pds_coeff_program(struct pvr_cmd_buffer *const cmd_buffer,
    const VkProvokingVertexModeEXT provoking_vertex =
       dynamic_state->rs.provoking_vertex;
    const VkPrimitiveTopology topology = dynamic_state->ia.primitive_topology;
-   const struct pvr_pds_coeff_loading_program *program =
-      &fragment_shader_state->pds_coeff_program;
-   uint32_t *pds_coeff_program_buffer =
-      fragment_shader_state->pds_coeff_program_buffer;
-   unsigned i;
+   VkResult result;
 
    memset(pds_coeff_program, 0, sizeof(*pds_coeff_program));
 
-   if (!pds_coeff_program_buffer)
-      return VK_SUCCESS;
+   struct pdsc_douti_src0 doutis[PVR_MAXIMUM_ITERATIONS];
+   const struct pvr_varying_state *varying_state =
+      &fragment_shader_state->varyings;
 
-   BITSET_FOREACH_SET (i, program->flat_iter_mask, PVR_MAXIMUM_ITERATIONS) {
-      uint32_t off = program->dout_src_offsets[i];
-      assert(off != ~0u);
+   for (unsigned i = 0; i < varying_state->num_iterations; i++) {
+      struct pdsc_douti_src0 *douti = &doutis[i];
+      *douti = varying_state->douti[i];
 
-      struct ROGUE_PDSINST_DOUT_FIELDS_DOUTI_SRC douti_src;
-      ROGUE_PDSINST_DOUT_FIELDS_DOUTI_SRC_unpack(&pds_coeff_program_buffer[off],
-                                                 &douti_src);
-
-      if (provoking_vertex == VK_PROVOKING_VERTEX_MODE_LAST_VERTEX_EXT)
-         douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_FLAT_VERTEX2;
-      else if (topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN)
-         douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_FLAT_VERTEX1;
-      else
-         douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_FLAT_VERTEX0;
-
-      ROGUE_PDSINST_DOUT_FIELDS_DOUTI_SRC_pack(&pds_coeff_program_buffer[off],
-                                               &douti_src);
+      if (douti->shademodel != PDSC_DOUTI_SHADEMODEL_GOURAUD) {
+         if (provoking_vertex == VK_PROVOKING_VERTEX_MODE_LAST_VERTEX_EXT)
+            douti->shademodel = PDSC_DOUTI_SHADEMODEL_FLAT_VERTEX2;
+         else if (topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN)
+            douti->shademodel = PDSC_DOUTI_SHADEMODEL_FLAT_VERTEX1;
+         else
+            douti->shademodel = PDSC_DOUTI_SHADEMODEL_FLAT_VERTEX0;
+      } else if (i == 0 && varying_state->has_z) {
+         douti->depth_bias = dynamic_state->rs.depth_bias.enable;
+      }
    }
 
-   if (program->dout_z_iterator_offset != ~0u) {
-      struct ROGUE_PDSINST_DOUT_FIELDS_DOUTI_SRC douti_src;
-      ROGUE_PDSINST_DOUT_FIELDS_DOUTI_SRC_unpack(
-         &pds_coeff_program_buffer[program->dout_z_iterator_offset],
-         &douti_src);
-
-      douti_src.depthbias = dynamic_state->rs.depth_bias.enable;
-
-      ROGUE_PDSINST_DOUT_FIELDS_DOUTI_SRC_pack(
-         &pds_coeff_program_buffer[program->dout_z_iterator_offset],
-         &douti_src);
-   }
-
-   /* FIXME: Figure out the define for alignment of 16. */
-   return pvr_arch_cmd_buffer_upload_pds(
+   result = pvr_arch_cmd_buffer_upload_pds(
       cmd_buffer,
-      &pds_coeff_program_buffer[0],
-      program->data_size,
+      pdsc_program_data(varying_state->p),
+      pdsc_program_data_size(varying_state->p) / sizeof(uint32_t),
       16,
-      &pds_coeff_program_buffer[program->data_size],
-      program->code_size,
+      pdsc_program_code(varying_state->p),
+      pdsc_program_code_size(varying_state->p) / sizeof(uint32_t),
       16,
       16,
       pds_coeff_program);
+   if (result != VK_SUCCESS)
+      return result;
+
+   uint32_t *data = pvr_bo_suballoc_get_map_addr(pds_coeff_program->pvr_bo);
+   pdsc_patch_coeff_loading(varying_state->p,
+                            data,
+                            varying_state->num_iterations,
+                            doutis);
+
+   return VK_SUCCESS;
 }
 
 static VkResult

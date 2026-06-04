@@ -74,54 +74,11 @@
 #include "vulkan/runtime/vk_pipeline.h"
 #include "vulkan/vulkan_core.h"
 
+#include "pdsc/programs/pdsc_coeff.h"
+
 /*****************************************************************************
    PDS functions
 *****************************************************************************/
-
-/* If allocator == NULL, the internal one will be used. */
-static VkResult pvr_pds_coeff_program_create_and_upload(
-   struct pvr_device *device,
-   const VkAllocationCallbacks *allocator,
-   struct pvr_fragment_shader_state *fragment_state)
-{
-   struct pvr_pds_coeff_loading_program *program =
-      &fragment_state->pds_coeff_program;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
-
-   assert(program->num_fpu_iterators < PVR_MAXIMUM_ITERATIONS);
-
-   /* Get the size of the program and then allocate that much memory. */
-   pvr_pds_coefficient_loading(program, NULL, PDS_GENERATE_SIZES);
-
-   if (!program->code_size) {
-      fragment_state->pds_coeff_program_buffer = NULL;
-      fragment_state->stage_state.pds_temps_count = 0;
-
-      return VK_SUCCESS;
-   }
-
-   staging_buffer_size =
-      PVR_DW_TO_BYTES(program->code_size + program->data_size);
-
-   staging_buffer = vk_alloc2(&device->vk.alloc,
-                              allocator,
-                              staging_buffer_size,
-                              8,
-                              VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   /* Generate the program into is the staging_buffer. */
-   pvr_pds_coefficient_loading(program,
-                               staging_buffer,
-                               PDS_GENERATE_CODEDATA_SEGMENTS);
-
-   fragment_state->pds_coeff_program_buffer = staging_buffer;
-   fragment_state->stage_state.pds_temps_count = program->temps_used;
-
-   return VK_SUCCESS;
-}
 
 /* If allocator == NULL, the internal one will be used. */
 static VkResult pvr_pds_fragment_program_create(
@@ -1117,9 +1074,6 @@ pvr_graphics_pipeline_destroy(struct pvr_device *const device,
    vk_free2(&device->vk.alloc,
             allocator,
             fragment_state->pds_fragment_program_buffer);
-   vk_free2(&device->vk.alloc,
-            allocator,
-            fragment_state->pds_coeff_program_buffer);
 
    pvr_bo_suballoc_free(gfx_pipeline->shader_state.fragment.shader_bo);
    pvr_bo_suballoc_free(gfx_pipeline->shader_state.vertex.shader_bo);
@@ -1306,8 +1260,7 @@ static void pvr_graphics_pipeline_setup_fragment_coeff_program(
 {
    struct pvr_fragment_shader_state *fragment_state =
       &gfx_pipeline->shader_state.fragment;
-   struct pvr_pds_coeff_loading_program *frag_coeff_program =
-      &fragment_state->pds_coeff_program;
+   struct pvr_varying_state *varying_state = &fragment_state->varyings;
 
    uint64_t varyings_used = fs->info.inputs_read &
                             BITFIELD64_RANGE(VARYING_SLOT_VAR0, MAX_VARYING);
@@ -1317,46 +1270,41 @@ static void pvr_graphics_pipeline_setup_fragment_coeff_program(
    unsigned fpu = 0;
    unsigned dest = 0;
 
-   if (fs_data->uses.z) {
-      pvr_csb_pack (&frag_coeff_program->FPU_iterators[fpu],
-                    PDSINST_DOUT_FIELDS_DOUTI_SRC,
-                    douti_src) {
-         /* TODO: define instead of sizeof(uint16_t). */
-         douti_src.f32_offset = fs_data->uses.w ? 1 * sizeof(uint16_t) : 0;
-         douti_src.f16_offset = douti_src.f32_offset;
-         douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_GOURUAD;
-         douti_src.size = ROGUE_PDSINST_DOUTI_SIZE_1D;
-      }
+   varying_state->has_z = fs_data->uses.z;
+   varying_state->has_w = fs_data->uses.w;
+   varying_state->has_pntc = fs_data->uses.pntc;
 
-      frag_coeff_program->z_iterator = fpu;
-      frag_coeff_program->destination[fpu++] = dest++;
-   } else {
-      frag_coeff_program->z_iterator = ~0u;
+   if (varying_state->has_z) {
+      varying_state->douti[fpu++] = (struct pdsc_douti_src0){
+         .f32_offset = varying_state->has_w ? sizeof(uint16_t) : 0,
+         .f16_offset = varying_state->has_w ? sizeof(uint16_t) : 0,
+         .shademodel = PDSC_DOUTI_SHADEMODEL_GOURAUD,
+         .size = PDSC_DOUTI_SIZE_1D,
+         .dest = dest,
+      };
+      dest++;
    }
 
-   if (fs_data->uses.w) {
-      pvr_csb_pack (&frag_coeff_program->FPU_iterators[fpu],
-                    PDSINST_DOUT_FIELDS_DOUTI_SRC,
-                    douti_src) {
-         douti_src.f32_offset = 0;
-         douti_src.f16_offset = douti_src.f32_offset;
-         douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_GOURUAD;
-         douti_src.size = ROGUE_PDSINST_DOUTI_SIZE_1D;
-      }
-
-      frag_coeff_program->destination[fpu++] = dest++;
+   if (varying_state->has_w) {
+      varying_state->douti[fpu++] = (struct pdsc_douti_src0){
+         .f32_offset = 0,
+         .f16_offset = 0,
+         .shademodel = PDSC_DOUTI_SHADEMODEL_GOURAUD,
+         .size = PDSC_DOUTI_SIZE_1D,
+         .dest = dest,
+      };
+      dest++;
    }
 
-   if (fs_data->uses.pntc) {
-      pvr_csb_pack (&frag_coeff_program->FPU_iterators[fpu],
-                    PDSINST_DOUT_FIELDS_DOUTI_SRC,
-                    douti_src) {
-         douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_GOURUAD;
-         douti_src.size = ROGUE_PDSINST_DOUTI_SIZE_2D;
-         douti_src.pointsprite = true;
-      }
-
-      frag_coeff_program->destination[fpu++] = dest;
+   if (varying_state->has_pntc) {
+      varying_state->douti[fpu++] = (struct pdsc_douti_src0){
+         .f32_offset = 0,
+         .f16_offset = 0,
+         .shademodel = PDSC_DOUTI_SHADEMODEL_GOURAUD,
+         .size = PDSC_DOUTI_SIZE_2D,
+         .dest = dest,
+         .point_sprite = true,
+      };
       dest += 2;
    }
 
@@ -1395,41 +1343,27 @@ static void pvr_graphics_pipeline_setup_fragment_coeff_program(
       if (!fs_data->uses.w)
          vtxout -= 1;
 
-      pvr_csb_pack (&frag_coeff_program->FPU_iterators[fpu],
-                    PDSINST_DOUT_FIELDS_DOUTI_SRC,
-                    douti_src) {
-         /* TODO: define instead of sizeof(uint16_t). */
-         douti_src.f32_offset = vtxout * sizeof(uint16_t);
-         /* TODO: f16 support. */
-         douti_src.f16 = false;
-         douti_src.f16_offset = douti_src.f32_offset;
-
-         switch (var->data.interpolation) {
-         case INTERP_MODE_SMOOTH:
-            douti_src.perspective = true;
-            FALLTHROUGH;
-
-         case INTERP_MODE_NOPERSPECTIVE:
-            douti_src.shademodel = ROGUE_PDSINST_DOUTI_SHADEMODEL_GOURUAD;
-            break;
-
-         case INTERP_MODE_FLAT:
-            /* Shademodel will be set up later for flat. */
-            BITSET_SET(frag_coeff_program->flat_iter_mask, fpu);
-            break;
-
-         default:
-            UNREACHABLE("Unimplemented interpolation type.");
-         }
-
-         douti_src.size = ROGUE_PDSINST_DOUTI_SIZE_1D + count - 1;
+      varying_state->douti[fpu] = (struct pdsc_douti_src0){
+         .f32_offset = vtxout * sizeof(uint16_t),
+         .f16_offset = vtxout * sizeof(uint16_t),
+         .f16 = false,
+         .perspective = var->data.interpolation == INTERP_MODE_SMOOTH,
+         .dest = cf_range->start / ROGUE_USC_COEFFICIENT_SET_SIZE,
+         .size = PDSC_DOUTI_SIZE_1D + count - 1,
+      };
+      if (var->data.interpolation != INTERP_MODE_FLAT) {
+         varying_state->douti[fpu].shademodel = PDSC_DOUTI_SHADEMODEL_GOURAUD;
       }
-
-      frag_coeff_program->destination[fpu++] =
-         cf_range->start / ROGUE_USC_COEFFICIENT_SET_SIZE;
+      fpu++;
    }
 
-   frag_coeff_program->num_fpu_iterators = fpu;
+   if (fpu) {
+      varying_state->douti[fpu - 1].last_issue = true;
+   }
+
+   varying_state->num_iterations = fpu;
+
+   varying_state->p = pdsc_coeff_loading(NULL, 0, fpu);
 }
 
 static void set_var(pco_range *allocation_list,
@@ -3167,18 +3101,12 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
       if (result != VK_SUCCESS)
          goto err_free_pipeline_xfb_state;
 
-      result = pvr_pds_coeff_program_create_and_upload(device,
-                                                       allocator,
-                                                       fragment_state);
-      if (result != VK_SUCCESS)
-         goto err_free_fragment_bo;
-
       result = pvr_pds_fragment_program_create(device,
                                                allocator,
                                                *fs,
                                                fragment_state);
       if (result != VK_SUCCESS)
-         goto err_free_coeff_program;
+         goto err_free_fragment_bo;
 
       result = pvr_pds_descriptor_program_create_and_upload(
          device,
@@ -3245,10 +3173,6 @@ err_free_frag_program:
    vk_free2(&device->vk.alloc,
             allocator,
             fragment_state->pds_fragment_program_buffer);
-err_free_coeff_program:
-   vk_free2(&device->vk.alloc,
-            allocator,
-            fragment_state->pds_coeff_program_buffer);
 err_free_fragment_bo:
    pvr_bo_suballoc_free(fragment_state->shader_bo);
 err_free_pipeline_xfb_state:

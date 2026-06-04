@@ -256,34 +256,6 @@ struct pvr_pds_fence_program {
    uint32_t code_size;
 };
 
-/* Structure representing the PDS coefficient loading.
- *
- * data_segment - pointer to the data segment
- * num_fpu_iterators - number of FPU iterators
- * FPU_iterators - array of FPU iterator control words
- * destination - array of Common Store destinations
- *
- * data_size - size of data segment
- * code_size - size of code segment
- */
-struct pvr_pds_coeff_loading_program {
-   uint32_t *data_segment;
-   uint32_t num_fpu_iterators;
-   uint32_t FPU_iterators[PVR_MAXIMUM_ITERATIONS];
-   uint32_t destination[PVR_MAXIMUM_ITERATIONS];
-
-   BITSET_DECLARE(flat_iter_mask, PVR_MAXIMUM_ITERATIONS);
-   uint32_t dout_src_offsets[PVR_MAXIMUM_ITERATIONS];
-
-   uint32_t z_iterator;
-   uint32_t dout_z_iterator_offset;
-
-   uint32_t data_size;
-   uint32_t code_size;
-
-   uint32_t temps_used;
-};
-
 /* Structure representing a PDS vertex stream element.
  *
  * There are two types of element, repeat DMA and non-repeat DMA.
@@ -605,18 +577,6 @@ pvr_pds_compute_shader(struct pvr_pds_compute_shader_program *restrict program,
                        uint32_t *restrict buffer,
                        enum pvr_pds_generate_mode gen_mode,
                        const struct pvr_device_info *dev_info);
-
-/* Coefficient Loading */
-#define pvr_pds_set_sizes_coeff_loading(X) \
-   pvr_pds_coefficient_loading(X, NULL, PDS_GENERATE_SIZES)
-
-#define pvr_pds_generate_coeff_loading_program(X, Y) \
-   pvr_pds_coefficient_loading(X, Y, PDS_GENERATE_CODE_SEGMENT)
-
-uint32_t *pvr_pds_coefficient_loading(
-   struct pvr_pds_coeff_loading_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode);
 
 /* Compute DM barrier-specific conditional code */
 uint32_t *pvr_pds_generate_compute_barrier_conditional(
