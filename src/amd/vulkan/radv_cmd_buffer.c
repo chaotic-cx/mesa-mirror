@@ -12131,6 +12131,10 @@ radv_cs_emit_indirect_mesh_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint3
 
    uint32_t mode1_enable = pdev->info.gfx_level < GFX11;
 
+   /* GFX13 requires a non-zero stride for DISPATCH_MESH_INDIRECT_MULTI. */
+   if (pdev->info.gfx_level >= GFX13 && stride == 0)
+      stride = sizeof(VkDrawMeshTasksIndirectCommandEXT);
+
    radeon_begin(cs);
    radeon_emit(PKT3(PKT3_DISPATCH_MESH_INDIRECT_MULTI, 7, predicating) | PKT3_RESET_FILTER_CAM_S(1));
    radeon_emit(0); /* data_offset */

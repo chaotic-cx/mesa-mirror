@@ -2407,6 +2407,10 @@ dgc_emit_draw_mesh_tasks_with_count_gfx(struct dgc_cmdbuf *cs, nir_def *stream_a
                                            .access = ACCESS_NON_WRITEABLE);
       nir_def *va = nir_pack_64_2x32(b, nir_channels(b, draw_data, 0x3));
       nir_def *stride = nir_channel(b, draw_data, 2);
+      /* GFX13 requires a non-zero stride for DISPATCH_MESH_INDIRECT_MULTI. */
+      if (pdev->info.gfx_level >= GFX13)
+         stride =
+            nir_bcsel(b, nir_ieq_imm(b, stride, 0), nir_imm_int(b, sizeof(VkDrawMeshTasksIndirectCommandEXT)), stride);
       nir_def *draw_count = nir_umin(b, load_param32(b, max_draw_count), nir_channel(b, draw_data, 3));
 
       dgc_emit_pkt3_set_base(cs, va);
