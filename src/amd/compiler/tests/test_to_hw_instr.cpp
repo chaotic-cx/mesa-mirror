@@ -876,7 +876,7 @@ BEGIN_TEST(to_hw_instr.pack_sgpr_test)
    for (amd_gfx_level lvl : {GFX9, GFX10, GFX11, GFX12, GFX13}) {
 
       if (!setup_cs(NULL, lvl))
-         return;
+         continue;
 
       //>> p_unit_test 0
       //~gfx(9|10)! v2b: %0:v[0][0:16] = v_mov_b32 %0:s[0] dst_sel:uword0 dst_preserve src0_sel:uword1
