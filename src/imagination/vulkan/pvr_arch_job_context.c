@@ -56,6 +56,7 @@
 #include "pdsc/pdsc_isa.h"
 #include "pdsc/pdsc_isa_pack.h"
 #include "pdsc/programs/pdsc_fence.h"
+#include "pdsc/programs/pdsc_pt.h"
 
 /* TODO: Is there some way to ensure the Vulkan driver doesn't exceed this
  * value when constructing the control stream?
@@ -98,66 +99,29 @@ static VkResult pvr_pds_pt_store_program_create_and_upload(
    uint32_t pt_bo_size,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   struct pvr_pds_stream_out_terminate_program program = { 0 };
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   const uint32_t cache_line_size = pvr_get_slc_cache_line_size(dev_info);
-   size_t staging_buffer_size;
-   uint32_t *staging_buffer;
-   uint32_t *data_buffer;
-   uint32_t *code_buffer;
+   pdsc_program *p = device->pdsc_precomp_programs.pt_store;
+
+   struct pdsc_pt_arguments args = {
+      .buffer_addr = pt_bo->vma->dev_addr.addr,
+      .buffer_count = pt_bo_size,
+   };
+
    VkResult result;
-
-   /* Check the bo size can be converted to dwords without any rounding. */
-   assert(pt_bo_size % 4 == 0);
-
-   program.pds_persistent_temp_size_to_store = pt_bo_size / 4;
-   program.dev_address_for_storing_persistent_temp = pt_bo->vma->dev_addr.addr;
-
-   pvr_pds_generate_stream_out_terminate_program(&program,
-                                                 NULL,
-                                                 PDS_GENERATE_SIZES,
-                                                 dev_info);
-
-   staging_buffer_size = (program.stream_out_terminate_pds_data_size +
-                          program.stream_out_terminate_pds_code_size) *
-                         sizeof(*staging_buffer);
-
-   staging_buffer = vk_zalloc(&device->vk.alloc,
-                              staging_buffer_size,
-                              8,
-                              VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   data_buffer = staging_buffer;
-   code_buffer =
-      pvr_pds_generate_stream_out_terminate_program(&program,
-                                                    data_buffer,
-                                                    PDS_GENERATE_DATA_SEGMENT,
-                                                    dev_info);
-   pvr_pds_generate_stream_out_terminate_program(&program,
-                                                 code_buffer,
-                                                 PDS_GENERATE_CODE_SEGMENT,
-                                                 dev_info);
-
-   /* This PDS program is passed to the HW via the PPP state words. These only
-    * allow the data segment address to be specified and expect the code
-    * segment to immediately follow. Assume the code alignment is the same as
-    * the data.
-    */
    result =
       pvr_gpu_upload_pds(device,
-                         data_buffer,
-                         program.stream_out_terminate_pds_data_size,
+                         pdsc_program_data(p),
+                         pdsc_program_data_size(p) / sizeof(uint32_t),
                          ROGUE_TA_STATE_STREAM_OUT1_PDS_DATA_SIZE_UNIT_SIZE,
-                         code_buffer,
-                         program.stream_out_terminate_pds_code_size,
+                         pdsc_program_code(p),
+                         pdsc_program_code_size(p) / sizeof(uint32_t),
                          ROGUE_TA_STATE_STREAM_OUT1_PDS_DATA_SIZE_UNIT_SIZE,
-                         cache_line_size,
+                         ROGUE_TA_STATE_STREAM_OUT1_PDS_DATA_SIZE_UNIT_SIZE,
                          pds_upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   vk_free(&device->vk.alloc, staging_buffer);
-
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_pt_store(p, &args, pds_data);
    return result;
 }
 
@@ -167,70 +131,29 @@ static VkResult pvr_pds_pt_resume_program_create_and_upload(
    uint32_t pt_bo_size,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   struct pvr_pds_stream_out_init_program program = { 0 };
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   const uint32_t cache_line_size = pvr_get_slc_cache_line_size(dev_info);
-   size_t staging_buffer_size;
-   uint32_t *staging_buffer;
-   uint32_t *data_buffer;
-   uint32_t *code_buffer;
+   pdsc_program *p = device->pdsc_precomp_programs.pt_load;
+
+   struct pdsc_pt_arguments args = {
+      .buffer_addr = pt_bo->vma->dev_addr.addr,
+      .buffer_count = pt_bo_size,
+   };
+
    VkResult result;
-
-   /* Check the bo size can be converted to dwords without any rounding. */
-   assert(pt_bo_size % 4 == 0);
-
-   program.num_buffers = 1;
-   program.pds_buffer_data_size[0] = pt_bo_size / 4;
-   program.dev_address_for_buffer_data[0] = pt_bo->vma->dev_addr.addr;
-
-   pvr_pds_generate_stream_out_init_program(&program,
-                                            NULL,
-                                            false,
-                                            PDS_GENERATE_SIZES,
-                                            dev_info);
-
-   staging_buffer_size = (program.stream_out_init_pds_data_size +
-                          program.stream_out_init_pds_code_size) *
-                         sizeof(*staging_buffer);
-
-   staging_buffer = vk_zalloc(&device->vk.alloc,
-                              staging_buffer_size,
-                              8,
-                              VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
-   if (!staging_buffer)
-      return vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-
-   data_buffer = staging_buffer;
-   code_buffer =
-      pvr_pds_generate_stream_out_init_program(&program,
-                                               data_buffer,
-                                               false,
-                                               PDS_GENERATE_DATA_SEGMENT,
-                                               dev_info);
-   pvr_pds_generate_stream_out_init_program(&program,
-                                            code_buffer,
-                                            false,
-                                            PDS_GENERATE_CODE_SEGMENT,
-                                            dev_info);
-
-   /* This PDS program is passed to the HW via the PPP state words. These only
-    * allow the data segment address to be specified and expect the code
-    * segment to immediately follow. Assume the code alignment is the same as
-    * the data.
-    */
    result =
       pvr_gpu_upload_pds(device,
-                         data_buffer,
-                         program.stream_out_init_pds_data_size,
+                         pdsc_program_data(p),
+                         pdsc_program_data_size(p) / sizeof(uint32_t),
                          ROGUE_TA_STATE_STREAM_OUT1_PDS_DATA_SIZE_UNIT_SIZE,
-                         code_buffer,
-                         program.stream_out_init_pds_code_size,
+                         pdsc_program_code(p),
+                         pdsc_program_code_size(p) / sizeof(uint32_t),
                          ROGUE_TA_STATE_STREAM_OUT1_PDS_DATA_SIZE_UNIT_SIZE,
-                         cache_line_size,
+                         ROGUE_TA_STATE_STREAM_OUT1_PDS_DATA_SIZE_UNIT_SIZE,
                          pds_upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   vk_free(&device->vk.alloc, staging_buffer);
-
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_pt_load(p, &args, pds_data);
    return result;
 }
 

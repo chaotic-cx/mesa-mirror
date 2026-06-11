@@ -268,48 +268,6 @@ struct pvr_pds_vertex_stream {
 
 #define PVR_MAX_STREAMOUT_BUFFERS 4
 
-/* Structure representing stream out init PDS programs. */
-struct pvr_pds_stream_out_init_program {
-   /* --- Input to PDS_STREAM_OUT_INT_PROGRAM --- */
-
-   /* Number of buffers to load/store.
-    * This indicates the number of entries in the next two arrays.
-    * Data is loaded/stored contiguously to persistent temps.
-    */
-   uint32_t num_buffers;
-
-   /* Number of persistent temps in dword to load/store for each buffer. */
-   uint32_t pds_buffer_data_size[PVR_MAX_STREAMOUT_BUFFERS];
-   /* The device address for loading/storing persistent temps for each buffer.
-    * If address is zero, then no data is loaded/stored
-    * into pt registers for the buffer.
-    */
-   uint64_t dev_address_for_buffer_data[PVR_MAX_STREAMOUT_BUFFERS];
-
-   /* PDS state update Stream Out Init Programs. */
-   uint32_t stream_out_init_pds_data_size;
-   uint32_t stream_out_init_pds_code_size;
-};
-
-/* Structure representing stream out terminate PDS program. */
-struct pvr_pds_stream_out_terminate_program {
-   /* Input to PDS_STREAM_OUT_TERMINATE_PROGRAM.
-    *
-    * Number of persistent temps in dword used in stream out PDS programs needs
-    * to be stored.
-    * The terminate program writes pds_persistent_temp_size_to_store number
-    * persistent temps to dev_address_for_storing_persistent_temp.
-    */
-   uint32_t pds_persistent_temp_size_to_store;
-
-   /* The device address for storing persistent temps. */
-   uint64_t dev_address_for_storing_persistent_temp;
-
-   /* PPP state update Stream Out Program for stream out terminate. */
-   uint32_t stream_out_terminate_pds_data_size;
-   uint32_t stream_out_terminate_pds_code_size;
-};
-
 struct pvr_pds_view_index_init_program {
    uint16_t view_index;
 
@@ -375,20 +333,6 @@ uint32_t *pvr_pds_kick_usc(struct pvr_pds_kickusc_program *restrict program,
 uint32_t *pvr_pds_generate_compute_barrier_conditional(
    uint32_t *buffer,
    enum pvr_pds_generate_mode gen_mode);
-
-/* Stream out */
-uint32_t *pvr_pds_generate_stream_out_init_program(
-   struct pvr_pds_stream_out_init_program *restrict program,
-   uint32_t *restrict buffer,
-   bool store_mode,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
-
-uint32_t *pvr_pds_generate_stream_out_terminate_program(
-   struct pvr_pds_stream_out_terminate_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
 
 uint64_t pvr_pds_encode_st_src0(uint64_t src,
                                 uint64_t count4,

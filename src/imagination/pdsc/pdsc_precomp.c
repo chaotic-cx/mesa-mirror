@@ -35,6 +35,7 @@ struct pdsc_precomp_info {
 #include "programs/pdsc_fence.h"
 #include "programs/pdsc_kick_usc.h"
 #include "programs/pdsc_pixel_event.h"
+#include "programs/pdsc_pt.h"
 #include "programs/pdsc_set_view_index.h"
 #include "programs/pdsc_texture_uniform.h"
 #include "programs/pdsc_vertex.h"
@@ -68,6 +69,8 @@ static const struct pdsc_precomp_info pdsc_precomp_infos[] = {
    PRECOMP(kick_usc, 0),
    PRECOMP(pixel_event, 0),
    PRECOMP(pixel_event_eor, 0),
+   PRECOMP(pt_load, 0),
+   PRECOMP(pt_store, 0),
    PRECOMP(set_view_index, 0),
    PRECOMP(shared_storing, 0),
    PRECOMP(texture_uniform, 0),

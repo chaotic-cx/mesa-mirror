@@ -171,6 +171,12 @@ struct pvr_device {
       pdsc_program *pixel_event_eor;
       struct pvr_pds_upload pixel_event_eor_code;
 
+      pdsc_program *pt_load;
+      struct pvr_pds_upload pt_load_code;
+
+      pdsc_program *pt_store;
+      struct pvr_pds_upload pt_store_code;
+
       pdsc_program *set_view_index;
       struct pvr_pds_upload set_view_index_code;
       struct pvr_pds_upload set_view_index_data[PVR_MAX_MULTIVIEW];
