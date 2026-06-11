@@ -30,6 +30,9 @@
 #include <stdio.h>
 #include <vulkan/vulkan.h>
 
+#include "pvr_iface.h"
+
+#include "hwdef/rogue_hw_defs.h"
 #include "hwdef/rogue_hw_utils.h"
 #include "pco_uscgen_programs.h"
 #include "pvr_bo.h"
@@ -48,6 +51,11 @@
 #include "util/os_file.h"
 #include "vk_alloc.h"
 #include "vk_log.h"
+
+#include "pdsc/pdsc_internal.h"
+#include "pdsc/pdsc_isa.h"
+#include "pdsc/pdsc_isa_pack.h"
+#include "pdsc/programs/pdsc_fence.h"
 
 /* TODO: Is there some way to ensure the Vulkan driver doesn't exceed this
  * value when constructing the control stream?
@@ -277,40 +285,6 @@ pvr_render_job_pt_programs_cleanup(struct pvr_device *device,
    pvr_bo_free(device, pt_programs->store_resume_state_bo);
 }
 
-static void pvr_pds_ctx_sr_program_setup(
-   uint32_t core_count,
-   bool cc_enable,
-   uint64_t usc_program_upload_offset,
-   uint8_t usc_temps,
-   pvr_dev_addr_t sr_addr,
-   struct pvr_pds_shared_storing_program *const program_out)
-{
-   /* The PDS task is the same for stores and loads. */
-   *program_out = (struct pvr_pds_shared_storing_program){
-               .cc_enable = cc_enable,
-               .doutw_control = {
-                       .dest_store = PDS_UNIFIED_STORE,
-                       .num_const64 = 2,
-                       .doutw_data = {
-                               [0] = sr_addr.addr,
-                               [1] = sr_addr.addr + ROGUE_LLS_SHARED_REGS_RESERVE_SIZE,
-                       },
-                       .last_instruction = false,
-               },
-       };
-
-   if (core_count > 1) {
-      pvr_finishme(
-         "Handle LLS_USC_SHARED_REGS_BUFFER_SIZE in DOUTW data_control");
-   }
-
-   pvr_pds_setup_doutu(&program_out->usc_task.usc_task_control,
-                       usc_program_upload_offset,
-                       usc_temps,
-                       ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                       false);
-}
-
 /* Note: pvr_pds_compute_ctx_sr_program_create_and_upload() is very similar to
  * this. If there is a problem here it's likely that the same problem exists
  * there so don't forget to update the compute function.
@@ -322,52 +296,37 @@ static VkResult pvr_pds_render_ctx_sr_program_create_and_upload(
    pvr_dev_addr_t sr_addr,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   const uint32_t cache_line_size = pvr_get_slc_cache_line_size(dev_info);
-   const uint32_t pds_data_alignment =
-      ROGUE_VDMCTRL_PDS_STATE0_PDS_DATA_SIZE_UNIT_SIZE / 4U;
+   pdsc_program *p = device->pdsc_precomp_programs.shared_storing;
+   pds_upload_out->code_offset =
+      device->pdsc_precomp_programs.shared_storing_code.code_offset;
 
-   /* FIXME: pvr_pds_generate_shared_storing_program() doesn't return the data
-    * and code size when using the PDS_GENERATE_SIZES mode.
-    */
-   STATIC_ASSERT(ROGUE_PDS_TASK_PROGRAM_SIZE % 4 == 0);
-   uint32_t staging_buffer[ROGUE_PDS_TASK_PROGRAM_SIZE / 4U] = { 0 };
-   struct pvr_pds_shared_storing_program program;
-   ASSERTED uint32_t *buffer_end;
-   uint32_t code_offset;
+   struct pdsc_shared_storing_arguments args = {
+      .values[0] = sr_addr.addr,
+      .values[1] = sr_addr.addr + ROGUE_LLS_SHARED_REGS_RESERVE_SIZE,
+      .temps = usc_temps,
+      .addr = usc_program_upload_offset,
+   };
 
-   pvr_pds_ctx_sr_program_setup(device->pdevice->dev_runtime_info.core_count,
-                                false,
-                                usc_program_upload_offset,
-                                usc_temps,
-                                sr_addr,
-                                &program);
+   if (device->pdevice->dev_runtime_info.core_count > 1) {
+      pvr_finishme(
+         "Handle LLS_USC_SHARED_REGS_BUFFER_SIZE in DOUTW data_control");
+   }
+   VkResult result;
+   result = pvr_gpu_upload_pds(device,
+                               pdsc_program_data(p),
+                               pdsc_program_data_size(p) / sizeof(uint32_t),
+                               ROGUE_VDMCTRL_PDS_STATE1_PDS_DATA_ADDR_ALIGNMENT,
+                               0,
+                               0,
+                               0,
+                               0,
+                               pds_upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   pvr_pds_generate_shared_storing_program(&program,
-                                           &staging_buffer[0],
-                                           PDS_GENERATE_DATA_SEGMENT,
-                                           dev_info);
-
-   code_offset = ALIGN_POT(program.data_size, pds_data_alignment);
-
-   buffer_end =
-      pvr_pds_generate_shared_storing_program(&program,
-                                              &staging_buffer[code_offset],
-                                              PDS_GENERATE_CODE_SEGMENT,
-                                              dev_info);
-
-   assert((uint32_t)(buffer_end - staging_buffer) * sizeof(staging_buffer[0]) <
-          ROGUE_PDS_TASK_PROGRAM_SIZE);
-
-   return pvr_gpu_upload_pds(device,
-                             &staging_buffer[0],
-                             program.data_size,
-                             ROGUE_VDMCTRL_PDS_STATE1_PDS_DATA_ADDR_ALIGNMENT,
-                             &staging_buffer[code_offset],
-                             program.code_size,
-                             ROGUE_VDMCTRL_PDS_STATE2_PDS_CODE_ADDR_ALIGNMENT,
-                             cache_line_size,
-                             pds_upload_out);
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_shared_storing(p, &args, pds_data);
+   return result;
 }
 
 /* Note: pvr_pds_render_ctx_sr_program_create_and_upload() is very similar to
@@ -382,78 +341,37 @@ static VkResult pvr_pds_compute_ctx_sr_program_create_and_upload(
    pvr_dev_addr_t sr_addr,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   const uint32_t cache_line_size = pvr_get_slc_cache_line_size(dev_info);
-   const uint32_t pds_data_alignment =
-      ROGUE_VDMCTRL_PDS_STATE0_PDS_DATA_SIZE_UNIT_SIZE / 4U;
+   pdsc_program *p = device->pdsc_precomp_programs.shared_storing;
+   pds_upload_out->code_offset =
+      device->pdsc_precomp_programs.shared_storing_code.code_offset;
 
-   /* FIXME: pvr_pds_generate_shared_storing_program() doesn't return the data
-    * and code size when using the PDS_GENERATE_SIZES mode.
-    */
-   STATIC_ASSERT(ROGUE_PDS_TASK_PROGRAM_SIZE % 4 == 0);
-   uint32_t staging_buffer[ROGUE_PDS_TASK_PROGRAM_SIZE / 4U] = { 0 };
-   struct pvr_pds_shared_storing_program program;
-   uint32_t *buffer_ptr;
-   uint32_t code_offset;
+   struct pdsc_shared_storing_arguments args = {
+      .values[0] = sr_addr.addr,
+      .values[1] = sr_addr.addr + ROGUE_LLS_SHARED_REGS_RESERVE_SIZE,
+      .temps = usc_temps,
+      .addr = usc_program_upload_offset,
+   };
 
-   pvr_pds_ctx_sr_program_setup(device->pdevice->dev_runtime_info.core_count,
-                                PVR_HAS_ENHANCEMENT(dev_info, 35421),
-                                usc_program_upload_offset,
-                                usc_temps,
-                                sr_addr,
-                                &program);
-
-   if (is_loading_program && PVR_NEED_SW_COMPUTE_PDS_BARRIER(dev_info)) {
-      pvr_pds_generate_compute_shared_loading_program(&program,
-                                                      &staging_buffer[0],
-                                                      PDS_GENERATE_DATA_SEGMENT,
-                                                      dev_info);
-   } else {
-      pvr_pds_generate_shared_storing_program(&program,
-                                              &staging_buffer[0],
-                                              PDS_GENERATE_DATA_SEGMENT,
-                                              dev_info);
+   if (device->pdevice->dev_runtime_info.core_count > 1) {
+      pvr_finishme(
+         "Handle LLS_USC_SHARED_REGS_BUFFER_SIZE in DOUTW data_control");
    }
+   VkResult result;
+   result = pvr_gpu_upload_pds(device,
+                               pdsc_program_data(p),
+                               pdsc_program_data_size(p) / sizeof(uint32_t),
+                               ROGUE_VDMCTRL_PDS_STATE1_PDS_DATA_ADDR_ALIGNMENT,
+                               0,
+                               0,
+                               0,
+                               0,
+                               pds_upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   code_offset = ALIGN_POT(program.data_size, pds_data_alignment);
-
-   buffer_ptr =
-      pvr_pds_generate_compute_barrier_conditional(&staging_buffer[code_offset],
-                                                   PDS_GENERATE_CODE_SEGMENT);
-
-   if (is_loading_program && PVR_NEED_SW_COMPUTE_PDS_BARRIER(dev_info)) {
-      buffer_ptr = pvr_pds_generate_compute_shared_loading_program(
-         &program,
-         buffer_ptr,
-         PDS_GENERATE_CODE_SEGMENT,
-         dev_info);
-   } else {
-      buffer_ptr =
-         pvr_pds_generate_shared_storing_program(&program,
-                                                 buffer_ptr,
-                                                 PDS_GENERATE_CODE_SEGMENT,
-                                                 dev_info);
-   }
-
-   assert((uint32_t)(buffer_ptr - staging_buffer) * sizeof(staging_buffer[0]) <
-          ROGUE_PDS_TASK_PROGRAM_SIZE);
-
-   STATIC_ASSERT(ROGUE_CR_CDM_CONTEXT_PDS0_DATA_ADDR_ALIGNMENT ==
-                 ROGUE_CR_CDM_CONTEXT_LOAD_PDS0_DATA_ADDR_ALIGNMENT);
-
-   STATIC_ASSERT(ROGUE_CR_CDM_CONTEXT_PDS0_CODE_ADDR_ALIGNMENT ==
-                 ROGUE_CR_CDM_CONTEXT_LOAD_PDS0_CODE_ADDR_ALIGNMENT);
-
-   return pvr_gpu_upload_pds(
-      device,
-      &staging_buffer[0],
-      program.data_size,
-      ROGUE_CR_CDM_CONTEXT_PDS0_DATA_ADDR_ALIGNMENT,
-      &staging_buffer[code_offset],
-      (uint32_t)(buffer_ptr - &staging_buffer[code_offset]),
-      ROGUE_CR_CDM_CONTEXT_PDS0_CODE_ADDR_ALIGNMENT,
-      cache_line_size,
-      pds_upload_out);
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_shared_storing(p, &args, pds_data);
+   return result;
 }
 
 enum pvr_ctx_sr_program_target {
@@ -788,6 +706,8 @@ static void pvr_render_ctx_ws_static_state_init(
    for (uint32_t i = 0; i < ARRAY_SIZE(ctx->ctx_switch.programs); i++) {
       struct rogue_pt_programs *pt_prog = &ctx->ctx_switch.programs[i].pt;
       struct rogue_sr_programs *sr_prog = &ctx->ctx_switch.programs[i].sr;
+      uint32_t sr_code =
+         ctx->device->pdsc_precomp_programs.shared_storing_code.code_offset;
 
       /* Context store state. */
       q_dst = &static_state->geom_state[i].vdm_ctx_store_task0;
@@ -802,8 +722,7 @@ static void pvr_render_ctx_ws_static_state_init(
       d_dst = &static_state->geom_state[i].vdm_ctx_store_task1;
       pvr_csb_pack (d_dst, CR_VDM_CONTEXT_STORE_TASK1, task1) {
          pvr_csb_pack (&task1.pds_state2, VDMCTRL_PDS_STATE2, state) {
-            state.pds_code_addr =
-               PVR_DEV_ADDR(sr_prog->pds.store_program.code_offset);
+            state.pds_code_addr = PVR_DEV_ADDR(sr_code);
          }
       }
 
@@ -827,8 +746,7 @@ static void pvr_render_ctx_ws_static_state_init(
       d_dst = &static_state->geom_state[i].vdm_ctx_resume_task1;
       pvr_csb_pack (d_dst, CR_VDM_CONTEXT_RESUME_TASK1, task1) {
          pvr_csb_pack (&task1.pds_state2, VDMCTRL_PDS_STATE2, state) {
-            state.pds_code_addr =
-               PVR_DEV_ADDR(sr_prog->pds.load_program.code_offset);
+            state.pds_code_addr = PVR_DEV_ADDR(sr_code);
          }
       }
 
@@ -939,53 +857,24 @@ static VkResult pvr_pds_sr_fence_terminate_program_create_and_upload(
    struct pvr_device *device,
    struct pvr_pds_upload *const pds_upload_out)
 {
-   const uint32_t pds_data_alignment =
-      ROGUE_VDMCTRL_PDS_STATE0_PDS_DATA_SIZE_UNIT_SIZE / 4U;
-   const struct pvr_device_runtime_info *dev_runtime_info =
-      &device->pdevice->dev_runtime_info;
-   ASSERTED const struct pvr_device_info *dev_info = &device->pdevice->dev_info;
-   uint32_t staging_buffer[ROGUE_PDS_TASK_PROGRAM_SIZE >> 2U];
-   struct pvr_pds_fence_program program = { 0 };
-   ASSERTED uint32_t *buffer_end;
-   uint32_t code_offset;
-   uint32_t data_size;
+   pdsc_program *p = device->pdsc_precomp_programs.fence_terminate;
 
-   /* SW_COMPUTE_PDS_BARRIER is not supported with 2 or more phantoms. */
-   assert(!(PVR_NEED_SW_COMPUTE_PDS_BARRIER(dev_info) &&
-            dev_runtime_info->num_phantoms >= 2));
+   VkResult result;
+   result = pvr_gpu_upload_pds(device,
+                               pdsc_program_data(p),
+                               pdsc_program_data_size(p) / sizeof(uint32_t),
+                               ROGUE_CR_CDM_TERMINATE_PDS_DATA_ADDR_ALIGNMENT,
+                               0,
+                               0,
+                               0,
+                               0,
+                               pds_upload_out);
+   if (result != VK_SUCCESS)
+      return result;
 
-   pvr_pds_generate_fence_terminate_program(&program,
-                                            staging_buffer,
-                                            PDS_GENERATE_DATA_SEGMENT,
-                                            &device->pdevice->dev_info);
-
-   /* FIXME: pvr_pds_generate_fence_terminate_program() zeros out the data_size
-    * when we generate the code segment. Implement
-    * PDS_GENERATE_CODEDATA_SEGMENTS? Or wait for the pds gen api to change?
-    * This behavior doesn't seem consistent with the rest of the api. For now
-    * we store the size in a variable.
-    */
-   data_size = program.data_size;
-   code_offset = ALIGN_POT(program.data_size, pds_data_alignment);
-
-   buffer_end =
-      pvr_pds_generate_fence_terminate_program(&program,
-                                               &staging_buffer[code_offset],
-                                               PDS_GENERATE_CODE_SEGMENT,
-                                               &device->pdevice->dev_info);
-
-   assert((uint64_t)(buffer_end - staging_buffer) * sizeof(staging_buffer[0]) <
-          ROGUE_PDS_TASK_PROGRAM_SIZE);
-
-   return pvr_gpu_upload_pds(device,
-                             staging_buffer,
-                             data_size,
-                             ROGUE_CR_CDM_TERMINATE_PDS_DATA_ADDR_ALIGNMENT,
-                             &staging_buffer[code_offset],
-                             program.code_size,
-                             ROGUE_CR_CDM_TERMINATE_PDS_CODE_ADDR_ALIGNMENT,
-                             0,
-                             pds_upload_out);
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out->pvr_bo);
+   pdsc_patch_fence_terminate(p, pds_data);
+   return result;
 }
 
 static void pvr_compute_ctx_ws_static_state_init(
@@ -997,6 +886,8 @@ static void pvr_compute_ctx_ws_static_state_init(
 
    /* CR_CDM_CONTEXT_... use state store program info. */
 
+   uint32_t store_offset =
+      ctx->device->pdsc_precomp_programs.shared_storing_code.code_offset;
    pvr_csb_pack (&static_state->cdm_ctx_store_pds0,
                  CR_CDM_CONTEXT_PDS0,
                  state) {
@@ -1004,6 +895,7 @@ static void pvr_compute_ctx_ws_static_state_init(
          PVR_DEV_ADDR(ctx_switch->sr[0].pds.store_program.data_offset);
       state.code_addr =
          PVR_DEV_ADDR(ctx_switch->sr[0].pds.store_program.code_offset);
+      state.code_addr = PVR_DEV_ADDR(store_offset);
    }
 
    pvr_csb_pack (&static_state->cdm_ctx_store_pds0_b,
@@ -1013,6 +905,7 @@ static void pvr_compute_ctx_ws_static_state_init(
          PVR_DEV_ADDR(ctx_switch->sr[1].pds.store_program.data_offset);
       state.code_addr =
          PVR_DEV_ADDR(ctx_switch->sr[1].pds.store_program.code_offset);
+      state.code_addr = PVR_DEV_ADDR(store_offset);
    }
 
    pvr_csb_pack (&static_state->cdm_ctx_store_pds1,
@@ -1047,6 +940,8 @@ static void pvr_compute_ctx_ws_static_state_init(
          PVR_DEV_ADDR(ctx_switch->sr_fence_terminate_program.data_offset);
       state.code_addr =
          PVR_DEV_ADDR(ctx_switch->sr_fence_terminate_program.code_offset);
+      state.code_addr = PVR_DEV_ADDR(
+         ctx->device->pdsc_precomp_programs.fence_terminate_code.code_offset);
    }
 
    pvr_csb_pack (&static_state->cdm_ctx_terminate_pds1,

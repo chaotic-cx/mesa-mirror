@@ -155,6 +155,12 @@ struct pvr_device {
       pdsc_program *descriptor;
       struct pvr_pds_upload descriptor_code;
 
+      pdsc_program *fence;
+      struct pvr_pds_upload fence_code;
+
+      pdsc_program *fence_terminate;
+      struct pvr_pds_upload fence_terminate_code;
+
       pdsc_program *pixel_event;
       struct pvr_pds_upload pixel_event_code;
 
@@ -164,6 +170,9 @@ struct pvr_device {
       pdsc_program *set_view_index;
       struct pvr_pds_upload set_view_index_code;
       struct pvr_pds_upload set_view_index_data[PVR_MAX_MULTIVIEW];
+
+      pdsc_program *shared_storing;
+      struct pvr_pds_upload shared_storing_code;
 
       pdsc_program *vertex_shader;
       struct pvr_pds_upload vertex_shader_code;

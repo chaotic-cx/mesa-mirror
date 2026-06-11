@@ -319,15 +319,6 @@ struct pvr_pds_vertex_stream {
    bool use_ddmadt;
 };
 
-/* Structure representing PDS shared reg storing program. */
-struct pvr_pds_shared_storing_program {
-   struct pvr_pds_doutw_control doutw_control; /*!< DOUTW state */
-   struct pvr_pds_kickusc_program usc_task; /*!< DOUTU state */
-   bool cc_enable; /*!< cc bit is set on the doutu instruction. */
-   uint32_t data_size; /*!< total data size, non-aligned. */
-   uint32_t code_size; /*!< total code size, non-aligned. */
-};
-
 #define PVR_MAX_STREAMOUT_BUFFERS 4
 
 /* Structure representing stream out init PDS programs. */
@@ -582,27 +573,6 @@ pvr_pds_compute_shader(struct pvr_pds_compute_shader_program *restrict program,
 uint32_t *pvr_pds_generate_compute_barrier_conditional(
    uint32_t *buffer,
    enum pvr_pds_generate_mode gen_mode);
-
-/* Shared register storing */
-uint32_t *pvr_pds_generate_shared_storing_program(
-   struct pvr_pds_shared_storing_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
-
-/*Shared register loading */
-uint32_t *pvr_pds_generate_fence_terminate_program(
-   struct pvr_pds_fence_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
-
-/* CDM Shared register loading */
-uint32_t *pvr_pds_generate_compute_shared_loading_program(
-   struct pvr_pds_shared_storing_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
 
 /* Stream out */
 uint32_t *pvr_pds_generate_stream_out_init_program(

@@ -2285,8 +2285,7 @@ void pvr_arch_compute_generate_fence(struct pvr_cmd_buffer *cmd_buffer,
                                      struct pvr_sub_cmd_compute *const sub_cmd,
                                      bool deallocate_shareds)
 {
-   const struct pvr_pds_upload *program =
-      &cmd_buffer->device->pds_compute_fence_program;
+   pdsc_program *fence = cmd_buffer->device->pdsc_precomp_programs.fence;
    const struct pvr_physical_device *pdevice = cmd_buffer->device->pdevice;
    struct pvr_csb *csb = &sub_cmd->control_stream;
 
@@ -2297,14 +2296,16 @@ void pvr_arch_compute_generate_fence(struct pvr_cmd_buffer *cmd_buffer,
       .usc_unified_size = 0U,
       .pds_temp_size = 0U,
       .pds_data_size =
-         DIV_ROUND_UP(PVR_DW_TO_BYTES(program->data_size),
+         DIV_ROUND_UP(pdsc_program_data_size(fence),
                       ROGUE_CDMCTRL_KERNEL0_PDS_DATA_SIZE_UNIT_SIZE),
       .usc_target = ROGUE_CDMCTRL_USC_TARGET_ANY,
       .is_fence = true,
-      .pds_data_offset = program->data_offset,
+      .pds_data_offset =
+         cmd_buffer->device->pds_compute_fence_program.data_offset,
       .sd_type = ROGUE_CDMCTRL_SD_TYPE_PDS,
       .usc_common_shared = deallocate_shareds,
-      .pds_code_offset = program->code_offset,
+      .pds_code_offset =
+         cmd_buffer->device->pdsc_precomp_programs.fence_code.code_offset,
       .global_size = { 1U, 1U, 1U },
       .local_size = { 1U, 1U, 1U },
    };
