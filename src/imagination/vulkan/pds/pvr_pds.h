@@ -588,54 +588,6 @@ uint32_t *pvr_pds_generate_stream_out_terminate_program(
    enum pvr_pds_generate_mode gen_mode,
    const struct pvr_device_info *dev_info);
 
-/* Structure representing DrawIndirect PDS programs. */
-struct pvr_pds_drawindirect_program {
-   /* --- Input to pvr_pds_drawindirect_program --- */
-
-   /* Address of the index list block in the VDM control stream.
-    * This must point to a 128-bit aligned index list header.
-    */
-   uint64_t index_list_addr_buffer;
-   /* Address of arguments for Draw call. Layout is defined by eArgFormat. */
-   uint64_t arg_buffer;
-
-   /* Address of index buffer. */
-   uint64_t index_buffer;
-
-   /* The raw (without addr msb in [7:0]) index block header. */
-   uint32_t index_block_header;
-
-   /* Number of bytes per index. */
-   uint32_t index_stride;
-
-   /* Used during/after compilation to fill in constant buffer. */
-   struct pvr_psc_register data[32];
-
-   /* Results of compilation. */
-   struct pvr_psc_program_output program;
-
-   /* This is used for ARB_multi_draw_indirect. */
-   unsigned int count;
-   unsigned int stride;
-
-   /* Internal stuff. */
-   unsigned int num_views;
-
-   bool support_base_instance;
-   bool increment_draw_id;
-};
-
-void pvr_pds_generate_draw_arrays_indirect(
-   struct pvr_pds_drawindirect_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
-void pvr_pds_generate_draw_elements_indirect(
-   struct pvr_pds_drawindirect_program *restrict program,
-   uint32_t *restrict buffer,
-   enum pvr_pds_generate_mode gen_mode,
-   const struct pvr_device_info *dev_info);
-
 uint64_t pvr_pds_encode_st_src0(uint64_t src,
                                 uint64_t count4,
                                 uint64_t dst_add,

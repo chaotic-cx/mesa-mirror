@@ -599,6 +599,22 @@ pvr_device_finish_pdsc_precomp_programs(struct pvr_device *device)
       ralloc_free(device->pdsc_precomp_programs.p);                        \
       device->pdsc_precomp_programs.p = NULL;                              \
    } while (0)
+#define finish_align(p, i)                                                    \
+   do {                                                                       \
+      pvr_bo_suballoc_free(device->pdsc_precomp_programs.p##_code[i].pvr_bo); \
+      device->pdsc_precomp_programs.p##_code[i].pvr_bo = NULL;                \
+      ralloc_free(device->pdsc_precomp_programs.p[i]);                        \
+      device->pdsc_precomp_programs.p[i] = NULL;                              \
+   } while (0)
+
+   finish_align(draw_indexed_indirect, 3);
+   finish_align(draw_indexed_indirect, 2);
+   finish_align(draw_indexed_indirect, 1);
+   finish_align(draw_indexed_indirect, 0);
+   finish_align(draw_indirect, 3);
+   finish_align(draw_indirect, 2);
+   finish_align(draw_indirect, 1);
+   finish_align(draw_indirect, 0);
 
    finish(vertex_shader_sa);
    finish(vertex_shader);
@@ -629,6 +645,7 @@ pvr_device_finish_pdsc_precomp_programs(struct pvr_device *device)
           0,
           sizeof(device->pdsc_precomp_programs));
 
+#undef finish_align
 #undef finish
    return VK_SUCCESS;
 }
@@ -664,6 +681,16 @@ static VkResult pvr_device_init_pdsc_precomp_programs(struct pvr_device *device)
          pdsc_precomp_##p##_variant);               \
       if (result != VK_SUCCESS)                     \
          goto err_pvr_finish_pdsc_precomp_programs; \
+   } while (0)
+#define upload_align(p, i)                           \
+   do {                                              \
+      pvr_device_upload_pdsc_program(                \
+         device,                                     \
+         &device->pdsc_precomp_programs.p[i],        \
+         &device->pdsc_precomp_programs.p##_code[i], \
+         pdsc_precomp_##p##_##i##_variant);          \
+      if (result != VK_SUCCESS)                      \
+         goto err_pvr_finish_pdsc_precomp_programs;  \
    } while (0)
 
    upload(set_view_index);
@@ -701,6 +728,16 @@ static VkResult pvr_device_init_pdsc_precomp_programs(struct pvr_device *device)
    upload(vertex_shader);
    upload(vertex_shader_sa);
 
+   upload_align(draw_indirect, 0);
+   upload_align(draw_indirect, 1);
+   upload_align(draw_indirect, 2);
+   upload_align(draw_indirect, 3);
+   upload_align(draw_indexed_indirect, 0);
+   upload_align(draw_indexed_indirect, 1);
+   upload_align(draw_indexed_indirect, 2);
+   upload_align(draw_indexed_indirect, 3);
+
+#undef upload_align
 #undef upload
    return result;
 

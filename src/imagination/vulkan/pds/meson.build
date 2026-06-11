@@ -11,7 +11,6 @@ libpowervr_pds_files = files(
 libpowervr_pds_includes = include_directories(
   '..',
   '.',
-  'pvr_pds_programs',
 )
 
 libpowervr_pds = static_library(

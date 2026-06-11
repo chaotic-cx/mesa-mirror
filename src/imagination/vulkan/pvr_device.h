@@ -155,6 +155,12 @@ struct pvr_device {
       pdsc_program *descriptor;
       struct pvr_pds_upload descriptor_code;
 
+      pdsc_program *draw_indirect[4];
+      struct pvr_pds_upload draw_indirect_code[4];
+
+      pdsc_program *draw_indexed_indirect[4];
+      struct pvr_pds_upload draw_indexed_indirect_code[4];
+
       pdsc_program *fence;
       struct pvr_pds_upload fence_code;
 

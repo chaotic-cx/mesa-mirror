@@ -12,6 +12,7 @@ libpowervr_pdsc_files = files(
   'pdsc_validate.c',
   'programs/pdsc_compute.c',
   'programs/pdsc_descriptor.c',
+  'programs/pdsc_draw_indirect.c',
   'programs/pdsc_fence.c',
   'programs/pdsc_pixel_event.c',
   'programs/pdsc_set_view_index.c',

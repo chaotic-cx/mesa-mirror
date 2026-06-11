@@ -90,6 +90,7 @@
 #include "pdsc/programs/pdsc_coeff.h"
 #include "pdsc/programs/pdsc_compute.h"
 #include "pdsc/programs/pdsc_descriptor.h"
+#include "pdsc/programs/pdsc_draw_indirect.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
 
 /* Structure used to pass data into pvr_compute_generate_control_stream()
@@ -8843,7 +8844,6 @@ pvr_write_draw_indirect_vdm_stream(struct pvr_cmd_buffer *cmd_buffer,
                                    uint32_t count,
                                    uint32_t stride)
 {
-   struct pvr_pds_drawindirect_program pds_prog = { 0 };
    uint32_t word0;
 
    /* Draw indirect always has index offset and instance count. */
@@ -8852,26 +8852,14 @@ pvr_write_draw_indirect_vdm_stream(struct pvr_cmd_buffer *cmd_buffer,
 
    pvr_cmd_pack(VDMCTRL_INDEX_LIST0)(&word0, list_hdr);
 
-   pds_prog.support_base_instance = true;
-   pds_prog.arg_buffer = buffer->dev_addr.addr + offset;
-   pds_prog.index_buffer = idx_buffer_addr.addr;
-   pds_prog.index_block_header = word0;
-   pds_prog.index_stride = idx_stride;
-   pds_prog.num_views = 1U;
-
    /* TODO: See if we can pre-upload the code section of all the pds programs
     * and reuse them here.
     */
    /* Generate and upload the PDS programs (code + data). */
    for (uint32_t i = 0U; i < count; i++) {
-      const struct pvr_device_info *dev_info =
-         &cmd_buffer->device->pdevice->dev_info;
       struct pvr_cmd_buffer_state *state = &cmd_buffer->state;
       struct pvr_suballoc_bo *dummy_bo;
-      struct pvr_suballoc_bo *pds_bo;
       uint32_t *dummy_stream;
-      uint32_t *pds_base;
-      uint32_t pds_size;
       VkResult result;
 
       /* TODO: Move this outside the loop and allocate all of them in one go? */
@@ -8883,49 +8871,49 @@ pvr_write_draw_indirect_vdm_stream(struct pvr_cmd_buffer *cmd_buffer,
       if (result != VK_SUCCESS)
          return result;
 
-      pds_prog.increment_draw_id = (i != 0);
-      pds_prog.index_list_addr_buffer = dummy_bo->dev_addr.addr;
+      uint64_t addr = buffer->dev_addr.addr + offset + stride * i;
+      uint8_t align = (addr & 0b1111) >> 2;
+
+      pdsc_program *p;
+      uint32_t code_offset;
 
       if (state->draw_state.draw_indexed) {
-         pvr_pds_generate_draw_elements_indirect(&pds_prog,
-                                                 0,
-                                                 PDS_GENERATE_SIZES,
-                                                 dev_info);
+         p = cmd_buffer->device->pdsc_precomp_programs
+                .draw_indexed_indirect[align];
+         code_offset = cmd_buffer->device->pdsc_precomp_programs
+                          .draw_indexed_indirect_code[align]
+                          .code_offset;
       } else {
-         pvr_pds_generate_draw_arrays_indirect(&pds_prog,
-                                               0,
-                                               PDS_GENERATE_SIZES,
-                                               dev_info);
+         p = cmd_buffer->device->pdsc_precomp_programs.draw_indirect[align];
+         code_offset =
+            cmd_buffer->device->pdsc_precomp_programs.draw_indirect_code[align]
+               .code_offset;
       }
 
-      pds_size = PVR_DW_TO_BYTES(pds_prog.program.data_size_aligned +
-                                 pds_prog.program.code_size_aligned);
+      uint64_t vdm_dest_addr = dummy_bo->dev_addr.addr;
+      assert((vdm_dest_addr & 0b1111) == 0 && "vdm not aligned");
 
-      result = pvr_arch_cmd_buffer_alloc_mem(cmd_buffer,
-                                             cmd_buffer->device->heaps.pds_heap,
-                                             pds_size,
-                                             &pds_bo);
-      if (result != VK_SUCCESS)
-         return result;
+      struct pdsc_draw_indirect_arguments args = {
+         .draw_index = i,
+         .index_buffer_addr =
+            state->draw_state.draw_indexed ? idx_buffer_addr.addr : 0,
+         .index_buffer_stride = idx_stride,
+         .indirect_buffer_addr = addr,
+         .indirect_buffer_align = align,
+         .vdm_buffer_addr = vdm_dest_addr,
+         .word0 = word0,
+      };
 
-      pds_base = pvr_bo_suballoc_get_map_addr(pds_bo);
-      memcpy(pds_base,
-             pds_prog.program.code,
-             PVR_DW_TO_BYTES(pds_prog.program.code_size_aligned));
+      struct pvr_pds_upload pds_upload_out;
+      pvr_cmd_buffer_upload_pds_data(cmd_buffer,
+                                     pdsc_program_data(p),
+                                     pdsc_program_data_size(p) /
+                                        sizeof(uint32_t),
+                                     16,
+                                     &pds_upload_out);
 
-      if (state->draw_state.draw_indexed) {
-         pvr_pds_generate_draw_elements_indirect(
-            &pds_prog,
-            pds_base + pds_prog.program.code_size_aligned,
-            PDS_GENERATE_DATA_SEGMENT,
-            dev_info);
-      } else {
-         pvr_pds_generate_draw_arrays_indirect(
-            &pds_prog,
-            pds_base + pds_prog.program.code_size_aligned,
-            PDS_GENERATE_DATA_SEGMENT,
-            dev_info);
-      }
+      uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload_out.pvr_bo);
+      pdsc_patch_draw_indirect(p, &args, pds_data);
 
       pvr_csb_set_relocation_mark(csb);
 
@@ -8933,30 +8921,21 @@ pvr_write_draw_indirect_vdm_stream(struct pvr_cmd_buffer *cmd_buffer,
          state0.usc_target = ROGUE_VDMCTRL_USC_TARGET_ANY;
 
          state0.pds_temp_size =
-            DIV_ROUND_UP(PVR_DW_TO_BYTES(pds_prog.program.temp_size_aligned),
+            DIV_ROUND_UP(PVR_DW_TO_BYTES(pdsc_program_temps_used(p)),
                          ROGUE_VDMCTRL_PDS_STATE0_PDS_TEMP_SIZE_UNIT_SIZE);
 
          state0.pds_data_size =
-            DIV_ROUND_UP(PVR_DW_TO_BYTES(pds_prog.program.data_size_aligned),
+            DIV_ROUND_UP(pdsc_program_data_size(p),
                          ROGUE_VDMCTRL_PDS_STATE0_PDS_DATA_SIZE_UNIT_SIZE);
       }
 
       pvr_csb_emit (csb, VDMCTRL_PDS_STATE1, state1) {
-         const uint32_t data_offset =
-            pds_bo->dev_addr.addr +
-            PVR_DW_TO_BYTES(pds_prog.program.code_size_aligned) -
-            cmd_buffer->device->heaps.pds_heap->base_addr.addr;
-
-         state1.pds_data_addr = PVR_DEV_ADDR(data_offset);
+         state1.pds_data_addr = PVR_DEV_ADDR(pds_upload_out.data_offset);
          state1.sd_type = ROGUE_VDMCTRL_SD_TYPE_PDS;
          state1.sd_next_type = ROGUE_VDMCTRL_SD_TYPE_NONE;
       }
 
       pvr_csb_emit (csb, VDMCTRL_PDS_STATE2, state2) {
-         const uint32_t code_offset =
-            pds_bo->dev_addr.addr -
-            cmd_buffer->device->heaps.pds_heap->base_addr.addr;
-
          state2.pds_code_addr = PVR_DEV_ADDR(code_offset);
       }
 
@@ -9008,11 +8987,6 @@ pvr_write_draw_indirect_vdm_stream(struct pvr_cmd_buffer *cmd_buffer,
       }
 
       pvr_csb_clear_relocation_mark(csb);
-
-      /* Point the pds program to the next argument buffer and the next VDM
-       * dummy buffer.
-       */
-      pds_prog.arg_buffer += stride;
    }
 
    return VK_SUCCESS;

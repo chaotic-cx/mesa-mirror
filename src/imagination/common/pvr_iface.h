@@ -177,7 +177,9 @@ enum pvr_idfwdf_sr_data {
 
 /** VDM ptemps. */
 enum pvr_vdm_ptemp {
+   PVR_VDM_PTEMP_BASE_VERTEX = 0,
    PVR_VDM_PTEMP_BASE_INSTANCE = 1,
+   PVR_VDM_PTEMP_DRAW_INDEX = 3,
    PVR_VDM_PTEMP_VIEW_INDEX_OUT = 4,
 };
 
