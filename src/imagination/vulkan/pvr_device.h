@@ -29,7 +29,6 @@
 #include "pvr_bo.h"
 #include "pvr_common.h"
 #include "pvr_macros.h"
-#include "pvr_pds.h"
 #include "pvr_spm.h"
 #include "pvr_usc.h"
 #include "pvr_winsys.h"
@@ -286,14 +285,6 @@ uint32_t PVR_PER_ARCH(calc_fscommon_size_and_tiles_in_flight)(
 
 #   define pvr_arch_calc_fscommon_size_and_tiles_in_flight \
       PVR_PER_ARCH(calc_fscommon_size_and_tiles_in_flight)
-
-VkResult PVR_PER_ARCH(pds_compute_shader_create_and_upload)(
-   struct pvr_device *device,
-   struct pvr_pds_compute_shader_program *program,
-   struct pvr_pds_upload *const pds_upload_out);
-
-#   define pvr_arch_pds_compute_shader_create_and_upload \
-      PVR_PER_ARCH(pds_compute_shader_create_and_upload)
 
 #endif /* PVR_PER_ARCH */
 

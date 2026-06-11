@@ -371,64 +371,6 @@ struct pvr_pds_view_index_init_program {
    uint32_t temps_used;
 };
 
-/*  Structure representing the PDS compute shader program.
- *	This structure describes the USC code and compute buffers required
- *	by the PDS compute task loading program
- *
- *	data_segment
- *		pointer to the data segment
- *	usc_task_control
- *		Description of USC task for compute shader program.
- *	data_size
- *		Size of data segment, in dwords.
- *		Output by call to pvr_pds_compute_shader, and used as input when
- *   generating data. code_size Size of code segment. Output by call to
- *   pvr_pds_compute_shader. This is the number of dword instructions that
- *   are/were generated. temps_used Number of temporaries used. Output by call
- *to pvr_pds_compute_shader. highest_temp The highest temp number used. Output
- *by call to pvr_pds_compute_shader coeff_update_task_branch_size The number of
- *   instructions we need to branch over to skip the coefficient update task.
- */
-
-struct pvr_pds_compute_shader_program {
-   uint32_t *data_segment;
-   struct pvr_pds_usc_task_control usc_task_control;
-   struct pvr_pds_usc_task_control usc_task_control_coeff_update;
-
-   uint32_t data_size;
-   uint32_t code_size;
-
-   uint32_t temps_used;
-   uint32_t highest_temp;
-
-   uint32_t local_input_regs[3];
-   uint32_t work_group_input_regs[3];
-   uint32_t num_work_groups_regs[3];
-   uint32_t global_input_regs[3];
-
-   uint32_t barrier_coefficient;
-
-   bool fence;
-
-   bool flattened_work_groups;
-
-   bool clear_pds_barrier;
-
-   bool has_coefficient_update_task;
-
-   uint32_t coeff_update_task_branch_size;
-
-   uint32_t base_workgroup_constant_offset_in_dwords[3];
-   uint32_t num_workgroups_constant_offset_in_dwords[3];
-
-   uint32_t num_workgroups_indirect_src;
-   uint32_t num_workgroups_indirect_src_dma;
-   bool kick_usc;
-
-   bool conditional_render;
-   uint32_t cond_render_const_offset_in_dwords;
-   uint32_t cond_render_pred_temp;
-};
 struct pvr_pds_ldst_control {
    uint64_t cache_control_const;
 };
@@ -437,34 +379,6 @@ struct pvr_pds_ldst_control {
  * the value is unused.
  */
 #define PVR_PDS_REG_UNUSED 0xFFFFFFFFU
-
-static inline void pvr_pds_compute_shader_program_init(
-   struct pvr_pds_compute_shader_program *program)
-{
-   *program = (struct pvr_pds_compute_shader_program){
-      .local_input_regs = {
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-      },
-      .work_group_input_regs = {
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-      },
-      .num_work_groups_regs = {
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-      },
-      .global_input_regs = {
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-         PVR_PDS_REG_UNUSED,
-      },
-      .barrier_coefficient = PVR_PDS_REG_UNUSED,
-   };
-}
 
 /*****************************************************************************
  function declarations
@@ -476,8 +390,6 @@ static inline void pvr_pds_compute_shader_program_init(
 
 void pvr_pds_pixel_shader_sa_initialize(
    struct pvr_pds_pixel_shader_sa_program *program);
-void pvr_pds_compute_shader_initialize(
-   struct pvr_pds_compute_shader_program *program);
 
 /* Utility */
 
@@ -552,13 +464,6 @@ uint32_t *pvr_pds_pixel_shader_uniform_texture_code(
    struct pvr_pds_pixel_shader_sa_program *restrict program,
    uint32_t *restrict buffer,
    enum pvr_pds_generate_mode gen_mode);
-
-/* Compute */
-uint32_t *
-pvr_pds_compute_shader(struct pvr_pds_compute_shader_program *restrict program,
-                       uint32_t *restrict buffer,
-                       enum pvr_pds_generate_mode gen_mode,
-                       const struct pvr_device_info *dev_info);
 
 /* Compute DM barrier-specific conditional code */
 uint32_t *pvr_pds_generate_compute_barrier_conditional(
