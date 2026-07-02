@@ -1033,7 +1033,7 @@ lower_buf_image_access(nir_builder *b, nir_intrinsic_instr *intr, void *data)
    nir_def *texel_addr, *icd;
    if (*arch >= 9) {
       texel_addr = nir_lea_buf_pan(b, res_handle, buf_index);
-      icd = pan_nir_load_va_buf_cvt(b, res_handle);
+      icd = NULL; /* To be filled depending on intrinsic */
    } else {
       nir_def *attr = nir_lea_attr_pan(b, res_handle, buf_index,
                                        nir_imm_int(b, 0),
@@ -1049,13 +1049,20 @@ lower_buf_image_access(nir_builder *b, nir_intrinsic_instr *intr, void *data)
       nir_def_replace(&intr->def, texel_addr);
       break;
    case nir_intrinsic_image_load: {
+      nir_alu_type dest_type = nir_intrinsic_dest_type(intr);
+      if (*arch >= 9)
+         icd = pan_nir_load_va_buf_cvt(b, res_handle, dest_type);
+
       nir_def *loaded_mem = nir_load_global_cvt_pan(
          b, intr->def.num_components, intr->def.bit_size, texel_addr, icd,
-         .dest_type = nir_intrinsic_dest_type(intr));
+         .dest_type = dest_type);
       nir_def_replace(&intr->def, loaded_mem);
       break;
    }
    case nir_intrinsic_image_store: {
+      nir_alu_type src_type = nir_intrinsic_src_type(intr);
+      if (*arch >= 9)
+         icd = pan_nir_load_va_buf_cvt(b, res_handle, src_type);
       nir_def *value = intr->src[3].ssa;
       nir_store_global_cvt_pan(b, value, texel_addr, icd,
                                .src_type = cvt_type);
