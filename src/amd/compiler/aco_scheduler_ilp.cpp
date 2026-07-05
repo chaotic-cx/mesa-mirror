@@ -206,6 +206,8 @@ get_vopd_info(const SchedILPContext& ctx, const Instruction* instr)
       info.is_commutative = false;
       break;
    case aco_opcode::v_and_b32:
+      if (ctx.program->gfx_level >= GFX13)
+         return VOPDInfo(); /* TODO: use v_dual_bitop2_b32 */
       info.op = aco_opcode::v_dual_and_b32;
       info.can_be_opx = false;
       break;
@@ -280,6 +282,8 @@ get_vopd_info(const SchedILPContext& ctx, const Instruction* instr)
       break;
    }
    case aco_opcode::v_bfe_u32:
+      if (ctx.program->gfx_level >= GFX13)
+         return VOPDInfo();
       if (!instr->operands[0].isOfType(RegType::vgpr) || !instr->operands[1].constantEquals(0) ||
           !instr->operands[2].isConstant())
          return VOPDInfo();
@@ -292,6 +296,8 @@ get_vopd_info(const SchedILPContext& ctx, const Instruction* instr)
       info.can_be_opx = false;
       break;
    case aco_opcode::v_cvt_u32_u16:
+      if (ctx.program->gfx_level >= GFX13)
+         return VOPDInfo();
       if (!instr->operands[0].isOfType(RegType::vgpr) || instr->valu().opsel)
          return VOPDInfo();
 
