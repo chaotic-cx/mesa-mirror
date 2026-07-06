@@ -471,4 +471,15 @@ int pvr_device_info_init(struct pvr_device_info *info, uint64_t bvnc);
 bool pvr_device_info_init_public_name(struct pvr_device_info *info,
                                       const char *public_name);
 
+static inline const char *pvr_device_arch_to_str(enum pvr_device_arch dev_arch)
+{
+   switch (dev_arch) {
+   case PVR_DEVICE_ARCH_ROGUE:
+      return "Rogue";
+   default:
+      mesa_logw("Missing device architecture name string");
+      return "Unknown";
+   }
+}
+
 #endif /* PVR_DEVICE_INFO_H */
