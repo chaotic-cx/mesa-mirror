@@ -394,6 +394,9 @@ anv_shader_preprocess_nir(struct vk_physical_device *device,
    };
    NIR_PASS(_, nir, nir_opt_access, &opt_access_options);
 
+   if (nir->info.uses_abort)
+      NIR_PASS(_, nir, intel_nir_lower_abort, anv_shader_abort_buffer_size());
+
    struct brw_nir_compiler_opts opts = {
       .robust_image_access = rs->images == VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_ROBUST_IMAGE_ACCESS ||
                              rs->images == VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_ROBUST_IMAGE_ACCESS_2_EXT,

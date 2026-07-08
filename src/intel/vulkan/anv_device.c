@@ -1243,6 +1243,12 @@ VkResult anv_CreateDevice(
          goto fail_internal_cache;
    }
 
+   if (device->vk.enabled_features.shaderAbort) {
+      result = anv_device_shader_abort_init(device);
+      if (result != VK_SUCCESS)
+         goto fail_print;
+   }
+
    device->robust_buffer_access =
       device->vk.enabled_features.robustBufferAccess ||
       device->vk.enabled_features.nullDescriptor;
@@ -1264,7 +1270,7 @@ VkResult anv_CreateDevice(
                                            &pool_info, NULL,
                                            &device->companion_rcs_cmd_pool);
       if (result != VK_SUCCESS) {
-         goto fail_print;
+         goto fail_shader_abort;
       }
    }
 
@@ -1436,6 +1442,9 @@ VkResult anv_CreateDevice(
       vk_common_DestroyCommandPool(anv_device_to_handle(device),
                                    device->companion_rcs_cmd_pool, NULL);
    }
+ fail_shader_abort:
+   if (device->vk.enabled_features.shaderAbort)
+      anv_device_shader_abort_fini(device);
  fail_print:
    if (anv_needs_printf_buffer())
       anv_device_print_fini(device);
@@ -1557,6 +1566,9 @@ void anv_DestroyDevice(
    anv_device_finish_shader_dump(device);
 
    anv_device_finish_descriptors_view(device);
+
+   if (device->vk.enabled_features.shaderAbort)
+      anv_device_shader_abort_fini(device);
 
    if (anv_needs_printf_buffer())
       anv_device_print_fini(device);

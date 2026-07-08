@@ -711,6 +711,19 @@ anv_shader_set_relocs(struct anv_device *device,
       };
    }
 
+   if (device->shader_abort.bo) {
+      struct anv_bo *bo = device->shader_abort.bo;
+
+      reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+         .id = BRW_SHADER_RELOC_ABORT_BUFFER_ADDR_LOW,
+         .value = bo->offset & 0xffffffff,
+      };
+      reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+         .id = BRW_SHADER_RELOC_ABORT_BUFFER_ADDR_HIGH,
+         .value = bo->offset >> 32,
+      };
+   }
+
    for (uint32_t i = 0; i < shader->bind_map.embedded_sampler_count; i++) {
       reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
          .id = BRW_SHADER_RELOC_EMBEDDED_SAMPLER_HANDLE + i,

@@ -103,25 +103,40 @@ anv_shader_internal_create(struct anv_device *device,
    typed_memcpy(bin_relocs, src_bin->relocs, src_bin->num_relocs);
    bin->relocs = bin_relocs;
 
-   if (anv_needs_printf_buffer()) {
-      struct intel_shader_reloc_value reloc_values[3];
+   if (anv_needs_printf_buffer() || device->shader_abort.bo) {
+      struct intel_shader_reloc_value reloc_values[5];
       uint32_t rv_count = 0;
 
-      struct anv_bo *bo = device->printf.bo;
-      assert(bo != NULL);
+      if (anv_needs_printf_buffer()) {
+         struct anv_bo *bo = device->printf.bo;
+         assert(bo != NULL);
 
-      reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
-         .id = BRW_SHADER_RELOC_PRINTF_BUFFER_ADDR_LOW,
-         .value = bo->offset & 0xffffffff,
-      };
-      reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
-         .id = BRW_SHADER_RELOC_PRINTF_BUFFER_ADDR_HIGH,
-         .value = bo->offset >> 32,
-      };
-      reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
-         .id = BRW_SHADER_RELOC_PRINTF_BUFFER_SIZE,
-         .value = anv_printf_buffer_size(),
-      };
+         reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+            .id = BRW_SHADER_RELOC_PRINTF_BUFFER_ADDR_LOW,
+            .value = bo->offset & 0xffffffff,
+         };
+         reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+            .id = BRW_SHADER_RELOC_PRINTF_BUFFER_ADDR_HIGH,
+            .value = bo->offset >> 32,
+         };
+         reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+            .id = BRW_SHADER_RELOC_PRINTF_BUFFER_SIZE,
+            .value = anv_printf_buffer_size(),
+         };
+      }
+
+      if (device->shader_abort.bo) {
+         struct anv_bo *bo = device->shader_abort.bo;
+
+         reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+            .id = BRW_SHADER_RELOC_ABORT_BUFFER_ADDR_LOW,
+            .value = bo->offset & 0xffffffff,
+         };
+         reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
+            .id = BRW_SHADER_RELOC_ABORT_BUFFER_ADDR_HIGH,
+            .value = bo->offset >> 32,
+         };
+      }
 
       brw_write_shader_relocs(&device->physical->compiler->isa,
                               shader->code, bin,

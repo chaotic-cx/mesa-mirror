@@ -51,6 +51,7 @@
 #include "decoder/intel_decoder.h"
 #include "dev/intel_device_info.h"
 #include "blorp/blorp.h"
+#include "compiler/intel_nir.h"
 #include "compiler/brw/brw_compiler.h"
 #include "compiler/brw/brw_rt.h"
 #include "common/intel_common.h"
@@ -2905,6 +2906,13 @@ struct anv_device {
     struct u_printf_ctx printf;
 
     struct {
+       struct anv_bo *bo;
+       uint32_t       size;
+       uint32_t       messages_size;
+       bool           snapshot_taken;
+    } shader_abort;
+
+    struct {
        simple_mtx_t  mutex;
        struct vk_acceleration_structure_build_args build_args;
    } accel_struct_build;
@@ -2930,6 +2938,16 @@ static inline uint32_t
 anv_printf_buffer_size(void)
 {
    return debug_get_num_option("ANV_PRINTF_BUFFER_SIZE", 1024 * 1024);
+}
+
+#define ANV_MAX_SHADER_ABORT_MESSAGE_SIZE 65536
+
+static inline uint32_t
+anv_shader_abort_buffer_size(void)
+{
+   return sizeof(struct intel_shader_abort_header) +
+          sizeof(struct intel_shader_abort_record) +
+          ANV_MAX_SHADER_ABORT_MESSAGE_SIZE;
 }
 
 static inline uint32_t
@@ -3162,6 +3180,8 @@ anv_device_lookup_bo(struct anv_device *device, uint32_t gem_handle)
 
 VkResult anv_device_print_init(struct anv_device *device);
 void anv_device_print_fini(struct anv_device *device);
+VkResult anv_device_shader_abort_init(struct anv_device *device);
+void anv_device_shader_abort_fini(struct anv_device *device);
 
 void anv_get_pending_bvh_dumps(struct list_head *list,
                                uint32_t cmd_buffer_count,
