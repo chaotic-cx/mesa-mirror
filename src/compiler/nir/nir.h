@@ -1252,6 +1252,17 @@ nir_def_only_used_by_if(const nir_def *def)
    return true;
 }
 
+static inline bool
+nir_def_only_used_by_instr(const nir_def *def, const nir_instr *instr)
+{
+   nir_foreach_use_including_if(src, def) {
+      if (nir_src_is_if(src) || nir_src_use_instr(src) != instr)
+         return false;
+   }
+
+   return true;
+}
+
 static inline nir_src
 nir_src_for_ssa(nir_def *def)
 {
