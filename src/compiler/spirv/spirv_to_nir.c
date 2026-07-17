@@ -6329,6 +6329,7 @@ vtn_handle_abort(struct vtn_builder *b, const uint32_t *w, unsigned count)
    vtn_local_store(b, msg, deref, 0);
 
    nir_abort(&b->nb, &deref->def);
+   b->shader->info.uses_abort = true;
 }
 
 static bool
