@@ -563,6 +563,16 @@ anv_queue_update_fault_state(struct anv_queue *queue,
       print_vm_faults = queue_errno == ECANCELED;
    }
 
+   if (print_vm_faults && device->shader_abort.bo) {
+      const struct intel_shader_abort_record *first_record =
+         (const void *)((const uint8_t *)device->shader_abort.bo->map +
+                        sizeof(struct intel_shader_abort_header));
+      if (device->shader_abort.messages_size > 0 ||
+          (p_atomic_read(&first_record->message_size) &
+           INTEL_SHADER_ABORT_RECORD_READY))
+         print_vm_faults = false;
+   }
+
    u_cnd_monotonic_broadcast(&device->fault.lost_cnd);
 
    mtx_unlock(&device->fault.mutex);
