@@ -136,6 +136,7 @@ anv_device_init_blorp(struct anv_device *device)
       .use_cached_dynamic_states = true,
       .enable_tbimr = device->physical->drirc.debug.tbimr,
       .use_efficient_64bit = device->physical->uses_efficient_64bit,
+      .use_padded_surfaces = !device->physical->has_scratch_page,
    };
 
    blorp_init_brw(&device->blorp.context, device, &device->isl_dev,

@@ -2523,7 +2523,7 @@ try_blorp_blit(struct blorp_batch *batch,
          key->use_kill = true;
    }
 
-   if (batch->blorp->isl_dev->requires_padding &&
+   if (batch->blorp->config.use_padded_surfaces &&
        (batch->flags & BLORP_BATCH_SRC_UNPADDED)) {
       params->src.view.usage |= ISL_SURF_USAGE_NO_ARRAY_OVERFETCH_BIT;
       blorp_surf_convert_overfetch_to_buffer(batch, &params->src);
@@ -3280,11 +3280,12 @@ blorp_copy_get_formats(const struct isl_device *isl_dev,
 }
 
 static int
-get_max_format_scale(const struct isl_device *isl_dev,
+get_max_format_scale(const struct blorp_context *blorp,
                      const struct blorp_surface_info *info,
                      uint32_t x, uint32_t width, uint32_t height,
                      bool unpadded)
 {
+   const struct isl_device *isl_dev = blorp->isl_dev;
    const bool full_width = u_minify(info->surf.logical_level0_px.width,
                                     info->view.base_level) == width;
    const bool full_height = u_minify(info->surf.logical_level0_px.height,
@@ -3378,7 +3379,7 @@ get_max_format_scale(const struct isl_device *isl_dev,
       }
 
       if (!(info->view.usage & ISL_SURF_USAGE_TEXTURE_BIT) ||
-           (isl_dev->requires_padding && unpadded)) {
+           (blorp->config.use_padded_surfaces && unpadded)) {
          /* All surface types except for padded textures need their row pitch
           * aligned to the pixel block size.
           */
@@ -3597,10 +3598,10 @@ blorp_blit_copy(struct blorp_batch *batch,
        isl_format_is_yuv(dst_fmtl->format))
       dst_width = src_width * src_fmtl->bpb / dst_fmtl->bpb;
 
-   int max_fmt_scale_src = get_max_format_scale(isl_dev, &params.src, src_x,
+   int max_fmt_scale_src = get_max_format_scale(batch->blorp, &params.src, src_x,
                                                 src_width, src_height,
                                                 batch->flags & BLORP_BATCH_SRC_UNPADDED);
-   int max_fmt_scale_dst = get_max_format_scale(isl_dev, &params.dst, dst_x,
+   int max_fmt_scale_dst = get_max_format_scale(batch->blorp, &params.dst, dst_x,
                                                 dst_width, dst_height,
                                                 false);
    int copy_fmt_bpb = MIN2(src_fmtl->bpb * max_fmt_scale_src,

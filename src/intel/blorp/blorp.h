@@ -76,6 +76,7 @@ struct blorp_config {
    bool use_unrestricted_depth_range;
    bool use_cached_dynamic_states;
    bool use_efficient_64bit;
+   bool use_padded_surfaces;
 };
 
 enum blorp_dynamic_state {

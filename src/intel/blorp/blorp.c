@@ -262,7 +262,7 @@ blorp_surface_info_init(struct blorp_batch *batch,
       info->surf.phys_level0_sa.h += surf->tile_y_sa;
    }
 
-   if (blorp->isl_dev->requires_padding && !is_dest &&
+   if (blorp->config.use_padded_surfaces && !is_dest &&
        (batch->flags & BLORP_BATCH_SRC_UNPADDED)) {
       blorp_assert_is_buffer(info->surf, info->view);
 
