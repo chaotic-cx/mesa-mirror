@@ -139,6 +139,9 @@ def declare_options(android_version):
         B("anv_scale_uncompressed_to_bc_copy_offset", False,
           "Enable scaling of uncompressed to BC copy offset",
           c_name="scale_uncompressed_to_bc_copy_offset"),
+        B("intel_enable_surface_padding", False,
+          "Enable surface padding, required for page fault enabled contexts",
+          c_name="surface_padding"),
 
         # Workaround command emission
         B("anv_barrier_post_untyped_clear_shader", False,

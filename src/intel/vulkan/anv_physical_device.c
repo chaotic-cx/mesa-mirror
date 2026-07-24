@@ -3261,8 +3261,17 @@ anv_physical_device_try_create(struct vk_instance *vk_instance,
     * PVC (unsupported by our Mesa driver), so we keep the scratch page enabled
     * for anything before Xe2 since debugging it would be impossible.
     */
+   const bool page_fault_support =
+      device->info.ver >= 20 && device->info.kmd_type != INTEL_KMD_TYPE_I915;
+
+   assert((device->drirc.features.scratch_page ||
+           device->drirc.debug.surface_padding ||
+           !page_fault_support) &&
+          "Must have scratch page enabled to disable surface padding");
+
    device->has_scratch_page =
-      device->info.ver < 20 || device->info.kmd_type == INTEL_KMD_TYPE_I915 ||
+      !page_fault_support ||
+      !device->drirc.debug.surface_padding ||
       device->drirc.features.scratch_page;
 
    device->can_get_vm_faults =
@@ -3285,7 +3294,8 @@ anv_physical_device_try_create(struct vk_instance *vk_instance,
    device->isl_dev.buffer_length_in_aux_addr = !intel_needs_workaround(device->isl_dev.info, 14019708328);
    device->isl_dev.sampler_route_to_lsc = device->drirc.debug.sampler_route_to_lsc;
    device->isl_dev.l1_storage_wt = device->drirc.debug.storage_l1_wt;
-   device->isl_dev.requires_padding = !device->has_scratch_page;
+   device->isl_dev.requires_padding =
+      page_fault_support && device->drirc.debug.surface_padding;
 
    result = anv_physical_device_init_uuids(device);
    if (result != VK_SUCCESS)
