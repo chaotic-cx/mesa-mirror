@@ -49,9 +49,6 @@ struct pvr_compute_query_shader {
    struct pvr_pds_upload pds_prim_code;
    uint32_t primary_data_size_dw;
    uint32_t primary_num_temps;
-
-   struct pvr_pds_info info;
-   struct pvr_pds_upload pds_sec_code;
 };
 
 struct pvr_device {
@@ -76,7 +73,6 @@ struct pvr_device {
    uint64_t input_attachment_sampler;
 
    struct pvr_pds_upload pds_compute_fence_program;
-   struct pvr_pds_upload pds_compute_empty_program;
 
    /* Compute shaders for queries. */
    struct pvr_compute_query_shader availability_shader;
@@ -155,6 +151,9 @@ struct pvr_device {
    struct {
       pdsc_program *compute_shader;
       struct pvr_pds_upload compute_shader_code;
+
+      pdsc_program *descriptor;
+      struct pvr_pds_upload descriptor_code;
 
       pdsc_program *pixel_event;
       struct pvr_pds_upload pixel_event_code;

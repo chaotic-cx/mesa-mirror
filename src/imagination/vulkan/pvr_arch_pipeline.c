@@ -427,251 +427,6 @@ static VkResult pvr_pds_vertex_attrib_programs_create_and_upload(
    return VK_SUCCESS;
 }
 
-static VkResult pvr_pds_descriptor_program_create_and_upload(
-   struct pvr_device *const device,
-   const VkAllocationCallbacks *const allocator,
-   const struct vk_pipeline_layout *const layout,
-   mesa_shader_stage stage,
-   pco_data *data,
-   struct pvr_stage_allocation_descriptor_state *const descriptor_state,
-   struct pvr_suballoc_bo *shader_bo)
-{
-   const size_t const_entries_size_in_bytes = PVR_PDS_MAX_DESC_UPLOAD_BYTES;
-   struct pvr_pds_info *const pds_info = &descriptor_state->pds_info;
-   struct pvr_pds_descriptor_program_input program = { 0 };
-   struct pvr_const_map_entry *new_entries;
-   ASSERTED uint32_t code_size_in_dwords;
-   uint32_t staging_buffer_size;
-   uint32_t *staging_buffer;
-   VkResult result;
-
-   *pds_info = (struct pvr_pds_info){ 0 };
-
-   for (unsigned desc_set = 0; desc_set < layout->set_count; ++desc_set) {
-      const struct pvr_descriptor_set_layout *set_layout =
-         vk_to_pvr_descriptor_set_layout(layout->set_layouts[desc_set]);
-
-      const pco_descriptor_set_data *desc_set_data =
-         &data->common.desc_sets[desc_set];
-      const pco_range *desc_set_range = &desc_set_data->range;
-      const pco_range *desc_set_dynamic_range = &desc_set_data->dynamic_range;
-
-      /* If the descriptor set isn't for this stage or is unused, skip it. */
-      if (!(BITFIELD_BIT(stage) & set_layout->stage_flags)) {
-         assert(!desc_set_data->used);
-         continue;
-      }
-
-      if (!desc_set_data->used)
-         continue;
-
-      if (desc_set_range->count > 0) {
-         program.descriptor_sets[program.descriptor_set_count++] =
-            (struct pvr_pds_descriptor_set){
-               .descriptor_set = desc_set,
-               .size_in_dwords = desc_set_range->count,
-               .destination = desc_set_range->start,
-            };
-      }
-
-      if (desc_set_dynamic_range->count > 0) {
-         program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-            .type = PVR_BUFFER_TYPE_DYNAMIC,
-            .size_in_dwords = desc_set_dynamic_range->count,
-            .destination = desc_set_dynamic_range->start,
-            .desc_set = desc_set,
-         };
-      }
-   }
-
-   pds_info->entries = vk_alloc2(&device->vk.alloc,
-                                 allocator,
-                                 const_entries_size_in_bytes,
-                                 8,
-                                 VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
-   if (!pds_info->entries) {
-      result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-      goto err_free_static_consts;
-   }
-
-   if (data->common.push_consts.range.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_PUSH_CONSTS,
-         .size_in_dwords = data->common.push_consts.range.count,
-         .destination = data->common.push_consts.range.start,
-      };
-   }
-
-   if (stage == MESA_SHADER_FRAGMENT && data->fs.blend_consts.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_BLEND_CONSTS,
-         .size_in_dwords = data->fs.blend_consts.count,
-         .destination = data->fs.blend_consts.start,
-      };
-   }
-
-   if (data->common.point_sampler.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_POINT_SAMPLER,
-         .size_in_dwords = data->common.point_sampler.count,
-         .destination = data->common.point_sampler.start,
-      };
-   }
-
-   if (data->common.ia_sampler.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_IA_SAMPLER,
-         .size_in_dwords = data->common.ia_sampler.count,
-         .destination = data->common.ia_sampler.start,
-      };
-   }
-
-   if (data->common.spill_info.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_SPILL_INFO,
-         .size_in_dwords = data->common.spill_info.count,
-         .destination = data->common.spill_info.start,
-      };
-   }
-
-   if (data->common.scratch_info.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_SCRATCH_INFO,
-         .size_in_dwords = data->common.scratch_info.count,
-         .destination = data->common.scratch_info.start,
-      };
-   }
-
-   if (stage == MESA_SHADER_FRAGMENT &&
-       data->common.sys_vals[SYSTEM_VALUE_FRONT_FACE].count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_FRONT_FACE_OP,
-         .size_in_dwords = data->common.sys_vals[SYSTEM_VALUE_FRONT_FACE].count,
-         .destination = data->common.sys_vals[SYSTEM_VALUE_FRONT_FACE].start,
-      };
-   }
-
-   if (stage == MESA_SHADER_FRAGMENT && data->fs.meta.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_FS_META,
-         .size_in_dwords = data->fs.meta.count,
-         .destination = data->fs.meta.start,
-      };
-   }
-
-   if (stage == MESA_SHADER_FRAGMENT && data->fs.tile_buffers.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_TILE_BUFFERS,
-         .size_in_dwords = data->fs.tile_buffers.count,
-         .destination = data->fs.tile_buffers.start,
-      };
-   }
-
-   if (stage == MESA_SHADER_FRAGMENT && data->fs.sample_locations.count > 0) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_SAMPLE_LOCATIONS,
-         .size_in_dwords = data->fs.sample_locations.count,
-         .destination = data->fs.sample_locations.start,
-      };
-   }
-
-   /* Pass the 64-bit address (as 2x32-bit regs) of the global shmem buffer. */
-   if (stage == MESA_SHADER_COMPUTE && data->cs.shmem.count > 0 &&
-       data->cs.global_shmem) {
-      program.buffers[program.buffer_count++] = (struct pvr_pds_buffer){
-         .type = PVR_BUFFER_TYPE_GLOBAL_SHMEM,
-         .size_in_dwords = sizeof(uint64_t) / sizeof(uint32_t),
-         .destination = data->cs.shmem.start,
-      };
-   }
-
-   pds_info->entries_size_in_bytes = const_entries_size_in_bytes;
-
-   if (shader_bo && data->common.uses.preamble) {
-      const pvr_dev_addr_t exec_addr =
-         PVR_DEV_ADDR_OFFSET(shader_bo->dev_addr,
-                             data->common.preamble_offset);
-
-      program.secondary_program_present = true;
-      pvr_pds_setup_doutu(&program.secondary_task_control,
-                          exec_addr.addr,
-                          data->common.preamble_temps,
-                          ROGUE_PDSINST_DOUTU_SAMPLE_RATE_INSTANCE,
-                          false);
-   }
-
-   pvr_pds_generate_descriptor_upload_program(&program, NULL, pds_info);
-
-   code_size_in_dwords = pds_info->code_size_in_dwords;
-   staging_buffer_size = PVR_DW_TO_BYTES(pds_info->code_size_in_dwords);
-
-   if (!staging_buffer_size) {
-      vk_free2(&device->vk.alloc, allocator, pds_info->entries);
-
-      *descriptor_state = (struct pvr_stage_allocation_descriptor_state){ 0 };
-
-      return VK_SUCCESS;
-   }
-
-   staging_buffer = vk_alloc2(&device->vk.alloc,
-                              allocator,
-                              staging_buffer_size,
-                              8,
-                              VK_SYSTEM_ALLOCATION_SCOPE_COMMAND);
-   if (!staging_buffer) {
-      result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-      goto err_free_entries;
-   }
-
-   pvr_pds_generate_descriptor_upload_program(&program,
-                                              staging_buffer,
-                                              pds_info);
-
-   assert(pds_info->code_size_in_dwords <= code_size_in_dwords);
-
-   new_entries = vk_realloc2(&device->vk.alloc,
-                             allocator,
-                             pds_info->entries,
-                             pds_info->entries_written_size_in_bytes,
-                             8,
-                             VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
-   if (!new_entries) {
-      result = vk_error(device, VK_ERROR_OUT_OF_HOST_MEMORY);
-      goto err_free_staging_buffer;
-   }
-
-   pds_info->entries = new_entries;
-   pds_info->entries_size_in_bytes = pds_info->entries_written_size_in_bytes;
-
-   /* FIXME: Figure out the define for alignment of 16. */
-   result = pvr_gpu_upload_pds(device,
-                               NULL,
-                               0,
-                               0,
-                               staging_buffer,
-                               pds_info->code_size_in_dwords,
-                               16,
-                               16,
-                               &descriptor_state->pds_code);
-   if (result != VK_SUCCESS)
-      goto err_free_staging_buffer;
-
-   vk_free2(&device->vk.alloc, allocator, staging_buffer);
-
-   return VK_SUCCESS;
-
-err_free_staging_buffer:
-   vk_free2(&device->vk.alloc, allocator, staging_buffer);
-
-err_free_entries:
-   pvr_pds_free_pds_info_map_entries(device, allocator, &pds_info->entries);
-
-err_free_static_consts:
-   pvr_bo_suballoc_free(descriptor_state->static_consts);
-
-   return result;
-}
-
 static void pvr_pds_descriptor_program_destroy(
    struct pvr_device *const device,
    const struct VkAllocationCallbacks *const allocator,
@@ -872,27 +627,9 @@ static VkResult pvr_compute_pipeline_compile(
    if (result != VK_SUCCESS)
       goto err_free_build_context;
 
-   /* Don't pass the shader bo for compute, as the preamble shader will be
-    * processed as a coefficient update program rather than a descriptor
-    * secondary program.
-    */
-   result = pvr_pds_descriptor_program_create_and_upload(
-      device,
-      allocator,
-      layout,
-      MESA_SHADER_COMPUTE,
-      &compute_pipeline->cs_data,
-      &compute_pipeline->descriptor_state,
-      NULL);
-   if (result != VK_SUCCESS)
-      goto err_free_shader;
-
    ralloc_free(shader_mem_ctx);
 
    return VK_SUCCESS;
-
-err_free_shader:
-   pvr_bo_suballoc_free(compute_pipeline->shader_state.shader_bo);
 
 err_free_build_context:
    ralloc_free(shader_mem_ctx);
@@ -3107,22 +2844,6 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
                                                fragment_state);
       if (result != VK_SUCCESS)
          goto err_free_fragment_bo;
-
-      result = pvr_pds_descriptor_program_create_and_upload(
-         device,
-         allocator,
-         layout,
-         MESA_SHADER_FRAGMENT,
-         &gfx_pipeline->fs_data,
-         &fragment_state->descriptor_state,
-         fragment_state->shader_bo);
-      if (result != VK_SUCCESS)
-         goto err_free_frag_program;
-
-      /* If not, we need to MAX2() and set
-       * `fragment_state->stage_state.pds_temps_count` appropriately.
-       */
-      assert(fragment_state->descriptor_state.pds_info.temps_required == 0);
    }
 
    result = pvr_pds_vertex_attrib_programs_create_and_upload(
@@ -3133,18 +2854,7 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
       vtx_dma_count,
       &vertex_state->pds_attrib_programs);
    if (result != VK_SUCCESS)
-      goto err_free_frag_descriptor_program;
-
-   result = pvr_pds_descriptor_program_create_and_upload(
-      device,
-      allocator,
-      layout,
-      MESA_SHADER_VERTEX,
-      &gfx_pipeline->vs_data,
-      &vertex_state->descriptor_state,
-      vertex_state->shader_bo);
-   if (result != VK_SUCCESS)
-      goto err_free_vertex_attrib_program;
+      goto err_free_frag_program;
 
    /* FIXME: When the temp_buffer_total_size is non-zero we need to allocate a
     * scratch buffer for both vertex and fragment stage.
@@ -3157,18 +2867,6 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
 
    return VK_SUCCESS;
 
-err_free_vertex_attrib_program:
-   for (uint32_t i = 0; i < ARRAY_SIZE(vertex_state->pds_attrib_programs);
-        i++) {
-      struct pvr_pds_attrib_program *const attrib_program =
-         &vertex_state->pds_attrib_programs[i];
-
-      pvr_pds_vertex_attrib_program_destroy(device, allocator, attrib_program);
-   }
-err_free_frag_descriptor_program:
-   pvr_pds_descriptor_program_destroy(device,
-                                      allocator,
-                                      &fragment_state->descriptor_state);
 err_free_frag_program:
    vk_free2(&device->vk.alloc,
             allocator,

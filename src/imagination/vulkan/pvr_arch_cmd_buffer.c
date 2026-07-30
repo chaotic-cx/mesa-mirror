@@ -89,6 +89,7 @@
 
 #include "pdsc/programs/pdsc_coeff.h"
 #include "pdsc/programs/pdsc_compute.h"
+#include "pdsc/programs/pdsc_descriptor.h"
 #include "pdsc/programs/pdsc_pixel_event.h"
 
 /* Structure used to pass data into pvr_compute_generate_control_stream()
@@ -5720,48 +5721,36 @@ static VkResult pvr_setup_descriptor_mappings(
    const pvr_dev_addr_t *const num_worgroups_buff_addr,
    uint32_t *const descriptor_data_offset_out)
 {
-   const struct pvr_pds_info *const pds_info = &descriptor_state->pds_info;
-   const struct pvr_device *device = cmd_buffer->device;
-   const struct pvr_physical_device *pdevice = device->pdevice;
-   const struct pvr_device_info *dev_info = &pdevice->dev_info;
+   struct pvr_device_info *dev_info = &cmd_buffer->device->pdevice->dev_info;
+   const struct pvr_graphics_pipeline *const gfx_pipeline =
+      cmd_buffer->state.gfx_pipeline;
    const struct pvr_descriptor_state *desc_state;
    const pco_data *data;
-   struct pvr_suballoc_bo *pvr_bo;
-   const uint8_t *entries;
-   uint32_t *dword_buffer;
-   uint64_t *qword_buffer;
    VkResult result;
 
-   if (!pds_info->data_size_in_dwords)
-      return VK_SUCCESS;
-
-   result = pvr_arch_cmd_buffer_alloc_mem(
-      cmd_buffer,
-      device->heaps.pds_heap,
-      PVR_DW_TO_BYTES(pds_info->data_size_in_dwords),
-      &pvr_bo);
-   if (result != VK_SUCCESS)
-      return result;
-
-   dword_buffer = (uint32_t *)pvr_bo_suballoc_get_map_addr(pvr_bo);
-   qword_buffer = (uint64_t *)pvr_bo_suballoc_get_map_addr(pvr_bo);
-
-   entries = (uint8_t *)pds_info->entries;
-
+   struct pvr_cmd_buffer_state *state = &cmd_buffer->state;
+   const struct vk_pipeline_layout *layout;
+   const struct pvr_suballoc_bo *shader_bo = NULL;
    switch (stage) {
    case PVR_STAGE_ALLOCATION_VERTEX_GEOMETRY:
       desc_state = &cmd_buffer->state.gfx_desc_state;
-      data = &cmd_buffer->state.gfx_pipeline->vs_data;
+      data = &gfx_pipeline->vs_data;
+      layout = gfx_pipeline->base.layout;
+      shader_bo = gfx_pipeline->shader_state.vertex.shader_bo;
       break;
 
    case PVR_STAGE_ALLOCATION_FRAGMENT:
       desc_state = &cmd_buffer->state.gfx_desc_state;
-      data = &cmd_buffer->state.gfx_pipeline->fs_data;
+      data = &gfx_pipeline->fs_data;
+      layout = gfx_pipeline->base.layout;
+      shader_bo = gfx_pipeline->shader_state.fragment.shader_bo;
       break;
 
    case PVR_STAGE_ALLOCATION_COMPUTE:
       desc_state = &cmd_buffer->state.compute_desc_state;
       data = &cmd_buffer->state.compute_pipeline->cs_data;
+      layout = state->compute_pipeline->base.layout;
+      /* shader_bo unused for compute as preamble implemented via CCS. */
       break;
 
    default:
@@ -5769,506 +5758,441 @@ static VkResult pvr_setup_descriptor_mappings(
       break;
    }
 
-   for (uint32_t i = 0; i < pds_info->entry_count; i++) {
-      const struct pvr_const_map_entry *const entry_header =
-         (struct pvr_const_map_entry *)entries;
+   pdsc_program *p = cmd_buffer->device->pdsc_precomp_programs.descriptor;
 
-      switch (entry_header->type) {
-      case PVR_PDS_CONST_MAP_ENTRY_TYPE_LITERAL32: {
-         const struct pvr_const_map_entry_literal32 *const literal =
-            (struct pvr_const_map_entry_literal32 *)entries;
+   struct pdsc_descriptor_arguments args = { 0 };
 
-         PVR_WRITE(dword_buffer,
-                   literal->literal_value,
-                   literal->const_offset,
-                   pds_info->data_size_in_dwords);
+   if (shader_bo && data->common.uses.preamble) {
+      args.sec_shader_temps = data->common.preamble_temps;
+      args.sec_shader_addr =
+         PVR_DEV_ADDR_OFFSET(shader_bo->dev_addr,
+                                data->common.preamble_offset).addr;
+   }
 
-         entries += sizeof(*literal);
-         break;
+   unsigned buffer = 0;
+   for (unsigned desc_set = 0; desc_set < layout->set_count; desc_set++) {
+      const pco_descriptor_set_data *desc_set_data =
+         &data->common.desc_sets[desc_set];
+      const pco_range *desc_set_range = &desc_set_data->range;
+      const pco_range *desc_set_dynamic_range = &desc_set_data->dynamic_range;
+
+      /* If the descriptor set isn't for this stage or is unused, skip it. */
+      if (!desc_set_data->used)
+         continue;
+
+      if (desc_set_range->count) {
+         args.buffer[buffer].addr = desc_state->sets[desc_set]->dev_addr.addr;
+         args.buffer[buffer].start = desc_set_range->start;
+         args.buffer[buffer].count = desc_set_range->count;
+         buffer++;
       }
 
-      case PVR_PDS_CONST_MAP_ENTRY_TYPE_DESCRIPTOR_SET: {
-         const struct pvr_const_map_entry_descriptor_set *desc_set_entry =
-            (struct pvr_const_map_entry_descriptor_set *)entries;
-         const uint32_t desc_set = desc_set_entry->descriptor_set;
+      if (desc_set_dynamic_range->count) {
          const struct pvr_descriptor_set *descriptor_set;
-         pvr_dev_addr_t desc_set_addr;
+         struct pvr_suballoc_bo *dynamic_desc_bo;
 
          assert(desc_set < PVR_MAX_DESCRIPTOR_SETS);
 
          descriptor_set = desc_state->sets[desc_set];
          assert(descriptor_set);
 
-         desc_set_addr = descriptor_set->dev_addr;
-         PVR_WRITE(qword_buffer,
-                   desc_set_addr.addr,
-                   desc_set_entry->const_offset,
-                   pds_info->data_size_in_dwords);
+         result = pvr_arch_cmd_buffer_upload_general(
+            cmd_buffer,
+            descriptor_set->dynamic_buffers,
+            desc_set_dynamic_range->count * sizeof(uint32_t),
+            &dynamic_desc_bo);
 
-         entries += sizeof(*desc_set_entry);
-         break;
+         if (result != VK_SUCCESS)
+            return result;
+
+         args.buffer[buffer].addr = dynamic_desc_bo->dev_addr.addr;
+         args.buffer[buffer].start = desc_set_dynamic_range->start;
+         args.buffer[buffer].count = desc_set_dynamic_range->count;
+         buffer++;
+      }
+   }
+
+   if (data->common.push_consts.range.count) {
+      /* Handle running with undefined push constants. */
+      if (!state->push_consts[stage].dev_addr.addr) {
+         state->push_consts[stage].dirty = true;
+         assert(!state->push_consts[stage].bytes_updated);
+         state->push_consts[stage].bytes_updated =
+            sizeof(state->push_consts[stage].data);
+
+         result = pvr_cmd_upload_push_consts(cmd_buffer, stage);
+
+         /* Reset. */
+         state->push_consts[stage].bytes_updated = 0;
+
+         if (result != VK_SUCCESS)
+            return result;
       }
 
-      case PVR_PDS_CONST_MAP_ENTRY_TYPE_SPECIAL_BUFFER: {
-         const struct pvr_const_map_entry_special_buffer *special_buff_entry =
-            (struct pvr_const_map_entry_special_buffer *)entries;
+      args.buffer[buffer].addr = state->push_consts[stage].dev_addr.addr;
+      args.buffer[buffer].start = data->common.push_consts.range.start;
+      args.buffer[buffer].count = data->common.push_consts.range.count;
+      buffer++;
+   }
 
-         switch (special_buff_entry->buffer_type) {
-         case PVR_BUFFER_TYPE_DYNAMIC: {
-            unsigned desc_set = special_buff_entry->data;
-            const struct pvr_descriptor_set *descriptor_set;
-            struct pvr_suballoc_bo *dynamic_desc_bo;
+   if (stage == PVR_STAGE_ALLOCATION_FRAGMENT && data->fs.blend_consts.count) {
+      const struct vk_color_blend_state *cb =
+         &cmd_buffer->vk.dynamic_graphics_state.cb;
 
-            assert(desc_set < PVR_MAX_DESCRIPTOR_SETS);
+      float packed_blend_consts[ARRAY_SIZE(cb->blend_constants)];
+      unsigned packed_idx = 0;
+      for (unsigned i = 0; i < ARRAY_SIZE(cb->blend_constants); ++i)
+         if (data->fs.blend_consts_needed & BITFIELD_BIT(i))
+            packed_blend_consts[packed_idx++] = cb->blend_constants[i];
 
-            descriptor_set = desc_state->sets[desc_set];
-            assert(descriptor_set);
+      struct pvr_suballoc_bo *blend_consts_bo;
+      result = pvr_arch_cmd_buffer_upload_general(
+         cmd_buffer,
+         packed_blend_consts,
+         sizeof(*packed_blend_consts) * data->fs.blend_consts.count,
+         &blend_consts_bo);
 
-            result = pvr_arch_cmd_buffer_upload_general(
-               cmd_buffer,
-               descriptor_set->dynamic_buffers,
-               special_buff_entry->size_in_dwords * sizeof(uint32_t),
-               &dynamic_desc_bo);
+      if (result != VK_SUCCESS)
+         return result;
 
-            if (result != VK_SUCCESS)
-               return result;
+      args.buffer[buffer].addr = blend_consts_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->fs.blend_consts.start;
+      args.buffer[buffer].count = data->fs.blend_consts.count;
+      buffer++;
+   }
 
-            PVR_WRITE(qword_buffer,
-                      dynamic_desc_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
+   if (data->common.point_sampler.count) {
+      uint64_t point_sampler_words[ROGUE_NUM_TEXSTATE_SAMPLER_WORDS];
+      pvr_csb_pack (&point_sampler_words[0], TEXSTATE_SAMPLER_WORD0, sampler) {
+         sampler.addrmode_u = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_BORDER;
+         sampler.addrmode_v = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_BORDER;
+         sampler.addrmode_w = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_BORDER;
+         sampler.dadjust = ROGUE_TEXSTATE_DADJUST_ZERO_UINT;
+         sampler.minfilter = ROGUE_TEXSTATE_FILTER_POINT;
+         sampler.magfilter = ROGUE_TEXSTATE_FILTER_POINT;
+         sampler.maxlod = ROGUE_TEXSTATE_CLAMP_MAX;
+         sampler.anisoctl = ROGUE_TEXSTATE_ANISOCTL_DISABLED;
+      }
 
-         case PVR_BUFFER_TYPE_PUSH_CONSTS: {
-            struct pvr_cmd_buffer_state *state = &cmd_buffer->state;
+      pvr_csb_pack (&point_sampler_words[1], TEXSTATE_SAMPLER_WORD1, sampler) {}
 
-            /* Handle running with undefined push constants. */
-            if (!state->push_consts[stage].dev_addr.addr) {
-               state->push_consts[stage].dirty = true;
-               assert(!state->push_consts[stage].bytes_updated);
-               state->push_consts[stage].bytes_updated =
-                  sizeof(state->push_consts[stage].data);
-
-               result = pvr_cmd_upload_push_consts(cmd_buffer, stage);
-
-               /* Reset. */
-               state->push_consts[stage].bytes_updated = 0;
-
-               if (result != VK_SUCCESS)
-                  return result;
-            }
-
-            PVR_WRITE(qword_buffer,
-                      state->push_consts[stage].dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_BLEND_CONSTS: {
-            const struct vk_color_blend_state *cb =
-               &cmd_buffer->vk.dynamic_graphics_state.cb;
-
-            float packed_blend_consts[ARRAY_SIZE(cb->blend_constants)];
-            unsigned packed_idx = 0;
-            for (unsigned i = 0; i < ARRAY_SIZE(cb->blend_constants); ++i)
-               if (data->fs.blend_consts_needed & BITFIELD_BIT(i))
-                  packed_blend_consts[packed_idx++] = cb->blend_constants[i];
-
-            struct pvr_suballoc_bo *blend_consts_bo;
-            result = pvr_arch_cmd_buffer_upload_general(
-               cmd_buffer,
-               packed_blend_consts,
-               sizeof(*packed_blend_consts) * data->fs.blend_consts.count,
-               &blend_consts_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      blend_consts_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_POINT_SAMPLER: {
-            uint64_t point_sampler_words[ROGUE_NUM_TEXSTATE_SAMPLER_WORDS];
-            pvr_csb_pack (&point_sampler_words[0],
-                          TEXSTATE_SAMPLER_WORD0,
-                          sampler) {
-               sampler.addrmode_u = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_BORDER;
-               sampler.addrmode_v = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_BORDER;
-               sampler.addrmode_w = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_BORDER;
-               sampler.dadjust = ROGUE_TEXSTATE_DADJUST_ZERO_UINT;
-               sampler.minfilter = ROGUE_TEXSTATE_FILTER_POINT;
-               sampler.magfilter = ROGUE_TEXSTATE_FILTER_POINT;
-               sampler.maxlod = ROGUE_TEXSTATE_CLAMP_MAX;
-               sampler.anisoctl = ROGUE_TEXSTATE_ANISOCTL_DISABLED;
-            }
-
-            pvr_csb_pack (&point_sampler_words[1],
-                          TEXSTATE_SAMPLER_WORD1,
-                          sampler) {}
-
-            struct pvr_suballoc_bo *point_sampler_bo;
-            result =
-               pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+      struct pvr_suballoc_bo *point_sampler_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
                                                   point_sampler_words,
                                                   sizeof(point_sampler_words),
                                                   &point_sampler_bo);
 
-            if (result != VK_SUCCESS)
-               return result;
+      if (result != VK_SUCCESS)
+         return result;
 
-            PVR_WRITE(qword_buffer,
-                      point_sampler_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
+      args.buffer[buffer].addr = point_sampler_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->common.point_sampler.start;
+      args.buffer[buffer].count = data->common.point_sampler.count;
+      buffer++;
+   }
 
-         case PVR_BUFFER_TYPE_IA_SAMPLER: {
-            uint64_t ia_sampler_words[ROGUE_NUM_TEXSTATE_SAMPLER_WORDS];
-            pvr_csb_pack (&ia_sampler_words[0],
-                          TEXSTATE_SAMPLER_WORD0,
-                          sampler) {
-               sampler.addrmode_u = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_EDGE;
-               sampler.addrmode_v = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_EDGE;
-               sampler.addrmode_w = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_EDGE;
-               sampler.dadjust = ROGUE_TEXSTATE_DADJUST_ZERO_UINT;
-               sampler.magfilter = ROGUE_TEXSTATE_FILTER_POINT;
-               sampler.minfilter = ROGUE_TEXSTATE_FILTER_POINT;
-               sampler.anisoctl = ROGUE_TEXSTATE_ANISOCTL_DISABLED;
-               sampler.non_normalized_coords = true;
-            }
+   if (data->common.ia_sampler.count) {
+      uint64_t ia_sampler_words[ROGUE_NUM_TEXSTATE_SAMPLER_WORDS];
+      pvr_csb_pack (&ia_sampler_words[0], TEXSTATE_SAMPLER_WORD0, sampler) {
+         sampler.addrmode_u = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_EDGE;
+         sampler.addrmode_v = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_EDGE;
+         sampler.addrmode_w = ROGUE_TEXSTATE_ADDRMODE_CLAMP_TO_EDGE;
+         sampler.dadjust = ROGUE_TEXSTATE_DADJUST_ZERO_UINT;
+         sampler.magfilter = ROGUE_TEXSTATE_FILTER_POINT;
+         sampler.minfilter = ROGUE_TEXSTATE_FILTER_POINT;
+         sampler.anisoctl = ROGUE_TEXSTATE_ANISOCTL_DISABLED;
+         sampler.non_normalized_coords = true;
+      }
 
-            pvr_csb_pack (&ia_sampler_words[1],
-                          TEXSTATE_SAMPLER_WORD1,
-                          sampler) {}
+      pvr_csb_pack (&ia_sampler_words[1], TEXSTATE_SAMPLER_WORD1, sampler) {}
 
-            struct pvr_suballoc_bo *ia_sampler_bo;
-            result =
-               pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+      struct pvr_suballoc_bo *ia_sampler_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
                                                   ia_sampler_words,
                                                   sizeof(ia_sampler_words),
                                                   &ia_sampler_bo);
 
-            if (result != VK_SUCCESS)
-               return result;
+      if (result != VK_SUCCESS)
+         return result;
 
-            PVR_WRITE(qword_buffer,
-                      ia_sampler_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_FRONT_FACE_OP: {
-            VkFrontFace front_face =
-               cmd_buffer->vk.dynamic_graphics_state.rs.front_face;
-            VkPrimitiveTopology primitive_topology =
-               cmd_buffer->vk.dynamic_graphics_state.ia.primitive_topology;
-
-            uint32_t ff_op;
-            switch (primitive_topology) {
-            case VK_PRIMITIVE_TOPOLOGY_POINT_LIST:
-            case VK_PRIMITIVE_TOPOLOGY_LINE_LIST:
-            case VK_PRIMITIVE_TOPOLOGY_LINE_STRIP:
-               ff_op = PCO_FRONT_FACE_OP_TRUE;
-               break;
-
-            default:
-               ff_op = front_face == VK_FRONT_FACE_COUNTER_CLOCKWISE
-                          ? PCO_FRONT_FACE_OP_SWAP
-                          : PCO_FRONT_FACE_OP_NOP;
-               break;
-            }
-
-            struct pvr_suballoc_bo *ff_op_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        &ff_op,
-                                                        sizeof(ff_op),
-                                                        &ff_op_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      ff_op_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_FS_META: {
-            uint32_t fs_meta = 0;
-
-            if (cmd_buffer->vk.dynamic_graphics_state.ms.alpha_to_one_enable)
-               fs_meta |= BITFIELD_BIT(PVR_FS_META_ALPHA_TO_ONE_OFFSET);
-
-            fs_meta |= cmd_buffer->vk.dynamic_graphics_state.ms.sample_mask
-                       << PVR_FS_META_SAMPLE_MASK_OFFSET;
-            fs_meta |=
-               cmd_buffer->vk.dynamic_graphics_state.cb.color_write_enables
-               << PVR_FS_META_COLOR_WRITE_ENABLE_OFFSET;
-
-            if (cmd_buffer->vk.dynamic_graphics_state.ms
-                   .alpha_to_coverage_enable)
-               fs_meta |= BITFIELD_BIT(PVR_FS_META_ALPHA_TO_COVERAGE_OFFSET);
-
-            if (data->fs.uses.sample_shading &&
-                cmd_buffer->vk.dynamic_graphics_state.ms.rasterization_samples >
-                   VK_SAMPLE_COUNT_1_BIT) {
-               fs_meta |= BITFIELD_BIT(PVR_FS_META_SAMPLE_SHADING);
-            }
-
-            struct pvr_suballoc_bo *fs_meta_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        &fs_meta,
-                                                        sizeof(fs_meta),
-                                                        &fs_meta_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      fs_meta_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_TILE_BUFFERS: {
-            const struct pvr_device_tile_buffer_state *tile_buffer_state =
-               &device->tile_buffer_state;
-            const struct pvr_graphics_pipeline *const gfx_pipeline =
-               cmd_buffer->state.gfx_pipeline;
-            const pco_data *const fs_data = &gfx_pipeline->fs_data;
-
-            unsigned num_tile_buffers =
-               fs_data->fs.tile_buffers.count / fs_data->fs.tile_buffers.stride;
-
-            uint32_t tile_buffer_addrs[PVR_MAX_TILE_BUFFER_COUNT * 2];
-
-            for (unsigned u = 0; u < num_tile_buffers; ++u) {
-               assert(u < tile_buffer_state->buffer_count);
-               uint64_t tile_buffer_addr =
-                  tile_buffer_state->buffers[u]->vma->dev_addr.addr;
-
-               tile_buffer_addrs[2 * u] = tile_buffer_addr & 0xffffffff;
-               tile_buffer_addrs[2 * u + 1] = tile_buffer_addr >> 32;
-            }
-
-            struct pvr_suballoc_bo *tile_buffer_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        &tile_buffer_addrs,
-                                                        num_tile_buffers *
-                                                           sizeof(uint64_t),
-                                                        &tile_buffer_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      tile_buffer_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_SPILL_INFO: {
-            unsigned spill_block_size =
-               data->common.spilled_temps * sizeof(uint32_t);
-            spill_block_size = spill_block_size ? spill_block_size
-                                                : sizeof(uint32_t);
-
-            size_t total_spill_mem_size =
-               spill_block_size * rogue_get_total_instance_count(dev_info);
-            struct pvr_suballoc_bo *spill_buffer_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        NULL,
-                                                        total_spill_mem_size,
-                                                        &spill_buffer_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            uint32_t spill_info[3] = {
-               [0] = spill_buffer_bo->dev_addr.addr & 0xffffffff,
-               [1] = spill_buffer_bo->dev_addr.addr >> 32,
-               [2] = spill_block_size,
-            };
-
-            struct pvr_suballoc_bo *spill_info_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        spill_info,
-                                                        sizeof(spill_info),
-                                                        &spill_info_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      spill_info_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_SCRATCH_INFO: {
-            assert(data->common.scratch);
-            unsigned scratch_block_size = data->common.scratch;
-
-            size_t total_scratch_mem_size =
-               scratch_block_size * rogue_get_total_instance_count(dev_info);
-            struct pvr_suballoc_bo *scratch_buffer_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        NULL,
-                                                        total_scratch_mem_size,
-                                                        &scratch_buffer_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            uint32_t scratch_info[3] = {
-               [0] = scratch_buffer_bo->dev_addr.addr & 0xffffffff,
-               [1] = scratch_buffer_bo->dev_addr.addr >> 32,
-               [2] = scratch_block_size,
-            };
-
-            struct pvr_suballoc_bo *scratch_info_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        scratch_info,
-                                                        sizeof(scratch_info),
-                                                        &scratch_info_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      scratch_info_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_SAMPLE_LOCATIONS: {
-            /* Standard sample locations. */
-            uint32_t packed_sample_locations[] = {
-               0x000044cc,
-               0xeaa26e26,
-               0x359db759,
-               0x1ffb71d3,
-            };
-
-            struct pvr_suballoc_bo *sample_locations_bo;
-            result = pvr_arch_cmd_buffer_upload_general(
-               cmd_buffer,
-               &packed_sample_locations,
-               sizeof(packed_sample_locations),
-               &sample_locations_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      sample_locations_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         case PVR_BUFFER_TYPE_GLOBAL_SHMEM: {
-            assert(stage == PVR_STAGE_ALLOCATION_COMPUTE);
-            assert(data->cs.global_shmem);
-
-            unsigned usc_slots = PVR_GET_FEATURE_VALUE(dev_info, usc_slots, 0U);
-            assert(usc_slots);
-
-            unsigned num_clusters =
-               PVR_GET_FEATURE_VALUE(dev_info, num_clusters, 0U);
-            assert(num_clusters);
-
-            /* If each workgroup doesn't fit in a slot, then we run one wg per
-             * cluster, so allocate memory for each cluster.
-             */
-            unsigned global_shmem_size = data->cs.shmem.count * num_clusters;
-
-            /* If each workgroup _does_ fit in a slot, then we can run one wg
-             * per slot, so ensure the buffer has enough space for each slot
-             * running simultaneously.
-             */
-            unsigned local_size = data->cs.workgroup_size[0] *
-                                  data->cs.workgroup_size[1] *
-                                  data->cs.workgroup_size[2];
-
-            if (local_size <= ROGUE_MAX_INSTANCES_PER_TASK)
-               global_shmem_size *= usc_slots;
-
-            /* Allocate the shmem buffer. */
-            struct pvr_suballoc_bo *global_shmem_bo;
-            result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
-                                                        NULL,
-                                                        global_shmem_size,
-                                                        &global_shmem_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            if (data->cs.zero_shmem) {
-               void *shmem_buf = pvr_bo_suballoc_get_map_addr(global_shmem_bo);
-               memset(shmem_buf, 0u, global_shmem_size);
-            }
-
-            /* Allocate a buffer to store the address of the shmem buffer. */
-            struct pvr_suballoc_bo *global_shmem_addr_bo;
-            result = pvr_arch_cmd_buffer_upload_general(
-               cmd_buffer,
-               &global_shmem_bo->dev_addr.addr,
-               sizeof(global_shmem_bo->dev_addr.addr),
-               &global_shmem_addr_bo);
-
-            if (result != VK_SUCCESS)
-               return result;
-
-            PVR_WRITE(qword_buffer,
-                      global_shmem_addr_bo->dev_addr.addr,
-                      special_buff_entry->const_offset,
-                      pds_info->data_size_in_dwords);
-            break;
-         }
-
-         default:
-            UNREACHABLE("Unsupported special buffer type.");
-         }
-
-         entries += sizeof(*special_buff_entry);
-         break;
-      }
-
-      case PVR_PDS_CONST_MAP_ENTRY_TYPE_DOUTU_ADDRESS: {
-         const struct pvr_const_map_entry_doutu_address *const doutu_addr =
-            (struct pvr_const_map_entry_doutu_address *)entries;
-
-         PVR_WRITE(qword_buffer,
-                   doutu_addr->doutu_control,
-                   doutu_addr->const_offset,
-                   pds_info->data_size_in_dwords);
-
-         entries += sizeof(*doutu_addr);
-         break;
-      }
-
-      default:
-         UNREACHABLE("Unsupported map entry type.");
-      }
+      args.buffer[buffer].addr = ia_sampler_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->common.ia_sampler.start;
+      args.buffer[buffer].count = data->common.ia_sampler.count;
+      buffer++;
    }
 
+   if (data->common.spill_info.count) {
+      unsigned spill_block_size = data->common.spilled_temps * sizeof(uint32_t);
+      spill_block_size = spill_block_size ? spill_block_size : sizeof(uint32_t);
+
+      size_t total_spill_mem_size =
+         spill_block_size *
+         rogue_get_total_instance_count(&cmd_buffer->device->pdevice->dev_info);
+      struct pvr_suballoc_bo *spill_buffer_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  NULL,
+                                                  total_spill_mem_size,
+                                                  &spill_buffer_bo);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      uint32_t spill_info[3] = {
+         [0] = spill_buffer_bo->dev_addr.addr & 0xffffffff,
+         [1] = spill_buffer_bo->dev_addr.addr >> 32,
+         [2] = spill_block_size,
+      };
+
+      struct pvr_suballoc_bo *spill_info_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  spill_info,
+                                                  sizeof(spill_info),
+                                                  &spill_info_bo);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = spill_info_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->common.spill_info.start;
+      args.buffer[buffer].count = data->common.spill_info.count;
+      buffer++;
+   }
+
+   if (data->common.scratch_info.count) {
+      assert(data->common.scratch);
+      unsigned scratch_block_size = data->common.scratch;
+
+      size_t total_scratch_mem_size =
+         scratch_block_size *
+         rogue_get_total_instance_count(&cmd_buffer->device->pdevice->dev_info);
+      struct pvr_suballoc_bo *scratch_buffer_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  NULL,
+                                                  total_scratch_mem_size,
+                                                  &scratch_buffer_bo);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      uint32_t scratch_info[3] = {
+         [0] = scratch_buffer_bo->dev_addr.addr & 0xffffffff,
+         [1] = scratch_buffer_bo->dev_addr.addr >> 32,
+         [2] = scratch_block_size,
+      };
+
+      struct pvr_suballoc_bo *scratch_info_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  scratch_info,
+                                                  sizeof(scratch_info),
+                                                  &scratch_info_bo);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = scratch_info_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->common.scratch_info.start;
+      args.buffer[buffer].count = data->common.scratch_info.count;
+      buffer++;
+   }
+
+   if (stage == PVR_STAGE_ALLOCATION_FRAGMENT &&
+       data->common.sys_vals[SYSTEM_VALUE_FRONT_FACE].count) {
+      VkFrontFace front_face =
+         cmd_buffer->vk.dynamic_graphics_state.rs.front_face;
+      VkPrimitiveTopology primitive_topology =
+         cmd_buffer->vk.dynamic_graphics_state.ia.primitive_topology;
+
+      uint32_t ff_op;
+      switch (primitive_topology) {
+      case VK_PRIMITIVE_TOPOLOGY_POINT_LIST:
+      case VK_PRIMITIVE_TOPOLOGY_LINE_LIST:
+      case VK_PRIMITIVE_TOPOLOGY_LINE_STRIP:
+         ff_op = PCO_FRONT_FACE_OP_TRUE;
+         break;
+
+      default:
+         ff_op = front_face == VK_FRONT_FACE_COUNTER_CLOCKWISE
+                    ? PCO_FRONT_FACE_OP_SWAP
+                    : PCO_FRONT_FACE_OP_NOP;
+         break;
+      }
+      struct pvr_suballoc_bo *ff_op_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  &ff_op,
+                                                  sizeof(ff_op),
+                                                  &ff_op_bo);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = ff_op_bo->dev_addr.addr;
+      args.buffer[buffer].start =
+         data->common.sys_vals[SYSTEM_VALUE_FRONT_FACE].start;
+      args.buffer[buffer].count =
+         data->common.sys_vals[SYSTEM_VALUE_FRONT_FACE].count;
+      buffer++;
+   }
+
+   if (stage == PVR_STAGE_ALLOCATION_FRAGMENT && data->fs.meta.count) {
+      uint32_t fs_meta = 0;
+
+      if (cmd_buffer->vk.dynamic_graphics_state.ms.alpha_to_one_enable)
+         fs_meta |= BITFIELD_BIT(PVR_FS_META_ALPHA_TO_ONE_OFFSET);
+
+      fs_meta |= cmd_buffer->vk.dynamic_graphics_state.ms.sample_mask
+                 << PVR_FS_META_SAMPLE_MASK_OFFSET;
+      fs_meta |= cmd_buffer->vk.dynamic_graphics_state.cb.color_write_enables
+                 << PVR_FS_META_COLOR_WRITE_ENABLE_OFFSET;
+
+      if (cmd_buffer->vk.dynamic_graphics_state.ms.alpha_to_coverage_enable)
+         fs_meta |= BITFIELD_BIT(PVR_FS_META_ALPHA_TO_COVERAGE_OFFSET);
+
+      if (data->fs.uses.sample_shading &&
+          cmd_buffer->vk.dynamic_graphics_state.ms.rasterization_samples >
+          VK_SAMPLE_COUNT_1_BIT) {
+         fs_meta |= BITFIELD_BIT(PVR_FS_META_SAMPLE_SHADING);
+      }
+
+      struct pvr_suballoc_bo *fs_meta_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  &fs_meta,
+                                                  sizeof(fs_meta),
+                                                  &fs_meta_bo);
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = fs_meta_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->fs.meta.start;
+      args.buffer[buffer].count = data->fs.meta.count;
+      buffer++;
+   }
+
+   if (stage == PVR_STAGE_ALLOCATION_FRAGMENT && data->fs.tile_buffers.count) {
+      const struct pvr_device_tile_buffer_state *tile_buffer_state =
+         &cmd_buffer->device->tile_buffer_state;
+
+      unsigned num_tile_buffers =
+         data->fs.tile_buffers.count / data->fs.tile_buffers.stride;
+
+      uint32_t tile_buffer_addrs[PVR_MAX_TILE_BUFFER_COUNT * 2];
+
+      for (unsigned u = 0; u < num_tile_buffers; ++u) {
+         assert(u < tile_buffer_state->buffer_count);
+         uint64_t tile_buffer_addr =
+            tile_buffer_state->buffers[u]->vma->dev_addr.addr;
+
+         tile_buffer_addrs[2 * u] = tile_buffer_addr & 0xffffffff;
+         tile_buffer_addrs[2 * u + 1] = tile_buffer_addr >> 32;
+      }
+
+      struct pvr_suballoc_bo *tile_buffer_bo;
+      result =
+         pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                            &tile_buffer_addrs,
+                                            num_tile_buffers * sizeof(uint64_t),
+                                            &tile_buffer_bo);
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = tile_buffer_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->fs.tile_buffers.start;
+      args.buffer[buffer].count = data->fs.tile_buffers.count;
+      buffer++;
+   }
+
+   if (stage == PVR_STAGE_ALLOCATION_FRAGMENT &&
+       data->fs.sample_locations.count) {
+      /* Standard sample locations. */
+      uint32_t packed_sample_locations[] = {
+         0x000044cc,
+         0xeaa26e26,
+         0x359db759,
+         0x1ffb71d3,
+      };
+
+      struct pvr_suballoc_bo *sample_locations_bo;
+      result =
+         pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                            &packed_sample_locations,
+                                            sizeof(packed_sample_locations),
+                                            &sample_locations_bo);
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = sample_locations_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->fs.sample_locations.start;
+      args.buffer[buffer].count = data->fs.sample_locations.count;
+      buffer++;
+   }
+
+   if (stage == PVR_STAGE_ALLOCATION_COMPUTE && data->cs.global_shmem) {
+      unsigned usc_slots = PVR_GET_FEATURE_VALUE(dev_info, usc_slots, 0U);
+      assert(usc_slots);
+
+      unsigned num_clusters = PVR_GET_FEATURE_VALUE(dev_info, num_clusters, 0U);
+      assert(num_clusters);
+
+      /* If each workgroup doesn't fit in a slot, then we run one wg per
+       * cluster, so allocate memory for each cluster.
+       */
+      unsigned global_shmem_size = data->cs.shmem.count * num_clusters;
+
+      /* If each workgroup _does_ fit in a slot, then we can run one wg
+       * per slot, so ensure the buffer has enough space for each slot
+       * running simultaneously.
+       */
+      unsigned local_size = data->cs.workgroup_size[0] *
+                            data->cs.workgroup_size[1] *
+                            data->cs.workgroup_size[2];
+
+      if (local_size <= ROGUE_MAX_INSTANCES_PER_TASK)
+         global_shmem_size *= usc_slots;
+
+      /* Allocate the shmem buffer. */
+      struct pvr_suballoc_bo *global_shmem_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  NULL,
+                                                  global_shmem_size,
+                                                  &global_shmem_bo);
+      if (result != VK_SUCCESS)
+         return result;
+
+      if (data->cs.zero_shmem) {
+         void *shmem_buf = pvr_bo_suballoc_get_map_addr(global_shmem_bo);
+         memset(shmem_buf, 0u, global_shmem_size);
+      }
+
+      /* Allocate a buffer to store the address of the shmem buffer. */
+      struct pvr_suballoc_bo *global_shmem_addr_bo;
+      result = pvr_arch_cmd_buffer_upload_general(
+         cmd_buffer,
+         &global_shmem_bo->dev_addr.addr,
+         sizeof(global_shmem_bo->dev_addr.addr),
+         &global_shmem_addr_bo);
+
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = global_shmem_addr_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->cs.shmem.start;
+      args.buffer[buffer].count = sizeof(uint64_t) / sizeof(uint32_t);
+      buffer++;
+   }
+
+   struct pvr_pds_upload pds_upload;
+
+   pvr_cmd_buffer_upload_pds_data(cmd_buffer,
+                                  pdsc_program_data(p),
+                                  pdsc_program_data_size(p) / sizeof(uint32_t),
+                                  16,
+                                  &pds_upload);
+
+   uint32_t *pds_data = pvr_bo_suballoc_get_map_addr(pds_upload.pvr_bo);
+   pdsc_patch_descriptor(p, &args, pds_data);
+
    *descriptor_data_offset_out =
-      pvr_bo->dev_addr.addr -
-      device->heaps.pds_heap->base_addr.addr;
+      pds_upload.pvr_bo->dev_addr.addr -
+      cmd_buffer->device->heaps.pds_heap->base_addr.addr;
 
    return VK_SUCCESS;
 }
@@ -6311,32 +6235,25 @@ static void pvr_compute_update_shared(struct pvr_cmd_buffer *cmd_buffer,
       .local_size = { 1, 1, 1 },
    };
 
-   /* Sometimes we don't have a secondary program if there were no constants to
-    * write, but we still need to run a PDS program to accomplish the
-    * allocation of the local/common store shared registers. Use the
-    * pre-uploaded empty PDS program in this instance.
-    */
-   if (pipeline->descriptor_state.pds_info.code_size_in_dwords) {
-      uint32_t pds_data_size_in_dwords =
-         pipeline->descriptor_state.pds_info.data_size_in_dwords;
+   info.pds_data_offset = state->pds_compute_descriptor_data_offset;
+   info.pds_data_size =
+      DIV_ROUND_UP(pdsc_program_data_size(
+                      cmd_buffer->device->pdsc_precomp_programs.descriptor),
+                   ROGUE_CDMCTRL_KERNEL0_PDS_DATA_SIZE_UNIT_SIZE);
+   info.pds_temp_size =
+      DIV_ROUND_UP(pdsc_program_temps_used(
+                      cmd_buffer->device->pdsc_precomp_programs.descriptor),
+                   ROGUE_CDMCTRL_KERNEL0_PDS_TEMP_SIZE_UNIT_SIZE);
+   info.pds_code_offset =
+      cmd_buffer->device->pdsc_precomp_programs.descriptor_code.code_offset;
 
-      info.pds_data_offset = state->pds_compute_descriptor_data_offset;
-      info.pds_data_size =
-         DIV_ROUND_UP(PVR_DW_TO_BYTES(pds_data_size_in_dwords),
-                      ROGUE_CDMCTRL_KERNEL0_PDS_DATA_SIZE_UNIT_SIZE);
-
-      /* Check that we have upload the code section. */
-      assert(pipeline->descriptor_state.pds_code.code_size);
-      info.pds_code_offset = pipeline->descriptor_state.pds_code.code_offset;
-   } else {
-      const struct pvr_pds_upload *program = &device->pds_compute_empty_program;
-
-      info.pds_data_offset = program->data_offset;
-      info.pds_data_size =
-         DIV_ROUND_UP(PVR_DW_TO_BYTES(program->data_size),
-                      ROGUE_CDMCTRL_KERNEL0_PDS_DATA_SIZE_UNIT_SIZE);
-      info.pds_code_offset = program->code_offset;
-   }
+   info.pds_data_offset = state->pds_compute_descriptor_data_offset;
+   info.pds_data_size =
+      DIV_ROUND_UP(pdsc_program_data_size(
+                      cmd_buffer->device->pdsc_precomp_programs.descriptor),
+                   ROGUE_CDMCTRL_KERNEL0_PDS_DATA_SIZE_UNIT_SIZE);
+   info.pds_code_offset =
+      cmd_buffer->device->pdsc_precomp_programs.descriptor_code.code_offset;
 
    /* We don't need to pad the workgroup size. */
 
@@ -6380,6 +6297,10 @@ void pvr_arch_compute_update_shared_private(
       .global_size = { 1, 1, 1 },
       .local_size = { 1, 1, 1 },
    };
+   info.pds_temp_size =
+      DIV_ROUND_UP(pdsc_program_temps_used(
+                      cmd_buffer->device->pdsc_precomp_programs.descriptor),
+                   ROGUE_CDMCTRL_KERNEL0_PDS_TEMP_SIZE_UNIT_SIZE);
 
    /* We don't need to pad the workgroup size. */
 
@@ -6811,14 +6732,8 @@ pvr_emit_dirty_pds_state(const struct pvr_cmd_buffer *const cmd_buffer,
                          const uint32_t pds_vertex_descriptor_data_offset)
 {
    const struct pvr_cmd_buffer_state *const state = &cmd_buffer->state;
-   const struct pvr_stage_allocation_descriptor_state
-      *const vertex_descriptor_state =
-         &state->gfx_pipeline->shader_state.vertex.descriptor_state;
    const pco_data *const vs_data = &state->gfx_pipeline->vs_data;
    struct pvr_csb *const csb = &sub_cmd->control_stream;
-
-   if (!vertex_descriptor_state->pds_info.code_size_in_dwords)
-      return;
 
    pvr_csb_set_relocation_mark(csb);
 
@@ -6829,9 +6744,15 @@ pvr_emit_dirty_pds_state(const struct pvr_cmd_buffer *const cmd_buffer,
          DIV_ROUND_UP(PVR_DW_TO_BYTES(vs_data->common.shareds),
                       ROGUE_VDMCTRL_PDS_STATE0_USC_COMMON_SIZE_UNIT_SIZE);
 
-      state0.pds_data_size = DIV_ROUND_UP(
-         PVR_DW_TO_BYTES(vertex_descriptor_state->pds_info.data_size_in_dwords),
-         ROGUE_VDMCTRL_PDS_STATE0_PDS_DATA_SIZE_UNIT_SIZE);
+      state0.pds_data_size =
+         DIV_ROUND_UP(pdsc_program_data_size(
+                         cmd_buffer->device->pdsc_precomp_programs.descriptor),
+                      ROGUE_VDMCTRL_PDS_STATE0_PDS_DATA_SIZE_UNIT_SIZE);
+
+      state0.pds_temp_size =
+         DIV_ROUND_UP(pdsc_program_temps_used(
+                         cmd_buffer->device->pdsc_precomp_programs.descriptor),
+                      ROGUE_VDMCTRL_PDS_STATE0_PDS_TEMP_SIZE_UNIT_SIZE);
    }
 
    pvr_csb_emit (csb, VDMCTRL_PDS_STATE1, state1) {
@@ -6845,8 +6766,8 @@ pvr_emit_dirty_pds_state(const struct pvr_cmd_buffer *const cmd_buffer,
    }
 
    pvr_csb_emit (csb, VDMCTRL_PDS_STATE2, state2) {
-      state2.pds_code_addr =
-         PVR_DEV_ADDR(vertex_descriptor_state->pds_code.code_offset);
+      state2.pds_code_addr = PVR_DEV_ADDR(
+         cmd_buffer->device->pdsc_precomp_programs.descriptor_code.code_offset);
    }
 
    pvr_csb_clear_relocation_mark(csb);
@@ -7683,12 +7604,6 @@ pvr_setup_fragment_state_pointers(struct pvr_cmd_buffer *const cmd_buffer,
    struct pvr_cmd_buffer_state *const state = &cmd_buffer->state;
    const pco_data *const fs_data = &state->gfx_pipeline->fs_data;
 
-   const struct pvr_fragment_shader_state *const fragment_shader_state =
-      &state->gfx_pipeline->shader_state.fragment;
-   const struct pvr_stage_allocation_descriptor_state *descriptor_shader_state =
-      &fragment_shader_state->descriptor_state;
-   const struct pvr_pipeline_stage_state *fragment_state =
-      &fragment_shader_state->stage_state;
    struct pvr_pds_upload pds_fragment_program;
    struct pvr_pds_upload pds_coeff_program;
    VkResult result;
@@ -7705,8 +7620,11 @@ pvr_setup_fragment_state_pointers(struct pvr_cmd_buffer *const cmd_buffer,
    struct ROGUE_TA_STATE_HEADER *const header = &state->emit_header;
    struct pvr_ppp_state *const ppp_state = &state->ppp_state;
 
+   pdsc_program *descriptor_program =
+      cmd_buffer->device->pdsc_precomp_programs.descriptor;
+
    const uint32_t pds_uniform_size =
-      DIV_ROUND_UP(descriptor_shader_state->pds_info.data_size_in_dwords,
+      DIV_ROUND_UP(pdsc_program_data_size(descriptor_program) / sizeof(uint32_t),
                    ROGUE_TA_STATE_PDS_SIZEINFO1_PDS_UNIFORMSIZE_UNIT_SIZE);
 
    const uint32_t pds_varying_state_size =
@@ -7718,7 +7636,7 @@ pvr_setup_fragment_state_pointers(struct pvr_cmd_buffer *const cmd_buffer,
                    ROGUE_TA_STATE_PDS_SIZEINFO1_USC_VARYINGSIZE_UNIT_SIZE);
 
    const uint32_t pds_temp_size =
-      DIV_ROUND_UP(fragment_state->pds_temps_count,
+      DIV_ROUND_UP(pdsc_program_temps_used(descriptor_program),
                    ROGUE_TA_STATE_PDS_SIZEINFO1_PDS_TEMPSIZE_UNIT_SIZE);
 
    const uint32_t usc_shared_size =
@@ -7744,15 +7662,11 @@ pvr_setup_fragment_state_pointers(struct pvr_cmd_buffer *const cmd_buffer,
       shader_base.addr = PVR_DEV_ADDR(pds_fragment_program.data_offset);
    }
 
-   if (descriptor_shader_state->pds_code.pvr_bo) {
-      pvr_csb_pack (&ppp_state->pds.texture_uniform_code_base,
-                    TA_STATE_PDS_TEXUNICODEBASE,
-                    tex_base) {
-         tex_base.addr =
-            PVR_DEV_ADDR(descriptor_shader_state->pds_code.code_offset);
-      }
-   } else {
-      ppp_state->pds.texture_uniform_code_base = 0U;
+   pvr_csb_pack (&ppp_state->pds.texture_uniform_code_base,
+                 TA_STATE_PDS_TEXUNICODEBASE,
+                 tex_base) {
+      tex_base.addr = PVR_DEV_ADDR(
+         cmd_buffer->device->pdsc_precomp_programs.descriptor_code.code_offset);
    }
 
    pvr_csb_pack (&ppp_state->pds.size_info1, TA_STATE_PDS_SIZEINFO1, info1) {

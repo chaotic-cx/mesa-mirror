@@ -231,19 +231,6 @@ static VkResult pvr_device_init_compute_fence_program(struct pvr_device *device)
       &device->pds_compute_fence_program);
 }
 
-static VkResult pvr_device_init_compute_empty_program(struct pvr_device *device)
-{
-   struct pvr_pds_compute_shader_program program;
-
-   pvr_pds_compute_shader_program_init(&program);
-   program.clear_pds_barrier = true;
-
-   return pvr_arch_pds_compute_shader_create_and_upload(
-      device,
-      &program,
-      &device->pds_compute_empty_program);
-}
-
 static VkResult pvr_pds_idfwdf_programs_create_and_upload(
    struct pvr_device *device,
    pvr_dev_addr_t usc_addr,
@@ -608,6 +595,7 @@ pvr_device_finish_pdsc_precomp_programs(struct pvr_device *device)
    finish(vertex_shader);
    finish(pixel_event_eor);
    finish(pixel_event);
+   finish(descriptor);
    finish(compute_shader);
 
    pvr_bo_suballoc_free(
@@ -692,6 +680,7 @@ static VkResult pvr_device_init_pdsc_precomp_programs(struct pvr_device *device)
    }
 
    upload(compute_shader);
+   upload(descriptor);
    upload(pixel_event);
    upload(pixel_event_eor);
    upload(vertex_shader);
@@ -830,13 +819,9 @@ VkResult PVR_PER_ARCH(create_device)(struct pvr_physical_device *pdevice,
    if (result != VK_SUCCESS)
       goto err_pvr_free_nop_program;
 
-   result = pvr_device_init_compute_empty_program(device);
-   if (result != VK_SUCCESS)
-      goto err_pvr_free_compute_fence;
-
    result = pvr_arch_device_create_compute_query_programs(device);
    if (result != VK_SUCCESS)
-      goto err_pvr_free_compute_empty;
+      goto err_pvr_free_compute_fence;
 
    result = pvr_device_init_compute_idfwdf_state(device);
    if (result != VK_SUCCESS)
@@ -910,9 +895,6 @@ err_pvr_finish_compute_idfwdf:
 err_pvr_destroy_compute_query_programs:
    pvr_arch_device_destroy_compute_query_programs(device);
 
-err_pvr_free_compute_empty:
-   pvr_bo_suballoc_free(device->pds_compute_empty_program.pvr_bo);
-
 err_pvr_free_compute_fence:
    pvr_bo_suballoc_free(device->pds_compute_fence_program.pvr_bo);
 
@@ -985,7 +967,6 @@ void PVR_PER_ARCH(destroy_device)(struct pvr_device *device,
    pvr_device_finish_graphics_static_clear_state(device);
    pvr_device_finish_compute_idfwdf_state(device);
    pvr_arch_device_destroy_compute_query_programs(device);
-   pvr_bo_suballoc_free(device->pds_compute_empty_program.pvr_bo);
    pvr_bo_suballoc_free(device->pds_compute_fence_program.pvr_bo);
    pvr_bo_suballoc_free(device->nop_program.pds.pvr_bo);
    pvr_bo_suballoc_free(device->nop_program.usc);
