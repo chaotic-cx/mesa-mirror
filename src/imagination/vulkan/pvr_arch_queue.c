@@ -172,6 +172,13 @@ VkResult pvr_arch_queues_create(struct pvr_device *device,
 {
    VkResult result;
 
+   if (device->pdevice->dev_info.ident.arch != PVR_DEVICE_ARCH_ROGUE) {
+      pvr_finishme(
+         "Missing support for creating queues for %s architecture",
+         pvr_device_arch_to_str(device->pdevice->dev_info.ident.arch));
+      return VK_SUCCESS;
+   }
+
    /* Check requested queue families and queues */
    assert(pCreateInfo->queueCreateInfoCount == 1);
    assert(pCreateInfo->pQueueCreateInfos[0].queueFamilyIndex == 0);
@@ -226,6 +233,13 @@ static void pvr_queue_finish(struct pvr_queue *queue)
 
 void pvr_arch_queues_destroy(struct pvr_device *device)
 {
+   if (device->pdevice->dev_info.ident.arch != PVR_DEVICE_ARCH_ROGUE) {
+      pvr_finishme(
+         "Missing support for destroying queues for %s architecture",
+         pvr_device_arch_to_str(device->pdevice->dev_info.ident.arch));
+      return;
+   }
+
    for (uint32_t q_idx = 0; q_idx < device->queue_count; q_idx++)
       pvr_queue_finish(&device->queues[q_idx]);
 
