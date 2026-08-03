@@ -2461,7 +2461,7 @@ VkResult pvr_arch_cmd_buffer_end_sub_cmd(struct pvr_cmd_buffer *cmd_buffer)
    const struct pvr_query_pool *query_pool = NULL;
    struct pvr_suballoc_bo *query_bo = NULL;
    size_t query_indices_size = 0;
-   bool suspend, dynamic_render;
+   bool suspend = false, dynamic_render = false;
    VkResult result;
 
    /* FIXME: Is this NULL check required because this function is called from
