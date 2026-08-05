@@ -349,11 +349,9 @@ struct shuffle_info {
 };
 
 static bool
-gather_read_invocation_shuffle(nir_intrinsic_instr *intrin, struct shuffle_info *shuffle)
+gather_read_invocation_shuffle(nir_intrinsic_instr *intrin, struct shuffle_info *shuffle, BITSET_WORD *def_used)
 {
    nir_scalar s = nir_get_scalar(intrin->src[1].ssa, 0);
-
-   BITSET_WORD *def_used = def_used_invocations(shuffle->ctx, &intrin->def);
 
    /* Recursive constant folding for each invocation */
    for (unsigned i = 0; i < shuffle->shader->info.max_subgroup_size; i++) {
@@ -394,13 +392,65 @@ get_singluar_user_bcsel(nir_def *def, unsigned *src_idx)
    return bcsel;
 }
 
-static nir_def *
-try_opt_bitwise_mask(nir_builder *b, nir_def *def, struct shuffle_info *shuffle)
+static bool
+shuffle_get_bitmasks(struct shuffle_info *shuffle, unsigned *and_mask, unsigned *xor_mask)
 {
    unsigned one = NIR_MAX_SUBGROUP_SIZE - 1;
    unsigned zero = NIR_MAX_SUBGROUP_SIZE - 1;
    unsigned copy = NIR_MAX_SUBGROUP_SIZE - 1;
    unsigned invert = NIR_MAX_SUBGROUP_SIZE - 1;
+
+   for (unsigned i = 0; i < shuffle->shader->info.max_subgroup_size; i++) {
+      unsigned read = shuffle->src_invoc[i];
+      if (read >= shuffle->shader->info.max_subgroup_size)
+         continue; /* undefined result */
+
+      copy &= ~(read ^ i);
+      invert &= read ^ i;
+      one &= read;
+      zero &= ~read;
+   }
+
+   /* We didn't find valid masks for at least one bit. */
+   if ((copy | zero | one | invert) != NIR_MAX_SUBGROUP_SIZE - 1)
+      return false;
+
+   *and_mask = copy | invert;
+   *xor_mask = (one | invert) & ~copy;
+
+   return true;
+}
+
+static nir_def *
+shuffle_from_bitmask(struct fotid_context *ctx, nir_def *def, unsigned and_mask, unsigned xor_mask)
+{
+   nir_builder *b = &ctx->b;
+
+   if (and_mask == 0x7f && xor_mask == 0) {
+      return def;
+   } else if (ctx->options->use_quad_swap_broadcast && and_mask == 0x7f && xor_mask == 0x1) {
+      return nir_quad_swap_horizontal(b, def);
+   } else if (ctx->options->use_quad_swap_broadcast && and_mask == 0x7f && xor_mask == 0x2) {
+      return nir_quad_swap_vertical(b, def);
+   } else if (ctx->options->use_quad_swap_broadcast && and_mask == 0x7f && xor_mask == 0x3) {
+      return nir_quad_swap_diagonal(b, def);
+   } else if (ctx->options->use_quad_swap_broadcast && and_mask == 0x7c && xor_mask <= 0x3) {
+      return nir_quad_broadcast(b, def, nir_imm_int(b, xor_mask));
+   } else if (ctx->options->use_shuffle_xor && and_mask == 0x7f) {
+      return nir_shuffle_xor(b, def, nir_imm_int(b, xor_mask));
+   } else if (ctx->options->use_masked_swizzle_amd && (and_mask & 0x60) == 0x60 && xor_mask <= 0x1f) {
+      return nir_masked_swizzle_amd(b, def, (xor_mask << 10) | (and_mask & 0x1f), .fetch_inactive = true);
+   }
+
+   return NULL;
+}
+
+static nir_def *
+try_opt_bitwise_mask(nir_builder *b, nir_def *def, struct shuffle_info *shuffle)
+{
+   unsigned and_mask, xor_mask;
+   if (!shuffle_get_bitmasks(shuffle, &and_mask, &xor_mask))
+      return NULL;
 
    /* Because we prefer non-zero and_mask we need to special case
     * broadcasts. Otherwise we might end up not matching if only
@@ -418,48 +468,20 @@ try_opt_bitwise_mask(nir_builder *b, nir_def *def, struct shuffle_info *shuffle)
          first_valid = i;
       else if (read != shuffle->src_invoc[first_valid])
          all_equal = false;
-
-      copy &= ~(read ^ i);
-      invert &= read ^ i;
-      one &= read;
-      zero &= ~read;
    }
 
-   /* We didn't find valid masks for at least one bit. */
-   if ((copy | zero | one | invert) != NIR_MAX_SUBGROUP_SIZE - 1)
-      return NULL;
-
-   unsigned and_mask = copy | invert;
-   unsigned xor_mask = (one | invert) & ~copy;
-
-#if 0
-   fprintf(stderr, "and %x, xor %x \n", and_mask, xor_mask);
-
-   assert(false);
-#endif
-
-   if (all_equal && first_valid < 0) {
+   if (all_equal && first_valid < 0)
       return nir_undef(b, def->num_components, def->bit_size);
-   } else if (and_mask == 0x7f && xor_mask == 0) {
-      return def;
-   } else if (shuffle->ctx->options->use_quad_swap_broadcast && and_mask == 0x7f && xor_mask == 0x1) {
-      return nir_quad_swap_horizontal(b, def);
-   } else if (shuffle->ctx->options->use_quad_swap_broadcast && and_mask == 0x7f && xor_mask == 0x2) {
-      return nir_quad_swap_vertical(b, def);
-   } else if (shuffle->ctx->options->use_quad_swap_broadcast && and_mask == 0x7f && xor_mask == 0x3) {
-      return nir_quad_swap_diagonal(b, def);
-   } else if (shuffle->ctx->options->use_quad_swap_broadcast && and_mask == 0x7c && xor_mask <= 0x3) {
-      return nir_quad_broadcast(b, def, nir_imm_int(b, xor_mask));
-   } else if (shuffle->ctx->options->use_shuffle_xor && and_mask == 0x7f) {
-      return nir_shuffle_xor(b, def, nir_imm_int(b, xor_mask));
-   } else if (shuffle->ctx->options->use_masked_swizzle_amd && (and_mask & 0x60) == 0x60 && xor_mask <= 0x1f) {
-      return nir_masked_swizzle_amd(b, def, (xor_mask << 10) | (and_mask & 0x1f), .fetch_inactive = true);
-   } else if (all_equal) {
-      /* Oddly enough, we do this last. This is because of there is a DPP pattern,
-       * we should prefer it - after all, DPP can be fused into VALU, but not readlane.
-       */
+
+   nir_def *res = shuffle_from_bitmask(shuffle->ctx, def, and_mask, xor_mask);
+   if (res)
+      return res;
+
+   /* Oddly enough, we do this last. This is because of there is a DPP pattern,
+    * we should prefer it - after all, DPP can be fused into VALU, but not readlane.
+    */
+   if (all_equal)
       return nir_read_invocation(b, def, nir_imm_int(b, shuffle->src_invoc[first_valid]));
-   }
 
    return NULL;
 }
@@ -626,7 +648,8 @@ try_opt_permute(nir_builder *b, nir_def *def, struct shuffle_info *shuffle)
 }
 
 static bool
-init_fotid_shuffle(struct fotid_context *ctx, nir_intrinsic_instr *instr, struct shuffle_info *shuffle)
+init_fotid_shuffle(struct fotid_context *ctx, nir_intrinsic_instr *instr, BITSET_WORD *def_used,
+                   struct shuffle_info *shuffle)
 {
    if (!nir_def_instr(instr->src[1].ssa)->pass_flags)
       return false;
@@ -638,7 +661,7 @@ init_fotid_shuffle(struct fotid_context *ctx, nir_intrinsic_instr *instr, struct
 
    memset(shuffle->src_invoc, 0xff, sizeof(shuffle->src_invoc));
 
-   return gather_read_invocation_shuffle(instr, shuffle);
+   return gather_read_invocation_shuffle(instr, shuffle, def_used);
 }
 
 static void
@@ -692,6 +715,23 @@ opt_fotid_shuffle(nir_intrinsic_instr *instr, struct shuffle_info *shuffle)
    }
 }
 
+static nir_def *
+inverse_ballot_bitset(nir_builder *b, const BITSET_WORD *ballot_set, const radv_nir_opt_tid_function_options *options)
+{
+   nir_const_value ballot_comp[NIR_MAX_VEC_COMPONENTS];
+
+   for (unsigned i = 0; i < options->hw_ballot_num_comp; i++) {
+      unsigned bit_start = i * options->hw_ballot_bit_size;
+
+      uint64_t imm = BITSET_EXTRACT64(ballot_set, bit_start, options->hw_ballot_bit_size);
+
+      ballot_comp[i] = nir_const_value_for_uint(imm, options->hw_ballot_bit_size);
+   }
+
+   nir_def *ballot = nir_build_imm(b, options->hw_ballot_num_comp, options->hw_ballot_bit_size, ballot_comp);
+   return nir_inverse_ballot(b, ballot);
+}
+
 static bool
 opt_fotid_bool(nir_builder *b, nir_alu_instr *instr, const radv_nir_opt_tid_function_options *options)
 {
@@ -704,18 +744,7 @@ opt_fotid_bool(nir_builder *b, nir_alu_instr *instr, const radv_nir_opt_tid_func
 
    b->cursor = nir_after_instr(&instr->instr);
 
-   nir_const_value ballot_comp[NIR_MAX_VEC_COMPONENTS];
-
-   for (unsigned i = 0; i < options->hw_ballot_num_comp; i++) {
-      unsigned bit_start = i * options->hw_ballot_bit_size;
-
-      uint64_t imm = BITSET_EXTRACT64(ballot_set, bit_start, options->hw_ballot_bit_size);
-
-      ballot_comp[i] = nir_const_value_for_uint(imm, options->hw_ballot_bit_size);
-   }
-
-   nir_def *ballot = nir_build_imm(b, options->hw_ballot_num_comp, options->hw_ballot_bit_size, ballot_comp);
-   nir_def *res = nir_inverse_ballot(b, ballot);
+   nir_def *res = inverse_ballot_bitset(b, ballot_set, options);
    nir_def_instr(res)->pass_flags = 1;
 
    nir_def_replace(&instr->def, res);
@@ -782,6 +811,146 @@ src_mark_used_cb(nir_src *src, void *_data)
    return true;
 }
 
+static bool
+same_invocations_active(nir_instr *first, nir_instr *second)
+{
+   if (first->block != second->block)
+      return false;
+
+   while (first != second) {
+      if (nir_instr_can_change_active_invocations(first))
+         return false;
+
+      first = nir_instr_next(first);
+      assert(first);
+   }
+
+   return true;
+}
+
+/* Look for alu(shuffle(x, tid | bit), shuffle(x, tid & ~bit))
+ * and replace it with alu(shuffle(x, tid ^ bit), x) if commutative.
+ * For non commutative comparisons, emit a select between that and alu(x, shuffle(x, tid ^ bit))
+ * in hopes that it can be cleaned up by nir_opt_algebraic_sorts.
+ * This can happen with subgroup based sorts.
+ * For bcsel, modify the condition to select the correct source.
+ */
+static bool
+opt_alu_of_shuffle_lohi_to_xor(struct fotid_context *ctx, nir_alu_instr *alu)
+{
+   unsigned num_srcs = nir_op_infos[alu->op].num_inputs;
+   bool is_commutative = nir_op_infos[alu->op].algebraic_properties & NIR_OP_IS_2SRC_COMMUTATIVE;
+
+   switch (alu->op) {
+   case nir_op_ilt:
+   case nir_op_ige:
+   case nir_op_ult:
+   case nir_op_uge:
+   case nir_op_bcsel:
+      if (!ctx->options->hw_ballot_bit_size || !ctx->options->hw_ballot_num_comp)
+         return false;
+      break;
+   default:
+      if (!is_commutative || num_srcs != 2)
+         return false;
+      break;
+   }
+
+   nir_intrinsic_instr *intrin[2];
+
+   for (unsigned i = 0; i < 2; i++) {
+      unsigned src_idx = num_srcs - 2 + i;
+      if (!nir_alu_has_trivial_src(alu, src_idx))
+         return false;
+
+      if (!nir_src_is_intrinsic(alu->src[src_idx].src))
+         return false;
+
+      intrin[i] = nir_src_as_intrinsic(alu->src[src_idx].src);
+      if (intrin[i]->intrinsic != nir_intrinsic_shuffle)
+         return false;
+   }
+
+   if (intrin[0]->src[0].ssa != intrin[1]->src[0].ssa)
+      return false;
+
+   for (unsigned i = 0; i < 2; i++) {
+      if (!same_invocations_active(&intrin[i]->instr, &alu->instr))
+         return false;
+   }
+
+   BITSET_WORD *def_used = def_used_invocations(ctx, &alu->def);
+
+   unsigned and_mask[2];
+   unsigned xor_mask[2];
+
+   for (unsigned i = 0; i < 2; i++) {
+      struct shuffle_info shuffle;
+      if (!init_fotid_shuffle(ctx, intrin[i], def_used, &shuffle))
+         return false;
+      if (!shuffle_get_bitmasks(&shuffle, &and_mask[i], &xor_mask[i]))
+         return false;
+      if (and_mask[i] & xor_mask[i])
+         return false;
+      if (util_bitcount(xor_mask[i]) > 1)
+         return false;
+   }
+
+   if (and_mask[0] != and_mask[1])
+      return false;
+   if (xor_mask[0] && xor_mask[1])
+      return false;
+
+   unsigned new_xor_mask = xor_mask[0] ^ xor_mask[1];
+   unsigned new_and_mask = and_mask[0] ^ new_xor_mask;
+
+   if (new_and_mask != (NIR_MAX_SUBGROUP_SIZE - 1))
+      return false;
+
+   nir_builder *b = &ctx->b;
+   b->cursor = nir_after_instr(&alu->instr);
+
+   nir_def *src = intrin[0]->src[0].ssa;
+   nir_def *xor_shuffle = shuffle_from_bitmask(ctx, src, new_and_mask, new_xor_mask);
+   if (!xor_shuffle && ctx->options->use_clustered_rotate) {
+      unsigned cluster_size = new_xor_mask * 2;
+      xor_shuffle = nir_rotate(b, src, nir_imm_int(b, new_xor_mask), .cluster_size = cluster_size);
+   }
+
+   if (!xor_shuffle)
+      return false;
+
+   nir_def *replace;
+   if (is_commutative) {
+      replace = nir_build_alu2(b, alu->op, xor_shuffle, src);
+   } else {
+      BITSET_WORD ballot_set[NIR_MAX_SUBGROUP_BITSET_WORDS] = {0};
+      unsigned start = xor_mask[1] ? new_xor_mask : 0;
+      unsigned end = b->shader->info.max_subgroup_size;
+
+      for (unsigned i = start; i < end; i += 2 * new_xor_mask)
+         BITSET_SET_COUNT(ballot_set, i, new_xor_mask);
+
+      nir_def *xor_is_src0 = inverse_ballot_bitset(b, ballot_set, ctx->options);
+
+      if (alu->op == nir_op_bcsel) {
+         src_mark_used(ctx, &alu->src[0].src, def_used);
+         nir_def *cond = nir_mov_alu(b, alu->src[0], src->num_components);
+         cond = nir_ieq(b, cond, xor_is_src0);
+         replace = nir_bcsel(b, cond, xor_shuffle, src);
+      } else {
+         /* ge/lt */
+         nir_def *src0 = nir_build_alu2(b, alu->op, xor_shuffle, src);
+         nir_def *src1 = nir_build_alu2(b, alu->op, src, xor_shuffle);
+         replace = nir_bcsel(b, xor_is_src0, src0, src1);
+      }
+   }
+
+   src_mark_used(ctx, &intrin[0]->src[0], def_used);
+   nir_def_replace(&alu->def, replace);
+   return true;
+}
+
 enum cond_restriction {
    THEN_RESTRICTED = 0x1,
    ELSE_RESTRICTED = 0x2,
@@ -816,6 +985,9 @@ opt_fotid_instr(nir_instr *instr, struct fotid_context *ctx, const BITSET_WORD *
 
       BITSET_WORD *def_used = def_used_invocations(ctx, &alu->def);
       __bitset_and(def_used, def_used, maybe_active, ctx->words_per_def);
+
+      if (opt_alu_of_shuffle_lohi_to_xor(ctx, alu))
+         return true;
 
       switch (alu->op) {
       case nir_op_bcsel: {
@@ -926,7 +1098,7 @@ opt_fotid_instr(nir_instr *instr, struct fotid_context *ctx, const BITSET_WORD *
          __bitset_and(def_used, def_used, maybe_active, ctx->words_per_def);
 
          struct shuffle_info shuffle;
-         if (!init_fotid_shuffle(ctx, intrin, &shuffle))
+         if (!init_fotid_shuffle(ctx, intrin, def_used, &shuffle))
             break;
 
          if (opt_fotid_shuffle(intrin, &shuffle)) {
