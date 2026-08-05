@@ -230,23 +230,37 @@ try_opt_quad_vote(nir_builder *b, nir_alu_instr *alu, bool block_has_discard)
       return nir_quad_vote_any(b, 1, quad_broadcasts[0]->src[0].ssa);
 }
 
-static bool
-try_opt_inot_inverse_ballot(nir_builder *b, nir_alu_instr *alu)
+static nir_def *
+try_opt_bitwise_inverse_ballot(nir_builder *b, nir_alu_instr *alu)
 {
-   if (alu->def.bit_size != 1 ||
-       !nir_src_is_intrinsic(alu->src[0].src) ||
-       !list_is_singular(&alu->src[0].src.ssa->uses))
-      return false;
+   if (alu->def.bit_size != 1 || alu->def.num_components != 1)
+      return NULL;
 
-   nir_intrinsic_instr *intrin = nir_src_as_intrinsic(alu->src[0].src);
-   if (intrin->intrinsic != nir_intrinsic_inverse_ballot || !nir_src_is_const(intrin->src[0]))
-      return false;
+   unsigned num_src = alu->op == nir_op_inot ? 1 : 2;
 
-   alu->op = nir_op_mov;
-   b->cursor = nir_before_instr(&intrin->instr);
-   nir_src_rewrite(&intrin->src[0], nir_inot(b, intrin->src[0].ssa));
+   nir_intrinsic_instr *intrin[2];
+   for (unsigned i = 0; i < num_src; i++) {
+      if (!nir_src_is_intrinsic(alu->src[i].src))
+         return NULL;
+      intrin[i] = nir_src_as_intrinsic(alu->src[i].src);
+      if (intrin[i]->intrinsic != nir_intrinsic_inverse_ballot || !nir_src_is_const(intrin[i]->src[0]))
+         return NULL;
+   }
 
-   return true;
+   b->cursor = nir_before_instr(&alu->instr);
+
+   nir_def *ballot;
+   if (alu->op == nir_op_inot) {
+      ballot = nir_inot(b, intrin[0]->src[0].ssa);
+   } else if (alu->op == nir_op_ieq || alu->op == nir_op_ine) {
+      ballot = nir_ixor(b, intrin[0]->src[0].ssa, intrin[1]->src[0].ssa);
+      if (alu->op == nir_op_ieq)
+         ballot = nir_inot(b, ballot);
+   } else {
+      ballot = nir_build_alu2(b, alu->op, intrin[0]->src[0].ssa, intrin[1]->src[0].ssa);
+   }
+
+   return nir_inverse_ballot(b, ballot);
 }
 
 static bool
@@ -264,10 +278,13 @@ opt_intrinsics_alu(nir_builder *b, nir_alu_instr *alu, bool block_has_discard)
    case nir_op_ior:
       if (alu->def.bit_size == 1 && b->shader->options->optimize_quad_vote_to_reduce)
          replacement = try_opt_quad_vote(b, alu, block_has_discard);
-      break;
+      FALLTHROUGH;
    case nir_op_inot:
-      if (try_opt_inot_inverse_ballot(b, alu))
-         return true;
+   case nir_op_ixor:
+   case nir_op_ieq:
+   case nir_op_ine:
+      if (!replacement)
+         replacement = try_opt_bitwise_inverse_ballot(b, alu);
       break;
    default:
       break;
@@ -728,6 +745,7 @@ static bool
 opt_intrinsics_impl(nir_function_impl *impl)
 {
    nir_builder b = nir_builder_create(impl);
+   b.constant_fold_alu = true;
    bool progress = false;
 
    nir_foreach_block(block, impl) {
