@@ -3182,11 +3182,10 @@ radv_postprocess_nir(const struct radv_compiler_info *compiler_info, const struc
    if (compiler_info->key.mitigate_smem_oob)
       NIR_PASS(_, stage->nir, ac_nir_fixup_mem_access_gfx6, &stage->args.ac, 4096, true, true);
 
-   bool opt_intrinsics = false;
    if (gfx_level >= GFX11)
-      NIR_PASS(opt_intrinsics, stage->nir, ac_nir_opt_flip_if_for_mem_loads);
-   if (opt_intrinsics) /* optimize inot(inverse_ballot) */
-      NIR_PASS(_, stage->nir, nir_opt_intrinsics);
+      NIR_PASS(_, stage->nir, ac_nir_opt_flip_if_for_mem_loads);
+
+   NIR_PASS(_, stage->nir, nir_opt_intrinsics);
 
    NIR_PASS(_, stage->nir, nir_opt_uub, &(nir_opt_uub_options){0});
 
