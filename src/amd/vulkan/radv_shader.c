@@ -3182,6 +3182,9 @@ radv_postprocess_nir(const struct radv_compiler_info *compiler_info, const struc
    if (compiler_info->key.mitigate_smem_oob)
       NIR_PASS(_, stage->nir, ac_nir_fixup_mem_access_gfx6, &stage->args.ac, 4096, true, true);
 
+   /* Necessary to clean up code created by radv_nir_opt_tid_function's opt_alu_of_shuffle_lohi_to_xor() */
+   NIR_PASS(_, stage->nir, nir_opt_algebraic_sorts);
+
    if (gfx_level >= GFX11)
       NIR_PASS(_, stage->nir, ac_nir_opt_flip_if_for_mem_loads);
 

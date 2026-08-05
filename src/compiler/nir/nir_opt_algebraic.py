@@ -4565,6 +4565,27 @@ for s in [8, 16]:
             ((u2u, (op, ('i2i32', aN), ('i2i32', bN))), (op, a, b)),
         ])
 
+# Bcsel where the condition is a boolean bcsel of the same comparison, but with swapped operands.
+# The equal case doesn't matter when the compare is only used by bcsel with the same operands.
+# so we can transform this to a ? cmp(a, b), invert_cmp(a, b), and ultimately ixor(a, cmp(b, a))
+# Also look through one level of ixor because that's what some games use in shared memory based
+# sorts (e.g. KCD1)
+# This is not part of main nir_opt_algebraic because it makes the algebraic automaton blow up
+# in size :(
+sort_optimizations = []
+for op in ['ilt', 'ige', 'ult', 'uge']:
+    sort_optimizations.extend([
+        (('bcsel', ('bcsel', a, (op, b, c), (op, c, b)), b, c), ('bcsel', ('ixor', a, (op, c, b)), b, c)),
+        (('bcsel', ('bcsel', a, (op, b, c), (op, c, b)), c, b), ('bcsel', ('ixor', a, (op, c, b)), c, b)),
+        (('bcsel', ('ixor', d, ('bcsel', a, (op, b, c), (op, c, b))), b, c), ('bcsel', ('ixor', ('ixor', a, d), (op, c, b)), b, c)),
+        (('bcsel', ('ixor', d, ('bcsel', a, (op, b, c), (op, c, b))), c, b), ('bcsel', ('ixor', ('ixor', a, d), (op, c, b)), c, b)),
+        (('bcsel', ('ine', d, ('bcsel', a, (op, b, c), (op, c, b))), b, c), ('bcsel', ('ixor', ('ixor', a, d), (op, c, b)), b, c)),
+        (('bcsel', ('ine', d, ('bcsel', a, (op, b, c), (op, c, b))), c, b), ('bcsel', ('ixor', ('ixor', a, d), (op, c, b)), c, b)),
+        (('bcsel', ('ieq', d, ('bcsel', a, (op, b, c), (op, c, b))), b, c), ('bcsel', ('ixor', ('ixor', a, d), (op, c, b)), c, b)),
+        (('bcsel', ('ieq', d, ('bcsel', a, (op, b, c), (op, c, b))), c, b), ('bcsel', ('ixor', ('ixor', a, d), (op, c, b)), b, c)),
+    ])
+
+
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', required=True)
 parser.add_argument('--out-tests')
@@ -4619,6 +4640,12 @@ passes.append(nir_algebraic.AlgebraicPass(
 passes.append(nir_algebraic.AlgebraicPass(
     "nir_opt_reassociate_for_fma",
     reassoc_fma_optimizations,
+    build_tests=build_tests
+))
+
+passes.append(nir_algebraic.AlgebraicPass(
+    "nir_opt_algebraic_sorts",
+    sort_optimizations,
     build_tests=build_tests
 ))
 
