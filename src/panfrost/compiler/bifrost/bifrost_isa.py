@@ -99,6 +99,8 @@ mod_names = {
     'regfmt'  : [['register_format', None, None], None, ['f16', 'f32', 's32', 'u32', 's16', 'u16', 'f64', 'i64', 'auto']],
     'result_type' : [['result_type', None, None], None, ['i1', 'f1', 'm1']],
     'sample'  : [['sample', None, None], 'none', ['center', 'centroid', 'sample', 'explicit', 'none']],
+    'sub0'    : [['sub_a', None, None], 'a0', ['a0', 'a1', 'anone']],
+    'sub1'    : [['sub_b', None, None], 'b0', ['b0', 'b1', 'bnone']],
     'update'  : [['update', None, None], None, ['store', 'retrieve', 'conditional', 'clobber']],
     'vecsize' : [['vecsize', None, None], 'none', ['none', 'v2', 'v3', 'v4']],
     'source_format' : [['source_format', None, None], None, ['flat32', 'flat16', 'f32', 'f16']],

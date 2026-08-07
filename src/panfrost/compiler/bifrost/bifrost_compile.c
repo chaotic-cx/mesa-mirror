@@ -1969,7 +1969,7 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
          bi_mmul_f32_to(b, dst, a, b_mat, c);
          break;
       case nir_type_float16:
-         bi_mmul_v2f16_to(b, dst, a, b_mat, c);
+         bi_mmul_v2f16_to(b, dst, a, b_mat, c, BI_SUB_A_A0, BI_SUB_B_B0);
          break;
       case nir_type_int8:
          bi_mmul_v4s8_to(b, dst, a, b_mat, c);

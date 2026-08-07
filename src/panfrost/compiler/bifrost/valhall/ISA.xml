@@ -785,6 +785,28 @@
     <value desc="Quiet NaN">quiet_nan</value>
   </enum>
 
+  <enum name="Sub0">
+    <desc>
+      Selects which 4x4 column half of the packed 4x8 fp16 A register an
+      MMUL reads.
+    </desc>
+    <value desc="Columns 0-3" default="true">a0</value>
+    <value desc="Columns 4-7">a1</value>
+    <value desc="No submatrix selection">anone</value>
+    <reserved/>
+  </enum>
+
+  <enum name="Sub1">
+    <desc>
+      Selects which 4x4 column half of the packed 4x8 fp16 B register an
+      MMUL reads.
+    </desc>
+    <value desc="Columns 0-3" default="true">b0</value>
+    <value desc="Columns 4-7">b1</value>
+    <value desc="No submatrix selection">bnone</value>
+    <reserved/>
+  </enum>
+
   <!-- note that the `unused="true"` annotation here just means that this
        particular entry is unused by the compiler. This may be because the
        instruction isn't generated yet, but it may also be because there
@@ -2590,11 +2612,6 @@
         <op val="0x102" start="48" mask="0x1FF"/>
       </opcode>
     </ins>
-    <ins name="MMUL.v2f16">
-      <opcode>
-        <op val="0x103" start="48" mask="0x1FF"/>
-      </opcode>
-    </ins>
     <desc>
       4x4 cooperative matrix multiply and accumulate, calculating
       $A \cdot B + C$. The matrices are spread across the subgroup with one
@@ -2604,6 +2621,27 @@
     <src>A</src>
     <src>B</src>
     <src>C</src>
+  </group>
+
+  <group name="MMUL16" title="Cooperative matrix multiply, fp16 sources" dests="1" unit="FMA">
+    <ins name="MMUL.v2f16">
+      <opcode>
+        <op val="0x103" start="48" mask="0x1FF"/>
+      </opcode>
+    </ins>
+    <desc>
+      4x4 cooperative matrix multiply and accumulate on fp16 sources with an
+      fp32 accumulator, calculating $A \cdot B + C$. Each source register
+      holds a 4x8 fp16 matrix spread across the subgroup with two adjacent
+      columns per lane. sub0 and sub1 select which 4x4 column half of the A
+      and B registers is multiplied. The destination register must differ
+      from A and B (it may reuse the accumulator C).
+    </desc>
+    <src>A</src>
+    <src>B</src>
+    <src>C</src>
+    <va_mod name="sub0" start="28" size="2"/>
+    <va_mod name="sub1" start="26" size="2"/>
   </group>
 
   <group name="ISUB" title="Integer subtract" dests="1" unused="true" unit="CVT">

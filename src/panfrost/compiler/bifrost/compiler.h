@@ -712,6 +712,11 @@ typedef struct {
       };
 
       struct {
+         enum bi_sub_a sub_a; /* MMUL.v2f16 */
+         enum bi_sub_b sub_b; /* MMUL.v2f16 */
+      };
+
+      struct {
          enum bi_stack_mode stack_mode; /* JUMP_EX */
          bool test_mode;
       };
