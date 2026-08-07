@@ -372,6 +372,8 @@ index("nir_cmat_signed", "cmat_signed_mask")
 index("nir_op", "alu_op")
 index("unsigned", "neg_lo_amd")
 index("unsigned", "neg_hi_amd")
+index("unsigned", "submat_a")
+index("unsigned", "submat_b")
 
 # For Intel DPAS instrinsic.
 index("unsigned", "systolic_depth")
@@ -1805,8 +1807,12 @@ system_value("raw_vertex_offset", 1)
 # source is one 32-bit register per lane: src0 = A, src1 = B, src2 = C,
 # result = A * B + C. src_type is the multiplicand (A/B) type and selects the
 # MMUL variant: float32 -> f32, float16 -> v2f16, int8 -> v4s8, uint8 -> v4u8.
+# An fp16 source register holds a 4x8 matrix with two adjacent columns per
+# lane, and submat_a/submat_b select which 4x4 column half of A and B the
+# multiply reads: 0 = columns 0-3, 1 = columns 4-7. Other variants read the
+# whole register and ignore the selectors.
 intrinsic("cmat_muladd_pan", src_comp=[1, 1, 1], dest_comp=1, bit_sizes=[32],
-          indices=[SRC_TYPE], flags=SUBGROUP_FLAGS)
+          indices=[SRC_TYPE, SUBMAT_A, SUBMAT_B], flags=SUBGROUP_FLAGS)
 
 # Intrinsics used by the Midgard/Bifrost blend pipeline. These are defined
 # within a blend shader to read/write the raw value from the tile buffer,
