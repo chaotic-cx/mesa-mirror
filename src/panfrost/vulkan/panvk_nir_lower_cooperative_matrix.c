@@ -10,7 +10,10 @@
 #include "util/hash_table.h"
 
 /* MMUL works on a 4x4 grid of lanes. Each 32-bit register packs one fp32, two
- * fp16 (v2f16), or four int8 (v4s8/v4u8) along the K dimension.
+ * fp16 (v2f16), or four int8 (v4s8/v4u8) along the K dimension. An fp16
+ * register holds a full 4x8 matrix (two adjacent columns per lane over all
+ * 16 lanes) and MMUL.v2f16 selects which 4x4 column half of each operand it
+ * reads.
  */
 #define PANVK_CMAT_HW_DIM 4
 
@@ -20,13 +23,17 @@ struct lower_cmat_ctx {
    /* fp16 muladd operands pack two columns per lane (length >= 2). A shader
     * without an fp16 muladd keeps the natural one-element-per-lane layout so
     * fp16 stays elementwise-compatible with fp32 (e.g. for cmat_convert).
-    * Mixing an fp16 muladd with an fp16<->fp32 cmat_convert would need both
-    * layouts at once, but no advertised fp16 configuration shares its shape
-    * and use with an fp32 one, so a valid shader cannot contain that
-    * convert.
     */
    bool fp16_packed;
 };
+
+static bool
+cmat_fp16_reg_layout(const struct lower_cmat_ctx *ctx,
+                     struct glsl_cmat_description desc)
+{
+   return ctx->fp16_packed && desc.element_type == GLSL_TYPE_FLOAT16 &&
+          desc.use != GLSL_CMAT_USE_ACCUMULATOR;
+}
 
 /* Number of matrix elements each lane holds (the SPIR-V cmat length). */
 static unsigned
@@ -35,13 +42,11 @@ get_cmat_length(struct glsl_cmat_description desc,
 {
    unsigned length = (desc.rows * desc.cols) / ctx->subgroup_size;
 
-   /* fp16 muladd operands (A/B) pack two columns per lane, so a 4x4 tile (one
-    * element per lane over 16 lanes) still needs a two-element vector over 8
-    * lanes. The accumulator stays native fp32/int32 - no advertised config
-    * pairs fp16 with an accumulator use - so packing never applies to it.
+   /* A packed 4x4 tile is a two-element vector over 8 lanes. The accumulator
+    * stays native fp32/int32 - no advertised config pairs fp16 with an
+    * accumulator use - so packing never applies to it.
     */
-   if (ctx->fp16_packed && desc.element_type == GLSL_TYPE_FLOAT16 &&
-       desc.use != GLSL_CMAT_USE_ACCUMULATOR)
+   if (cmat_fp16_reg_layout(ctx, desc))
       length = MAX2(length, 2);
 
    return length;
@@ -175,12 +180,12 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intr,
    nir_def *g0 = nir_udiv_imm(b, lane, PANVK_CMAT_HW_DIM);
    nir_def *g1 = nir_umod_imm(b, lane, PANVK_CMAT_HW_DIM);
 
-   /* An fp16 muladd operand is a 4x4 tile with two adjacent columns per
-    * lane: element (R,C) -> lane 4R + C/2, halfword C&1. It uses 8 of the 16
-    * lanes. Mask g1 to keep the unused lanes' addresses in bounds.
+   /* An fp16 muladd operand packs two adjacent columns per lane: element
+    * (R, C) -> lane 4R + C/2, halfword C & 1. Wide registers stack along the
+    * rows. A packed 4x4 tile uses 8 of the 16 lanes, so g1 is masked to keep
+    * the unused lanes' addresses in bounds.
     */
-   const bool fp16_operand =
-      ctx->fp16_packed && desc.element_type == GLSL_TYPE_FLOAT16;
+   const bool fp16_operand = cmat_fp16_reg_layout(ctx, desc);
 
    nir_def *elems[NIR_MAX_VEC_COMPONENTS];
    if (!is_load) {
@@ -192,9 +197,11 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intr,
    for (unsigned p = 0; p < length; p++) {
       nir_def *row, *col;
       if (fp16_operand) {
-         nir_def *cg = nir_iand_imm(b, g1, (desc.cols / 2) - 1);
-         row = g0;
-         col = nir_iadd_imm(b, nir_imul_imm(b, cg, 2), p);
+         nir_def *cg = g1;
+         if (desc.cols < 2 * PANVK_CMAT_HW_DIM)
+            cg = nir_iand_imm(b, g1, (desc.cols / 2) - 1);
+         row = nir_iadd_imm(b, g0, (p / 2) * PANVK_CMAT_HW_DIM);
+         col = nir_iadd_imm(b, nir_imul_imm(b, cg, 2), p & 1);
       } else if (pack_rows) {
          /* K-major, so tiles of equal shape stay elementwise compatible
           * across element types for cmat_convert.
@@ -305,7 +312,25 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, struct lower_cmat_ctx *ctx)
          type = nir_type_float | bits;
       }
 
-      if (bits == 32 && a->num_components > 1) {
+      if (a_desc.element_type == GLSL_TYPE_FLOAT16) {
+         /* submat_a = k reads A columns 4k..4k+3 against B rows 4k..4k+3 in
+          * b32[k], submat_b = n picks the B columns for accumulator half n.
+          */
+         nir_def *a32 = nir_pack_bits(b, a, 32);
+         nir_def *b32 = nir_bitcast_vector(b, b_mat, 32);
+
+         nir_def *out[NIR_MAX_VEC_COMPONENTS];
+         for (unsigned n = 0; n < acc->num_components; n++) {
+            nir_def *c = nir_channel(b, acc, n);
+            for (unsigned k = 0; k < b32->num_components; k++) {
+               c = nir_cmat_muladd_pan(b, a32, nir_channel(b, b32, k), c,
+                                       .src_type = type, .submat_a = k,
+                                       .submat_b = n);
+            }
+            out[n] = c;
+         }
+         acc = nir_vec(b, out, acc->num_components);
+      } else if (bits == 32 && a->num_components > 1) {
          /* The tile is wider than the 4x4x4 fp32 MMUL. Component s of every
           * lane is K slice s in the operand layout, so chain one MMUL per
           * slice on the accumulator.
@@ -317,10 +342,10 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, struct lower_cmat_ctx *ctx)
          }
       } else {
          /* Each lane's element vector packs into one 32-bit MMUL operand
-          * register (fp16 packs two columns, int8 four along K, fp32 is
-          * already 32-bit). An int8 tile narrower than the 4x4x16 MMUL
-          * zero-pads the unused bytes, the v4s8/v4u8 dot products ignore
-          * them. The accumulator C and result D stay native fp32/int32.
+          * register (int8 packs four along K, fp32 is already 32-bit). An
+          * int8 tile narrower than the 4x4x16 MMUL zero-pads the unused
+          * bytes, the v4s8/v4u8 dot products ignore them. The accumulator
+          * C and result D stay native fp32/int32.
           */
          if (bits == 8 && a->num_components < 4) {
             a = nir_pad_vector_imm_int(b, a, 0, 4);
@@ -374,6 +399,13 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, struct lower_cmat_ctx *ctx)
       nir_def *ret = load_cmat_src(b, intr->src[1], ctx);
 
       if (dst.element_type != src.element_type) {
+         /* Converting between the fp16 register layout and the strided
+          * layout would permute the matrix. No advertised fp16 configuration
+          * shares shape and use with an fp32 one, so this cannot occur.
+          */
+         assert(!cmat_fp16_reg_layout(ctx, dst) &&
+                !cmat_fp16_reg_layout(ctx, src));
+
          b->fp_math_ctrl = nir_intrinsic_fp_math_ctrl(intr);
          nir_op op = nir_type_conversion_op(
             nir_get_nir_type_for_glsl_base_type(src.element_type),
@@ -417,12 +449,13 @@ lower_cmat_impl(nir_function_impl *impl, struct lower_cmat_ctx *ctx)
 struct cmat_muladd_info {
    bool any_8bit;
    bool any_fp16;
+   bool any_32bit;
 };
 
 static struct cmat_muladd_info
 gather_cmat_muladd_info(nir_shader *nir)
 {
-   struct cmat_muladd_info info = { false, false };
+   struct cmat_muladd_info info = { false, false, false };
 
    nir_foreach_function_impl(impl, nir) {
       nir_foreach_block(block, impl) {
@@ -439,6 +472,8 @@ gather_cmat_muladd_info(nir_shader *nir)
                info.any_8bit = true;
             if (a.element_type == GLSL_TYPE_FLOAT16)
                info.any_fp16 = true;
+            if (glsl_base_type_bit_size(a.element_type) == 32)
+               info.any_32bit = true;
          }
       }
    }
@@ -515,8 +550,8 @@ shader_cmat_dims_divisible(nir_shader *nir, unsigned k_gran, unsigned n_gran)
  * tiles. K = 16 is used when the shader multiplies 8-bit matrices and every
  * matrix K dimension allows the split: an fp32 muladd then runs one MMUL per
  * K slice of the tile, and an int8 muladd on a K = 4 tile zero-pads its
- * operands. The fp16 muladd operand layout only covers 4x4 tiles, so an fp16
- * muladd keeps K = 4.
+ * operands. A packed-mode fp16 muladd keeps K = 4, its operand layout only
+ * covers 4x4 tiles.
  */
 static unsigned
 panvk_cmat_k_gran(nir_shader *nir, struct cmat_muladd_info muladd)
@@ -543,6 +578,16 @@ panvk_nir_lower_cooperative_matrix(nir_shader *nir, unsigned subgroup_size)
       .n_gran = PANVK_CMAT_HW_DIM,
       .k_gran = panvk_cmat_k_gran(nir, muladd),
    };
+
+   /* Wide mode needs (4, 8, 8) tiles, which the int8 pack and fp32 chain
+    * muladd paths do not handle.
+    */
+   if (muladd.any_fp16 && !muladd.any_8bit && !muladd.any_32bit &&
+       shader_cmat_dims_divisible(nir, 2 * PANVK_CMAT_HW_DIM,
+                                  2 * PANVK_CMAT_HW_DIM)) {
+      args.n_gran = 2 * PANVK_CMAT_HW_DIM;
+      args.k_gran = 2 * PANVK_CMAT_HW_DIM;
+   }
    bool progress = nir_lower_cooperative_matrix_flexible_dimensions(nir, &args);
 
    if (progress) {
