@@ -387,3 +387,26 @@ TEST_F(ValhallPacking, Rhadd8)
                         bi_discard(bi_register(0)), BI_ROUND_RTP),
         0x00aac000400b4041);
 }
+
+TEST_F(ValhallPacking, Mmul)
+{
+   CASE_ARCH(bi_mmul_f32_to(b, bi_register(3), bi_register(0),
+                            bi_register(1), bi_register(2)),
+             11, 0x0102c30000020100ULL);
+   CASE_ARCH(bi_mmul_v2f16_to(b, bi_register(3), bi_register(0),
+                              bi_register(1), bi_register(2), BI_SUB_A_A0,
+                              BI_SUB_B_B0),
+             11, 0x0103c30000020100ULL);
+   CASE_ARCH(bi_mmul_v2f16_to(b, bi_register(3), bi_register(0),
+                              bi_register(1), bi_register(2), BI_SUB_A_A1,
+                              BI_SUB_B_B0),
+             11, 0x0103c30010020100ULL);
+   CASE_ARCH(bi_mmul_v2f16_to(b, bi_register(3), bi_register(0),
+                              bi_register(1), bi_register(2), BI_SUB_A_A0,
+                              BI_SUB_B_B1),
+             11, 0x0103c30004020100ULL);
+   CASE_ARCH(bi_mmul_v2f16_to(b, bi_register(3), bi_register(0),
+                              bi_register(1), bi_register(2), BI_SUB_A_A1,
+                              BI_SUB_B_B1),
+             11, 0x0103c30014020100ULL);
+}

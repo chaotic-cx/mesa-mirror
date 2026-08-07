@@ -481,6 +481,14 @@ va_pack_alu(const bi_instr *I, unsigned arch)
          hex |= 1ull << 11;
       break;
 
+   /* Add fp16 submatrix selectors */
+   case BI_OPCODE_MMUL_V2F16:
+      pack_assert(I, I->sub_a != BI_SUB_A_ANONE);
+      pack_assert(I, I->sub_b != BI_SUB_B_BNONE);
+      hex |= (uint64_t)I->sub_a << 28;
+      hex |= (uint64_t)I->sub_b << 26;
+      break;
+
    /* Add mux type */
    case BI_OPCODE_MUX_I32:
    case BI_OPCODE_MUX_V2I16:
