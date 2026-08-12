@@ -41,6 +41,7 @@
 #include "device_info/bxe-2-32.h"
 #include "device_info/bxe-4-32.h"
 #include "device_info/bxm-4-64.h"
+#include "device_info/bxm-8-256.h"
 #include "device_info/bxs-4-64.h"
 
 #include "util/u_string.h"
@@ -57,6 +58,7 @@ static const struct pvr_device_info *device_infos[] = {
    &pvr_device_info_22_102_54_38,
    &pvr_device_info_30_3_408_101,
    &pvr_device_info_33_15_11_3,
+   &pvr_device_info_35_3_408_101,
    &pvr_device_info_36_29_52_182,
    &pvr_device_info_36_50_54_182,
    &pvr_device_info_36_52_104_182,
@@ -92,6 +94,7 @@ int pvr_device_info_init(struct pvr_device_info *info, uint64_t bvnc)
       CASE_PACKED_BVNC_DEVICE_INFO(22, 102, 54, 38);
       CASE_PACKED_BVNC_DEVICE_INFO(30, 3, 408, 101);
       CASE_PACKED_BVNC_DEVICE_INFO(33, 15, 11, 3);
+      CASE_PACKED_BVNC_DEVICE_INFO(35, 3, 408, 101);
       CASE_PACKED_BVNC_DEVICE_INFO(36, 29, 52, 182);
       CASE_PACKED_BVNC_DEVICE_INFO(36, 50, 54, 182);
       CASE_PACKED_BVNC_DEVICE_INFO(36, 52, 104, 182);
