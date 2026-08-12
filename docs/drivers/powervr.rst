@@ -18,6 +18,7 @@ The following hardware is currently in active development:
 Product   Series      Architecture B.V.N.C        Vulkan
 ========= =========== ============ ============== =======
 AXE-1-16M A-Series    Rogue        33.15.11.3     1.2
+AXM-8-256 A-Series    Volcanic     30.3.408.101   N/A
 BXM-4-64  B-Series    Rogue        36.52.104.182  1.2
 BXM-4-64  B-Series    Rogue        36.56.104.183  1.2
 BXS-4-64  B-Series    Rogue        36.53.104.796  1.2
