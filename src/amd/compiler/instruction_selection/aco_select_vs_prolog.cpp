@@ -409,7 +409,7 @@ select_vs_prolog(Program* program, const struct aco_vs_prolog_info* pinfo, ac_sh
    assert(pinfo->num_attributes > 0);
 
    /* This should be enough for any shader/stage. */
-   unsigned max_user_sgprs = options->gfx_level >= GFX9 ? 32 : 16;
+   unsigned max_user_sgprs = ac_get_max_user_sgprs(options->gfx_level, false);
 
    init_program(program, compute_cs, info, options, config);
    program->dev.vgpr_limit = 256;

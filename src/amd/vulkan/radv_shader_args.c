@@ -1028,9 +1028,8 @@ radv_declare_shader_args(const struct radv_compiler_info *compiler_info,
             num_user_sgprs++;
       }
 
-      const enum amd_gfx_level gfx_level = compiler_info->ac->gfx_level;
-      uint32_t available_sgprs =
-         gfx_level >= GFX9 && stage->stage != MESA_SHADER_COMPUTE && stage->stage != MESA_SHADER_TASK ? 32 : 16;
+      const bool is_compute = stage->stage == MESA_SHADER_COMPUTE || stage->stage == MESA_SHADER_TASK;
+      uint32_t available_sgprs = ac_get_max_user_sgprs(compiler_info->ac->gfx_level, is_compute);
       uint32_t remaining_sgprs = available_sgprs - num_user_sgprs;
 
       user_sgpr_info.remaining_sgprs = remaining_sgprs;

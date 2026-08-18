@@ -384,6 +384,15 @@ ac_get_max_lds_size_per_wg(enum amd_gfx_level gfx_level, mesa_shader_stage stage
    }
 }
 
+static inline unsigned
+ac_get_max_user_sgprs(enum amd_gfx_level gfx_level, bool is_compute)
+{
+   if (is_compute)
+      return gfx_level >= GFX13 ? 32 : 16;
+   else
+      return gfx_level >= GFX9 ? 32 : 16;
+}
+
 #ifdef __cplusplus
 }
 #endif

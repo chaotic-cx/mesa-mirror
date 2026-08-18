@@ -6,6 +6,7 @@
 #include "si_shader_internal.h"
 #include "si_pipe.h"
 #include "ac_rtld.h"
+#include "ac_shader_util.h"
 
 /* Overview:
  * Helper utilities for handling radeonsi shader binaries.
@@ -516,6 +517,20 @@ static void si_shader_dump_stats(struct si_screen *sscreen, struct si_shader *sh
       ac_print_spi_ps_shader_z_format(shader->info.spi_shader_z_format, file);
       fprintf(file, "SPI_SHADER_COL_FORMAT = 0x%x\n", shader->info.spi_shader_col_format);
       ac_print_spi_ps_shader_col_format(shader->info.spi_shader_col_format, file);
+   } else if (mesa_shader_stage_is_compute(shader->selector->stage) ||
+              shader->selector->stage == MESA_SHADER_TASK) {
+      /* How many descriptors made it into user SGPRs depends on the hardware's
+       * user SGPR budget, so report the split.
+       */
+      fprintf(file,
+              "*** SHADER CONFIG ***\n"
+              "User SGPRs: %u of %u\n"
+              "Shader buffers in user SGPRs: %u\n"
+              "Images in user SGPRs: %u\n",
+              shader->info.cs_num_user_sgprs,
+              ac_get_max_user_sgprs(sscreen->info.gfx_level, true),
+              shader->info.cs_num_shaderbufs_in_user_sgprs,
+              shader->info.cs_num_images_in_user_sgprs);
    }
 
    fprintf(file,

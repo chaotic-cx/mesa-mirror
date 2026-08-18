@@ -3,6 +3,7 @@
  */
 
 #include "si_shader_internal.h"
+#include "ac_shader_util.h"
 #include "nir.h"
 #include "nir_range_analysis.h"
 #include "si_pipe.h"
@@ -361,6 +362,9 @@ void si_get_shader_variant_info(struct si_shader *shader,
        * Variable block sizes need 10 bits (1 + log2(SI_MAX_VARIABLE_THREADS_PER_BLOCK)) per dim.
        * We pack them into a single user SGPR.
        */
+      const unsigned max_user_sgprs =
+         ac_get_max_user_sgprs(shader->selector->screen->info.gfx_level, true);
+
       unsigned num_user_sgprs = SI_NUM_RESOURCE_SGPRS + (shader->info.uses_sysval_num_workgroups ? 3 : 0) +
                             (shader->info.uses_sysval_workgroup_size ? 1 : 0) +
                             shader->selector->nir->info.cs.user_data_components_amd;
@@ -374,7 +378,8 @@ void si_get_shader_variant_info(struct si_shader *shader,
          /* Compute shaders */
          /* Fast path for compute shaders - some descriptors passed via user SGPRs. */
          /* Shader buffers in user SGPRs. */
-         for (unsigned i = 0; i < MIN2(3, nir->info.num_ssbos) && num_user_sgprs <= 12; i++) {
+         for (unsigned i = 0; i < MIN2(3, nir->info.num_ssbos) &&
+                              num_user_sgprs <= max_user_sgprs - 4; i++) {
             num_user_sgprs = align(num_user_sgprs, 4);
             if (i == 0)
                shader->info.cs_shaderbufs_sgpr_index = num_user_sgprs;
@@ -402,7 +407,7 @@ void si_get_shader_variant_info(struct si_shader *shader,
                (BITSET_TEST(nir->info.image_buffers, i) &&
                 shader->selector->screen->info.gfx_level < GFX13) ? 4 : 8;
 
-            if (align(num_user_sgprs, num_sgprs) + num_sgprs > 16)
+            if (align(num_user_sgprs, num_sgprs) + num_sgprs > max_user_sgprs)
                break;
 
             num_user_sgprs = align(num_user_sgprs, num_sgprs);
@@ -417,7 +422,7 @@ void si_get_shader_variant_info(struct si_shader *shader,
          shader->info.cs_image_buffer_mask = nir->info.image_buffers[0];
       }
 
-      assert(num_user_sgprs <= 16);
+      assert(num_user_sgprs <= max_user_sgprs);
       shader->info.cs_num_user_sgprs = num_user_sgprs;
    }
 }

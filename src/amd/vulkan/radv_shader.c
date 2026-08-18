@@ -1799,8 +1799,13 @@ radv_postprocess_binary_config(const struct radv_compiler_info *compiler_info, s
    config->num_sgprs = num_sgprs;
    config->num_shared_vgprs = num_shared_vgprs;
 
-   config->rsrc2 = S_00B12C_USER_SGPR(args->num_user_sgprs) | S_00B12C_SCRATCH_EN(scratch_enabled) |
-                   S_00B12C_TRAP_PRESENT(trap_present);
+   const bool is_compute_stage =
+      stage == MESA_SHADER_COMPUTE || stage == MESA_SHADER_TASK || mesa_shader_stage_is_rt(stage);
+   config->rsrc2 = S_00B12C_SCRATCH_EN(scratch_enabled) | S_00B12C_TRAP_PRESENT(trap_present);
+   if (gfx_level >= GFX13 && is_compute_stage)
+      config->rsrc2 |= S_00B84C_USER_SGPR_GFX13(args->num_user_sgprs);
+   else
+      config->rsrc2 |= S_00B12C_USER_SGPR(args->num_user_sgprs);
 
    if (trap_enabled) {
       /* Configure the shader exceptions like memory violation, etc. */
@@ -1834,7 +1839,9 @@ radv_postprocess_binary_config(const struct radv_compiler_info *compiler_info, s
                    S_00B848_DX10_CLAMP(dx10_clamp) | S_00B848_FLOAT_MODE(config->float_mode);
 
    if (gfx_level >= GFX10) {
-      config->rsrc2 |= S_00B22C_USER_SGPR_MSB_GFX10(args->num_user_sgprs >> 5);
+      /* Compute doesn't have this field. */
+      if (!is_compute_stage)
+         config->rsrc2 |= S_00B22C_USER_SGPR_MSB_GFX10(args->num_user_sgprs >> 5);
    } else {
       config->rsrc1 |= S_00B228_SGPRS((num_sgprs - 1) / 8);
       config->rsrc2 |= S_00B22C_USER_SGPR_MSB_GFX9(args->num_user_sgprs >> 5);
