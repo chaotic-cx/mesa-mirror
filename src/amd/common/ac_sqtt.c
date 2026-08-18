@@ -527,7 +527,10 @@ ac_sqtt_emit_start(const struct radeon_info *info, struct ac_pm4_state *pm4,
 
    /* Start the thread trace with a different event based on the queue. */
    if (is_compute_queue) {
-      ac_pm4_set_reg(pm4, R_00B878_COMPUTE_THREAD_TRACE_ENABLE, S_00B878_THREAD_TRACE_ENABLE(1));
+      if (info->gfx_level >= GFX13)
+         ac_pm4_set_reg(pm4, R_00B868_COMPUTE_THREAD_TRACE_ENABLE, S_00B868_THREAD_TRACE_ENABLE(1));
+      else
+         ac_pm4_set_reg(pm4, R_00B878_COMPUTE_THREAD_TRACE_ENABLE, S_00B878_THREAD_TRACE_ENABLE(1));
    } else {
       ac_pm4_cmd_add(pm4, PKT3(PKT3_EVENT_WRITE, 0, 0));
       ac_pm4_cmd_add(pm4, EVENT_TYPE(V_028A90_THREAD_TRACE_START) | EVENT_INDEX(0));
@@ -620,7 +623,10 @@ ac_sqtt_emit_stop(const struct radeon_info *info, struct ac_pm4_state *pm4,
 {
    /* Stop the thread trace with a different event based on the queue. */
    if (is_compute_queue) {
-      ac_pm4_set_reg(pm4, R_00B878_COMPUTE_THREAD_TRACE_ENABLE, S_00B878_THREAD_TRACE_ENABLE(0));
+      if (info->gfx_level >= GFX13)
+         ac_pm4_set_reg(pm4, R_00B868_COMPUTE_THREAD_TRACE_ENABLE, S_00B868_THREAD_TRACE_ENABLE(0));
+      else
+         ac_pm4_set_reg(pm4, R_00B878_COMPUTE_THREAD_TRACE_ENABLE, S_00B878_THREAD_TRACE_ENABLE(0));
    } else {
       ac_pm4_cmd_add(pm4, PKT3(PKT3_EVENT_WRITE, 0, 0));
       ac_pm4_cmd_add(pm4, EVENT_TYPE(V_028A90_THREAD_TRACE_STOP) | EVENT_INDEX(0));
