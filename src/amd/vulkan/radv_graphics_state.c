@@ -30,7 +30,7 @@ radv_translate_blend_function(VkBlendOp op)
    }
 }
 
-static uint32_t
+uint32_t
 radv_translate_blend_factor(enum amd_gfx_level gfx_level, VkBlendFactor factor)
 {
    switch (factor) {
@@ -55,25 +55,31 @@ radv_translate_blend_factor(enum amd_gfx_level gfx_level, VkBlendFactor factor)
    case VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA:
       return V_028780_BLEND_ONE_MINUS_DST_ALPHA;
    case VK_BLEND_FACTOR_CONSTANT_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_CONSTANT_COLOR_GFX11 : V_028780_BLEND_CONSTANT_COLOR_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_CONSTANT_COLOR_GFX11
+                                                       : V_028780_BLEND_CONSTANT_COLOR_GFX6;
    case VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX11
-                                : V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX11
+                                                       : V_028780_BLEND_ONE_MINUS_CONSTANT_COLOR_GFX6;
    case VK_BLEND_FACTOR_CONSTANT_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_CONSTANT_ALPHA_GFX11 : V_028780_BLEND_CONSTANT_ALPHA_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_CONSTANT_ALPHA_GFX11
+                                                       : V_028780_BLEND_CONSTANT_ALPHA_GFX6;
    case VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX11
-                                : V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX11
+                                                       : V_028780_BLEND_ONE_MINUS_CONSTANT_ALPHA_GFX6;
    case VK_BLEND_FACTOR_SRC_ALPHA_SATURATE:
       return V_028780_BLEND_SRC_ALPHA_SATURATE;
    case VK_BLEND_FACTOR_SRC1_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_SRC1_COLOR_GFX11 : V_028780_BLEND_SRC1_COLOR_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_SRC1_COLOR_GFX11
+                                                       : V_028780_BLEND_SRC1_COLOR_GFX6;
    case VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR:
-      return gfx_level >= GFX11 ? V_028780_BLEND_INV_SRC1_COLOR_GFX11 : V_028780_BLEND_INV_SRC1_COLOR_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_INV_SRC1_COLOR_GFX11
+                                                       : V_028780_BLEND_INV_SRC1_COLOR_GFX6;
    case VK_BLEND_FACTOR_SRC1_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_SRC1_ALPHA_GFX11 : V_028780_BLEND_SRC1_ALPHA_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_SRC1_ALPHA_GFX11
+                                                       : V_028780_BLEND_SRC1_ALPHA_GFX6;
    case VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA:
-      return gfx_level >= GFX11 ? V_028780_BLEND_INV_SRC1_ALPHA_GFX11 : V_028780_BLEND_INV_SRC1_ALPHA_GFX6;
+      return (gfx_level >= GFX11 && gfx_level < GFX13) ? V_028780_BLEND_INV_SRC1_ALPHA_GFX11
+                                                       : V_028780_BLEND_INV_SRC1_ALPHA_GFX6;
    default:
       return 0;
    }

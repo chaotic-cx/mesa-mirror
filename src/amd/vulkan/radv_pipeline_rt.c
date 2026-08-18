@@ -1075,8 +1075,14 @@ combine_config(struct ac_shader_config *config, const struct ac_shader_config *o
 static void
 postprocess_rt_config(struct ac_shader_config *config, const struct radeon_info *info, unsigned wave_size)
 {
-   config->rsrc1 =
-      (config->rsrc1 & C_00B848_VGPRS_GFX6) | S_00B848_VGPRS_GFX6((config->num_vgprs - 1) / (wave_size == 32 ? 8 : 4));
+   if (info->gfx_level >= GFX13) {
+      config->rsrc1 = (config->rsrc1 & C_00B848_VGPRS_GFX13) |
+                      S_00B848_VGPRS_GFX13((config->num_vgprs - 1) / (wave_size == 32 ? 8 : 4));
+   } else {
+      config->rsrc1 = (config->rsrc1 & C_00B848_VGPRS_GFX6) |
+                      S_00B848_VGPRS_GFX6((config->num_vgprs - 1) / (wave_size == 32 ? 8 : 4));
+   }
+
    if (info->gfx_level < GFX10)
       config->rsrc1 = (config->rsrc1 & C_00B848_SGPRS) | S_00B848_SGPRS((config->num_sgprs - 1) / 8);
 
@@ -1085,7 +1091,10 @@ postprocess_rt_config(struct ac_shader_config *config, const struct radeon_info 
 
    unsigned lds_alloc = ac_shader_encode_lds_size(config->lds_size, info->gfx_level, MESA_SHADER_COMPUTE);
    config->rsrc2 = (config->rsrc2 & C_00B84C_LDS_SIZE) | S_00B84C_LDS_SIZE(lds_alloc);
-   config->rsrc3 = (config->rsrc3 & C_00B8A0_SHARED_VGPR_CNT) | S_00B8A0_SHARED_VGPR_CNT(config->num_shared_vgprs / 8);
+
+   if (info->gfx_level < GFX13)
+      config->rsrc3 =
+         (config->rsrc3 & C_00B8A0_SHARED_VGPR_CNT) | S_00B8A0_SHARED_VGPR_CNT(config->num_shared_vgprs / 8);
 }
 
 static void

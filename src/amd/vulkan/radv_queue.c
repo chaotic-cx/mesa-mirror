@@ -513,7 +513,10 @@ radv_emit_compute_scratch(struct radv_device *device, struct radv_cmd_stream *cs
       radeon_emit(rsrc1);
    }
 
-   radeon_set_sh_reg(R_00B860_COMPUTE_TMPRING_SIZE, tmpring_size);
+   if (gpu_info->gfx_level >= GFX13)
+      radeon_set_sh_reg(R_00B858_COMPUTE_TMPRING_SIZE, tmpring_size);
+   else
+      radeon_set_sh_reg(R_00B860_COMPUTE_TMPRING_SIZE, tmpring_size);
 
    radeon_end();
 }
@@ -663,14 +666,16 @@ radv_emit_compute(struct radv_device *device, struct radv_cmd_stream *cs, bool i
    }
 
    if (pdev->info.gfx_level >= GFX12) {
-      if (is_compute_queue) {
-         ac_pm4_set_reg(pm4, R_00B8BC_COMPUTE_DISPATCH_INTERLEAVE,
-                        S_00B8BC_INTERLEAVE_1D(preamble_state.gfx11.compute_dispatch_interleave));
-      } else {
-         ac_pm4_set_reg_custom(pm4, R_00B8BC_COMPUTE_DISPATCH_INTERLEAVE - SI_SH_REG_OFFSET,
-                               S_00B8BC_INTERLEAVE_1D(preamble_state.gfx11.compute_dispatch_interleave),
-                               PKT3_SET_SH_REG_INDEX, 2);
-      }
+      unsigned reg =
+         pdev->info.gfx_level >= GFX13 ? R_00B898_COMPUTE_DISPATCH_INTERLEAVE : R_00B8BC_COMPUTE_DISPATCH_INTERLEAVE;
+      unsigned value = pdev->info.gfx_level >= GFX13
+                          ? S_00B898_INTERLEAVE_1D(preamble_state.gfx11.compute_dispatch_interleave)
+                          : S_00B8BC_INTERLEAVE_1D(preamble_state.gfx11.compute_dispatch_interleave);
+
+      if (is_compute_queue)
+         ac_pm4_set_reg(pm4, reg, value);
+      else
+         ac_pm4_set_reg_custom(pm4, reg - SI_SH_REG_OFFSET, value, PKT3_SET_SH_REG_INDEX, 2);
    }
 
    ac_pm4_finalize(pm4);

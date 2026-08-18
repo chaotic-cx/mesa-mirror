@@ -13,6 +13,7 @@
 #ifndef RADV_GRAPHICS_STATE_H
 #define RADV_GRAPHICS_STATE_H
 
+#include "amd_family.h"
 #include "amdgfxregs.h"
 
 #include "radv_constants.h"
@@ -262,6 +263,8 @@ radv_normalize_blend_factor(VkBlendOp op, VkBlendFactor *src_factor, VkBlendFact
 }
 
 void radv_get_viewport_xform(const VkViewport *viewport, float scale[3], float translate[3]);
+
+uint32_t radv_translate_blend_factor(enum amd_gfx_level gfx_level, VkBlendFactor factor);
 
 void radv_translate_blend_equation(const struct radv_physical_device *pdev, VkBlendOp eqRGB, VkBlendFactor srcRGB,
                                    VkBlendFactor dstRGB, VkBlendOp eqA, VkBlendFactor srcA, VkBlendFactor dstA,

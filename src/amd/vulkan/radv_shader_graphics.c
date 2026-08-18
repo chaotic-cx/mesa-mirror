@@ -712,10 +712,15 @@ radv_shader_combine_cfg_vs_tcs(const struct radv_device *device, const struct ra
    if (rsrc1_out) {
       uint32_t rsrc1 = vs->config.rsrc1;
 
-      if (G_00B848_VGPRS_GFX6(tcs->config.rsrc1) > G_00B848_VGPRS_GFX6(rsrc1))
-         rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX6) | (tcs->config.rsrc1 & ~C_00B848_VGPRS_GFX6);
-      if (G_00B228_SGPRS(tcs->config.rsrc1) > G_00B228_SGPRS(rsrc1))
-         rsrc1 = (rsrc1 & C_00B228_SGPRS) | (tcs->config.rsrc1 & ~C_00B228_SGPRS);
+      if (pdev->info.gfx_level >= GFX13) {
+         if (G_00B848_VGPRS_GFX13(tcs->config.rsrc1) > G_00B848_VGPRS_GFX13(rsrc1))
+            rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX13) | (tcs->config.rsrc1 & ~C_00B848_VGPRS_GFX13);
+      } else {
+         if (G_00B848_VGPRS_GFX6(tcs->config.rsrc1) > G_00B848_VGPRS_GFX6(rsrc1))
+            rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX6) | (tcs->config.rsrc1 & ~C_00B848_VGPRS_GFX6);
+         if (G_00B228_SGPRS(tcs->config.rsrc1) > G_00B228_SGPRS(rsrc1))
+            rsrc1 = (rsrc1 & C_00B228_SGPRS) | (tcs->config.rsrc1 & ~C_00B228_SGPRS);
+      }
       if (G_00B428_LS_VGPR_COMP_CNT(tcs->config.rsrc1) > G_00B428_LS_VGPR_COMP_CNT(rsrc1))
          rsrc1 = (rsrc1 & C_00B428_LS_VGPR_COMP_CNT) | (tcs->config.rsrc1 & ~C_00B428_LS_VGPR_COMP_CNT);
 
@@ -746,10 +751,15 @@ radv_shader_combine_cfg_vs_gs(const struct radv_device *device, const struct rad
    if (rsrc1_out) {
       uint32_t rsrc1 = vs->config.rsrc1;
 
-      if (G_00B848_VGPRS_GFX6(gs->config.rsrc1) > G_00B848_VGPRS_GFX6(rsrc1))
-         rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX6) | (gs->config.rsrc1 & ~C_00B848_VGPRS_GFX6);
-      if (G_00B228_SGPRS(gs->config.rsrc1) > G_00B228_SGPRS(rsrc1))
-         rsrc1 = (rsrc1 & C_00B228_SGPRS) | (gs->config.rsrc1 & ~C_00B228_SGPRS);
+      if (pdev->info.gfx_level >= GFX13) {
+         if (G_00B848_VGPRS_GFX13(gs->config.rsrc1) > G_00B848_VGPRS_GFX13(rsrc1))
+            rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX13) | (gs->config.rsrc1 & ~C_00B848_VGPRS_GFX13);
+      } else {
+         if (G_00B848_VGPRS_GFX6(gs->config.rsrc1) > G_00B848_VGPRS_GFX6(rsrc1))
+            rsrc1 = (rsrc1 & C_00B848_VGPRS_GFX6) | (gs->config.rsrc1 & ~C_00B848_VGPRS_GFX6);
+         if (G_00B228_SGPRS(gs->config.rsrc1) > G_00B228_SGPRS(rsrc1))
+            rsrc1 = (rsrc1 & C_00B228_SGPRS) | (gs->config.rsrc1 & ~C_00B228_SGPRS);
+      }
       if (G_00B228_GS_VGPR_COMP_CNT(gs->config.rsrc1) > G_00B228_GS_VGPR_COMP_CNT(rsrc1))
          rsrc1 = (rsrc1 & C_00B228_GS_VGPR_COMP_CNT) | (gs->config.rsrc1 & ~C_00B228_GS_VGPR_COMP_CNT);
 
