@@ -334,6 +334,7 @@ lower_cmat_filter(const nir_instr *instr, const void *_state)
    case nir_intrinsic_cmat_bitcast:
    case nir_intrinsic_cmat_insert:
    case nir_intrinsic_cmat_extract:
+   case nir_intrinsic_cmat_get_coordinate:
    case nir_intrinsic_cmat_copy:
       return true;
 
@@ -895,6 +896,49 @@ lower_cmat_scalar_op(nir_builder *b, nir_intrinsic_instr *intrin,
    b->fp_math_ctrl = nir_fp_fast_math;
 }
 
+/* Return the logical matrix coordinate represented by one packed element of
+ * one slice component for this subgroup invocation.  tile_index follows the
+ * same row-major tile order used by cmat insert/extract.
+ */
+static nir_def *
+build_cmat_element_coordinate(nir_builder *b,
+                              struct lower_cmat_state *state,
+                              const slice_info *info,
+                              nir_def *invocation,
+                              nir_def *tile_index,
+                              nir_def *component,
+                              nir_def *packed_element)
+{
+   const struct glsl_cmat_description desc = info->tile;
+   const unsigned packing_factor = info->packing_factor;
+   const unsigned packed_cols = desc.use == GLSL_CMAT_USE_B
+      ? desc.cols : desc.cols / packing_factor;
+
+   assert(state->subgroup_size % packed_cols == 0);
+   const unsigned row_step = state->subgroup_size / packed_cols;
+
+   nir_def *row = nir_iadd(b,
+      nir_udiv_imm(b, invocation, packed_cols),
+      nir_imul_imm(b, component, row_step));
+   nir_def *col = nir_umod_imm(b, invocation, packed_cols);
+
+   if (desc.use == GLSL_CMAT_USE_B) {
+      row = nir_iadd(b, nir_imul_imm(b, row, packing_factor),
+                     packed_element);
+   } else {
+      col = nir_iadd(b, nir_imul_imm(b, col, packing_factor),
+                     packed_element);
+   }
+
+   nir_def *tile_row = nir_udiv_imm(b, tile_index, info->num_col_tiles);
+   nir_def *tile_col = nir_umod_imm(b, tile_index, info->num_col_tiles);
+   row = nir_iadd(b, row, nir_imul_imm(b, tile_row, desc.rows));
+   col = nir_iadd(b, col, nir_imul_imm(b, tile_col, desc.cols));
+
+   nir_def *coords[2] = { row, col };
+   return nir_vec(b, coords, ARRAY_SIZE(coords));
+}
+
 static void
 lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
                           struct lower_cmat_state *state)
@@ -941,10 +985,6 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
    const unsigned packing_factor = dst_info->packing_factor;
 
    nir_def *invocation = nir_load_subgroup_invocation(b);
-   const unsigned cols = desc.use != GLSL_CMAT_USE_B ? desc.cols / packing_factor : desc.cols;
-   const unsigned row_step = state->subgroup_size / cols;
-   nir_def *invocation_div_cols = nir_udiv_imm(b, invocation, cols);
-   nir_def *invocation_mod_cols = nir_umod_imm(b, invocation, cols);
 
    nir_deref_instr *elem_deref =
       nir_build_deref_var(b, nir_local_variable_create(b->impl, glsl_scalar_type(desc.element_type),
@@ -953,8 +993,6 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
    for (unsigned mi = 0; mi < dst_info->num_row_tiles; mi++) {
    for (unsigned ni = 0; ni < dst_info->num_col_tiles; ni++) {
       const unsigned tile_idx = tile_slice_index(dst_info, mi, ni);
-      const unsigned tile_base_row = mi * dst_info->tile.rows;
-      const unsigned tile_base_col = ni * dst_info->tile.cols;
 
       nir_deref_instr *dst_tile = build_tile_array_deref(b, state, dst_slice, tile_idx);
       nir_deref_instr *src_tile = build_tile_array_deref(b, state, src_slice, tile_idx);
@@ -978,33 +1016,18 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
          nir_def *iter = nir_load_deref(b, iter_deref);
          nir_break_if(b, nir_uge_imm(b, iter, num_components));
 
-         nir_def *row_group =
-            nir_iadd(b, invocation_div_cols, nir_imul_imm(b, iter, row_step));
-
-         nir_def *row_base = row_group;
-         nir_def *col_base = invocation_mod_cols;
-
-         if (desc.use == GLSL_CMAT_USE_B)
-            row_base = nir_imul_imm(b, row_base, packing_factor);
-         else
-            col_base = nir_imul_imm(b, col_base, packing_factor);
-
-         /* Augment with this tile's base coordinate. */
-         row_base = nir_iadd_imm(b, row_base, tile_base_row);
-         col_base = nir_iadd_imm(b, col_base, tile_base_col);
-
          nir_def *packed = nir_vector_extract(b, src, iter);
          nir_def *unpacked = packing_factor > 1 ? nir_unpack_bits(b, packed, bits) : packed;
          nir_def *vals[INTEL_CMAT_MAX_PACKING_FACTOR] = {0};
 
          for (unsigned j = 0; j < packing_factor; j++) {
-            nir_def *row_val = nir_iadd(b, row_base, row_offset);
-            nir_def *col_val = nir_iadd(b, col_base, col_offset);
-
-            if (desc.use == GLSL_CMAT_USE_B)
-               row_val = nir_iadd_imm(b, row_val, j);
-            else
-               col_val = nir_iadd_imm(b, col_val, j);
+            nir_def *coord = build_cmat_element_coordinate(
+               b, state, dst_info, invocation, nir_imm_int(b, tile_idx), iter,
+               nir_imm_int(b, j));
+            nir_def *row_val = nir_iadd(b, nir_channel(b, coord, 0),
+                                        row_offset);
+            nir_def *col_val = nir_iadd(b, nir_channel(b, coord, 1),
+                                        col_offset);
 
             nir_def *src_elem = packing_factor > 1 ? nir_channel(b, unpacked, j) : unpacked;
 
@@ -1916,6 +1939,28 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
    case nir_intrinsic_cmat_scalar_op:
       lower_cmat_scalar_op(b, intrin, state);
       return NIR_LOWER_INSTR_PROGRESS_REPLACE;
+
+   case nir_intrinsic_cmat_get_coordinate: {
+      slice_info info;
+      init_slice_info(state, nir_intrinsic_cmat_desc(intrin), &info);
+
+      nir_def *index = intrin->src[0].ssa;
+      const unsigned num_components = glsl_get_vector_elements(info.type);
+      const unsigned tile_slice_elements =
+         num_components * info.packing_factor;
+
+      nir_def *tile_index =
+         nir_udiv_imm(b, index, tile_slice_elements);
+      nir_def *inner = nir_umod_imm(b, index, tile_slice_elements);
+      nir_def *component =
+         nir_udiv_imm(b, inner, info.packing_factor);
+      nir_def *packed_element =
+         nir_umod_imm(b, inner, info.packing_factor);
+
+      return build_cmat_element_coordinate(
+         b, state, &info, nir_load_subgroup_invocation(b), tile_index,
+         component, packed_element);
+   }
 
    case nir_intrinsic_cmat_length: {
       /* Full per-lane element count is the total elements / subgroup_size
