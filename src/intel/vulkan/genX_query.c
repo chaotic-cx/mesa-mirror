@@ -2233,12 +2233,9 @@ copy_query_results_with_cs(struct anv_cmd_buffer *cmd_buffer,
 
       /* Wait for the availability write to land before we go read the data */
       if (flags & VK_QUERY_RESULT_WAIT_BIT) {
-         anv_batch_emit(&cmd_buffer->batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-            sem.WaitMode            = PollingMode;
-            sem.CompareOperation    = COMPARE_SAD_EQUAL_SDD;
-            sem.SemaphoreDataDword  = true;
-            sem.SemaphoreAddress    = query_addr;
-         }
+         genX(batch_emit_semaphore_wait)(&cmd_buffer->batch, cmd_buffer->device,
+                                         COMPARE_SAD_EQUAL_SDD, false, true,
+                                         query_addr);
       }
 
       if (flags & VK_QUERY_RESULT_PARTIAL_BIT)

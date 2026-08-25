@@ -432,6 +432,14 @@ genX(emit_breakpoint)(struct anv_batch *batch,
 }
 
 void
+genX(batch_emit_semaphore_wait)(struct anv_batch *batch,
+                                struct anv_device *device,
+                                uint8_t compare_op,
+                                bool register_poll,
+                                uint64_t value,
+                                struct anv_address addr);
+
+void
 genX(cmd_buffer_begin_companion)(struct anv_cmd_buffer *buffer,
                                  VkCommandBufferLevel level);
 

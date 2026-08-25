@@ -1630,14 +1630,9 @@ genX(invalidate_aux_map)(struct anv_batch *batch,
        *    "Poll Aux Invalidation bit once the invalidation is set
        *     (Register 4208 bit 0)"
        */
-      anv_batch_emit(batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-         sem.CompareOperation = COMPARE_SAD_EQUAL_SDD;
-         sem.WaitMode = PollingMode;
-         sem.RegisterPollMode = true;
-         sem.SemaphoreDataDword = 0x0;
-         sem.SemaphoreAddress =
-            anv_address_from_u64(register_addr);
-      }
+      genX(batch_emit_semaphore_wait)(batch, device, COMPARE_SAD_EQUAL_SDD,
+                                      true, 0x0,
+                                      anv_address_from_u64(register_addr));
    }
 #else
    assert(!device->info->has_aux_map);
@@ -5785,13 +5780,8 @@ genX(batch_emit_breakpoint)(struct anv_batch *batch,
          struct anv_address wait_addr =
             anv_state_pool_state_address(anv_device_get_dynamic_state_pool(device),
                                          device->breakpoint);
-
-         anv_batch_emit(batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-            sem.WaitMode            = PollingMode;
-            sem.CompareOperation    = COMPARE_SAD_EQUAL_SDD;
-            sem.SemaphoreDataDword  = 0x1;
-            sem.SemaphoreAddress    = wait_addr;
-         }
+         genX(batch_emit_semaphore_wait)(batch, device, COMPARE_SAD_EQUAL_SDD,
+                                         false, 0x1, wait_addr);
       }
    }
 }
@@ -7469,12 +7459,9 @@ void genX(CmdWaitEvents2)(
       }
 #endif
 
-      anv_batch_emit(&cmd_buffer->batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-         sem.WaitMode            = PollingMode;
-         sem.CompareOperation    = COMPARE_SAD_NOT_EQUAL_SDD;
-         sem.SemaphoreDataDword  = 0;
-         sem.SemaphoreAddress    = wait_addr;
-      }
+      genX(batch_emit_semaphore_wait)(&cmd_buffer->batch, cmd_buffer->device,
+                                      COMPARE_SAD_NOT_EQUAL_SDD, false, 0,
+                                      wait_addr);
 
       final_src_stages |= src_stages;
       final_dst_stages |= dst_stages;
@@ -7798,13 +7785,13 @@ genX(cmd_buffer_begin_companion_rcs_syncpoint)(
 #if GFX_VERx10 >= 125
    const struct intel_device_info *info = cmd_buffer->device->info;
    struct anv_state syncpoint =
-      anv_cmd_buffer_alloc_temporary_state(cmd_buffer, 2 * sizeof(uint32_t), 4);
+      anv_cmd_buffer_alloc_temporary_state(cmd_buffer, 2 * sizeof(uint64_t), 8);
    struct anv_address xcs_wait_addr =
       anv_cmd_buffer_temporary_state_address(cmd_buffer, syncpoint);
-   struct anv_address rcs_wait_addr = anv_address_add(xcs_wait_addr, 4);
+   struct anv_address rcs_wait_addr = anv_address_add(xcs_wait_addr, 8);
 
    /* Reset the sync point */
-   memset(syncpoint.map, 0, 2 * sizeof(uint32_t));
+   memset(syncpoint.map, 0, 2 * sizeof(uint64_t));
 
    struct mi_builder b;
 
@@ -7837,17 +7824,15 @@ genX(cmd_buffer_begin_companion_rcs_syncpoint)(
 
    {
       mi_builder_init(&b, info, &cmd_buffer->batch);
-      mi_store(&b, mi_mem32(rcs_wait_addr), mi_imm(0x1));
-      anv_batch_emit(&cmd_buffer->batch, GENX(MI_SEMAPHORE_WAIT), sem) {
-         sem.WaitMode            = PollingMode;
-         sem.CompareOperation    = COMPARE_SAD_EQUAL_SDD;
-         sem.SemaphoreDataDword  = 0x1;
-         sem.SemaphoreAddress    = xcs_wait_addr;
-      }
+      mi_store(&b, mi_mem64(rcs_wait_addr), mi_imm(0x1));
+      genX(batch_emit_semaphore_wait)(&cmd_buffer->batch, cmd_buffer->device,
+                                      COMPARE_SAD_EQUAL_SDD, false, 0x1,
+                                      xcs_wait_addr);
+
       /* Make sure to reset the semaphore in case the command buffer is run
        * multiple times.
        */
-      mi_store(&b, mi_mem32(xcs_wait_addr), mi_imm(0x0));
+      mi_store(&b, mi_mem64(xcs_wait_addr), mi_imm(0x0));
    }
 
    /* On RCS:
@@ -7856,18 +7841,14 @@ genX(cmd_buffer_begin_companion_rcs_syncpoint)(
     */
    {
       mi_builder_init(&b, info, &cmd_buffer->companion_rcs_cmd_buffer->batch);
-      anv_batch_emit(&cmd_buffer->companion_rcs_cmd_buffer->batch,
-                     GENX(MI_SEMAPHORE_WAIT),
-                     sem) {
-         sem.WaitMode            = PollingMode;
-         sem.CompareOperation    = COMPARE_SAD_EQUAL_SDD;
-         sem.SemaphoreDataDword  = 0x1;
-         sem.SemaphoreAddress    = rcs_wait_addr;
-      }
+      genX(batch_emit_semaphore_wait)(
+         &cmd_buffer->companion_rcs_cmd_buffer->batch, cmd_buffer->device,
+         COMPARE_SAD_EQUAL_SDD, false, 0x1, rcs_wait_addr);
+
       /* Make sure to reset the semaphore in case the command buffer is run
        * multiple times.
        */
-      mi_store(&b, mi_mem32(rcs_wait_addr), mi_imm(0x0));
+      mi_store(&b, mi_mem64(rcs_wait_addr), mi_imm(0x0));
    }
 
    return syncpoint;
@@ -7901,7 +7882,7 @@ genX(cmd_buffer_end_companion_rcs_syncpoint)(struct anv_cmd_buffer *cmd_buffer,
 
    mi_builder_init(&b, cmd_buffer->device->info,
                    &cmd_buffer->companion_rcs_cmd_buffer->batch);
-   mi_store(&b, mi_mem32(xcs_wait_addr), mi_imm(0x1));
+   mi_store(&b, mi_mem64(xcs_wait_addr), mi_imm(0x1));
 #else
    UNREACHABLE("Not implemented");
 #endif
@@ -8061,4 +8042,34 @@ void genX(CmdWriteMarkerToMemoryAMD)(
                 mi_imm(pInfo->marker));
 
    trace_intel_end_write_buffer_marker(&cmd_buffer->trace);
+}
+
+void
+genX(batch_emit_semaphore_wait)(struct anv_batch *batch,
+                                struct anv_device *device,
+                                uint8_t compare_op,
+                                bool register_poll,
+                                uint64_t value,
+                                struct anv_address addr)
+{
+#if GFX_VERx10 >= 350
+   if (device->info->has_64bit_semaphore_token) {
+      anv_batch_emit(batch, GENX(MI_SEMAPHORE_WAIT_64), sem) {
+         sem.CompareOperation = compare_op;
+         sem.RegisterPollMode = register_poll;
+         sem.__64bCompareDisable = register_poll;
+         sem.SemaphoreDataDword = value;
+         sem.SemaphoreAddress = addr;
+      }
+      return;
+   }
+#endif
+
+   anv_batch_emit(batch, GENX(MI_SEMAPHORE_WAIT), sem) {
+      sem.CompareOperation = compare_op;
+      sem.WaitMode = PollingMode;
+      sem.RegisterPollMode = register_poll;
+      sem.SemaphoreDataDword = value;
+      sem.SemaphoreAddress = addr;
+   }
 }

@@ -1267,8 +1267,8 @@ VkResult anv_CreateDevice(
       device->vk.enabled_features.robustBufferAccess ||
       device->vk.enabled_features.nullDescriptor;
 
-   device->breakpoint = anv_state_pool_alloc(anv_device_get_dynamic_state_pool(device), 4,
-                                             4);
+   device->breakpoint = anv_state_pool_alloc(anv_device_get_dynamic_state_pool(device), 8,
+                                             8);
    p_atomic_set(&device->draw_call_count, 0);
    p_atomic_set(&device->dispatch_call_count, 0);
 
