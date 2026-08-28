@@ -378,7 +378,7 @@ void si_get_shader_variant_info(struct si_shader *shader,
          /* Compute shaders */
          /* Fast path for compute shaders - some descriptors passed via user SGPRs. */
          /* Shader buffers in user SGPRs. */
-         for (unsigned i = 0; i < MIN2(3, nir->info.num_ssbos) &&
+         for (unsigned i = 0; i < MIN2(8, nir->info.num_ssbos) &&
                               num_user_sgprs <= max_user_sgprs - 4; i++) {
             num_user_sgprs = align(num_user_sgprs, 4);
             if (i == 0)
@@ -391,12 +391,12 @@ void si_get_shader_variant_info(struct si_shader *shader,
          unsigned non_fmask_images = BITFIELD_MASK(nir->info.num_images);
 
          /* Remove images with FMASK from the bitmask.  We only care about the first
-          * 3 anyway, so we can take msaa_images[0] and ignore the rest.
+          * 8 anyway, so we can take msaa_images[0] and ignore the rest.
           */
          if (shader->selector->screen->info.compiler_info.has_fmask)
             non_fmask_images &= ~nir->info.msaa_images[0];
 
-         for (unsigned i = 0; i < 3 && non_fmask_images & (1 << i); i++) {
+         for (unsigned i = 0; i < 8 && non_fmask_images & (1 << i); i++) {
             /* On GFX13, image_buffer descriptors need 5 dwords (the 5th dword is the
              * format dword that ac_nir_lower_image_tex extracts from desc[4] for
              * load_buffer_amd's soffset). Round up to 8 SGPRs to match regular images
