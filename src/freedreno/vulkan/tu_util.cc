@@ -304,6 +304,15 @@ tu_tiling_config_update_tile_layout(struct tu_framebuffer *fb,
       if (!tile_size.height)
          continue;
 
+      tile_count.width = DIV_ROUND_UP(fb->width, tile_size.width);
+      tile_count.height = DIV_ROUND_UP(fb->height, tile_size.height);
+
+      /* Drop the height of the tile down to split tiles more evenly across the
+       * screen for a given tile count.
+       */
+      tile_size.height =
+         align(DIV_ROUND_UP(fb->height, tile_count.height), tile_align_h);
+
       /* When using FDM, we need approximately square tiles to maintain
        * proper density distribution across the framebuffer.
        * Way to wide or tall tiles would distort the density mapping, causing
@@ -316,15 +325,6 @@ tu_tiling_config_update_tile_layout(struct tu_framebuffer *fb,
            tile_size.height > tile_size.width * 2)) {
          fdm_penalty = 1000;
       }
-
-      tile_count.width = DIV_ROUND_UP(fb->width, tile_size.width);
-      tile_count.height = DIV_ROUND_UP(fb->height, tile_size.height);
-
-      /* Drop the height of the tile down to split tiles more evenly across the
-       * screen for a given tile count.
-       */
-      tile_size.height =
-         align(DIV_ROUND_UP(fb->height, tile_count.height), tile_align_h);
 
       /* Pick the layout with the minimum number of bins (lowest CP overhead
        * and amount of cache flushing), but the most square tiles in the case
