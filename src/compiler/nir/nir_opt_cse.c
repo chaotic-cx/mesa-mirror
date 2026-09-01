@@ -127,33 +127,6 @@ allow_discard(const nir_intrinsic_instr *intrin, const void *data)
 }
 
 static bool
-may_change_active_invocations(nir_instr *instr)
-{
-   if (instr->type == nir_instr_type_call)
-      return true;
-   if (instr->type != nir_instr_type_intrinsic)
-      return false;
-
-   nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);
-
-   switch (intrin->intrinsic) {
-   case nir_intrinsic_terminate:
-   case nir_intrinsic_terminate_if:
-   case nir_intrinsic_demote:
-   case nir_intrinsic_demote_if:
-      /* Disabling invocations is change. */
-      return true;
-   case nir_intrinsic_trace_ray:
-   case nir_intrinsic_execute_callable:
-   case nir_intrinsic_report_ray_intersection:
-      /* These are allowed to completely change the set of active invocations. */
-      return true;
-   default:
-      return false;
-   }
-}
-
-static bool
 allow_any_intrin(const nir_intrinsic_instr *intrin, const void *data)
 {
    (void)data;
@@ -190,7 +163,7 @@ nir_opt_cse_impl(nir_function_impl *impl)
          } else if (nir_instr_set_add_or_rewrite(&instr_set, instr, allow_discard, NULL, dominates)) {
             progress = true;
             nir_instr_remove(instr);
-         } else if (per_block_set.table && may_change_active_invocations(instr)) {
+         } else if (per_block_set.table && nir_instr_can_change_active_invocations(instr)) {
             _mesa_set_clear(&per_block_set, NULL);
          }
       }

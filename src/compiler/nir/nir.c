@@ -3063,6 +3063,33 @@ nir_instr_can_speculate(nir_instr *instr)
    return false;
 }
 
+bool
+nir_instr_can_change_active_invocations(nir_instr *instr)
+{
+   if (instr->type == nir_instr_type_call)
+      return true;
+   if (instr->type != nir_instr_type_intrinsic)
+      return false;
+
+   nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);
+
+   switch (intrin->intrinsic) {
+   case nir_intrinsic_terminate:
+   case nir_intrinsic_terminate_if:
+   case nir_intrinsic_demote:
+   case nir_intrinsic_demote_if:
+      /* Disabling invocations is change. */
+      return true;
+   case nir_intrinsic_trace_ray:
+   case nir_intrinsic_execute_callable:
+   case nir_intrinsic_report_ray_intersection:
+      /* These are allowed to completely change the set of active invocations. */
+      return true;
+   default:
+      return false;
+   }
+}
+
 nir_src *
 nir_get_shader_call_payload_src(nir_intrinsic_instr *call)
 {

@@ -2439,6 +2439,8 @@ bool nir_intrinsic_can_reorder(nir_intrinsic_instr *instr);
 bool nir_instr_can_speculate(nir_instr *instr);
 bool nir_intrinsic_writes_external_memory(const nir_intrinsic_instr *instr);
 
+bool nir_instr_can_change_active_invocations(nir_instr *instr);
+
 static inline bool
 nir_intrinsic_has_semantic(const nir_intrinsic_instr *intr,
                            nir_intrinsic_semantic_flag flag)
