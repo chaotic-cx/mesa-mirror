@@ -5953,6 +5953,11 @@ struct anv_image_memory_range {
     * vkBindImageMemory, not to the start of the bo.
     */
    uint64_t offset;
+
+   /**
+    * Amount of size used for padding.
+    */
+   uint32_t padding;
 };
 
 /**

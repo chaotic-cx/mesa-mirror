@@ -108,6 +108,7 @@ image_binding_grow(const struct anv_device *device,
                    uint64_t offset,
                    uint64_t size,
                    uint32_t alignment,
+                   uint32_t padding,
                    struct anv_image_memory_range *out_range)
 {
    /* We overwrite 'offset' but need to remember if it was implicit. */
@@ -137,7 +138,8 @@ image_binding_grow(const struct anv_device *device,
       &image->bindings[binding].memory_range;
 
    if (has_implicit_offset) {
-      offset = align64(container->offset + container->size, alignment);
+      offset = align64(container->offset +
+                       container->size - container->padding, alignment);
    } else {
       /* Offset must be validated because it comes from
        * VkImageDrmFormatModifierExplicitCreateInfoEXT.
@@ -167,14 +169,23 @@ image_binding_grow(const struct anv_device *device,
       }
    }
 
+   /* For the media engines, the chroma plane must be placed relative to the
+    * gamma plane at a multiple of the gamma plane's surface pitch in bytes.
+    * The Intel VA-API driver is hard coded to this specific layout, so to
+    * allow for compatibility with our driver, we also have to ignore padding
+    * bytes of each previous plane when calculating a surface's offset.
+    */
+   uint32_t prev_pad = container->size - container->padding;
    container->size = MAX2(container->size, memory_range_end);
    container->alignment = MAX2(container->alignment, alignment);
+   container->padding = container->size - MAX2(prev_pad, memory_range_end - padding);
 
    *out_range = (struct anv_image_memory_range) {
       .binding = binding,
       .alignment = alignment,
       .size = size,
       .offset = offset,
+      .padding = padding,
    };
 
    return VK_SUCCESS;
@@ -432,6 +443,7 @@ add_surface(struct anv_device *device,
    return image_binding_grow(device, image, binding, offset,
                              surf->isl.size_B,
                              surf->isl.alignment_B,
+                             surf->isl.padding_B,
                              &surf->memory_range);
 }
 
@@ -677,7 +689,7 @@ add_aux_state_tracking_buffer(struct anv_device *device,
 
    return image_binding_grow(device, image, binding,
                              state_offset, state_size, clear_color_alignment,
-                             &image->planes[plane].fast_clear_memory_range);
+                             0, &image->planes[plane].fast_clear_memory_range);
 }
 
 static VkResult MUST_CHECK
@@ -693,7 +705,7 @@ add_compression_control_buffer(struct anv_device *device,
                              image->planes[plane].primary_surface.isl.size_B /
                              INTEL_AUX_MAP_MAIN_SIZE_SCALEDOWN,
                              INTEL_AUX_MAP_META_ALIGNMENT_B,
-                             &image->planes[plane].compr_ctrl_memory_range);
+                             0, &image->planes[plane].compr_ctrl_memory_range);
 }
 
 static bool
@@ -970,7 +982,7 @@ add_video_buffers(struct anv_device *device,
    }
 
    ok = image_binding_grow(device, image, ANV_IMAGE_MEMORY_BINDING_PRIVATE,
-                           ANV_OFFSET_IMPLICIT, size, 64, &image->vid_dmv_top_surface);
+                           ANV_OFFSET_IMPLICIT, size, 64, 0, &image->vid_dmv_top_surface);
    if (ok != VK_SUCCESS)
       return ok;
 
@@ -1008,7 +1020,7 @@ add_video_buffers(struct anv_device *device,
          ok = image_binding_grow(device, image, ANV_IMAGE_MEMORY_BINDING_PRIVATE,
                                  ANV_OFFSET_IMPLICIT,
                                  (uint64_t)ds.slice8_B * image->vk.array_layers,
-                                 4096, &image->vid_ds_8x_surface);
+                                 4096, 0, &image->vid_ds_8x_surface);
          if (ok != VK_SUCCESS)
             return ok;
       }
@@ -1018,7 +1030,7 @@ add_video_buffers(struct anv_device *device,
          ok = image_binding_grow(device, image, ANV_IMAGE_MEMORY_BINDING_PRIVATE,
                                  ANV_OFFSET_IMPLICIT,
                                  (uint64_t)ds.slice4_B * image->vk.array_layers,
-                                 4096, &image->vid_ds_4x_surface);
+                                 4096, 0, &image->vid_ds_4x_surface);
          if (ok != VK_SUCCESS)
             return ok;
       }
@@ -1040,7 +1052,7 @@ add_video_buffers(struct anv_device *device,
          if (profile_list->pProfiles[i].videoCodecOperation == VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR ||
              profile_list->pProfiles[i].videoCodecOperation == VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR) {
             ok = image_binding_grow(device, image, ANV_IMAGE_MEMORY_BINDING_PRIVATE,
-                                    ANV_OFFSET_IMPLICIT, size, 4096, &image->av1_cdf_table);
+                                    ANV_OFFSET_IMPLICIT, size, 4096, 0, &image->av1_cdf_table);
          }
       }
    } else {
@@ -1048,7 +1060,7 @@ add_video_buffers(struct anv_device *device,
        * tables all the time.
        */
       ok = image_binding_grow(device, image, ANV_IMAGE_MEMORY_BINDING_PRIVATE,
-                              ANV_OFFSET_IMPLICIT, size, 4096, &image->av1_cdf_table);
+                              ANV_OFFSET_IMPLICIT, size, 4096, 0, &image->av1_cdf_table);
    }
 
    return ok;
