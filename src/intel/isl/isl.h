@@ -1739,6 +1739,9 @@ struct isl_surf {
    /** Required alignment for the surface's base address. */
    uint32_t alignment_B;
 
+   /** Number of trailing bytes used as the surface's padding. */
+   uint32_t padding_B;
+
    /**
     * The interpretation of this field depends on the value of
     * isl_tile_info::physical_extent_B.  In particular, the width of the

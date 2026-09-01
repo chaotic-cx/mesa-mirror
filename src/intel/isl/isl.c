@@ -3167,16 +3167,12 @@ isl_calc_sampler_padding_last_row(const struct isl_device *dev,
                                   const struct isl_tile_info *tile_info,
                                   const struct isl_extent3d *image_align_el,
                                   uint32_t row_pitch_B,
-                                  uint64_t *out_size_B)
+                                  uint32_t *out_padding_B)
 {
    if (!dev->requires_padding ||
        !(info->usage & ISL_SURF_USAGE_TEXTURE_BIT) ||
         (info->usage & ISL_SURF_USAGE_NO_OVERFETCH_PADDING_BIT))
       return;
-
-   /* The total size should make sense with the tiling */
-   assert(!(*out_size_B % (tile_info->phys_extent_B.width *
-                           tile_info->phys_extent_B.height)));
 
    /* SKL PRMs, Volume 5: Memory Views, Buffer Padding Requirements:
     * BSpec 58780:
@@ -3225,8 +3221,8 @@ isl_calc_sampler_padding_last_row(const struct isl_device *dev,
    /* Add the required padding to the total image size, we also have to round
     * it up to the tile size since the padding bytes may be swizzled.
     */
-   *out_size_B += isl_align_npot(padding_B, tile_info->phys_extent_B.width *
-                                            tile_info->phys_extent_B.height);
+   *out_padding_B += isl_align_npot(padding_B, tile_info->phys_extent_B.width *
+                                               tile_info->phys_extent_B.height);
 }
 
 static uint64_t
@@ -3238,14 +3234,11 @@ isl_calc_initial_size(const struct isl_device *dev,
                       uint32_t array_pitch_el_rows,
                       uint32_t row_pitch_B)
 {
-   uint32_t phys_total_h_el = phys_total_el->h;
-   isl_calc_sampler_padding_rows(dev, info, image_align_el, &phys_total_h_el);
-
    if (tile_info->tiling == ISL_TILING_LINEAR) {
       /* LINEAR tiling has no concept of intra-tile arrays */
       assert(phys_total_el->d == 1 && phys_total_el->a == 1);
 
-      return (uint64_t) row_pitch_B * phys_total_h_el;
+      return (uint64_t) row_pitch_B * phys_total_el->h;
 
    } else {
       /* Pitches must make sense with the tiling */
@@ -3275,7 +3268,7 @@ isl_calc_initial_size(const struct isl_device *dev,
 
       const uint32_t total_h_tl =
          (array_slices - 1) * array_pitch_tl_rows +
-         isl_align_div(phys_total_h_el, tile_info->logical_extent_el.height);
+         isl_align_div(phys_total_el->h, tile_info->logical_extent_el.height);
 
       return (uint64_t) total_h_tl * tile_info->phys_extent_B.height *
              row_pitch_B;
@@ -3331,8 +3324,18 @@ isl_calc_final_size(const struct isl_device *dev,
       uint32_t padded_total_h_el = phys_total_el->h;
       isl_calc_sampler_padding_rows(dev, info, &surf->image_alignment_el,
                                     &padded_total_h_el);
-      if (padded_total_h_el > phys_total_el->h)
+      if (padded_total_h_el > phys_total_el->h) {
          remove_tile_padding = false;
+
+         /* Pitches must make sense with the tiling */
+         assert(surf->row_pitch_B % tile_info->phys_extent_B.width == 0);
+
+         /* Add our bytes to padding_B if we needed an extra row of tiles. */
+         surf->padding_B +=
+            (isl_align(padded_total_h_el, tile_info->logical_extent_el.height) -
+             isl_align(phys_total_el->h, tile_info->logical_extent_el.height))
+            * surf->row_pitch_B;
+      }
    }
 
    if (remove_tile_padding) {
@@ -3385,7 +3388,8 @@ isl_calc_final_size(const struct isl_device *dev,
 
    isl_calc_sampler_padding_last_row(dev, info, tile_info,
                                      &surf->image_alignment_el,
-                                     surf->row_pitch_B, &surf->size_B);
+                                     surf->row_pitch_B, &surf->padding_B);
+   surf->size_B += surf->padding_B;
 
    /* If for some reason we can't support the appropriate tiling format and
     * end up falling to linear or some other format, make sure the image size
