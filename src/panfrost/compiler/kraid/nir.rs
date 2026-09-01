@@ -1469,6 +1469,7 @@ impl<'a> ShaderFromNir<'a> {
             GLSL_SAMPLER_DIM_2D
             | GLSL_SAMPLER_DIM_MS
             | GLSL_SAMPLER_DIM_EXTERNAL
+            | GLSL_SAMPLER_DIM_EXTERNAL_2D_Y2Y
             | GLSL_SAMPLER_DIM_RECT
             | GLSL_SAMPLER_DIM_SUBPASS
             | GLSL_SAMPLER_DIM_SUBPASS_MS => TexDim::Tex2D,
