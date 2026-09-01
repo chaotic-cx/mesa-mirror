@@ -49,3 +49,4 @@ cl_khr_external_semaphore_sync_fd on freedreno
 cl_khr_external_memory on freedreno
 cl_khr_external_memory_dma_buf on freedreno
 cl_khr_external_memory_opaque_fd on freedreno
+GL_EXT_YUV_target on panfrost/v9+
