@@ -2406,14 +2406,8 @@ radv_cmd_clear_image(VkCommandBuffer commandBuffer, VkImage image_h, VkImageLayo
    const struct radv_physical_device *pdev = radv_device_physical(device);
    VkFormat format = image->vk.format;
    VkClearValue internal_clear_value;
-   bool cs = false;
 
-   if (vk_format_is_color(image->vk.format)) {
-      cs = cmd_buffer->qf == RADV_QUEUE_COMPUTE || !radv_image_is_renderable(pdev, image) ||
-           (pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_COMPUTE ||
-            pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FAST_CLEAR_ELSE_COMPUTE);
-   }
-
+   /* Prepare the clear value and the format. */
    if (ranges->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT) {
       internal_clear_value.color = clear_value->color;
 
@@ -2435,6 +2429,7 @@ radv_cmd_clear_image(VkCommandBuffer commandBuffer, VkImage image_h, VkImageLayo
 
    /* radv_fast_clear_range can return up to 2 ranges per input range. */
    STACK_ARRAY(VkImageSubresourceRange, remaining_ranges, range_count * 2);
+
    if (!remaining_ranges) {
       vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
       return;
@@ -2463,36 +2458,81 @@ radv_cmd_clear_image(VkCommandBuffer commandBuffer, VkImage image_h, VkImageLayo
    if (num_remaining_ranges)
       cmd_buffer->state.flush_bits |= pending_flush;
 
-   /* Execute all slow clears together. */
+   /* Exit if there is nothing left. */
+   if (!num_remaining_ranges)
+      goto done;
+
+   /* Count radv_meta_cs_blit_regions. */
+   unsigned num_cs_regions = 0;
+   for (unsigned r = 0; r < num_remaining_ranges; r++)
+      num_cs_regions += vk_image_subresource_level_count(&image->vk, &remaining_ranges[r]);
+
+   STACK_ARRAY(struct radv_meta_cs_blit_region, regions, num_cs_regions);
+
+   if (!regions) {
+      vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      goto done;
+   }
+
+   unsigned num = 0;
+
+   /* Convert the remaining ranges into radv_meta_cs_blit_region. */
    for (unsigned r = 0; r < num_remaining_ranges; r++) {
       const VkImageSubresourceRange *range = &remaining_ranges[r];
       const unsigned level_count = vk_image_subresource_level_count(&image->vk, range);
 
-      for (uint32_t l = 0; l < level_count; ++l) {
-         const uint32_t layer_count = image->vk.image_type == VK_IMAGE_TYPE_3D
+      for (unsigned l = 0; l < level_count; ++l) {
+         const unsigned layer_count = image->vk.image_type == VK_IMAGE_TYPE_3D
                                          ? u_minify(image->vk.extent.depth, range->baseMipLevel + l)
                                          : vk_image_subresource_layer_count(&image->vk, range);
-         if (cs) {
-            for (uint32_t s = 0; s < layer_count; ++s) {
-               struct radv_meta_blit2d_surf surf;
-               surf.format = format;
-               surf.image = image;
-               surf.level = range->baseMipLevel + l;
-               surf.layer = range->baseArrayLayer + s;
-               surf.aspect_mask = range->aspectMask;
-               surf.disable_compression = false;
-               radv_meta_clear_image_cs(cmd_buffer, &surf, &internal_clear_value.color);
-            }
-         } else {
+         const unsigned level = range->baseMipLevel + l;
+
+         regions[num] = (struct radv_meta_cs_blit_region){
+            .dst_aspect = range->aspectMask,
+            .dst_format = format,
+            .dst_level = level,
+            .dst_offset = {0, 0, range->baseArrayLayer},
+            .dst_extent = {u_minify(image->vk.extent.width, level), u_minify(image->vk.extent.height, level),
+                           layer_count},
+         };
+         num++;
+      }
+   }
+   assert(num == num_cs_regions);
+
+   const struct radv_meta_cs_blit_info info = {
+      .dst_image = image,
+      .dst_layout = image_layout,
+      .dst_stencil_layout = image_layout,
+      .num_regions = num,
+      .regions = regions,
+      .clear_value = &internal_clear_value,
+   };
+
+   /* Clear all compute regions together. If compute is rejected, clear them with draws. */
+   if (!radv_meta_cs_blit_execute(cmd_buffer, &info)) {
+      /* Execute all slow clears together. */
+      for (unsigned r = 0; r < num_remaining_ranges; r++) {
+         const VkImageSubresourceRange *range = &remaining_ranges[r];
+         const unsigned level_count = vk_image_subresource_level_count(&image->vk, range);
+
+         for (uint32_t l = 0; l < level_count; ++l) {
+            const unsigned layer_count = image->vk.image_type == VK_IMAGE_TYPE_3D
+                                            ? u_minify(image->vk.extent.depth, range->baseMipLevel + l)
+                                            : vk_image_subresource_layer_count(&image->vk, range);
+
             radv_clear_image_layer(cmd_buffer, image, image_layout, range, format, l, layer_count,
                                    &internal_clear_value);
          }
       }
    }
 
+done:
    radv_meta_end(cmd_buffer);
    radv_resume_conditional_rendering(cmd_buffer);
 
+   if (num_remaining_ranges)
+      STACK_ARRAY_FINISH(regions);
    STACK_ARRAY_FINISH(remaining_ranges);
 }
 
