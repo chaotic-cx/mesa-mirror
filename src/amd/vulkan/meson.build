@@ -83,6 +83,7 @@ libradv_files = files(
   'meta/radv_meta_copy_indirect_cs.c',
   'meta/radv_meta_copy_indirect_fs.c',
   'meta/radv_meta_copy_vrs_htile.c',
+  'meta/radv_meta_cs_blit.c',
   'meta/radv_meta_dcc_retile.c',
   'meta/radv_meta_decompress.c',
   'meta/radv_meta_etc_decode.c',

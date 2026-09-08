@@ -114,6 +114,7 @@ enum radv_meta_object_key_type {
    RADV_META_OBJECT_KEY_CLEAR_HTILE,
    RADV_META_OBJECT_KEY_CLEAR_DCC_COMP_TO_SINGLE,
    RADV_META_OBJECT_KEY_CLEAR_HIZ_CS,
+   RADV_META_OBJECT_KEY_COMMON_CS_BLIT,
    RADV_META_OBJECT_KEY_FAST_CLEAR_ELIMINATE,
    RADV_META_OBJECT_KEY_DCC_DECOMPRESS,
    RADV_META_OBJECT_KEY_DCC_DECOMPRESS_CS,
@@ -311,6 +312,55 @@ struct radv_meta_blit2d_buffer {
    VkAddressCopyFlagsKHR copy_flags;
 };
 
+struct radv_meta_cs_blit_region {
+   VkImageAspectFlags src_aspect;
+   VkImageAspectFlags dst_aspect;
+   VkFormat src_format;
+   VkFormat dst_format;
+   unsigned src_level;
+   unsigned dst_level;
+
+   /* This expresses both the layer range and the image 3D slice range. */
+   VkOffset3D src_offset;
+   VkOffset3D dst_offset;
+   VkOffset3D src_extent;
+   VkOffset3D dst_extent;
+};
+
+struct radv_meta_cs_blit_info {
+   struct radv_image *src_image;
+   struct radv_image *dst_image;
+   /* Depth and stencil attachments can have different layouts with attachment clears and MSAA resolves.
+    * Set them identically for transfer ops.
+    */
+   VkImageLayout src_layout;
+   VkImageLayout dst_layout;
+   VkImageLayout src_stencil_layout;
+   VkImageLayout dst_stencil_layout;
+   VkResolveModeFlagBits resolve_mode;
+   VkResolveModeFlagBits stencil_resolve_mode;
+
+   bool linear_filter;
+
+   /* If false, DCC decompression and disablement won't be done if DCC formats are incompatible. */
+   bool check_dcc_format_compatibility;
+
+   unsigned num_regions;
+   const struct radv_meta_cs_blit_region *regions;
+
+   /* Alternative to src. */
+   const VkClearValue *clear_value;
+
+   /* The caller can optionally set a barrier callback that's executed if the operation executes. */
+   void (*barrier_before)(void *params);
+   void *barrier_before_params; /* passed to barrier_before() */
+
+   /* If extra flushes should be performed after the operation (excluding compute and image stores),
+    * they are recorded here if non-NULL. The caller can optionally postpone them.
+    */
+   enum ac_barrier_flags *extra_post_flush_flags;
+};
+
 VkFormat vk_format_for_size(int bs);
 
 struct radv_meta_blit2d_surf radv_blit_surf_for_image_level_layer(struct radv_image *image, VkImageLayout layout,
@@ -462,6 +512,11 @@ radv_compute_copy_memory_to_image_indirect(struct radv_cmd_buffer *cmd_buffer,
 
 void radv_gfx_copy_memory_to_image_indirect(struct radv_cmd_buffer *cmd_buffer,
                                             const VkCopyMemoryToImageIndirectInfoKHR *pCopyMemoryToImageIndirectInfo);
+
+void radv_meta_cs_clear_gfx12_hiz(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_blit_info *info,
+                                  const struct radv_meta_cs_blit_region *region, const uint32_t *explicit_clear_value);
+
+bool radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_blit_info *info);
 
 #ifdef __cplusplus
 }
