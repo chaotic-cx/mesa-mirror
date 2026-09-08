@@ -21,13 +21,11 @@
 static uint32_t
 radv_get_compute_resource_limits(const struct radv_physical_device *pdev, const struct radv_shader_info *info)
 {
-   unsigned threads_per_threadgroup;
    unsigned waves_per_workgroup;
    unsigned max_waves_per_sh = 0;
 
    /* Calculate best compute resource limits. */
-   threads_per_threadgroup = info->cs.block_size[0] * info->cs.block_size[1] * info->cs.block_size[2];
-   waves_per_workgroup = DIV_ROUND_UP(threads_per_threadgroup, info->wave_size);
+   waves_per_workgroup = DIV_ROUND_UP(info->workgroup_size, info->wave_size);
 
    return ac_get_compute_resource_limits(&pdev->info, waves_per_workgroup, max_waves_per_sh);
 }
@@ -133,17 +131,20 @@ radv_precompute_registers_hw_cs(struct radv_device *device, struct radv_shader *
    struct radv_shader_regs *regs = &shader->regs;
 
    regs->cs.compute_resource_limits = radv_get_compute_resource_limits(pdev, info);
-   if (pdev->info.gfx_level >= GFX12) {
-      regs->cs.compute_num_thread_x = S_00B81C_NUM_THREAD_FULL_GFX12(info->cs.block_size[0]);
-      regs->cs.compute_num_thread_y = S_00B820_NUM_THREAD_FULL_GFX12(info->cs.block_size[1]);
 
-      if (info->cs.derivative_group == DERIVATIVE_GROUP_QUADS) {
-         regs->cs.compute_num_thread_x |= S_00B81C_INTERLEAVE_BITS_X(1);
-         regs->cs.compute_num_thread_y |= S_00B820_INTERLEAVE_BITS_Y(1);
+   if (!info->cs.has_variable_block_size) {
+      if (pdev->info.gfx_level >= GFX12) {
+         regs->cs.compute_num_thread_x = S_00B81C_NUM_THREAD_FULL_GFX12(info->cs.block_size[0]);
+         regs->cs.compute_num_thread_y = S_00B820_NUM_THREAD_FULL_GFX12(info->cs.block_size[1]);
+
+         if (info->cs.derivative_group == DERIVATIVE_GROUP_QUADS) {
+            regs->cs.compute_num_thread_x |= S_00B81C_INTERLEAVE_BITS_X(1);
+            regs->cs.compute_num_thread_y |= S_00B820_INTERLEAVE_BITS_Y(1);
+         }
+      } else {
+         regs->cs.compute_num_thread_x = S_00B81C_NUM_THREAD_FULL_GFX6(info->cs.block_size[0]);
+         regs->cs.compute_num_thread_y = S_00B820_NUM_THREAD_FULL_GFX6(info->cs.block_size[1]);
       }
-   } else {
-      regs->cs.compute_num_thread_x = S_00B81C_NUM_THREAD_FULL_GFX6(info->cs.block_size[0]);
-      regs->cs.compute_num_thread_y = S_00B820_NUM_THREAD_FULL_GFX6(info->cs.block_size[1]);
+      regs->cs.compute_num_thread_z = S_00B824_NUM_THREAD_FULL(info->cs.block_size[2]);
    }
-   regs->cs.compute_num_thread_z = S_00B824_NUM_THREAD_FULL(info->cs.block_size[2]);
 }

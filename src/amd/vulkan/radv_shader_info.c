@@ -1161,8 +1161,11 @@ radv_nir_shader_info_pass(const struct radv_compiler_info *compiler_info, const 
 
    if (nir->info.stage == MESA_SHADER_COMPUTE || nir->info.stage == MESA_SHADER_TASK ||
        nir->info.stage == MESA_SHADER_MESH) {
-      for (int i = 0; i < 3; ++i)
-         info->cs.block_size[i] = nir->info.workgroup_size[i];
+      info->cs.has_variable_block_size = nir->info.workgroup_size_variable;
+      if (!nir->info.workgroup_size_variable) {
+         for (int i = 0; i < 3; ++i)
+            info->cs.block_size[i] = nir->info.workgroup_size[i];
+      }
    }
 
    info->user_data_0 = radv_get_user_data_0(compiler_info->ac->gfx_level, info);
@@ -1212,7 +1215,8 @@ radv_nir_shader_info_pass(const struct radv_compiler_info *compiler_info, const 
    switch (nir->info.stage) {
    case MESA_SHADER_COMPUTE:
    case MESA_SHADER_TASK:
-      info->workgroup_size = ac_compute_cs_workgroup_size(nir->info.workgroup_size, false, UINT32_MAX);
+      info->workgroup_size = ac_compute_cs_workgroup_size(nir->info.workgroup_size, nir->info.workgroup_size_variable,
+                                                          nir->info.cs.num_invocations_per_variable_workgroup);
 
       /* Allow the compiler to assume that the shader always has full subgroups,
        * meaning that the initial EXEC mask is -1 in all waves (all lanes enabled).

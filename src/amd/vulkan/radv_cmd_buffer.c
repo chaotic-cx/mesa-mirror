@@ -3362,9 +3362,12 @@ radv_emit_compute_shader(const struct radv_physical_device *pdev, struct radv_cm
       gfx12_push_sh_reg(shader->regs.pgm_rsrc2, shader->config.rsrc2);
       gfx12_push_sh_reg(shader->regs.pgm_rsrc3, shader->config.rsrc3);
       gfx12_push_sh_reg(R_00B854_COMPUTE_RESOURCE_LIMITS, shader->regs.cs.compute_resource_limits);
-      gfx12_push_sh_reg(R_00B81C_COMPUTE_NUM_THREAD_X, shader->regs.cs.compute_num_thread_x);
-      gfx12_push_sh_reg(R_00B820_COMPUTE_NUM_THREAD_Y, shader->regs.cs.compute_num_thread_y);
-      gfx12_push_sh_reg(R_00B824_COMPUTE_NUM_THREAD_Z, shader->regs.cs.compute_num_thread_z);
+
+      if (!shader->info.cs.has_variable_block_size) {
+         gfx12_push_sh_reg(R_00B81C_COMPUTE_NUM_THREAD_X, shader->regs.cs.compute_num_thread_x);
+         gfx12_push_sh_reg(R_00B820_COMPUTE_NUM_THREAD_Y, shader->regs.cs.compute_num_thread_y);
+         gfx12_push_sh_reg(R_00B824_COMPUTE_NUM_THREAD_Z, shader->regs.cs.compute_num_thread_z);
+      }
    } else {
       radeon_set_sh_reg(shader->regs.pgm_lo, va >> 8);
       radeon_set_sh_reg_seq(shader->regs.pgm_rsrc1, 2);
@@ -3374,10 +3377,13 @@ radv_emit_compute_shader(const struct radv_physical_device *pdev, struct radv_cm
          radeon_set_sh_reg(shader->regs.pgm_rsrc3, shader->config.rsrc3);
 
       radeon_set_sh_reg(R_00B854_COMPUTE_RESOURCE_LIMITS, shader->regs.cs.compute_resource_limits);
-      radeon_set_sh_reg_seq(R_00B81C_COMPUTE_NUM_THREAD_X, 3);
-      radeon_emit(shader->regs.cs.compute_num_thread_x);
-      radeon_emit(shader->regs.cs.compute_num_thread_y);
-      radeon_emit(shader->regs.cs.compute_num_thread_z);
+
+      if (!shader->info.cs.has_variable_block_size) {
+         radeon_set_sh_reg_seq(R_00B81C_COMPUTE_NUM_THREAD_X, 3);
+         radeon_emit(shader->regs.cs.compute_num_thread_x);
+         radeon_emit(shader->regs.cs.compute_num_thread_y);
+         radeon_emit(shader->regs.cs.compute_num_thread_z);
+      }
    }
    radeon_end();
 
@@ -15501,7 +15507,10 @@ radv_get_dispatch_params(const struct radv_cmd_buffer *cmd_buffer, const struct 
 {
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   const unsigned *cs_block_size = compute_shader->info.cs.block_size;
+   const uint32_t *cs_block_size =
+      compute_shader->info.cs.has_variable_block_size ? info->variable_block_size : compute_shader->info.cs.block_size;
+
+   assert(!compute_shader->info.cs.has_variable_block_size || !info->indirect_va);
 
    memset(params->num_thread_partial, 0, sizeof(params->num_thread_partial));
    params->dispatch_initiator = device->dispatch_initiator;
@@ -15584,11 +15593,12 @@ radv_emit_userdata_compute(struct radv_cmd_buffer *cmd_buffer, const struct radv
    struct radeon_winsys *ws = device->ws;
    struct radv_cmd_stream *cs = radv_get_pm4_cs(cmd_buffer);
    const uint32_t grid_size_offset = radv_get_user_sgpr_loc(compute_shader, AC_UD_CS_GRID_SIZE);
-   const unsigned *cs_block_size = compute_shader->info.cs.block_size;
+   const uint32_t *cs_block_size =
+      compute_shader->info.cs.has_variable_block_size ? info->variable_block_size : compute_shader->info.cs.block_size;
 
    ASSERTED unsigned cdw_max = radeon_check_space(ws, cs->b, 15);
 
-   if (info->unaligned) {
+   if (info->unaligned || compute_shader->info.cs.has_variable_block_size) {
       radeon_begin(cs);
       if (pdev->info.gfx_level >= GFX12) {
          gfx12_push_sh_reg(R_00B81C_COMPUTE_NUM_THREAD_X,

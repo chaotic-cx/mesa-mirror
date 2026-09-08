@@ -769,6 +769,11 @@ struct radv_dispatch_info {
    uint32_t offsets[3];
 
    /**
+    * A variable block size if the compute shader declares that it's variable.
+    */
+   uint32_t variable_block_size[3];
+
+   /**
     * Whether it's an unaligned compute dispatch.
     */
    bool unaligned;
