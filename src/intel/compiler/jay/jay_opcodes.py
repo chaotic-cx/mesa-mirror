@@ -140,6 +140,7 @@ op('shl', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD | Props.NEGATE0)
 op('shr', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD | Props.NEGATE0)
 
 op('quad_swizzle', 1, 'u1 u32', 0, ['enum jay_quad_swizzle swizzle'])
+op('quad_swap', 1, 'u16 u32', 0, ['enum jay_quad_swap direction'])
 op('sync', 1, 'u32', Props.NO_DEST, ['enum tgl_sync_function op'])
 op('schedule_barrier', 0, None, Props.NO_DEST)
 op('check_tdr', 0, None, Props.NO_DEST)
@@ -293,6 +294,7 @@ OPCODES = _opcodes
 ENUMS: 'Mapping[str, tuple[str, list[str]]]' = {
     'jay_quad_swizzle': ('JAY_QUAD_SWIZZLE', ['xxxx', 'yyyy', 'zzzz', 'wwww',
                                               'xyxy', 'zwzw', 'xxzz', 'yyww']),
+    'jay_quad_swap': ('JAY_QUAD_SWAP', ['_', 'horizontal', 'vertical', 'diagonal']),
     'jay_rounding_mode': ('JAY', ['round', 'rne', 'ru', 'rd', 'rtz']),
     'jay_math': ('JAY_MATH', ['_', 'inv', 'log', 'exp', 'sqrt', 'rsq', 'sin', 'cos']),
     'gen_sfid': ('GEN_SFID', ['null', '1?', 'sampler', 'message_gateway',

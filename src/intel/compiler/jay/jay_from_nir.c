@@ -2430,6 +2430,21 @@ extract_subspan_info(struct nir_to_jay_state *nj,
    }
 }
 
+static enum jay_quad_swap
+quad_swap_direction(const nir_intrinsic_instr *intr)
+{
+   switch (intr->intrinsic) {
+   case nir_intrinsic_quad_swap_horizontal:
+      return JAY_QUAD_SWAP_HORIZONTAL;
+   case nir_intrinsic_quad_swap_vertical:
+      return JAY_QUAD_SWAP_VERTICAL;
+   case nir_intrinsic_quad_swap_diagonal:
+      return JAY_QUAD_SWAP_DIAGONAL;
+   default:
+      UNREACHABLE("invalid quad swap direction");
+   }
+}
+
 static void
 jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
 {
@@ -3043,6 +3058,20 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       jay_QUAD_SWIZZLE(b, dst, nj_src(b, intr->src[0]),
                        JAY_QUAD_SWIZZLE_XXXX + nir_src_as_uint(intr->src[1]));
       break;
+
+   case nir_intrinsic_quad_swap_horizontal:
+   case nir_intrinsic_quad_swap_vertical:
+   case nir_intrinsic_quad_swap_diagonal: {
+      unsigned bitsize = intr->def.bit_size;
+      assert(bitsize == 16 || bitsize == 32);
+      jay_def tmp = jay_alloc_def(b, UGPR, bitsize, b->shader->dispatch_width);
+      enum jay_type type = jay_type(JAY_TYPE_U, bitsize);
+
+      jay_QUAD_SWAP(b, type, tmp, nj_src(b, intr->src[0]),
+                    quad_swap_direction(intr));
+      jay_MOV(b, dst, tmp)->type = type;
+      break;
+   }
 
    case nir_intrinsic_select_active_intel: {
       uint64_t inactive_val = nir_intrinsic_inactive_value(intr);

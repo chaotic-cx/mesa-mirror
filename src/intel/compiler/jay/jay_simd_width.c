@@ -59,6 +59,15 @@ max_simd_width(const jay_shader *shader, const jay_inst *I)
       return 4;
    }
 
+   /* Quad swaps take either 2 or 4 instructions depending on the direction */
+   if (I->op == JAY_OPCODE_QUAD_SWAP) {
+      unsigned base = jay_simd_width_logical(shader, I);
+      unsigned splits =
+         (jay_quad_swap_direction(I) == JAY_QUAD_SWAP_HORIZONTAL) ? 2 : 4;
+
+      return base / splits;
+   }
+
    unsigned grf_simd = shader->devinfo->ver >= 20 ? 16 : 8;
 
    /* These special instructions need to be split for various reasons. */

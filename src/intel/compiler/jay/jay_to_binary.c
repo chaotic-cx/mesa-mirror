@@ -101,6 +101,8 @@ to_gen_reg_nr(jay_shader *s,
        * by the required amount.
        */
       simd_offs = 0;
+   } else if (I->op == JAY_OPCODE_QUAD_SWAP) {
+      simd_offs = 0;
    }
 
    if (d.file == UGPR || (d.file == ACCUM && I->uniform)) {
@@ -415,6 +417,7 @@ static const struct {
    OP(COARSE_PIXEL_CORNERS, AND, 1),
    OP(OR, OR, 2),
    OP(QUAD_SWIZZLE, MOV, 1),
+   OP(QUAD_SWAP, MOV, 1),
    OP(RELOC, MOV, 0),
    OP(RNDD, RNDD, 1),
    OP(RNDE, RNDE, 1),
@@ -566,6 +569,32 @@ emit(struct jay_codegen *jc,
       }
 
       gen->src[0] = quad_swizzle(jc->devinfo, gen->src[0], I);
+      break;
+
+   case JAY_OPCODE_QUAD_SWAP:
+      if (jay_quad_swap_direction(I) == JAY_QUAD_SWAP_HORIZONTAL) {
+         /* Horizontal swaps can be done in 2 instructions */
+         gen->dst.region.hstride = 2;
+         gen->src[0] = gen_restride(gen->src[0], 2, 1, 0);
+
+         if (I->simd_offs == 0) {
+            /* tmp.XZ <- src.YW */
+            gen->src[0] = gen_element_offset(jc->devinfo, gen->src[0], 1);
+         } else {
+            /* tmp.YW <- src.XZ */
+            gen->dst = gen_element_offset(jc->devinfo, gen->dst, 1);
+         }
+      } else {
+         /* Vertical and diagonal swaps take 4 instructions */
+         gen->dst = gen_element_offset(jc->devinfo, gen->dst, I->simd_offs);
+         gen->dst.region.hstride = 4;
+         gen->src[0] =
+            gen_element_offset(jc->devinfo, gen_restride(gen->src[0], 16, 4, 4),
+                               I->simd_offs ^ jay_quad_swap_direction(I));
+      }
+
+      /* It's all NoMask anyway */
+      gen->chan_offset = 0;
       break;
 
    case JAY_OPCODE_BROADCAST_IMM: {

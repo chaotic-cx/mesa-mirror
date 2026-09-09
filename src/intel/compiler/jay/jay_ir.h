@@ -1009,7 +1009,8 @@ jay_is_shuffle_like(const jay_inst *I)
           I->op == JAY_OPCODE_QUAD_SWIZZLE ||
           I->op == JAY_OPCODE_BROADCAST_IMM ||
           I->op == JAY_OPCODE_MOV_INDIRECT ||
-          I->op == JAY_OPCODE_MOVI;
+          I->op == JAY_OPCODE_MOVI ||
+          I->op == JAY_OPCODE_QUAD_SWAP;
 }
 
 static inline bool
