@@ -2468,10 +2468,16 @@ lower_bit_size_callback(const nir_instr *instr, void *data)
       case nir_intrinsic_shuffle_down:
       case nir_intrinsic_shuffle_up_intel:
       case nir_intrinsic_shuffle_down_intel:
+         if (intrin->src[0].ssa->bit_size == 8)
+            return 16;
+         return 0;
+
       case nir_intrinsic_quad_broadcast:
       case nir_intrinsic_quad_swap_horizontal:
       case nir_intrinsic_quad_swap_vertical:
       case nir_intrinsic_quad_swap_diagonal:
+         if (intrin->src[0].ssa->bit_size == 1)
+            return 32;
          if (intrin->src[0].ssa->bit_size == 8)
             return 16;
          return 0;
