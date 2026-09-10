@@ -1931,11 +1931,16 @@ impl<'a> ShaderFromNir<'a> {
                         });
                     }
                     DataType::V2F16 => {
+                        let submat = |idx: u8| match idx {
+                            0 => F16SubMat::F0,
+                            1 => F16SubMat::F1,
+                            _ => panic!("Invalid MMUL.v2f16 submatrix"),
+                        };
                         b.push_op(OpMMulF32 {
                             dst: dst.into(),
                             src_type: mul_type,
-                            a_submat: F16SubMat::F0,
-                            b_submat: F16SubMat::F0,
+                            a_submat: submat(intrin.submat_a()),
+                            b_submat: submat(intrin.submat_b()),
                             a: src_a,
                             b: src_b,
                             c: src_c,
