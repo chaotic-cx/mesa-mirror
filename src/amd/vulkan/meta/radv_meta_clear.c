@@ -435,6 +435,136 @@ emit_render_color_clear(struct radv_cmd_buffer *cmd_buffer, const VkClearAttachm
    }
 }
 
+/* Parameters passed to the radv_meta_cs_blit_info::barrier_before callback. */
+struct radv_compute_clear_barrier_before {
+   struct radv_cmd_buffer *cmd_buffer;
+   struct radv_clear_sync_info *sync_info;
+   unsigned att_id;
+   unsigned first_layer; /* relative to the view */
+   const struct radv_image *image;
+   const VkImageSubresourceRange *range; /* absolute */
+};
+
+/* The radv_meta_cs_blit_info::barrier_before callback. */
+static void
+compute_clear_barrier_before(void *params)
+{
+   const struct radv_compute_clear_barrier_before *info = params;
+
+   /* Wait for previous clears if they overlap. */
+   sync_for_clears(info->cmd_buffer, info->sync_info, info->att_id, false, info->first_layer, info->range->layerCount);
+
+   /* Invalidate caches before compute image stores. */
+   info->cmd_buffer->state.flush_bits |=
+      radv_dst_access_flush(info->cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                            VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, 0, info->image, info->range);
+}
+
+static bool
+emit_attachment_compute_clear(struct radv_cmd_buffer *cmd_buffer, const struct radv_attachment *att,
+                              VkImageAspectFlags aspect_mask, const VkClearValue *clearValue,
+                              const VkClearRect *clear_rect, uint32_t view_mask, struct radv_clear_sync_info *sync_info,
+                              unsigned att_id)
+{
+   if (!att->iview)
+      return false;
+
+   struct radv_image *image = att->iview->image;
+   VkClearValue tmp_clear_value;
+
+   if (aspect_mask & VK_IMAGE_ASPECT_COLOR_BIT) {
+      /* Encode linear clear values as sRGB. */
+      if (vk_format_is_srgb(att->iview->vk.view_format)) {
+         tmp_clear_value = *clearValue;
+         clearValue = &tmp_clear_value;
+
+         for (unsigned i = 0; i < 3; i++)
+            tmp_clear_value.color.float32[i] = util_format_linear_to_srgb_float(tmp_clear_value.color.float32[i]);
+      }
+   }
+
+   const unsigned conservative_layer_count = view_mask ? util_last_bit(view_mask) : clear_rect->layerCount;
+   VkImageAspectFlags plane_aspect = aspect_mask;
+
+   /* If the attachment is a multiplanar image, replace COLOR with the correct PLANEi. */
+   if (att->iview->image->plane_count > 1)
+      plane_aspect = VK_IMAGE_ASPECT_PLANE_0_BIT << att->iview->plane_id;
+
+   const unsigned base_layer = att->iview->vk.base_array_layer + clear_rect->baseArrayLayer;
+   struct radv_meta_cs_blit_region regions[AC_MULTIVIEW_MAX_VIEWS];
+   unsigned num_regions = 1;
+
+   /* Set the clear rectangle for a layered clear. A multiview clear will only change the layer range. */
+   regions[0] = (struct radv_meta_cs_blit_region){
+      .dst_aspect = plane_aspect,
+      .dst_format = vk_format_no_srgb(att->iview->vk.view_format),
+      .dst_level = att->iview->vk.base_mip_level,
+      .dst_offset = {clear_rect->rect.offset.x, clear_rect->rect.offset.y, base_layer},
+      .dst_extent = {clear_rect->rect.extent.width, clear_rect->rect.extent.height, clear_rect->layerCount},
+   };
+
+   /* For multiviews, copy region[0] to make other regions and only adjust the layer range. */
+   if (view_mask) {
+      num_regions = 0;
+
+      while (view_mask) {
+         int first, count;
+         u_bit_scan_consecutive_range(&view_mask, &first, &count);
+
+         if (num_regions)
+            regions[num_regions] = regions[0];
+
+         regions[num_regions].dst_offset.z = base_layer + first;
+         regions[num_regions].dst_extent.z = count;
+         num_regions++;
+      }
+   }
+
+   const VkImageSubresourceRange range = {
+      .aspectMask = plane_aspect,
+      .baseMipLevel = att->iview->vk.base_mip_level,
+      .levelCount = 1,
+      .baseArrayLayer = base_layer,
+      .layerCount = conservative_layer_count,
+   };
+   enum ac_barrier_flags extra_post_flush_flags = 0;
+   struct radv_meta_cs_blit_info info = {
+      .dst_image = image,
+      .dst_layout = att->layout,
+      .dst_stencil_layout = att->stencil_layout,
+      .num_regions = num_regions,
+      .regions = regions,
+      .clear_value = clearValue,
+      .barrier_before = sync_info ? compute_clear_barrier_before : NULL,
+      .barrier_before_params =
+         &(struct radv_compute_clear_barrier_before){
+            .cmd_buffer = cmd_buffer,
+            .sync_info = sync_info,
+            .att_id = att_id,
+            .first_layer = clear_rect->baseArrayLayer,
+            .image = image,
+            .range = &range,
+         },
+      .extra_post_flush_flags = &extra_post_flush_flags,
+   };
+
+   if (!radv_meta_cs_blit_execute(cmd_buffer, &info))
+      return false;
+
+   if (sync_info) {
+      enum ac_barrier_flags flush_bits =
+         AC_BARRIER_SYNC_CS | AC_BARRIER_INV_VMEM |
+         radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT, 0,
+                               info.dst_image, &range) |
+         extra_post_flush_flags;
+
+      set_pending_flush_flags(&sync_info->att[att_id].compute_dma, flush_bits, clear_rect->baseArrayLayer,
+                              range.layerCount);
+   }
+
+   return true;
+}
+
 static enum radv_fast_clear_support
 radv_can_fast_clear_depth(struct radv_cmd_buffer *cmd_buffer, const struct radv_image_view *iview,
                           VkImageLayout image_layout, VkImageAspectFlags aspects, const VkClearRect *clear_rect,
@@ -1803,18 +1933,23 @@ emit_clear(struct radv_cmd_buffer *cmd_buffer, const VkClearAttachment *clear_at
       if (radv_can_fast_clear_color(cmd_buffer, color_att->iview, color_att->layout, clear_rect, clear_value, view_mask,
                                     NULL) == FAST_CLEAR_VALID) {
          radv_fast_clear_color(cmd_buffer, color_att->iview, clear_att, clear_rect, view_mask, sync_info, att_id);
-      } else {
-         /* Wait for any previous compute and CP DMA clears accessing DCC/CMASK/FMASK or the color image. */
-         if (sync_info)
-            sync_for_clears(cmd_buffer, sync_info, att_id, true, clear_rect->baseArrayLayer, conservative_layer_count);
+         return;
+      }
 
-         emit_render_color_clear(cmd_buffer, clear_att, clear_rect, view_mask);
+      if (emit_attachment_compute_clear(cmd_buffer, color_att, clear_att->aspectMask, &clear_att->clearValue,
+                                        clear_rect, view_mask, sync_info, att_id))
+         return;
 
-         /* Track pending draws for any future compute/CP DMA clear. */
-         if (sync_info && color_att->iview) {
-            set_pending_draw_flush_flags(cmd_buffer, sync_info, color_att, att_id, clear_rect->baseArrayLayer,
-                                         conservative_layer_count);
-         }
+      /* Wait for any previous compute and CP DMA clears accessing DCC/CMASK/FMASK or the color image. */
+      if (sync_info)
+         sync_for_clears(cmd_buffer, sync_info, att_id, true, clear_rect->baseArrayLayer, conservative_layer_count);
+
+      emit_render_color_clear(cmd_buffer, clear_att, clear_rect, view_mask);
+
+      /* Track pending draws for any future compute/CP DMA clear. */
+      if (sync_info && color_att->iview) {
+         set_pending_draw_flush_flags(cmd_buffer, sync_info, color_att, att_id, clear_rect->baseArrayLayer,
+                                      conservative_layer_count);
       }
    } else {
       const struct radv_attachment *ds_att = &render->ds_att;
@@ -1859,6 +1994,10 @@ emit_clear(struct radv_cmd_buffer *cmd_buffer, const VkClearAttachment *clear_at
       }
 
       if (slow_clear_aspects) {
+         if (emit_attachment_compute_clear(cmd_buffer, &render->ds_att, slow_clear_aspects, &clear_att->clearValue,
+                                           clear_rect, view_mask, sync_info, att_id))
+            return;
+
          if (sync_info)
             sync_for_clears(cmd_buffer, sync_info, att_id, true, clear_rect->baseArrayLayer, conservative_layer_count);
 
