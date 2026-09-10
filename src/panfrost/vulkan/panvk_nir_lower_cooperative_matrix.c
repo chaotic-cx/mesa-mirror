@@ -195,11 +195,16 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intr,
          nir_def *cg = nir_iand_imm(b, g1, (desc.cols / 2) - 1);
          row = g0;
          col = nir_iadd_imm(b, nir_imul_imm(b, cg, 2), p);
+      } else if (pack_rows) {
+         /* K-major, so tiles of equal shape stay elementwise compatible
+          * across element types for cmat_convert.
+          */
+         const unsigned k_tiles = desc.rows / PANVK_CMAT_HW_DIM;
+         row = nir_iadd_imm(b, g0, (p % k_tiles) * PANVK_CMAT_HW_DIM);
+         col = nir_iadd_imm(b, g1, (p / k_tiles) * PANVK_CMAT_HW_DIM);
       } else {
-         nir_def *base = pack_rows ? g0 : g1;
-         nir_def *off = nir_iadd_imm(b, base, p * PANVK_CMAT_HW_DIM);
-         row = pack_rows ? off : g0;
-         col = pack_rows ? g1 : off;
+         row = g0;
+         col = nir_iadd_imm(b, g1, p * PANVK_CMAT_HW_DIM);
       }
 
       nir_def *outer = row_major ? row : col;
