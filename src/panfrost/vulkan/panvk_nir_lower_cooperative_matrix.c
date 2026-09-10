@@ -442,35 +442,62 @@ gather_cmat_muladd_info(nir_shader *nir)
 }
 
 static bool
-cmat_k_dim_divisible(const struct glsl_type *type, unsigned k)
+cmat_dims_divisible(const struct glsl_cmat_description *desc, unsigned k_gran,
+                    unsigned n_gran)
 {
-   type = glsl_without_array(type);
-   if (!glsl_type_is_cmat(type))
-      return true;
-
-   const struct glsl_cmat_description *desc = glsl_get_cmat_description(type);
    switch (desc->use) {
    case GLSL_CMAT_USE_A:
-      return desc->cols % k == 0;
+      return desc->cols % k_gran == 0;
    case GLSL_CMAT_USE_B:
-      return desc->rows % k == 0;
+      return desc->rows % k_gran == 0 && desc->cols % n_gran == 0;
+   case GLSL_CMAT_USE_ACCUMULATOR:
+      return desc->cols % n_gran == 0;
    default:
       return true;
    }
 }
 
 static bool
-shader_cmat_k_dims_divisible(nir_shader *nir, unsigned k)
+cmat_var_dims_divisible(const struct glsl_type *type, unsigned k_gran,
+                        unsigned n_gran)
+{
+   type = glsl_without_array(type);
+   if (!glsl_type_is_cmat(type))
+      return true;
+
+   return cmat_dims_divisible(glsl_get_cmat_description(type), k_gran, n_gran);
+}
+
+/* Bare cmat_length descriptions are checked too - the type they name may
+ * back no variable, but the splitter still sizes it.
+ */
+static bool
+shader_cmat_dims_divisible(nir_shader *nir, unsigned k_gran, unsigned n_gran)
 {
    nir_foreach_variable_with_modes(var, nir, nir_var_shader_temp) {
-      if (!cmat_k_dim_divisible(var->type, k))
+      if (!cmat_var_dims_divisible(var->type, k_gran, n_gran))
          return false;
    }
 
    nir_foreach_function_impl(impl, nir) {
       nir_foreach_function_temp_variable(var, impl) {
-         if (!cmat_k_dim_divisible(var->type, k))
+         if (!cmat_var_dims_divisible(var->type, k_gran, n_gran))
             return false;
+      }
+
+      nir_foreach_block(block, impl) {
+         nir_foreach_instr(instr, block) {
+            if (instr->type != nir_instr_type_intrinsic)
+               continue;
+
+            nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
+            if (intr->intrinsic != nir_intrinsic_cmat_length)
+               continue;
+
+            struct glsl_cmat_description desc = nir_intrinsic_cmat_desc(intr);
+            if (!cmat_dims_divisible(&desc, k_gran, n_gran))
+               return false;
+         }
       }
    }
 
@@ -492,7 +519,7 @@ panvk_cmat_k_gran(nir_shader *nir, struct cmat_muladd_info muladd)
    const unsigned k_wide = 4 * PANVK_CMAT_HW_DIM;
 
    if (muladd.any_8bit && !muladd.any_fp16 &&
-       shader_cmat_k_dims_divisible(nir, k_wide))
+       shader_cmat_dims_divisible(nir, k_wide, 1))
       return k_wide;
 
    return PANVK_CMAT_HW_DIM;
