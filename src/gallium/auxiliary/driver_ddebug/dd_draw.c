@@ -73,28 +73,28 @@ dd_dump_dmesg(FILE *f)
 #endif
 }
 
-static unsigned
-dd_uses_multiple_viewports(struct dd_draw_state *dstate)
+static bool
+dd_shader_uses_multiple_viewports(const struct pipe_shader_state *state)
 {
-   struct tgsi_shader_info info;
-   const struct tgsi_token *tokens;
-
-   if (dstate->shaders[MESA_SHADER_GEOMETRY])
-      tokens = dstate->shaders[MESA_SHADER_GEOMETRY]->state.shader.tokens;
-   else if (dstate->shaders[MESA_SHADER_TESS_EVAL])
-      tokens = dstate->shaders[MESA_SHADER_TESS_EVAL]->state.shader.tokens;
-   else if (dstate->shaders[MESA_SHADER_VERTEX])
-      tokens = dstate->shaders[MESA_SHADER_VERTEX]->state.shader.tokens;
-   else
+   if (!state->tokens)
       return false;
 
-   if (tokens) {
-      tgsi_scan_shader(tokens, &info);
-      if (info.writes_viewport_index)
-         return true;
-   }
+   struct tgsi_shader_info info;
+   tgsi_scan_shader(state->tokens, &info);
+   return info.writes_viewport_index;
+}
 
-   return false;
+static bool
+dd_uses_multiple_viewports(const struct dd_draw_state *dstate)
+{
+   if (dstate->shaders[MESA_SHADER_GEOMETRY])
+      return dd_shader_uses_multiple_viewports(&dstate->shaders[MESA_SHADER_GEOMETRY]->state.shader);
+   else if (dstate->shaders[MESA_SHADER_TESS_EVAL])
+      return dd_shader_uses_multiple_viewports(&dstate->shaders[MESA_SHADER_TESS_EVAL]->state.shader);
+   else if (dstate->shaders[MESA_SHADER_VERTEX])
+      return dd_shader_uses_multiple_viewports(&dstate->shaders[MESA_SHADER_VERTEX]->state.shader);
+   else
+      return false;
 }
 
 #define COLOR_RESET	"\033[0m"
