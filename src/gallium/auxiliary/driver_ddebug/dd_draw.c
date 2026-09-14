@@ -74,7 +74,7 @@ dd_dump_dmesg(FILE *f)
 }
 
 static unsigned
-dd_num_active_viewports(struct dd_draw_state *dstate)
+dd_uses_multiple_viewports(struct dd_draw_state *dstate)
 {
    struct tgsi_shader_info info;
    const struct tgsi_token *tokens;
@@ -86,15 +86,15 @@ dd_num_active_viewports(struct dd_draw_state *dstate)
    else if (dstate->shaders[MESA_SHADER_VERTEX])
       tokens = dstate->shaders[MESA_SHADER_VERTEX]->state.shader.tokens;
    else
-      return 1;
+      return false;
 
    if (tokens) {
       tgsi_scan_shader(tokens, &info);
       if (info.writes_viewport_index)
-         return PIPE_MAX_VIEWPORTS;
+         return true;
    }
 
-   return 1;
+   return false;
 }
 
 #define COLOR_RESET	"\033[0m"
@@ -211,7 +211,8 @@ dd_dump_shader(struct dd_draw_state *dstate, mesa_shader_stage sh, FILE *f)
 
    if (sh == MESA_SHADER_FRAGMENT)
       if (dstate->rs) {
-         unsigned num_viewports = dd_num_active_viewports(dstate);
+         unsigned num_viewports = dd_uses_multiple_viewports(dstate) ?
+                                  PIPE_MAX_VIEWPORTS : 1;
 
          if (dstate->rs->state.rs.clip_plane_enable)
             DUMP(clip_state, &dstate->clip_state);
