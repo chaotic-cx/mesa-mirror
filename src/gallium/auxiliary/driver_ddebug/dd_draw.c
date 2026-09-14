@@ -41,6 +41,7 @@
 #include <inttypes.h>
 #include "util/detect.h"
 #include "c99_alloca.h"
+#include "compiler/nir/nir.h"
 
 FILE *
 dd_get_file_stream(struct dd_screen *dscreen, unsigned apitrace_call_number)
@@ -76,12 +77,17 @@ dd_dump_dmesg(FILE *f)
 bool
 dd_shader_uses_multiple_viewports(const struct pipe_shader_state *state)
 {
-   if (!state->tokens)
-      return false;
-
-   struct tgsi_shader_info info;
-   tgsi_scan_shader(state->tokens, &info);
-   return info.writes_viewport_index;
+   if (state->type == PIPE_SHADER_IR_TGSI) {
+      assert(state->tokens != NULL);
+      struct tgsi_shader_info info;
+      tgsi_scan_shader(state->tokens, &info);
+      return info.writes_viewport_index;
+   } else {
+      assert(state->type == PIPE_SHADER_IR_NIR &&
+             state->ir.nir != NULL);
+      return state->ir.nir->info.outputs_written & (VARYING_BIT_VIEWPORT |
+                                                    VARYING_BIT_VIEWPORT_MASK);
+   }
 }
 
 static bool
