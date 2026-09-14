@@ -73,7 +73,7 @@ dd_dump_dmesg(FILE *f)
 #endif
 }
 
-static bool
+bool
 dd_shader_uses_multiple_viewports(const struct pipe_shader_state *state)
 {
    if (!state->tokens)
@@ -88,11 +88,11 @@ static bool
 dd_uses_multiple_viewports(const struct dd_draw_state *dstate)
 {
    if (dstate->shaders[MESA_SHADER_GEOMETRY])
-      return dd_shader_uses_multiple_viewports(&dstate->shaders[MESA_SHADER_GEOMETRY]->state.shader);
+      return dstate->shaders[MESA_SHADER_GEOMETRY]->state.shader.uses_multiple_viewports;
    else if (dstate->shaders[MESA_SHADER_TESS_EVAL])
-      return dd_shader_uses_multiple_viewports(&dstate->shaders[MESA_SHADER_TESS_EVAL]->state.shader);
+      return dstate->shaders[MESA_SHADER_TESS_EVAL]->state.shader.uses_multiple_viewports;
    else if (dstate->shaders[MESA_SHADER_VERTEX])
-      return dd_shader_uses_multiple_viewports(&dstate->shaders[MESA_SHADER_VERTEX]->state.shader);
+      return dstate->shaders[MESA_SHADER_VERTEX]->state.shader.uses_multiple_viewports;
    else
       return false;
 }
@@ -235,7 +235,7 @@ dd_dump_shader(struct dd_draw_state *dstate, mesa_shader_stage sh, FILE *f)
       return;
 
    fprintf(f, COLOR_SHADER "begin shader: %s" COLOR_RESET "\n", shader_str[sh]);
-   DUMP(shader_state, &dstate->shaders[sh]->state.shader);
+   DUMP(shader_state, &dstate->shaders[sh]->state.shader.cso);
 
    for (i = 0; i < PIPE_MAX_CONSTANT_BUFFERS; i++)
       if (dstate->constant_buffers[sh][i].buffer ||
@@ -798,7 +798,7 @@ dd_unreference_copy_of_draw_state(struct dd_draw_state_copy *state)
 
    for (i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
       if (dst->shaders[i])
-         tgsi_free_tokens(dst->shaders[i]->state.shader.tokens);
+         tgsi_free_tokens(dst->shaders[i]->state.shader.cso.tokens);
 
       for (j = 0; j < PIPE_MAX_CONSTANT_BUFFERS; j++)
          pipe_resource_reference(&dst->constant_buffers[i][j].buffer, NULL);
@@ -843,12 +843,14 @@ dd_copy_draw_state(struct dd_draw_state *dst, struct dd_draw_state *src)
       }
 
       if (src->shaders[i]) {
-         dst->shaders[i]->state.shader = src->shaders[i]->state.shader;
-         if (src->shaders[i]->state.shader.tokens) {
-            dst->shaders[i]->state.shader.tokens =
-               tgsi_dup_tokens(src->shaders[i]->state.shader.tokens);
+         dst->shaders[i]->state.shader.uses_multiple_viewports =
+            src->shaders[i]->state.shader.uses_multiple_viewports;
+         dst->shaders[i]->state.shader.cso = src->shaders[i]->state.shader.cso;
+         if (src->shaders[i]->state.shader.cso.tokens) {
+            dst->shaders[i]->state.shader.cso.tokens =
+               tgsi_dup_tokens(src->shaders[i]->state.shader.cso.tokens);
          } else {
-            dst->shaders[i]->state.shader.ir.nir = NULL;
+            dst->shaders[i]->state.shader.cso.ir.nir = NULL;
          }
       } else {
          dst->shaders[i] = NULL;

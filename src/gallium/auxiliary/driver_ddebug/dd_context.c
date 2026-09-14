@@ -283,8 +283,8 @@ DD_CSO_DELETE(vertex_elements)
       struct dd_state *hstate = state; \
    \
       pipe->delete_##name##_state(pipe, hstate->cso); \
-      if (hstate->state.shader.type == PIPE_SHADER_IR_TGSI) \
-         tgsi_free_tokens(hstate->state.shader.tokens); \
+      if (hstate->state.shader.cso.type == PIPE_SHADER_IR_TGSI) \
+         tgsi_free_tokens(hstate->state.shader.cso.tokens); \
       FREE(hstate); \
    }
 
@@ -298,10 +298,12 @@ DD_CSO_DELETE(vertex_elements)
  \
       if (!hstate) \
          return NULL; \
+      hstate->state.shader.uses_multiple_viewports = \
+         dd_shader_uses_multiple_viewports(state); \
       hstate->cso = pipe->create_##name##_state(pipe, state); \
-      hstate->state.shader = *state; \
-      if (hstate->state.shader.type == PIPE_SHADER_IR_TGSI) \
-         hstate->state.shader.tokens = tgsi_dup_tokens(state->tokens); \
+      hstate->state.shader.cso = *state; \
+      if (hstate->state.shader.cso.type == PIPE_SHADER_IR_TGSI) \
+         hstate->state.shader.cso.tokens = tgsi_dup_tokens(state->tokens); \
       return hstate; \
    } \
     \
@@ -326,10 +328,10 @@ dd_context_create_compute_state(struct pipe_context *_pipe,
       return NULL;
    hstate->cso = pipe->create_compute_state(pipe, state);
 
-   hstate->state.shader.type = state->ir_type;
+   hstate->state.shader.cso.type = state->ir_type;
 
    if (state->ir_type == PIPE_SHADER_IR_TGSI)
-      hstate->state.shader.tokens = tgsi_dup_tokens(state->prog);
+      hstate->state.shader.cso.tokens = tgsi_dup_tokens(state->prog);
 
    return hstate;
 }
