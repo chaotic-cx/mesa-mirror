@@ -3014,7 +3014,7 @@
         "description": "llvmpipe/fs: remove dead code",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d2c4b8b32a54fcf7e490cc2bcbbf2e9ef56abef6",
         "notes": null
