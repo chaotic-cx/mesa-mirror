@@ -3114,7 +3114,7 @@
         "description": "freedreno: remove prototype of removed function",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7f670ca5fd02ba617a95a7cfebaecfde23ea028f",
         "notes": null
