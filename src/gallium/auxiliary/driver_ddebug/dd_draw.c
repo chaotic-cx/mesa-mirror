@@ -93,7 +93,9 @@ dd_shader_uses_multiple_viewports(const struct pipe_shader_state *state)
 static bool
 dd_uses_multiple_viewports(const struct dd_draw_state *dstate)
 {
-   if (dstate->shaders[MESA_SHADER_GEOMETRY])
+   if (dstate->shaders[MESA_SHADER_MESH])
+      return dstate->shaders[MESA_SHADER_MESH]->state.shader.uses_multiple_viewports;
+   else if (dstate->shaders[MESA_SHADER_GEOMETRY])
       return dstate->shaders[MESA_SHADER_GEOMETRY]->state.shader.uses_multiple_viewports;
    else if (dstate->shaders[MESA_SHADER_TESS_EVAL])
       return dstate->shaders[MESA_SHADER_TESS_EVAL]->state.shader.uses_multiple_viewports;
