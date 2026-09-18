@@ -255,6 +255,29 @@ jay_insert_channel(jay_builder *b, jay_def *d, unsigned c, jay_def scalar)
    jay_insert_channel_index(b, d, c, jay_index(scalar));
 }
 
+/* Extract a range of indices from a def, similar to jay_extract_range but
+ * slicing collects is also allowed.
+ */
+static inline jay_def
+jay_extract_channels(jay_builder *b, jay_def def, unsigned chan,
+                     unsigned count)
+{
+   assert(!jay_is_imm(def));
+   assert(chan + count <= jay_num_values(def));
+   jay_def new_def;
+
+   if (likely(!def.collect) || count == 1) {
+      new_def = jay_extract_range(def, chan, count);
+   } else {
+      const uint32_t *indices = _jay_collect_indices(def);
+      new_def = jay_collect(b, def.file, jay_size_to_bits(def.size),
+                            indices + chan, count);
+   }
+
+   jay_replace_src(&def, new_def);
+   return def;
+}
+
 /*
  * Concatenate a list of vectors, collecting all the indices in order.
  */
