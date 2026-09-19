@@ -107,8 +107,6 @@ enum radv_meta_object_key_type {
    RADV_META_OBJECT_KEY_COPY_MEMORY_TO_IMAGE_INDIRECT_CS,
    RADV_META_OBJECT_KEY_COPY_MEMORY_TO_IMAGE_INDIRECT_GFX,
    RADV_META_OBJECT_KEY_COPY_VRS_HTILE,
-   RADV_META_OBJECT_KEY_CLEAR_CS,
-   RADV_META_OBJECT_KEY_CLEAR_CS_96BIT,
    RADV_META_OBJECT_KEY_CLEAR_COLOR,
    RADV_META_OBJECT_KEY_CLEAR_DS,
    RADV_META_OBJECT_KEY_CLEAR_HTILE,
@@ -395,9 +393,6 @@ void radv_meta_image_to_image_cs(struct radv_cmd_buffer *cmd_buffer, struct radv
                                  struct radv_meta_blit2d_surf *dst, const VkOffset3D *src_offset,
                                  const VkOffset3D *dst_offset, const VkExtent3D *extent);
 
-void radv_meta_clear_image_cs(struct radv_cmd_buffer *cmd_buffer, struct radv_meta_blit2d_surf *dst,
-                              const VkClearColorValue *clear_color);
-
 void radv_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                    const VkImageSubresourceRange *subresourceRange,
                                    const VkSampleLocationsInfoEXT *sample_locs);
@@ -487,21 +482,6 @@ VkResult radv_meta_get_noop_pipeline_layout(struct radv_device *device, VkPipeli
 VkAddressCopyFlagsKHR radv_get_copy_flags_from_bo(const struct radeon_winsys_bo *bo);
 
 VkAddressCopyFlagsKHR radv_get_copy_flags_from_command_flags(VkAddressCommandFlagsKHR command_flags);
-
-static inline unsigned
-radv_get_image_stride_for_96bit(const struct radv_device *device, const struct radv_image *image)
-{
-   const struct radv_physical_device *pdev = radv_device_physical(device);
-   unsigned stride;
-
-   if (pdev->info.gfx_level >= GFX9) {
-      stride = image->planes[0].surface.u.gfx9.surf_pitch;
-   } else {
-      stride = image->planes[0].surface.u.legacy.level[0].nblk_x * 3;
-   }
-
-   return stride;
-}
 
 void radv_compute_copy_memory_indirect(struct radv_cmd_buffer *cmd_buffer,
                                        const VkCopyMemoryIndirectInfoKHR *pCopyMemoryIndirectInfo);
