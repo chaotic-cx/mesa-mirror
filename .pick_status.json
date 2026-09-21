@@ -3054,7 +3054,7 @@
         "description": "ttn: fix source-sizes",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "68eda9456fe27ffb4baa2eb729d741f33bce197e",
         "notes": null
