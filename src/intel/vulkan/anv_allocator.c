@@ -1545,12 +1545,31 @@ anv_bo_unmap_close(struct anv_device *device, struct anv_bo *bo)
    device->kmd_backend->gem_close(device, bo);
 }
 
+static uint64_t
+anv_bo_vma_size(struct anv_device *device, struct anv_bo *bo)
+{
+   uint64_t padding = 0ull;
+
+   if (!device->physical->has_scratch_page &&
+       (bo->alloc_flags & ANV_BO_ALLOC_IMPORTED)) {
+      assert(device->physical->info.kmd_type == INTEL_KMD_TYPE_XE);
+
+      /* Add one extra page of padding so that resources can safely be shared
+       * with drivers that have page faults disabled.
+       */
+      padding += device->physical->info.mem_alignment;
+   }
+
+   return bo->actual_size + padding;
+}
+
 static void
 anv_bo_vma_free(struct anv_device *device, struct anv_bo *bo)
 {
    if (bo->offset != 0 && !(bo->alloc_flags & ANV_BO_ALLOC_FIXED_ADDRESS)) {
       assert(bo->vma_heap != NULL);
-      anv_vma_free(device, bo->vma_heap, bo->offset, bo->actual_size);
+      anv_vma_free(device, bo->vma_heap, bo->offset,
+                   anv_bo_vma_size(device, bo));
    }
    bo->vma_heap = NULL;
 }
@@ -1627,8 +1646,8 @@ anv_bo_vma_alloc_or_close(struct anv_device *device,
    if (alloc_flags & ANV_BO_ALLOC_FIXED_ADDRESS) {
       bo->offset = intel_canonical_address(device->info, explicit_address);
    } else {
-      bo->offset = anv_vma_alloc(device, bo->actual_size, align, alloc_flags,
-                                 explicit_address, &bo->vma_heap);
+      bo->offset = anv_vma_alloc(device, anv_bo_vma_size(device, bo), align,
+                                 alloc_flags, explicit_address, &bo->vma_heap);
       if (bo->offset == 0) {
          anv_bo_unmap_close(device, bo);
          return vk_errorf(device, VK_ERROR_OUT_OF_DEVICE_MEMORY,

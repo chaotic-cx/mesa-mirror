@@ -368,18 +368,31 @@ xe_vm_bind(struct anv_device *device, struct anv_sparse_submission *submit,
 static VkResult
 xe_vm_bind_bo(struct anv_device *device, struct anv_bo *bo)
 {
-   struct anv_vm_bind bind = {
+   struct anv_vm_bind binds[2];
+   unsigned binds_len = 0;
+   binds[binds_len++] = (struct anv_vm_bind) {
       .bo = bo,
       .address = bo->offset,
       .bo_offset = 0,
       .size = bo->actual_size,
       .op = ANV_VM_BIND,
    };
+   if (!device->physical->has_scratch_page &&
+       (bo->alloc_flags & ANV_BO_ALLOC_IMPORTED)) {
+      /* Map an extra NULL page as padding so that resources can safely be
+       * shared with drivers that have page faults disabled.
+       */
+      binds[binds_len++] = (struct anv_vm_bind) {
+         .address = bo->offset + bo->actual_size,
+         .size = device->physical->info.mem_alignment,
+         .op = ANV_VM_BIND,
+      };
+   }
    struct anv_sparse_submission submit = {
       .queue = NULL,
-      .binds = &bind,
-      .binds_len = 1,
-      .binds_capacity = 1,
+      .binds = binds,
+      .binds_len = binds_len,
+      .binds_capacity = ARRAY_SIZE(binds),
       .wait_count = 0,
       .signal_count = 0,
    };
@@ -397,14 +410,17 @@ xe_vm_unbind_bo(struct anv_device *device, struct anv_bo *bo)
          .size = bo->actual_size,
          .op = ANV_VM_BIND,
       };
-   } else if (bo->from_host_ptr) {
+   } else if (bo->alloc_flags & ANV_BO_ALLOC_IMPORTED) {
       bind = (struct anv_vm_bind) {
-         .bo = bo,
          .address = bo->offset,
          .size = bo->actual_size,
          .op = ANV_VM_UNBIND,
       };
+      if (!device->physical->has_scratch_page) {
+         bind.size += device->physical->info.mem_alignment;
+      }
    } else {
+      assert(!bo->from_host_ptr);
       bind = (struct anv_vm_bind) {
          .bo = bo,
          .op = ANV_VM_UNBIND_ALL,
