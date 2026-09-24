@@ -139,7 +139,7 @@ def declare_options(android_version):
         B("anv_scale_uncompressed_to_bc_copy_offset", False,
           "Enable scaling of uncompressed to BC copy offset",
           c_name="scale_uncompressed_to_bc_copy_offset"),
-        B("intel_enable_surface_padding", False,
+        B("intel_enable_surface_padding", True,
           "Enable surface padding, required for page fault enabled contexts",
           c_name="surface_padding"),
 
@@ -348,7 +348,7 @@ def declare_options(android_version):
         B("anv_force_sparse_residency_non_resident_strict", False,
           "Force enable sparseResidencyNonResidentStrict on devices without LSC",
           c_name="force_non_resident_strict"),
-        B("anv_enable_scratch_page", True,
+        B("anv_enable_scratch_page", False,
           "Disables surface padding and suppresses all page faults, drops writes and returns zeros on reads.",
           c_name="scratch_page"),
         B("anv_enable_fully_covered", False,
