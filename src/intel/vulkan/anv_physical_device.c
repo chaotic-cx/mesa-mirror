@@ -335,7 +335,7 @@ get_device_extensions(const struct anv_physical_device *device,
       .KHR_depth_clamp_zero_one              = true,
       .KHR_depth_stencil_resolve             = true,
       .KHR_descriptor_update_template        = true,
-      .KHR_device_fault                      = device->can_get_vm_faults,
+      .KHR_device_fault                      = true,
       .KHR_device_group                      = true,
       .KHR_device_address_commands           = true,
       .KHR_draw_indirect_count               = true,
@@ -494,7 +494,7 @@ get_device_extensions(const struct anv_physical_device *device,
        * for later.
        */
       .EXT_device_generated_commands         = device->info.verx10 >= 125 || ANV_DEBUG(EXPERIMENTAL),
-      .EXT_device_fault                      = device->can_get_vm_faults,
+      .EXT_device_fault                      = true,
       .EXT_device_memory_report              = true,
 #ifdef VK_USE_PLATFORM_DISPLAY_KHR
       .EXT_display_control                   = true,
@@ -1261,10 +1261,10 @@ get_features(const struct anv_physical_device *pdevice,
       .imageCompressionControlSwapchain = pdevice->expose_compression_control,
 
       /* VK_EXT_device_fault */
-      .deviceFaultEXT = pdevice->can_get_vm_faults,
+      .deviceFaultEXT = true,
 
       /* VK_KHR_device_fault */
-      .deviceFault = pdevice->can_get_vm_faults,
+      .deviceFault = true,
 
       /* VK_KHR_shader_fma */
       .shaderFmaFloat16 = true,
