@@ -2694,6 +2694,26 @@ resolve_anb_image(struct anv_device *device,
           ANV_IMAGE_MEMORY_BINDING_MAIN);
    assert(image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address.bo == NULL);
    assert(image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address.offset == 0);
+   assert(image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].memory_range.padding <
+          device->info->mem_alignment);
+
+   /* We guard any imported allocations with an extra page, so its safe to ignore
+    * padding requirements while validating the size of this buffer.
+    */
+   VkDeviceSize unpadded_image_size =
+      align64(image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].memory_range.size -
+              image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].memory_range.padding,
+              image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].memory_range.alignment);
+
+   if (bo->size < unpadded_image_size) {
+      result = vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
+                         "dma-buf from VkNativeBufferANDROID is too small for "
+                         "VkImage: %"PRIu64"B < %"PRIu64"B",
+                         bo->size, aligned_image_size);
+      anv_device_release_bo(device, bo);
+      return result;
+   }
+
    image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address.bo = bo;
    image->from_gralloc = true;
 
