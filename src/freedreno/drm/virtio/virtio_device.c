@@ -18,9 +18,7 @@ static int virtio_execbuf_flush(struct fd_device *dev);
 static void
 virtio_device_destroy(struct fd_device *dev)
 {
-   struct virtio_device *virtio_dev = to_virtio_device(dev);
-
-   util_vma_heap_finish(&virtio_dev->address_space);
+   util_vma_heap_finish(&dev->address_space);
 }
 
 static uint32_t
@@ -153,10 +151,9 @@ virtio_device_new(int fd, drmVersionPtr version)
 
    set_debuginfo(dev);
 
-   util_vma_heap_init(&virtio_dev->address_space,
+   util_vma_heap_init(&dev->address_space,
                       caps.u.msm.va_start,
                       caps.u.msm.va_size);
-   simple_mtx_init(&virtio_dev->address_space_lock, mtx_plain);
 
    return dev;
 

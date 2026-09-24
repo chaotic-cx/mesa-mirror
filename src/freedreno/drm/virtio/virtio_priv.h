@@ -30,54 +30,10 @@ struct virtio_device {
 
    uint32_t next_blob_id;
    struct msm_shmem *shmem;
-
-   /*
-    * Notes on address space allocation:
-    *
-    * In both the import (GEM_INFO) and new (GEM_NEW) path we allocate
-    * the iova.  Since the iova (vma on kernel side) is local to the
-    * address space, and that is 1:1 with drm fd (which is 1:1 with
-    * virtio_device and therefore address_space) which is not shared
-    * with anything outside of the driver, and because of the handle
-    * de-duplication, we can safely assume that an iova has not yet
-    * been set on imported buffers.
-    *
-    * The other complication with userspace allocated iova is that
-    * the kernel holds on to a reference to the bo (and the GPU is
-    * still using it's iova) until the submit retires.  So a per-pipe
-    * retire_queue is used to hold an extra reference to the submit
-    * (and indirectly all the bo's referenced) until the out-fence is
-    * signaled.
-    */
-   struct util_vma_heap address_space;
-   simple_mtx_t address_space_lock;
 };
 FD_DEFINE_CAST(fd_device, virtio_device);
 
 struct fd_device *virtio_device_new(int fd, drmVersionPtr version);
-
-static inline void
-virtio_dev_free_iova(struct fd_device *dev, uint64_t iova, uint32_t size)
-{
-   struct virtio_device *virtio_dev = to_virtio_device(dev);
-
-   simple_mtx_lock(&virtio_dev->address_space_lock);
-   util_vma_heap_free(&virtio_dev->address_space, iova, size);
-   simple_mtx_unlock(&virtio_dev->address_space_lock);
-}
-
-static inline uint64_t
-virtio_dev_alloc_iova(struct fd_device *dev, uint32_t size)
-{
-   struct virtio_device *virtio_dev = to_virtio_device(dev);
-   uint64_t iova;
-
-   simple_mtx_lock(&virtio_dev->address_space_lock);
-   iova = util_vma_heap_alloc(&virtio_dev->address_space, size, os_page_size);
-   simple_mtx_unlock(&virtio_dev->address_space_lock);
-
-   return iova;
-}
 
 struct virtio_pipe {
    struct fd_pipe base;
