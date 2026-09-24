@@ -3399,7 +3399,7 @@ get_mem_access_size_align(nir_intrinsic_op intrin, uint8_t bytes,
 
          /* Reject V5/V6/V7 components and clamp it to supported size. */
          if (comps > 4 && comps < 8)
-            comps = is_load ? 8 : 4;
+            comps = (is_load && align >= 32) ? 8 : 4;
 
          /* We would need to SIMD split for vec8+ */
          if (mem_cb_data->info->max_subgroup_size > 16)
