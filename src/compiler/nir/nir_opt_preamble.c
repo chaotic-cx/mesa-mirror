@@ -21,9 +21,12 @@
  * IN THE SOFTWARE.
  */
 
+#include "util/hash_table.h"
+#include "util/ralloc.h"
 #include "util/set.h"
 #include "nir.h"
 #include "nir_builder.h"
+#include "nir_instr_set.h"
 
 /* This pass provides a way to move computations that are always the same for
  * an entire draw/compute dispatch into a "preamble" that runs before the main
@@ -52,13 +55,15 @@ typedef struct {
    bool can_move;
    bool candidate;
    bool must_stay;
-   bool replace;
+   bool may_replace;
 
    unsigned can_move_users;
 
    unsigned size, align;
    nir_preamble_class class;
 
+   nir_intrinsic_instr *store;
+   nir_instr *cloned_instr;
    unsigned offset;
 
    /* Average the cost of a value among its users, to try to account for
@@ -463,7 +468,8 @@ calculate_can_move_for_cf_list(opt_preamble_ctx *ctx, struct exec_list *list)
 
 static void
 replace_for_block(nir_builder *b, opt_preamble_ctx *ctx,
-                  struct hash_table *remap_table, nir_block *block)
+                  struct hash_table *remap_table, nir_block *block,
+                  struct set *instr_set)
 {
    nir_foreach_instr(instr, block) {
       nir_def *def = nir_instr_def(instr);
@@ -524,7 +530,16 @@ replace_for_block(nir_builder *b, opt_preamble_ctx *ctx,
          _mesa_hash_table_insert(remap_table, &phi->def, repl);
       } else {
          clone = nir_instr_clone_deep(b->shader, instr, remap_table);
-         nir_builder_instr_insert(b, clone);
+         nir_instr *match = nir_instr_set_add_or_rewrite(instr_set, clone, NULL, NULL, NULL);
+         if (match != NULL) {
+            nir_def *match_def = nir_instr_def(match);
+            _mesa_hash_table_insert(remap_table, def, match_def);
+            nir_instr *old_clone = clone;
+            clone = match;
+            nir_instr_free(old_clone);
+         } else {
+            nir_builder_instr_insert(b, clone);
+         }
       }
 
       if (clone->type == nir_instr_type_tex) {
@@ -548,22 +563,20 @@ replace_for_block(nir_builder *b, opt_preamble_ctx *ctx,
 
       nir_instr_set_speculated(clone);
 
-      if (state->replace) {
-         nir_def *clone_def = nir_instr_def(clone);
-         nir_store_preamble(b, clone_def, .base = state->offset,
-                            .preamble_class = state->class);
+      if (state->candidate) {
+         state->cloned_instr = clone;
       }
    }
 }
 
 static void
 replace_for_cf_list(nir_builder *b, opt_preamble_ctx *ctx,
-                    struct hash_table *remap_table, struct exec_list *list)
+                    struct hash_table *remap_table, struct exec_list *list, struct set *instr_set)
 {
    foreach_list_typed(nir_cf_node, node, node, list) {
       switch (node->type) {
       case nir_cf_node_block: {
-         replace_for_block(b, ctx, remap_table, nir_cf_node_as_block(node));
+         replace_for_block(b, ctx, remap_table, nir_cf_node_as_block(node), instr_set);
          break;
       }
 
@@ -582,17 +595,27 @@ replace_for_cf_list(nir_builder *b, opt_preamble_ctx *ctx,
             nir_if *reconstructed_nif = NULL;
             reconstructed_nif = nir_push_if(b, remap_cond);
 
+            /* Make copies of the set when processing the then and else lists so
+             * we can reuse existing instructions without carrying new
+             * instructions forward.
+             */
+            struct set then_set;
+            _mesa_set_copy(&then_set, instr_set, NULL);
             b->cursor = nir_before_cf_list(&reconstructed_nif->then_list);
-            replace_for_cf_list(b, ctx, remap_table, &nif->then_list);
+            replace_for_cf_list(b, ctx, remap_table, &nif->then_list, &then_set);
+            _mesa_set_fini(&then_set, NULL);
 
+            struct set else_set;
+            _mesa_set_copy(&else_set, instr_set, NULL);
             b->cursor = nir_before_cf_list(&reconstructed_nif->else_list);
-            replace_for_cf_list(b, ctx, remap_table, &nif->else_list);
+            replace_for_cf_list(b, ctx, remap_table, &nif->else_list, &else_set);
+            _mesa_set_fini(&else_set, NULL);
 
             nir_pop_if(b, reconstructed_nif);
             b->cursor = nir_after_cf_node(&reconstructed_nif->cf_node);
          } else {
-            replace_for_cf_list(b, ctx, remap_table, &nif->then_list);
-            replace_for_cf_list(b, ctx, remap_table, &nif->else_list);
+            replace_for_cf_list(b, ctx, remap_table, &nif->then_list, instr_set);
+            replace_for_cf_list(b, ctx, remap_table, &nif->else_list, instr_set);
          }
 
          break;
@@ -601,7 +624,7 @@ replace_for_cf_list(nir_builder *b, opt_preamble_ctx *ctx,
       case nir_cf_node_loop: {
          /* We don't try to reconstruct loops */
          nir_loop *loop = nir_cf_node_as_loop(node);
-         replace_for_cf_list(b, ctx, remap_table, &loop->body);
+         replace_for_cf_list(b, ctx, remap_table, &loop->body, instr_set);
          break;
       }
 
@@ -719,7 +742,7 @@ analyze_reconstructed(opt_preamble_ctx *ctx, nir_function_impl *impl)
          def_state *state = &ctx->states[def->index];
 
          /* Anything that's replaced must be reconstructed */
-         if (state->replace)
+         if (state->may_replace)
             BITSET_SET(ctx->reconstructed_defs, def->index);
          else if (!BITSET_TEST(ctx->reconstructed_defs, def->index))
             continue;
@@ -874,6 +897,7 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
                total_size = ALIGN_POT(total_size, state->align);
                total_size += state->size;
                candidates[candidate_idx++] = state;
+               state->may_replace = true;
                multiple_classes |= (state->class != nir_preamble_class_general);
             }
          }
@@ -889,49 +913,17 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
       return false;
    }
 
-   /* Step 4: Figure out which candidates we're going to replace and assign an
-    * offset. Assuming there is no expression sharing, this is similar to the
-    * 0-1 knapsack problem, except when there is a gap introduced by
-    * alignment. We use a well-known greedy approximation, sorting by value
-    * divided by size.
+   /* Step 4: If all candidates don't fit in the available space, sort them so
+    * we prioritize more valuable candidates. Assuming there is no expression
+    * sharing, this is similar to the 0-1 knapsack problem, except when there is
+    * a gap introduced by alignment. We use a well-known greedy approximation,
+    * sorting by value divided by size.
     */
    if (multiple_classes ||
        (((*size) + total_size) > options->preamble_storage_size[0])) {
 
       qsort(candidates, num_candidates, sizeof(*candidates), candidate_sort);
    }
-
-   for (unsigned i = 0; i < num_candidates; i++) {
-      def_state *state = candidates[i];
-      nir_preamble_class c = state->class;
-      size[c] = ALIGN_POT(size[c], state->align);
-
-      assert(c < ARRAY_SIZE(options->preamble_storage_size));
-
-      if (size[c] + state->size > options->preamble_storage_size[c]) {
-         /* If there's only a single class and it's full, early-exit. If we have
-          * multiple classes, we do not early-exit as one class filling up does
-          * not necessarily mean the others are. This could be optimized but
-          * it doesn't really matter.
-          */
-         if (!multiple_classes)
-            break;
-
-         /* Try falling back on on the default class */
-         state->class = nir_preamble_class_general;
-         c = state->class;
-         size[c] = ALIGN_POT(size[c], state->align);
-         if (size[c] + state->size > options->preamble_storage_size[c])
-            continue;
-      }
-
-      state->replace = true;
-      state->offset = size[c];
-
-      size[c] += state->size;
-   }
-
-   free(candidates);
 
    /* Determine which if's need to be reconstructed, based on the replacements
     * we did.
@@ -953,8 +945,61 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
       nir_shader_get_preamble(impl->function->shader);
    nir_builder preamble_builder = nir_builder_at(nir_before_impl(preamble));
    nir_builder *b = &preamble_builder;
+   struct set instr_set;
+   nir_instr_set_init(&instr_set, NULL);
+   replace_for_cf_list(b, &ctx, remap_table, &impl->body, &instr_set);
+   _mesa_set_fini(&instr_set, NULL);
 
-   replace_for_cf_list(b, &ctx, remap_table, &impl->body);
+   /* Iterate through every cloned candidate in the preamble, try to allocate a
+    * store for it, and map these candidates to their corresponding stores in
+    * the preamble. Reuse existing stores where multiple candidates map to the
+    * same cloned instruction in the preamble.
+    */
+   struct hash_table candidate_store_map;
+   _mesa_pointer_hash_table_init(&candidate_store_map, NULL);
+   for (unsigned i = 0; i < num_candidates; i++) {
+      def_state *state = candidates[i];
+      nir_preamble_class c = state->class;
+
+      nir_instr *instr = state->cloned_instr;
+      assert(instr);
+
+      struct hash_entry *store_entry = _mesa_hash_table_search(&candidate_store_map, instr);
+      if (store_entry) {
+         state->store = store_entry->data;
+         state->offset = nir_intrinsic_base(state->store);
+      } else {
+
+         size[c] = ALIGN_POT(size[c], state->align);
+
+         assert(c < ARRAY_SIZE(options->preamble_storage_size));
+
+         if (size[c] + state->size > options->preamble_storage_size[c]) {
+            /* If there's only a single class and it's full, early-exit. If we have
+             * multiple classes, we do not early-exit as one class filling up does
+             * not necessarily mean the others are. This could be optimized but
+             * it doesn't really matter.
+             */
+            if (!multiple_classes)
+               break;
+
+            /* Try falling back on on the default class */
+            state->class = nir_preamble_class_general;
+            c = state->class;
+            size[c] = ALIGN_POT(size[c], state->align);
+            if (size[c] + state->size > options->preamble_storage_size[c])
+               continue;
+         }
+
+         state->offset = size[c];
+         size[c] += state->size;
+
+         b->cursor = nir_after_instr_and_phis(instr);
+         state->store = nir_store_preamble(b, nir_instr_def(instr), .base = state->offset,
+                                           .preamble_class = state->class);
+         _mesa_hash_table_insert(&candidate_store_map, instr, state->store);
+      }
+   }
 
    nir_builder builder = nir_builder_create(impl);
    b = &builder;
@@ -971,7 +1016,7 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
             continue;
 
          def_state *state = &ctx.states[def->index];
-         if (!state->replace)
+         if (!state->store)
             continue;
 
          b->cursor = nir_after_instr_and_phis(instr);
@@ -989,6 +1034,8 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
    nir_progress(true, impl, nir_metadata_control_flow);
 
    ralloc_free(remap_table);
+   _mesa_hash_table_fini(&candidate_store_map, NULL);
+   free(candidates);
    free(ctx.states);
    free(ctx.reconstructed_defs);
    _mesa_set_destroy(ctx.reconstructed_ifs, NULL);
