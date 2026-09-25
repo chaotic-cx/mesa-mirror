@@ -73,6 +73,14 @@ chirp(struct validate_state *validate, const char *fmt, ...)
             #cond);                                                            \
    }
 
+#define CHECK_EQ(value1, value2)                                               \
+   if ((value1) != (value2)) {                                                 \
+      chirp(validate,                                                          \
+            "equality assertion failed at %s:%u\n   %s (%d) != %s (%d)",       \
+            __FILE__, __LINE__,                                                \
+            #value1, (value1), #value2, (value2));                             \
+   }
+
 static void
 validate_flagness(struct validate_state *validate,
                   jay_def def,
@@ -136,9 +144,9 @@ get_src_words(struct validate_state *validate, jay_inst *I, unsigned s)
    unsigned elsize = jay_type_vector_length(jay_src_type(I, s));
 
    if (I->src[s].file == GPR && I->dst.file == UGPR) {
-      CHECK(jay_num_values(I->dst) ==
-               adjust_width_for_type(simd_width, I->type) ||
-            I->op == JAY_OPCODE_SEND);
+      if (I->op != JAY_OPCODE_SEND)
+         CHECK_EQ(jay_num_values(I->dst),
+                  adjust_width_for_type(simd_width, I->type));
 
       return elsize;
    } else if (I->src[s].file == UGPR && jay_num_values(I->src[s]) > elsize) {
@@ -308,7 +316,8 @@ validate_inst(struct validate_state *validate, jay_inst *I)
    /* Number of sources should match for our opcode.  If opinfo->num_srcs
     * is zero, then it may actually take a variable number of sources.
     */
-   CHECK(num_srcs == opinfo->num_srcs || opinfo->num_srcs == 0);
+   if (opinfo->num_srcs != 0)
+      CHECK_EQ(num_srcs, opinfo->num_srcs);
 
    for (unsigned s = 0; s < num_srcs; s++) {
       if (jay_is_ssa(I->src[s]) && !jay_is_null(I->src[s])) {
@@ -319,7 +328,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
              I->op != JAY_OPCODE_MOV_INDIRECT &&
              I->op != JAY_OPCODE_BROADCAST_IMM &&
              I->op != JAY_OPCODE_MOVI) {
-            CHECK(expected == words);
+            CHECK_EQ(expected, words);
          }
 
          validate_flagness(validate, I->src[s], jay_src_type(I, s), "source");
@@ -339,7 +348,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
          I->op == JAY_OPCODE_DEMOTE || I->op == JAY_OPCODE_IS_HELPER);
 
    if (I->op == JAY_OPCODE_DPAS) {
-      CHECK(jay_num_values(I->dst) == get_src_words(validate, I, 0));
+      CHECK_EQ(jay_num_values(I->dst), get_src_words(validate, I, 0));
    } else if (I->op == JAY_OPCODE_SEL) {
       CHECK(jay_is_flag(I->src[2]) && "SEL src[2] (selector) must be a flag");
    } else if (I->op == JAY_OPCODE_SYNC) {
@@ -357,7 +366,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
       const bool unpack = jay_slice_repack_unpack(I);
       const unsigned pf = 1 << jay_slice_repack_factor_log2(I);
       CHECK(pf == 1 || pf == 2 || pf == 4);
-      CHECK(jay_num_values(I->dst) == (unpack ? pf : 1));
+      CHECK_EQ(jay_num_values(I->dst), (unpack ? pf : 1));
    } else if (I->op == JAY_OPCODE_BROADCAST_IMM) {
       CHECK(jay_broadcast_imm_lane(I) <
                validate->func->shader->dispatch_width &&
@@ -399,8 +408,8 @@ jay_validate_function(struct validate_state *validate)
        * are no other back edges.
        */
       if (block->loop_header) {
-         CHECK(jay_num_predecessors(block, GPR) == 2);
-         CHECK(jay_num_predecessors(block, UGPR) == 2);
+         CHECK_EQ(jay_num_predecessors(block, GPR), 2);
+         CHECK_EQ(jay_num_predecessors(block, UGPR), 2);
          jay_block **preds = jay_predecessors(block, GPR)->data;
          CHECK(BITSET_TEST(blocks, preds[0]->index));
          CHECK(!BITSET_TEST(blocks, preds[1]->index));
