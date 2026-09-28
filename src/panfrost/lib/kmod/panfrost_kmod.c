@@ -334,6 +334,7 @@ panfrost_dev_query_props(struct pan_kmod_dev *dev)
    }
 
    props->pgsize_bitmap = PAN_PGSIZE_4K | PAN_PGSIZE_2M;
+   props->supports_madvise = true;
 }
 
 static int

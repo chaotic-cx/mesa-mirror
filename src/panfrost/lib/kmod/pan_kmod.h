@@ -266,6 +266,11 @@ struct pan_kmod_dev_props {
    /* Mask of VM OP flags supported by the KMD. */
    uint32_t supported_vm_op_flags;
 
+   /* MADVISE flag to be exposed by the KMD.
+    * Set true for panfrost while false for panthor temporarily.
+    */
+   bool supports_madvise;
+
    /* GPU is IO coherent, meaning BOs can be created with WB_MMAP without
     * requiring explicit CPU cache maintenance.
     */

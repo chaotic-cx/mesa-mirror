@@ -1,5 +1,6 @@
 /*
  * Copyright 2019 Collabora, Ltd.
+ * Copyright 2026 NXP
  * SPDX-License-Identifier: MIT
  */
 
@@ -121,6 +122,22 @@ err_alloc:
 }
 
 static void
+panfrost_bo_munmap(struct panfrost_bo *bo)
+{
+   PAN_TRACE_FUNC(PAN_TRACE_GL_BO);
+
+   if (!bo->ptr.cpu)
+      return;
+
+   if (os_munmap((void *)(uintptr_t)bo->ptr.cpu, panfrost_bo_size(bo))) {
+      mesa_loge("munmap failed: %s", strerror(errno));
+      abort();
+   }
+
+   bo->ptr.cpu = NULL;
+}
+
+static void
 panfrost_bo_free(struct panfrost_bo *bo)
 {
    PAN_TRACE_FUNC(PAN_TRACE_GL_BO);
@@ -128,6 +145,11 @@ panfrost_bo_free(struct panfrost_bo *bo)
    struct pan_kmod_bo *kmod_bo = bo->kmod_bo;
    struct pan_kmod_vm *vm = bo->dev->kmod.vm;
    uint64_t gpu_va = bo->ptr.gpu;
+
+   /* Release the CPU mapping when freeing the BO. The cached BOs may
+    * still have ptr.cpu set (we keep the mapping alive while in the cache
+    * to avoid re-mmap on the next cache hit). */
+   panfrost_bo_munmap(bo);
 
    /* reset_bo_slot() will undo the poisoning done in simple_mtx_destroy(), but
     * we need it for the valgrind annotation.
@@ -322,22 +344,6 @@ panfrost_bo_mmap(struct panfrost_bo *bo)
    return 0;
 }
 
-static void
-panfrost_bo_munmap(struct panfrost_bo *bo)
-{
-   PAN_TRACE_FUNC(PAN_TRACE_GL_BO);
-
-   if (!bo->ptr.cpu)
-      return;
-
-   if (os_munmap((void *)(uintptr_t)bo->ptr.cpu, panfrost_bo_size(bo))) {
-      mesa_loge("munmap failed: %s", strerror(errno));
-      abort();
-   }
-
-   bo->ptr.cpu = NULL;
-}
-
 struct panfrost_bo *
 panfrost_bo_create(struct panfrost_device *dev, size_t size, uint32_t flags,
                    const char *label)
@@ -444,8 +450,13 @@ panfrost_bo_unreference(struct panfrost_bo *bo)
     * the slot has been returned already.
     */
    if (bo->dev && p_atomic_read(&bo->refcnt) == 0) {
-      /* When the reference count goes to zero, we need to cleanup */
-      panfrost_bo_munmap(bo);
+      /* When the reference count goes to zero, we need to cleanup
+       * for panfrost's MADVISE(DONT_NEED), because it doesn't play
+       * well with BOs that are CPU mapped.
+       * TODO: Check if newer kernels have that fixed
+       */
+      if (dev->kmod.dev->props.supports_madvise)
+         panfrost_bo_munmap(bo);
 
       if (dev->debug & (PAN_DBG_TRACE | PAN_DBG_SYNC))
          pandecode_inject_free(dev->decode_ctx, bo->ptr.gpu,

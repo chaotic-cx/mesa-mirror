@@ -221,6 +221,7 @@ panthor_dev_query_props(struct panthor_kmod_dev *panthor_dev)
           sizeof(props->texture_features));
 
    panthor_dev_query_thread_props(panthor_dev);
+   props->supports_madvise = false;
 }
 
 static struct pan_kmod_dev *
