@@ -1102,6 +1102,8 @@ static void emit_store_mesh_chan(struct lp_build_nir_soa_context *bld,
                                          false, swizzle_index_val2,
                                          split_vals[1], exec_mask);
    } else {
+      if (bit_size == 1)
+         chan_val = LLVMBuildSExt(builder, chan_val, bld->int_bld.vec_type, "");
       chan_val = LLVMBuildBitCast(builder, chan_val, bld->base.vec_type, "");
       bld->mesh_iface->emit_store_output(bld->mesh_iface, &bld->base, 0,
                                          indir_vertex_index ? true : false,
