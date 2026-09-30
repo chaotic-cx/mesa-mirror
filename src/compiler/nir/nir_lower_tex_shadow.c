@@ -25,6 +25,12 @@
 #include "nir_builder.h"
 #include "nir_builtin_builder.h"
 
+static inline bool
+sampler_in_mask(uint32_t mask, unsigned sampler_binding)
+{
+   return sampler_binding < 32 && (mask & BITFIELD_BIT(sampler_binding));
+}
+
 static bool
 nir_lower_tex_shadow_filter(const nir_instr *instr,
                             UNUSED const void *_options)
@@ -100,7 +106,7 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
    if (proj_index >= 0)
       cmp = nir_fmul(b, cmp, nir_frcp(b, tex->src[proj_index].src.ssa));
 
-   if (options->is_fixed_point_format)
+   if (sampler_in_mask(options->fixed_point_samplers, sampler_binding))
       cmp = nir_fsat(b, cmp);
 
    nir_def *result =

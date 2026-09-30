@@ -6740,10 +6740,12 @@ typedef struct nir_lower_tex_shadow_options {
    const enum compare_func *compare_func;
    const nir_lower_tex_shadow_swizzle *tex_swizzles;
 
-   /* The textures have a fixed point format, so the reference value is
-    * clamped to [0, 1].
+   /* Mask for samplers with a fixed point format. Their reference value is clamped
+    * to [0, 1].
+    * The mask is indexed by sampler binding. Bindings >= 32 are in no
+    * mask.
     */
-   bool is_fixed_point_format;
+   uint32_t fixed_point_samplers;
 } nir_lower_tex_shadow_options;
 
 bool

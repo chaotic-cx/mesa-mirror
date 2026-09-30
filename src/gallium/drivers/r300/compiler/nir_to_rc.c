@@ -2232,7 +2232,7 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
             .n_states = num_texture_states,
             .compare_func = tex_compare_func,
             .tex_swizzles = tex_swizzle,
-            .is_fixed_point_format = true,
+            .fixed_point_samplers = ~0u,
          };
          NIR_PASS(_, s, nir_lower_tex_shadow, &shadow_options);
       }
