@@ -1162,12 +1162,12 @@ select_shader_variant(struct d3d12_selection_context *sel_ctx, d3d12_shader_sele
       STATIC_ASSERT(sizeof(dxil_texture_swizzle_state) ==
                     sizeof(nir_lower_tex_shadow_swizzle));
 
-      NIR_PASS(_, new_nir_variant,
-                 nir_lower_tex_shadow,
-                 key.n_texture_states,
-                 key.sampler_compare_funcs,
-                 (nir_lower_tex_shadow_swizzle *) key.swizzle_state,
-                 false);
+      nir_lower_tex_shadow_options shadow_options = {};
+      shadow_options.n_states = key.n_texture_states;
+      shadow_options.compare_func = key.sampler_compare_funcs;
+      shadow_options.tex_swizzles = (const nir_lower_tex_shadow_swizzle *) key.swizzle_state;
+
+      NIR_PASS(_, new_nir_variant, nir_lower_tex_shadow, &shadow_options);
    }
 
    if (key.stage == MESA_SHADER_FRAGMENT) {

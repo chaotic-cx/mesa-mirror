@@ -6734,12 +6734,21 @@ typedef struct nir_lower_tex_shadow_swizzle {
    unsigned swizzle_a : 3;
 } nir_lower_tex_shadow_swizzle;
 
+typedef struct nir_lower_tex_shadow_options {
+   /* Number of entries in compare_func and tex_swizzles */
+   unsigned n_states;
+   const enum compare_func *compare_func;
+   const nir_lower_tex_shadow_swizzle *tex_swizzles;
+
+   /* The textures have a fixed point format, so the reference value is
+    * clamped to [0, 1].
+    */
+   bool is_fixed_point_format;
+} nir_lower_tex_shadow_options;
+
 bool
 nir_lower_tex_shadow(nir_shader *s,
-                     unsigned n_states,
-                     enum compare_func *compare_func,
-                     nir_lower_tex_shadow_swizzle *tex_swizzles,
-                     bool is_fixed_point_format);
+                     const nir_lower_tex_shadow_options *options);
 
 bool
 nir_update_image_intrinsic_from_var(nir_shader *nir);

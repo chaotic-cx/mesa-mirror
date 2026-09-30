@@ -65,20 +65,13 @@ strip_shadow_with_array(const struct glsl_type *type)
    return strip_shadow(type);
 }
 
-typedef struct {
-   unsigned n_states;
-   enum compare_func *compare_func;
-   nir_lower_tex_shadow_swizzle *tex_swizzles;
-   bool is_fixed_point_format;
-} sampler_state;
-
 static nir_def *
-nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *options)
+nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
 
 {
    nir_tex_instr *tex = nir_instr_as_tex(instr);
 
-   sampler_state *state = (sampler_state *)options;
+   const nir_lower_tex_shadow_options *options = data;
    unsigned num_components = nir_tex_instr_result_size(tex);
 
    b->cursor = nir_after_instr(instr);
@@ -107,12 +100,12 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *options)
    if (proj_index >= 0)
       cmp = nir_fmul(b, cmp, nir_frcp(b, tex->src[proj_index].src.ssa));
 
-   if (state->is_fixed_point_format)
+   if (options->is_fixed_point_format)
       cmp = nir_fsat(b, cmp);
 
    nir_def *result =
       nir_compare_func(b,
-                       sampler_binding < state->n_states ? state->compare_func[sampler_binding] : COMPARE_FUNC_ALWAYS,
+                       sampler_binding < options->n_states ? options->compare_func[sampler_binding] : COMPARE_FUNC_ALWAYS,
                        cmp, tex_r);
 
    result = nir_b2f32(b, result);
@@ -122,11 +115,11 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *options)
    nir_def *lookup[6] = { result, zero, zero, one, zero, one };
    nir_def *r[4] = { result, result, result, result };
 
-   if (sampler_binding < state->n_states) {
-      r[0] = lookup[state->tex_swizzles[sampler_binding].swizzle_r];
-      r[1] = lookup[state->tex_swizzles[sampler_binding].swizzle_g];
-      r[2] = lookup[state->tex_swizzles[sampler_binding].swizzle_b];
-      r[3] = lookup[state->tex_swizzles[sampler_binding].swizzle_a];
+   if (sampler_binding < options->n_states) {
+      r[0] = lookup[options->tex_swizzles[sampler_binding].swizzle_r];
+      r[1] = lookup[options->tex_swizzles[sampler_binding].swizzle_g];
+      r[2] = lookup[options->tex_swizzles[sampler_binding].swizzle_b];
+      r[3] = lookup[options->tex_swizzles[sampler_binding].swizzle_a];
    }
 
    result = nir_vec(b, r, num_components);
@@ -143,17 +136,10 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *options)
 
 bool
 nir_lower_tex_shadow(nir_shader *s,
-                     unsigned n_states,
-                     enum compare_func *compare_func,
-                     nir_lower_tex_shadow_swizzle *tex_swizzles,
-                     bool is_fixed_point_format)
+                     const nir_lower_tex_shadow_options *options)
 {
-   sampler_state state = { n_states, compare_func, tex_swizzles, is_fixed_point_format };
-
-   bool result =
-      nir_shader_lower_instructions(s,
-                                    nir_lower_tex_shadow_filter,
-                                    nir_lower_tex_shadow_impl,
-                                    &state);
-   return result;
+   return nir_shader_lower_instructions(s,
+                                        nir_lower_tex_shadow_filter,
+                                        nir_lower_tex_shadow_impl,
+                                        (void *)options);
 }

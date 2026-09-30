@@ -2228,8 +2228,13 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
             tex_swizzle[i].swizzle_b = GET_SWZ(state.unit[i].texture_swizzle, 2);
             tex_swizzle[i].swizzle_a = GET_SWZ(state.unit[i].texture_swizzle, 3);
          }
-         NIR_PASS(_, s, nir_lower_tex_shadow, num_texture_states, tex_compare_func,
-                  tex_swizzle, true);
+         const nir_lower_tex_shadow_options shadow_options = {
+            .n_states = num_texture_states,
+            .compare_func = tex_compare_func,
+            .tex_swizzles = tex_swizzle,
+            .is_fixed_point_format = true,
+         };
+         NIR_PASS(_, s, nir_lower_tex_shadow, &shadow_options);
       }
 
       NIR_PASS(_, s, ntr_lower_backend_tex, c, &state, is_r500);
