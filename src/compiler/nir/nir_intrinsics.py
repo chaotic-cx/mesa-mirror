@@ -3274,6 +3274,10 @@ intrinsic("load_point_coord_maybe_flipped", dest_comp=2, bit_sizes=[32], src_com
 intrinsic("load_texture_size_etna", src_comp=[1], dest_comp=3,
           flags=[CAN_ELIMINATE, CAN_REORDER])
 
+# Takes a sampler # and returns the unclamped float border depth.
+intrinsic("load_sampler_border_depth_etna", src_comp=[1], dest_comp=1,
+          flags=[CAN_ELIMINATE, CAN_REORDER])
+
 # Etnaviv image descriptor.
 #
 # Takes an image binding and returns the hardware descriptor as a vec4 of
