@@ -3144,7 +3144,7 @@
         "description": "gallium/aux: remove non-existent function declaration",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9dee60969df7ff263e05430e69ef26982fe2bd94",
         "notes": null
