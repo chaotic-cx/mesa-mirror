@@ -1405,65 +1405,99 @@ jay_register_allocate_function(jay_function *f)
          ra.affinities[index].stride = JAY_NUM_STRIDES;
       }
 
-      jay_foreach_src_index(I, s, c, index) {
-         /* We check repr==0 to try to coalesce with the first vector use, as
-          * the closest to the definition. This heuristic reduces shuffling.
-          */
-         if (jay_num_values(I->src[s]) > 1 && !ra.affinities[index].repr) {
-            uint32_t repr = UINT_MAX, repr_c = 0, best_order = UINT_MAX;
+      bool is_sendg = I->op == JAY_OPCODE_SEND && !jay_is_null(I->src[2]);
 
+      for (unsigned s_start = 0, s_end = 1; s_start < I->num_srcs;
+           s_start = s_end++) {
+
+         /* Skip sources that are not SSA */
+         if (!jay_is_ssa(I->src[s_start]) || jay_is_null(I->src[s_start])) {
+            continue;
+         }
+
+         /* For SEND instructions with a gather list, assign affinities that
+          * coalesce the list of sources back into two contiguous blocks. This
+          * can help us to convert it back to a split SEND in post-RA lowering.
+          */
+         if (is_sendg) {
+            if (s_start == 3) {
+               s_end = MAX2(s_end, jay_send_split(I));
+            } else if (s_start == jay_send_split(I)) {
+               s_end = MAX2(s_end, jay_num_isa_srcs(I));
+            }
+         }
+
+         uint32_t repr = UINT_MAX, repr_c = 0, nr = 0, best_order = UINT_MAX;
+
+         if (s_end - s_start > 1 || jay_num_values(I->src[s_start]) > 1) {
             /* Pick the earliest representative to maximize freedom. However,
              * exclude preloads that are too early in the register file and
              * cannot possibly fit the vector.
              */
-            jay_foreach_index(I->src[s], j, index) {
-               bool better = (order[index] < best_order &&
-                              !(def[index]->op == JAY_OPCODE_PRELOAD &&
-                                jay_preload_reg(def[index]) < j));
-
-               if (repr == UINT_MAX || better) {
-                  repr = index;
-                  repr_c = j;
-                  best_order = order[index];
+            for (unsigned s = s_start; s < s_end; ++s) {
+               jay_foreach_index(I->src[s], j, index) {
+                  if (order[index] < best_order &&
+                      !(def[index]->op == JAY_OPCODE_PRELOAD &&
+                        jay_preload_reg(def[index]) < nr + j)) {
+                     repr = index;
+                     repr_c = nr + j;
+                     best_order = order[index];
+                  }
                }
+
+               nr += jay_num_values(I->src[s]);
+            }
+         }
+
+         for (unsigned s = s_start, c = 0; s < s_end; ++s) {
+            jay_foreach_index(I->src[s], j, index) {
+               /* We check repr==0 to try to coalesce with the first vector
+                * use, as the closest to the definition. This heuristic reduces
+                * shuffling.
+                */
+               if (repr != UINT_MAX && !ra.affinities[index].repr) {
+                  uint32_t base_c = repr != index ? repr_c : 0;
+                  ra.affinities[index].repr = repr;
+                  ra.affinities[index].offset = c + j - base_c;
+                  ra.affinities[index].nr = MIN2(nr, 255);
+               }
+
+               if (I->op == JAY_OPCODE_SEND) {
+                  ra.affinities[index].split = I->simd_split;
+               }
+
+               if (jay_is_early_eot_send(shader, I) &&
+                   I->src[s].file != FLAG) {
+                  ra.affinities[index].eot = true;
+               }
+
+               unsigned al = jay_src_alignment(shader, I, s);
+               al = MAX2(al, util_next_power_of_two(jay_num_values(I->src[s])));
+
+               if (al >= ra.affinities[index].align) {
+                  ra.affinities[index].align = al;
+                  ra.affinities[index].align_offs = j;
+               }
+
+               enum jay_stride old_stride = ra.affinities[index].stride;
+               enum jay_stride new_stride =
+                  I->src[s].file == GPR ? jay_src_stride_minmax(I, s, false)
+                                       : JAY_NUM_STRIDES;
+
+               if (old_stride == JAY_NUM_STRIDES || old_stride == new_stride) {
+                  ra.affinities[index].stride = new_stride;
+                  ra.affinities[index].src_weight =
+                     MAX2(ra.affinities[index].src_weight, block->weight);
+               } else {
+                  ra.affinities[index].mixed_stride = true;
+               }
+
+               ra.phi_web[phi_web_find(ra.phi_web, index)].affinity =
+                  ra.affinities[index];
             }
 
-            ra.affinities[index].repr = repr;
-            ra.affinities[index].offset = repr == index ? c : c - repr_c;
-            ra.affinities[index].nr = MIN2(jay_num_values(I->src[s]), 255);
+            c += jay_num_values(I->src[s]);
          }
-
-         if (I->op == JAY_OPCODE_SEND) {
-            ra.affinities[index].split = I->simd_split;
-         }
-
-         if (jay_is_early_eot_send(shader, I) && I->src[s].file != FLAG) {
-            ra.affinities[index].eot = true;
-         }
-
-         unsigned al = jay_src_alignment(shader, I, s);
-         al = MAX2(al, util_next_power_of_two(jay_num_values(I->src[s])));
-
-         if (al >= ra.affinities[index].align) {
-            ra.affinities[index].align = al;
-            ra.affinities[index].align_offs = c;
-         }
-
-         enum jay_stride old_stride = ra.affinities[index].stride;
-         enum jay_stride new_stride =
-            I->src[s].file == GPR ? jay_src_stride_minmax(I, s, false)
-                                  : JAY_NUM_STRIDES;
-
-         if (old_stride == JAY_NUM_STRIDES || old_stride == new_stride) {
-            ra.affinities[index].stride = new_stride;
-            ra.affinities[index].src_weight =
-               MAX2(ra.affinities[index].src_weight, block->weight);
-         } else {
-            ra.affinities[index].mixed_stride = true;
-         }
-
-         ra.phi_web[phi_web_find(ra.phi_web, index)].affinity =
-            ra.affinities[index];
       }
    }
 
@@ -1477,6 +1511,7 @@ jay_register_allocate_function(jay_function *f)
    jay_validate_ra(f);
 
    insert_parallel_copies_for_phis(f);
+   f->shader->post_ra = true;
 
    if (f->demand[MEM]) {
       jay_lower_spill(f);
@@ -1509,8 +1544,6 @@ jay_register_allocate(jay_shader *s)
    jay_foreach_function(s, f) {
       jay_register_allocate_function(f);
    }
-
-   s->post_ra = true;
 
    jay_foreach_ra_file(file) {
       unsigned factor = file == FLAG ? jay_phys_flag_per_virt(s) : 2;

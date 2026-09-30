@@ -11,6 +11,115 @@
 #include "jay_private.h"
 
 static void
+lower_send_gather_xe3(jay_function *func, jay_inst *I)
+{
+   if (I->op != JAY_OPCODE_SEND || jay_is_null(I->src[2]))
+      return;
+
+   assert(func->shader->devinfo->ver >= 30);
+   assert(I->src[2].file == GATHER);
+   assert(jay_type_size_bits(jay_send_type_0(I)) > 16);
+   assert(jay_type_size_bits(jay_send_type_1(I)) > 16);
+
+   unsigned split_nr = 0;
+   struct jay_split_src {
+      enum jay_file file;
+      unsigned reg;
+      unsigned len_dw;
+      unsigned block_nr;
+      bool is_src_1;
+   } split_srcs[2] = {};
+
+   unsigned gather_nr = 0;
+   uint8_t gather_locs[16] = {};
+
+   unsigned simd = func->shader->dispatch_width >> I->simd_split;
+
+   /* Build the list of registers to gather from */
+   for (unsigned s = 3; s < jay_num_isa_srcs(I); ++s) {
+      enum jay_file file = I->src[s].file;
+      unsigned reg = I->src[s].reg;
+      unsigned len_dw = jay_num_regs(I->src[s]) / 2;
+      struct jay_register_block block =
+         jay_lookup_block(&func->shader->partition, reg, file);
+      unsigned block_nr = block.start_gpr;
+      bool is_src_1 = s >= jay_send_split(I);
+
+      if (file == UGPR) {
+         len_dw = align(len_dw, jay_ugpr_per_grf(func->shader));
+      }
+
+      /* We assigned vector affinities during RA that biased gather sources
+       * from SEND instructions towards allocating as a pair of contiguous
+       * blocks. This allows us to sometimes convert them back into a split
+       * SEND, which has a lower overhead than using the scalar registers.
+       */
+      if (split_nr < 2) {
+         if (split_srcs[split_nr].file == file &&
+             split_srcs[split_nr].reg + split_srcs[split_nr].len_dw * 2 ==
+                reg &&
+             split_srcs[split_nr].block_nr == block_nr &&
+             split_srcs[split_nr].is_src_1 == is_src_1) {
+            split_srcs[split_nr].len_dw += len_dw;
+         } else if (!split_srcs[split_nr].len_dw || ++split_nr < 2) {
+            assert(!is_src_1 || split_nr != 0);
+            split_srcs[split_nr] =
+               (struct jay_split_src){ file, reg, len_dw, block_nr, is_src_1 };
+         }
+      }
+
+      unsigned grf_size_B = jay_grf_size_B(func->shader);
+      unsigned grf_offset_B = jay_reg_offset_B(func->shader, I, s);
+      unsigned grf_nr = grf_offset_B / grf_size_B;
+      assert(grf_offset_B % grf_size_B == 0 && "src alignment");
+
+      if (file == UGPR) {
+         len_dw /= jay_ugpr_per_grf(func->shader);
+      } else {
+         len_dw *= jay_grf_per_gpr_at_width(func->shader, simd);
+      }
+
+      /* If we ever get > 256 GRFs, make partitioning guarantee this */
+      assert(grf_nr + len_dw - 1 <= UINT8_MAX);
+
+      for (unsigned r = 0; r < len_dw; ++r) {
+         gather_locs[gather_nr++] = grf_nr + r;
+      }
+   }
+
+   if (split_nr < 2) {
+      /* If we have 2 contiguous blocks, convert to split-SEND */
+      jay_shrink_isa_sources(I, 5);
+      jay_set_send_split(I, split_srcs[1].is_src_1 ? 4 : 5);
+      I->src[2] = jay_null();
+
+      for (unsigned i = 0; i < 2; ++i) {
+         const struct jay_split_src *r = &split_srcs[i];
+         I->src[3 + i] = r->len_dw ?
+                            jay_bare_regs(r->file, 16, r->reg, r->len_dw * 2) :
+                            jay_null();
+      }
+   } else {
+      /* Otherwise, store in the scalar gather registers for SEND-gather */
+      jay_builder b = jay_init_builder(func, jay_before_inst(I));
+      unsigned num_regs = DIV_ROUND_UP(gather_nr, 4);
+      unsigned units = jay_size_regs(JAY_SIZE_32);
+
+      for (unsigned reg = 0; reg < num_regs; ++reg) {
+         bool qw = (num_regs - reg) > 1;
+         jay_def dst = jay_extract_range(I->src[2], reg, qw ? 2 : 1);
+         dst.reg = reg * units;
+
+         if (qw) {
+            jay_MOV_IMM64(&b, dst, *(uint64_t *) &gather_locs[reg++ * 4]);
+         } else {
+            jay_MOV(&b, dst, *(uint32_t *) &gather_locs[reg * 4]);
+         }
+      }
+   }
+}
+
+static void
 lower_send_desc_mlen(jay_function *func,
                      jay_inst *I,
                      struct util_dynarray *addr_desc_imm)
@@ -119,6 +228,7 @@ pass(jay_function *func)
 
    jay_foreach_block(func, block) {
       jay_foreach_inst_in_block_safe(block, I) {
+         lower_send_gather_xe3(func, I);
          lower_send_desc_mlen(func, I, &addr_desc_imm);
       }
    }

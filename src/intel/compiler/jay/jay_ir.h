@@ -732,10 +732,10 @@ jay_src_type(const jay_inst *I, unsigned s)
    }
 
    if (I->op == JAY_OPCODE_SEND) {
-      if (s < 2)
+      if (s < 3)
          return JAY_TYPE_U32;
-      else if (s < 5)
-         return s == 4 ? jay_send_type_1(I) : jay_send_type_0(I);
+      else
+         return s < jay_send_split(I) ? jay_send_type_0(I) : jay_send_type_1(I);
    }
 
    /* Shifts are always small even with 64-bit destinations */

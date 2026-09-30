@@ -515,42 +515,29 @@ static inline jay_inst *
 _jay_SEND(jay_builder *b, const struct jayb_send_params p)
 {
    const struct intel_device_info *devinfo = b->shader->devinfo;
-   jay_inst *I = jay_alloc_inst(b, JAY_OPCODE_SEND, 5, sizeof(jay_send_info));
-   jay_send_info *info = jay_get_send_info(I);
    bool has_header = !jay_is_null(p.header);
+   enum jay_type type[2];
+   jay_def src[2];
 
-   I->dst = p.dst;
-   I->type = p.type;
-   I->uniform = p.uniform;
-
-   /* Canonicalize nulls in case the parameters are left zeroed */
-   I->src[0] = jay_is_null(p.desc) ? jay_null() : p.desc;
-   I->src[1] = jay_is_null(p.ex_desc) ? jay_null() : p.ex_desc;
-   I->src[2] = jay_null();
-
-   assert(I->type);
-   info->type_0 = p.src_type[0] ? p.src_type[0] : I->type;
-   info->type_1 = p.src_type[1] ? p.src_type[1] : info->type_0;
+   type[0] = p.src_type[0] ? p.src_type[0] : p.type;
+   type[1] = p.src_type[1] ? p.src_type[1] : type[0];
 
    /* We don't do true SIMD32 on Xe1, so clamp */
    unsigned simd = p.simd_width ? p.simd_width : b->shader->dispatch_width;
    unsigned native_simd = devinfo->ver < 20 ? 8 : 16;
    simd = MIN2(simd, native_simd * 2);
 
-   I->simd_split =
-      I->uniform ? 0 : util_logbase2(b->shader->dispatch_width / simd);
-
    if (has_header) {
-      assert(p.nr_srcs == 1 || info->type_0 == info->type_1);
+      assert(p.nr_srcs == 1 || type[0] == type[1]);
 
       /* If there is a message header, split the send into <header> and
        * <payload> since the header is UGPR but the payload is GPR.
        */
-      I->src[3] = p.header;
-      I->src[4] = jay_collect_vectors(b, &p.srcs[0], p.nr_srcs);
-      info->type_1 = info->type_0;
-      info->type_0 = JAY_TYPE_U32 /* header type */;
-   } else if (jay_type_size_bits(info->type_0) == 16 &&
+      src[0] = p.header;
+      src[1] = jay_collect_vectors(b, &p.srcs[0], p.nr_srcs);
+      type[1] = type[0];
+      type[0] = JAY_TYPE_U32 /* header type */;
+   } else if (jay_type_size_bits(type[0]) == 16 &&
               !p.uniform &&
               simd == (native_simd * 2)) {
       /* Pack 16-bit vectors to match the hardware with the data model.
@@ -559,7 +546,7 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
        * codegen in tests like
        * dEQP-GLES31.functional.texture.multisample.samples_4.use_texture_int_2d_array.
        */
-      assert(info->type_0 == info->type_1);
+      assert(type[0] == type[1]);
       jay_def srcs[8];
       unsigned n = 0, i;
       for (i = 0; i + 2 <= p.nr_srcs; i += 2) {
@@ -588,18 +575,18 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
       }
       assert(i == p.nr_srcs);
 
-      I->src[3] = jay_collect_vectors(b, srcs, n);
-      I->src[4] = jay_null();
+      src[0] = jay_collect_vectors(b, srcs, n);
+      src[1] = jay_null();
    } else if (p.nr_srcs <= 2) {
       /* Easy case: keep everything scalar */
-      I->src[3] = p.nr_srcs > 0 ? p.srcs[0] : jay_null();
-      I->src[4] = p.nr_srcs > 1 ? p.srcs[1] : jay_null();
+      src[0] = p.nr_srcs > 0 ? p.srcs[0] : jay_null();
+      src[1] = p.nr_srcs > 1 ? p.srcs[1] : jay_null();
    } else {
       /* Otherwise, we need to pick a point to split at. */
-      assert(info->type_0 == info->type_1);
+      assert(type[0] == type[1]);
       unsigned split = p.split > 0 ? p.split : p.nr_srcs / 2;
-      I->src[3] = jay_collect_vectors(b, &p.srcs[0], split);
-      I->src[4] = jay_collect_vectors(b, &p.srcs[split], p.nr_srcs - split);
+      src[0] = jay_collect_vectors(b, &p.srcs[0], split);
+      src[1] = jay_collect_vectors(b, &p.srcs[split], p.nr_srcs - split);
    }
 
    /* XXX: For the non-transpose uniform case, do we need to pad out
@@ -618,6 +605,84 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
     * need to document this.
     */
 
+   unsigned ugpr_per_grf = jay_ugpr_per_grf(b->shader);
+   unsigned grf_per_gpr = jay_grf_per_gpr_at_width(b->shader, simd);
+   unsigned num_gather_srcs = 0;
+   unsigned num_gather_regs = 0;
+   unsigned split = 4;
+   jay_inst *I;
+
+   unsigned strides[2] = { 0 };
+
+   if (devinfo->ver >= 30 &&
+       jay_type_size_bits(type[0]) > 16 &&
+       jay_type_size_bits(type[1]) > 16 &&
+       (!INTEL_DEBUG(DEBUG_NO_SEND_GATHER) && !b->shader->post_ra)) {
+      /* On Xe3, we could use SEND-gather if we have more than 2 sources */
+      for (unsigned i = 0; i < 2 && !jay_is_null(src[i]); ++i) {
+         strides[i] = src[i].file == UGPR ?
+                         ugpr_per_grf :
+                         DIV_ROUND_UP(jay_type_size_bits(type[i]), 32);
+
+         num_gather_srcs += DIV_ROUND_UP(jay_num_values(src[i]), strides[i]);
+         num_gather_regs +=
+            src[i].file == UGPR ?
+               DIV_ROUND_UP(jay_num_values(src[i]), ugpr_per_grf) :
+               jay_num_values(src[i]) * grf_per_gpr;
+      }
+   }
+
+   /* We really don't want vectors starting with null, which normally won't
+    * occur but can rarely with the splicing we do for sendg below.  Rather than
+    * trying to handle those corner cases in RA & jay_lower_send, just ban them.
+    */
+   bool allow_sendg = true;
+   if (num_gather_srcs > 2 && num_gather_regs <= 16) {
+      for (unsigned i = 0; i < 2 && !jay_is_null(src[i]); i++) {
+         for (unsigned c = 0; c < jay_num_values(src[i]); c += strides[i]) {
+            allow_sendg &= (jay_channel(src[i], c) != 0);
+         }
+      }
+   }
+
+   if (num_gather_srcs > 2 && num_gather_regs <= 16 && allow_sendg) {
+      unsigned send_srcs = 3 + num_gather_srcs;
+      unsigned gather_regs = DIV_ROUND_UP(num_gather_regs, 4);
+      I = jay_alloc_inst(b, JAY_OPCODE_SEND, send_srcs, sizeof(jay_send_info));
+      I->src[2] = jay_contiguous_def(GATHER, 32, 1, gather_regs);
+
+      unsigned src_nr = 3;
+      for (unsigned i = 0; i < 2 && !jay_is_null(src[i]); i++) {
+         for (unsigned c = 0; c < jay_num_values(src[i]); c += strides[i]) {
+            unsigned num = MIN2(jay_num_values(src[i]) - c, strides[i]);
+            I->src[src_nr++] = jay_extract_channels(b, src[i], c, num);
+         }
+
+         if (i == 0) {
+            split = src_nr;
+         }
+      }
+
+      assert(src_nr == send_srcs);
+   } else {
+      I = jay_alloc_inst(b, JAY_OPCODE_SEND, 5, sizeof(jay_send_info));
+      I->src[2] = jay_null();
+      I->src[3] = src[0];
+      I->src[4] = src[1];
+   }
+
+   I->dst = p.dst;
+   I->type = p.type;
+   I->uniform = p.uniform;
+
+   /* Canonicalize nulls in case the parameters are left zeroed */
+   I->src[0] = jay_is_null(p.desc) ? jay_null() : p.desc;
+   I->src[1] = jay_is_null(p.ex_desc) ? jay_null() : p.ex_desc;
+
+   I->simd_split =
+      I->uniform ? 0 : util_logbase2(b->shader->dispatch_width / simd);
+
+   jay_send_info *info = jay_get_send_info(I);
    info->desc_imm = (uint32_t) p.msg_desc;
    info->ex_desc_imm = (uint32_t) (p.msg_desc >> 32);
    info->sfid = p.sfid;
@@ -626,6 +691,9 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
    info->pure = p.pure;
    info->skip_helpers = p.skip_helpers;
    info->has_header = has_header;
+   info->type_0 = type[0];
+   info->type_1 = type[1];
+   info->split = split;
    info->explicit_simd_width = p.explicit_simd_width;
 
    jay_builder_insert(b, I);
