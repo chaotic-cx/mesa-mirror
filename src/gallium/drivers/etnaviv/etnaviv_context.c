@@ -187,6 +187,38 @@ etna_shader_key_set_tex_compare(const struct etna_context *ctx,
    }
 }
 
+/* Mark the samplers that need lower_tg4_border_depth(..). */
+static void
+etna_shader_key_set_tex_border(const struct etna_context *ctx,
+                               struct etna_shader_key *key,
+                               const struct etna_shader *shader,
+                               unsigned first)
+{
+   if (!shader->nir->info.uses_texture_gather)
+      return;
+
+   u_foreach_bit(i, shader->textures_used) {
+      const struct pipe_sampler_state *sampler = ctx->sampler[first + i];
+      const struct pipe_sampler_view *view = ctx->sampler_view[first + i];
+
+      if (!sampler || !view)
+         continue;
+
+      /* Cube maps ignore the wrap modes */
+      if (view->target != PIPE_TEXTURE_2D &&
+          view->target != PIPE_TEXTURE_2D_ARRAY)
+         continue;
+
+      if (!eil_format_is_emulated_z32f(view->format))
+         continue;
+
+      if (sampler->wrap_s == PIPE_TEX_WRAP_CLAMP_TO_BORDER)
+         key->tex_border_s |= BITFIELD_BIT(i);
+      if (sampler->wrap_t == PIPE_TEX_WRAP_CLAMP_TO_BORDER)
+         key->tex_border_t |= BITFIELD_BIT(i);
+   }
+}
+
 static unsigned
 etna_tex_mag_switchover(struct etna_context *ctx, unsigned lod_samplers,
                         unsigned first)
@@ -235,6 +267,7 @@ etna_get_vs(struct etna_context *ctx, struct etna_shader_key* const key)
    const unsigned offset = ctx->screen->specs.vertex_sampler_offset;
 
    etna_shader_key_set_tex_compare(ctx, key, vs, offset);
+   etna_shader_key_set_tex_border(ctx, key, vs, offset);
 
    key->tex_is_128bit = ctx->tex_is_128bit[MESA_SHADER_VERTEX];
 
@@ -269,6 +302,7 @@ etna_get_fs(struct etna_context *ctx, struct etna_shader_key* const key)
    key->rt_pack_rgba16 = ctx->framebuffer_s.rt_pack_rgba16;
 
    etna_shader_key_set_tex_compare(ctx, key, fs, 0);
+   etna_shader_key_set_tex_border(ctx, key, fs, 0);
 
    key->tex_is_128bit = ctx->tex_is_128bit[MESA_SHADER_FRAGMENT];
 

@@ -554,6 +554,56 @@ lower_offset_filter(const nir_instr *instr, const void *data)
    return false;
 }
 
+/* The D24 storage of the emulated depth32f clamps the border depth to
+ * [0, 1]. Substitute the float border depth for the gathered texels that
+ * are outside of the texture.
+ */
+static bool
+lower_tg4_border_depth(nir_builder *b, nir_tex_instr *tex, void *data)
+{
+   const struct etna_shader_key *key = data;
+
+   if (tex->op != nir_texop_tg4)
+      return false;
+
+   const unsigned sampler = tex->sampler_index;
+   const bool border_s = key->tex_border_s & BITFIELD_BIT(sampler);
+   const bool border_t = key->tex_border_t & BITFIELD_BIT(sampler);
+
+   if (!border_s && !border_t)
+      return false;
+
+   b->cursor = nir_after_instr(&tex->instr);
+
+   nir_def *coord = nir_trim_vector(b, nir_get_tex_src(tex, nir_tex_src_coord), 2);
+   nir_def *size = nir_i2f32(b, nir_trim_vector(b,
+      nir_load_texture_size_etna(b, 32, nir_imm_int(b, tex->texture_index)), 2));
+   nir_def *base = nir_fadd_imm(b, nir_fmul(b, coord, size), -0.5);
+
+   /* pos = (s0, s1, t0, t1) */
+   static const unsigned axes[4] = { 0, 0, 1, 1 };
+   nir_def *pos = nir_fadd(b, nir_swizzle(b, base, axes, 4),
+                           nir_imm_vec4(b, 0, 1, 0, 1));
+   nir_def *outside = nir_ior(b, nir_flt_imm(b, pos, 0.0),
+                              nir_fge(b, pos, nir_swizzle(b, size, axes, 4)));
+
+   /* Gather order: x=(0,1), y=(1,1), z=(1,0), w=(0,0) */
+   static const unsigned texel_s[4] = { 0, 1, 1, 0 };
+   static const unsigned texel_t[4] = { 3, 3, 2, 2 };
+   nir_def *oob_s = nir_swizzle(b, outside, texel_s, 4);
+   nir_def *oob_t = nir_swizzle(b, outside, texel_t, 4);
+   nir_def *oob = border_s && border_t ? nir_ior(b, oob_s, oob_t) :
+                  border_s ? oob_s : oob_t;
+
+   nir_def *border_depth =
+      nir_load_sampler_border_depth_etna(b, 32, nir_imm_int(b, sampler));
+   nir_def *depth = nir_bcsel(b, oob, border_depth, &tex->def);
+
+   nir_def_rewrite_uses_after(&tex->def, depth);
+
+   return true;
+}
+
 bool
 etna_nir_lower_texture(nir_shader *s, struct etna_shader_key *key, const struct etna_core_info *info)
 {
@@ -605,6 +655,11 @@ etna_nir_lower_texture(nir_shader *s, struct etna_shader_key *key, const struct 
 
    NIR_PASS(progress, s, nir_shader_tex_pass, lower_tg4_offset,
       nir_metadata_control_flow, NULL);
+
+   /* After lower_tg4_offset(..), to see the coordinate the HW gets. */
+   if (key->tex_border_s || key->tex_border_t)
+      NIR_PASS(progress, s, nir_shader_tex_pass, lower_tg4_border_depth,
+               nir_metadata_control_flow, key);
 
    if (etna_core_has_feature(info, ETNA_FEATURE_TX_INTEGER_COORDINATE_V2)) {
       NIR_PASS(progress, s, nir_shader_tex_pass, clamp_txf_coords,
