@@ -6749,6 +6749,9 @@ typedef struct nir_lower_tex_shadow_options {
 
    /* Samplers to leave alone, e.g. when the HW can do the compare */
    uint32_t skip_samplers;
+
+   /* Lower shadow textureGather() to a plain gather and a compare */
+   bool lower_tg4;
 } nir_lower_tex_shadow_options;
 
 bool

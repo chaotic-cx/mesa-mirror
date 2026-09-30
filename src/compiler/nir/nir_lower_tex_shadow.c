@@ -54,20 +54,23 @@ nir_lower_tex_shadow_filter(const nir_instr *instr,
    if (instr->type != nir_instr_type_tex)
       return false;
 
-   /* To be consistent we also want to lower tex when we lower anything,
-    * otherwise the differences in evaluating the shadow value might lead
-    * to artifacts. */
    nir_tex_instr *tex = nir_instr_as_tex(instr);
-   if (tex->op != nir_texop_txb &&
-       tex->op != nir_texop_txl &&
-       tex->op != nir_texop_txd &&
-       tex->op != nir_texop_tex)
-      return false;
-
    if (!tex->is_shadow)
       return false;
 
-   return !sampler_in_mask(options->skip_samplers, tex_sampler_binding(tex));
+   if (sampler_in_mask(options->skip_samplers, tex_sampler_binding(tex)))
+      return false;
+
+   if (tex->op == nir_texop_tg4)
+      return options->lower_tg4;
+
+   /* To be consistent we also want to lower tex when we lower anything,
+    * otherwise the differences in evaluating the shadow value might lead
+    * to artifacts. */
+   return tex->op == nir_texop_txb ||
+          tex->op == nir_texop_txl ||
+          tex->op == nir_texop_txd ||
+          tex->op == nir_texop_tex;
 }
 
 static const struct glsl_type *
@@ -108,7 +111,6 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
    /* NIR expects a vec4 result from the above texture instructions */
    nir_def_init(&tex->instr, &tex->def, 4, 32);
 
-   nir_def *tex_r = nir_channel(b, &tex->def, 0);
    nir_def *cmp = tex->src[comp_index].src.ssa;
 
    int proj_index = nir_tex_instr_src_index(tex, nir_tex_src_projector);
@@ -118,26 +120,45 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
    if (sampler_in_mask(options->fixed_point_samplers, sampler_binding))
       cmp = nir_fsat(b, cmp);
 
-   nir_def *result =
-      nir_compare_func(b,
-                       sampler_binding < options->n_states ? options->compare_func[sampler_binding] : COMPARE_FUNC_ALWAYS,
-                       cmp, tex_r);
-
-   result = nir_b2f32(b, result);
-   nir_def *one = nir_imm_float(b, 1.0);
-   nir_def *zero = nir_imm_float(b, 0.0);
-
-   nir_def *lookup[6] = { result, zero, zero, one, zero, one };
-   nir_def *r[4] = { result, result, result, result };
+   enum compare_func compare_func = COMPARE_FUNC_ALWAYS;
+   /* The zero swizzle selects the compare result. */
+   nir_lower_tex_shadow_swizzle swizzle = { 0 };
 
    if (sampler_binding < options->n_states) {
-      r[0] = lookup[options->tex_swizzles[sampler_binding].swizzle_r];
-      r[1] = lookup[options->tex_swizzles[sampler_binding].swizzle_g];
-      r[2] = lookup[options->tex_swizzles[sampler_binding].swizzle_b];
-      r[3] = lookup[options->tex_swizzles[sampler_binding].swizzle_a];
+      compare_func = options->compare_func[sampler_binding];
+      swizzle = options->tex_swizzles[sampler_binding];
    }
 
-   result = nir_vec(b, r, num_components);
+   const bool gather = tex->op == nir_texop_tg4;
+   nir_def *value = gather ? &tex->def : nir_channel(b, &tex->def, 0);
+
+   nir_def *result = nir_b2f32(b, nir_compare_func(b, compare_func, cmp, value));
+   nir_def *one = nir_imm_float(b, 1.0);
+   nir_def *zero = nir_imm_float(b, 0.0);
+   nir_def *lookup[6] = { result, zero, zero, one, zero, one };
+
+   if (gather) {
+      /* The depth is in the red channel, so gather that one. */
+      tex->component = 0;
+
+      /* A shadow gather returns the compare result of each of the four
+       * texels, so only the red swizzle applies.
+       */
+      result = lookup[swizzle.swizzle_r];
+
+      /* NEVER, ALWAYS and the constant swizzles are scalar */
+      if (result->num_components == 1)
+         result = nir_replicate(b, result, 4);
+   } else {
+      nir_def *r[4] = {
+         lookup[swizzle.swizzle_r],
+         lookup[swizzle.swizzle_g],
+         lookup[swizzle.swizzle_b],
+         lookup[swizzle.swizzle_a],
+      };
+
+      result = nir_vec(b, r, num_components);
+   }
 
    nir_deref_instr *sampler_deref = nir_get_tex_deref(tex, nir_tex_src_sampler_deref);
    if (sampler_deref) {
