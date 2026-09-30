@@ -182,6 +182,13 @@ etna_uniforms_write(const struct etna_context *ctx,
             get_sampler_lod(ctx, frag, uinfo->contents[i], val));
          break;
 
+      case ETNA_UNIFORM_SAMPLER_BORDER_DEPTH: {
+         unsigned unit = get_const_idx(ctx, frag, val);
+
+         etna_cmd_stream_emit(stream, fui(ctx->sampler[unit]->border_color.f[0]));
+         break;
+      }
+
       case ETNA_UNIFORM_UBO_ADDR:
          etna_cmd_stream_reloc(stream, &(struct etna_reloc) {
             .bo = etna_buffer_resource(cb[val].buffer)->bo,
@@ -252,6 +259,10 @@ etna_set_shader_uniforms_dirty_flags(struct etna_shader_variant *sobj)
       case ETNA_UNIFORM_SAMPLER_LOD_MAX:
       case ETNA_UNIFORM_SAMPLER_LOD_BIAS:
          dirty |= ETNA_DIRTY_SAMPLERS | ETNA_DIRTY_SAMPLER_VIEWS;
+         break;
+
+      case ETNA_UNIFORM_SAMPLER_BORDER_DEPTH:
+         dirty |= ETNA_DIRTY_SAMPLERS;
          break;
 
       case ETNA_UNIFORM_XFB_ADDR:

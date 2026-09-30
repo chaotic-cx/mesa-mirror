@@ -247,6 +247,7 @@ src_swizzle(hw_src src, unsigned swizzle)
 #define TEXSCALE(x, i) CONST_VAL(ETNA_UNIFORM_TEXRECT_SCALE_X + (i), x)
 #define TEXSIZE(x, i) CONST_VAL(ETNA_UNIFORM_TEXTURE_WIDTH + (i), x)
 #define SAMPLERLOD(x, i) CONST_VAL(ETNA_UNIFORM_SAMPLER_LOD_MIN + (i), x)
+#define SAMPLER_BORDER_DEPTH(x) CONST_VAL(ETNA_UNIFORM_SAMPLER_BORDER_DEPTH, x)
 
 static int
 const_add(uint64_t *c, uint64_t value)
@@ -1192,6 +1193,9 @@ emit_shader(struct etna_compile *c, unsigned *num_temps, unsigned *num_consts)
                for (unsigned i = 0; i < intr->def.num_components; i++)
                   value[i] = TEXSIZE(sampler, i);
             } break;
+            case nir_intrinsic_load_sampler_border_depth_etna:
+               value[0] = SAMPLER_BORDER_DEPTH(nir_src_as_int(intr->src[0]));
+               break;
             case nir_intrinsic_load_sampler_lod_parameters: {
                int sampler = nir_src_as_int(intr->src[0]);
 
