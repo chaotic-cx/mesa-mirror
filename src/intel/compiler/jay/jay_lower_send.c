@@ -23,31 +23,38 @@ lower_send_desc_mlen(jay_function *func,
       util_dynarray_append(addr_desc_imm, I);
 
    } else if (I->op == JAY_OPCODE_SEND) {
+      const bool gather = !jay_is_null(I->src[2]);
+      assert(gather || jay_num_isa_srcs(I) == 5);
       jay_send_info *info = jay_get_send_info(I);
       unsigned simd = func->shader->dispatch_width >> I->simd_split;
+      unsigned lens[3] = {};
 
-      /* For message headers we pack a UGPR vector as a single GRF */
-      unsigned len[3];
-      for (unsigned i = 0; i < 3; ++i) {
-         jay_def x = i == 0 ? I->dst : I->src[1 + i];
-         len[i] = jay_num_values(x);
+      for (unsigned i = 0; i <= jay_num_isa_srcs(I) - 3; ++i) {
+         jay_def x = i == 0 ? I->dst : I->src[2 + i];
+         unsigned len = jay_num_values(x);
 
          if (x.file == UGPR) {
-            len[i] = DIV_ROUND_UP(len[i], jay_ugpr_per_grf(func->shader));
+            len = DIV_ROUND_UP(len, jay_ugpr_per_grf(func->shader));
          } else {
-            len[i] *= jay_grf_per_gpr_at_width(func->shader, simd);
+            len *= jay_grf_per_gpr_at_width(func->shader, simd);
+         }
+
+         if (i != 0 && gather) {
+            lens[1] += len;
+         } else {
+            lens[i] = len;
          }
       }
 
       /* Combine the message lengths with the other immediate bits */
       info->desc_imm |=
          gen_message_desc_encode(func->shader->devinfo, &(gen_message_desc) {
-            .response_length = len[0],
-            .msg_length = len[1],
+            .response_length = lens[0],
+            .msg_length = lens[1],
             .header_present = info->has_header,
          });
       info->ex_desc_imm |=
-         gen_message_ex_desc(func->shader->devinfo, len[2]);
+         gen_message_ex_desc(func->shader->devinfo, lens[2]);
 
       for (unsigned i = 0; i < 2; ++i) {
          if (i != 0 && jay_send_bindless(I)) {

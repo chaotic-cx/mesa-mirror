@@ -47,8 +47,9 @@ is_candidate(jay_shader *s, jay_inst *I)
           jay_is_uniform(I->dst) &&
           jay_num_values(I->dst) == jay_ugpr_per_gpr(s) &&
           jay_is_null(I->src[0]) &&
-          jay_is_null(I->src[3]) &&
-          is_single_index_ugpr_vector(s, I->src[2]) &&
+          jay_is_null(I->src[2]) &&
+          is_single_index_ugpr_vector(s, I->src[3]) &&
+          jay_is_null(I->src[4]) &&
           jay_type_size_bits(I->type) == 32 &&
           !jay_send_skip_helpers(I) &&
           !jay_send_has_header(I);
@@ -82,7 +83,7 @@ merge_to_one(jay_function *f, jay_inst **sends, jay_def *srcs, unsigned count)
             .msg_desc = (uint64_t) jay_send_desc_imm(sends[0]) |
                         (uint64_t) jay_send_ex_desc_imm(sends[0]) << 32,
             .ex_desc = sends[0]->src[1], .srcs = &src, .nr_srcs = 1,
-            .type = sends[0]->type, .src_type = { jay_src_type(sends[0], 2) },
+            .type = sends[0]->type, .src_type = { jay_src_type(sends[0], 3) },
             .dst = dst, .bindless = jay_send_bindless(sends[0]), .pure = true,
             .explicit_simd_width = count_roundup, .uniform = true);
 
@@ -127,7 +128,7 @@ pass(jay_function *f)
             continue;
 
          /* only use sampler instructions that have immediate texcoords */
-         jay_inst *src_imm = immediate_values[jay_channel(I->src[2], 0)];
+         jay_inst *src_imm = immediate_values[jay_channel(I->src[3], 0)];
          if (!src_imm)
             continue;
 

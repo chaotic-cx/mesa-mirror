@@ -241,6 +241,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
    CHECK(state >= validate->block_state);
    validate->block_state = state;
 
+   jay_shader *shader = validate->func->shader;
    const struct jay_opcode_info *opinfo = &jay_opcode_infos[I->op];
 
    validate_def(validate, I, I->dst, "dst");
@@ -323,7 +324,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
       if (jay_is_ssa(I->src[s]) && !jay_is_null(I->src[s])) {
          unsigned expected = get_src_words(validate, I, s);
          unsigned words = jay_num_values(I->src[s]);
-         if ((I->op != JAY_OPCODE_SEND || s < 2) &&
+         if ((I->op != JAY_OPCODE_SEND || s < 3) &&
              I->op != JAY_OPCODE_SHUFFLE &&
              I->op != JAY_OPCODE_MOV_INDIRECT &&
              I->op != JAY_OPCODE_BROADCAST_IMM &&
@@ -351,6 +352,14 @@ validate_inst(struct validate_state *validate, jay_inst *I)
       CHECK_EQ(jay_num_values(I->dst), get_src_words(validate, I, 0));
    } else if (I->op == JAY_OPCODE_SEL) {
       CHECK(jay_is_flag(I->src[2]) && "SEL src[2] (selector) must be a flag");
+   } else if (I->op == JAY_OPCODE_SEND) {
+      if (jay_is_null(I->src[2])) {
+         CHECK(num_srcs == 3 + 2);
+      } else {
+         CHECK(shader->devinfo->ver >= 30 && "Send Gather requires Xe3+");
+         CHECK(num_srcs > 3 + 2 && "Gather needs at least 3 payload sources");
+         CHECK(I->src[2].file == GATHER);
+      }
    } else if (I->op == JAY_OPCODE_SYNC) {
       CHECK(validate->post_ra && "SYNC does not exist while scheduling");
    } else if (I->op == JAY_OPCODE_ZIP) {

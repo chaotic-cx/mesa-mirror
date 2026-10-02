@@ -26,7 +26,7 @@ def_to_sbid_key(jay_function *func, jay_inst *I, jay_def x)
     *
     * TODO: Optimize this for Xe2 perhaps.
     */
-   if (x.file == GPR || x.file == UGPR) {
+   if (x.file == GPR || x.file == UGPR || x.file == GATHER) {
       return jay_def_to_footprint(func, I, x, JAY_TYPE_U32);
    } else {
       return (struct jay_footprint){ 0 };
@@ -736,18 +736,17 @@ jay_lower_scoreboard_trivial(jay_shader *shader)
 void
 jay_lower_scoreboard(jay_shader *shader)
 {
-   u32_per_pipe *regdists =
-      malloc(sizeof(*regdists) * jay_footprint_base(shader, ~0));
+   uint32_t nr_keys = jay_footprint_base(shader, ~0);
+   u32_per_pipe *regdists = malloc(sizeof(*regdists) * nr_keys);
 
    unsigned max_blocks = 0;
    jay_foreach_function(shader, f)
       max_blocks = MAX2(max_blocks, f->num_blocks);
 
-   uint32_t nr_sbid_keys = jay_footprint_base(shader, UGPR + 1);
    unsigned max_sbids = intel_device_info_max_sbids(shader->devinfo);
 
    struct swsb_sbid_state sbid_state;
-   init_sbid_state(&sbid_state, max_blocks, nr_sbid_keys, max_sbids);
+   init_sbid_state(&sbid_state, max_blocks, nr_keys, max_sbids);
 
    u_worklist sbid_worklist;
    u_worklist_init(&sbid_worklist, max_blocks, sbid_state.mem_ctx);

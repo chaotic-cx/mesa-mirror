@@ -515,7 +515,7 @@ static inline jay_inst *
 _jay_SEND(jay_builder *b, const struct jayb_send_params p)
 {
    const struct intel_device_info *devinfo = b->shader->devinfo;
-   jay_inst *I = jay_alloc_inst(b, JAY_OPCODE_SEND, 4, sizeof(jay_send_info));
+   jay_inst *I = jay_alloc_inst(b, JAY_OPCODE_SEND, 5, sizeof(jay_send_info));
    jay_send_info *info = jay_get_send_info(I);
    bool has_header = !jay_is_null(p.header);
 
@@ -526,6 +526,7 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
    /* Canonicalize nulls in case the parameters are left zeroed */
    I->src[0] = jay_is_null(p.desc) ? jay_null() : p.desc;
    I->src[1] = jay_is_null(p.ex_desc) ? jay_null() : p.ex_desc;
+   I->src[2] = jay_null();
 
    assert(I->type);
    info->type_0 = p.src_type[0] ? p.src_type[0] : I->type;
@@ -545,8 +546,8 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
       /* If there is a message header, split the send into <header> and
        * <payload> since the header is UGPR but the payload is GPR.
        */
-      I->src[2] = p.header;
-      I->src[3] = jay_collect_vectors(b, &p.srcs[0], p.nr_srcs);
+      I->src[3] = p.header;
+      I->src[4] = jay_collect_vectors(b, &p.srcs[0], p.nr_srcs);
       info->type_1 = info->type_0;
       info->type_0 = JAY_TYPE_U32 /* header type */;
    } else if (jay_type_size_bits(info->type_0) == 16 &&
@@ -587,18 +588,18 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
       }
       assert(i == p.nr_srcs);
 
-      I->src[2] = jay_collect_vectors(b, srcs, n);
-      I->src[3] = jay_null();
+      I->src[3] = jay_collect_vectors(b, srcs, n);
+      I->src[4] = jay_null();
    } else if (p.nr_srcs <= 2) {
       /* Easy case: keep everything scalar */
-      I->src[2] = p.nr_srcs > 0 ? p.srcs[0] : jay_null();
-      I->src[3] = p.nr_srcs > 1 ? p.srcs[1] : jay_null();
+      I->src[3] = p.nr_srcs > 0 ? p.srcs[0] : jay_null();
+      I->src[4] = p.nr_srcs > 1 ? p.srcs[1] : jay_null();
    } else {
       /* Otherwise, we need to pick a point to split at. */
       assert(info->type_0 == info->type_1);
       unsigned split = p.split > 0 ? p.split : p.nr_srcs / 2;
-      I->src[2] = jay_collect_vectors(b, &p.srcs[0], split);
-      I->src[3] = jay_collect_vectors(b, &p.srcs[split], p.nr_srcs - split);
+      I->src[3] = jay_collect_vectors(b, &p.srcs[0], split);
+      I->src[4] = jay_collect_vectors(b, &p.srcs[split], p.nr_srcs - split);
    }
 
    /* XXX: For the non-transpose uniform case, do we need to pad out

@@ -175,6 +175,9 @@ to_gen_reg_nr(jay_shader *s,
       assert(simd_offs == 0 || idx >= 0);
       *nr = GEN_ARF_FLAG + d.reg / 2;
       *offset_B = (d.reg % 2) * 2;
+   } else if (d.file == GATHER) {
+      *nr = GEN_ARF_SCALAR;
+      *offset_B = d.reg * 2;
    } else if (d.file == J_ADDRESS) {
       *nr = GEN_ARF_ADDRESS;
       *offset_B = d.reg * 2;
@@ -289,6 +292,7 @@ to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
             R = gen_restride(R, 0, 1, 0);
          }
       } else if (d.file == FLAG ||
+                 d.file == GATHER ||
                  d.file == J_ADDRESS ||
                  d.file == J_ARF) {
          R = gen_arf(nr, 0);
@@ -577,10 +581,13 @@ emit(struct jay_codegen *jc,
          "if ex_desc is not null or immediate, it must be an address register");
 
       gen_operand ex_desc = to_gen_operand(s, I, 1);
-      gen->src[0] =
-         gen_retype(to_gen_operand(s, I, 2), GEN_TYPE_UD);
-      gen->src[1] =
-         gen_retype(to_gen_operand(s, I, 3), GEN_TYPE_UD);
+      if (I->src[2].file == GATHER) {
+         gen->src[0] = gen_retype(to_gen_operand(s, I, 2), GEN_TYPE_UD);
+         gen->src[1] = gen_null();
+      } else {
+         gen->src[0] = gen_retype(to_gen_operand(s, I, 3), GEN_TYPE_UD);
+         gen->src[1] = gen_retype(to_gen_operand(s, I, 4), GEN_TYPE_UD);
+      }
 
       gen->opcode = jay_send_check_tdr(I) ? GEN_OP_SENDC : GEN_OP_SEND;
       gen->send.eot = jay_send_eot(I);

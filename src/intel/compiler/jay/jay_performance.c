@@ -230,6 +230,7 @@ jay_inst_exec_pipe(const struct intel_device_info *devinfo, jay_inst *I)
           I->op == JAY_OPCODE_MATH          ? GEN_PIPE_MATH :
           I->type == JAY_TYPE_F64           ? GEN_PIPE_LONG :
           jay_type_is_any_float(I->type)    ? GEN_PIPE_FLOAT :
+          I->dst.file == GATHER             ? GEN_PIPE_SCALAR :
                                               GEN_PIPE_INT;
 }
 
@@ -254,6 +255,8 @@ jay_inferred_sync_pipe(const struct intel_device_info *devinfo,
        * platforms where they are unordered as they may not be allowed.
        */
       return devinfo->has_64bit_float ? GEN_PIPE_LONG : GEN_PIPE_NONE;
+   } else if (I->dst.file == GATHER) {
+      return GEN_PIPE_SCALAR;
    } else {
       return jay_type_is_any_float(type) ? GEN_PIPE_FLOAT : GEN_PIPE_INT;
    }

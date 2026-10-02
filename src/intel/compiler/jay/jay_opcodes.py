@@ -150,7 +150,8 @@ for n in ['brd', 'illegal', 'goto', 'join', 'if', 'else',
 
 op('halt', 0, None, Props.NO_DEST, ['bool predicate_all'])
 
-op('send', 4, None, Props.SIDE_EFFECTS, [
+# Sources: MsgDesc, ExMsgDesc, scalar or null, payload 0..n
+op('send', 0, None, Props.SIDE_EFFECTS, [
     'uint32_t desc_imm',
     'uint32_t ex_desc_imm',
     'gen_sfid sfid',

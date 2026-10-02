@@ -41,14 +41,17 @@ enum PACKED jay_file {
 
    /* Non-SSA files below: */
 
+   /** "Scalar" ARF register for send gather */
+   GATHER = 10 | JAY_UNIFORM,
+
    /** Inputs within Jay unit tests */
-   TEST_FILE = 10,
+   TEST_FILE = 12,
 
    /** Architecture registers: direct access scalar */
-   J_ARF = 10 | JAY_UNIFORM,
+   J_ARF = 12 | JAY_UNIFORM,
 
    /* Immediate value */
-   J_IMM = 12 | JAY_UNIFORM,
+   J_IMM = 14 | JAY_UNIFORM,
 
    JAY_FILE_LAST = J_IMM,
    JAY_NUM_SSA_FILES = J_ADDRESS + 1,
@@ -85,6 +88,7 @@ jay_normalize_uflag(enum jay_file x)
 #define JAY_MAX_PHYS_GRF             (256)
 #define JAY_MAX_ACCUMS               (4)
 #define JAY_NR_POSTRA_LIVE           (JAY_MAX_ACCUMS + (JAY_MAX_PHYS_GRF * 2))
+#define JAY_MAX_GATHERS              (16)
 #define JAY_NUM_UGPR                 (1024)
 #define JAY_REG_BITS                 (17)
 
@@ -730,8 +734,8 @@ jay_src_type(const jay_inst *I, unsigned s)
    if (I->op == JAY_OPCODE_SEND) {
       if (s < 2)
          return JAY_TYPE_U32;
-      else if (s < 4)
-         return s == 3 ? jay_send_type_1(I) : jay_send_type_0(I);
+      else if (s < 5)
+         return s == 4 ? jay_send_type_1(I) : jay_send_type_0(I);
    }
 
    /* Shifts are always small even with 64-bit destinations */
@@ -1708,7 +1712,8 @@ jay_footprint_base(jay_shader *shader, enum jay_file file)
    return (file > GPR ? (shader->num_regs[GPR] * jay_grf_per_gpr(shader)) : 0) +
           (file > UGPR ? shader->num_regs[UGPR] : 0) +
           (file > FLAG ? shader->num_regs[FLAG] : 0) +
-          (file > ACCUM ? 2 * JAY_MAX_ACCUMS : 0);
+          (file > ACCUM ? 2 * JAY_MAX_ACCUMS : 0) +
+          (file > GATHER ? JAY_MAX_GATHERS : 0);
 }
 
 static inline struct jay_footprint
@@ -1719,7 +1724,11 @@ jay_def_to_footprint(jay_function *func,
 {
    struct jay_footprint r = { 0 };
 
-   if (x.file == GPR || x.file == UGPR || x.file == ACCUM || x.file == FLAG) {
+   if (x.file == GPR ||
+       x.file == UGPR ||
+       x.file == ACCUM ||
+       x.file == FLAG ||
+       x.file == GATHER) {
       r.base = jay_footprint_base(func->shader, x.file) + x.reg;
       r.count = 1;
       r.width = jay_num_regs(x);
