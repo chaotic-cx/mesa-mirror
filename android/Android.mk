@@ -130,6 +130,11 @@ endif
 MESON_GEN_PKGCONFIGS += android.hardware.graphics.mapper:4.0
 endif
 
+ifneq ($(filter true, $(BOARD_MESA3D_PERFETTO)),)
+LOCAL_STATIC_LIBRARIES += libperfetto_client_experimental
+MESON_GEN_PKGCONFIGS += perfetto
+endif
+
 __MY_SHARED_LIBRARIES := $(LOCAL_SHARED_LIBRARIES)
 
 ifeq ($(shell test $(PLATFORM_SDK_VERSION) -ge 30; echo $$?), 0)
@@ -207,6 +212,11 @@ ifneq ($(filter true, $(BOARD_MESA3D_BUILD_LIBGBM)),)
 # Modules 'libgbm', produces '/vendor/lib{64}/libgbm.so'
 $(eval $(call mesa3d-lib,$(MESA_LIBGBM_NAME),,MESA3D_LIBGBM_BIN,$(MESA3D_TOP)/src/gbm/main))
 $(eval $(call mesa3d-lib,dri_gbm,,MESA3D_DRI_GBM_BIN))
+endif
+
+ifneq ($(filter true, $(BOARD_MESA3D_PERFETTO)),)
+# Module 'libgpudataproducer', produces '/vendor/lib{64}/libgpudataproducer.so'
+$(eval $(call mesa3d-lib,libgpudataproducer,,MESA3D_LIBGPUDATAPRODUCER_BIN))
 endif
 
 #-------------------------------------------------------------------------------
