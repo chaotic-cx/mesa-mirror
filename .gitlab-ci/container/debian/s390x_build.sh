@@ -13,6 +13,8 @@ EPHEMERAL=(
 
 apt-get -y install "${EPHEMERAL[@]}"
 
+. .gitlab-ci/container/build-rust.sh build
+
 . .gitlab-ci/container/build-mold.sh
 
 apt-get purge -y "${EPHEMERAL[@]}"

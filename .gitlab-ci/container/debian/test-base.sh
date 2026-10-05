@@ -199,6 +199,10 @@ pip3 install --break-system-packages yq
 
 section_end debian_setup
 
+############### Install Rust toolchain
+
+. .gitlab-ci/container/build-rust.sh test
+
 ############### Build ci-kdl
 
 . .gitlab-ci/container/build-kdl.sh
@@ -218,10 +222,6 @@ section_end debian_setup
 ############### Build XWayland
 
 . .gitlab-ci/container/build-xwayland.sh
-
-############### Install Rust toolchain
-
-. .gitlab-ci/container/build-rust.sh test
 
 ############### Build Crosvm
 

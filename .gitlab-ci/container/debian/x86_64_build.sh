@@ -73,6 +73,8 @@ export              XORG_RELEASES=https://xorg.freedesktop.org/releases/individu
 
 export         XORGMACROS_VERSION=util-macros-1.19.0
 
+. .gitlab-ci/container/build-rust.sh build
+
 . .gitlab-ci/container/build-mold.sh
 
 curl -L --retry 4 -f --retry-all-errors --retry-delay 60 -O \
