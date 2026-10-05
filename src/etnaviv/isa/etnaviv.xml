@@ -1119,8 +1119,8 @@ SPDX-License-Identifier: MIT
 	<pattern low="35" high="42">00000000</pattern><!-- TEX_SWIZ -->
 
 	<pattern low="99" high="102">0000</pattern>
-	<field name="TARGET" low="103" high="117" type="absbranch"/>
-	<pattern low="118" high="127">0000000000</pattern>
+	<field name="TARGET" low="103" high="122" type="absbranch"/>
+	<pattern low="123" high="127">00000</pattern>
 </bitset>
 
 <bitset name="#instruction-cf-no-src" extends="#instruction-cf">
