@@ -8,7 +8,11 @@ cpp = meson.get_compiler('cpp')
 deps_perfetto = [dependency('threads')]
 
 if host_machine.system() == 'android'
-  deps_perfetto += cpp.find_library('log')
+  dep_log = dependency('log', required: false)
+  if not dep_log.found()
+    dep_log = cpp.find_library('log')
+  endif
+  deps_perfetto += dep_log
 endif
 
 lib_perfetto = static_library(
