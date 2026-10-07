@@ -63,7 +63,12 @@ fd_pipe_new2(struct fd_device *dev, enum fd_pipe_id id, uint32_t prio)
    pipe->control_mem = fd_bo_new(dev, sizeof(*pipe->control),
                                  FD_BO_CACHED_COHERENT | _FD_BO_NOSYNC,
                                  "pipe-control");
+   if (!pipe->control_mem)
+      goto fail;
+
    pipe->control = fd_bo_map(pipe->control_mem);
+   if (!pipe->control)
+      goto fail;
 
    /* We could be getting a bo from the bo-cache, make sure the fence value
     * is not garbage:
@@ -72,6 +77,10 @@ fd_pipe_new2(struct fd_device *dev, enum fd_pipe_id id, uint32_t prio)
    pipe->control_mem->bo_reuse = NO_CACHE;
 
    return pipe;
+
+fail:
+   fd_pipe_del(pipe);
+   return NULL;
 }
 
 struct fd_pipe *
@@ -112,7 +121,8 @@ fd_pipe_del_locked(struct fd_pipe *pipe)
    if (--pipe->refcnt)
       return;
 
-   fd_bo_del(pipe->control_mem);
+   if (pipe->control_mem)
+      fd_bo_del(pipe->control_mem);
    pipe->funcs->destroy(pipe);
 }
 
