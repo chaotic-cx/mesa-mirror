@@ -27,11 +27,26 @@ v6_format_printer = """
 
 v7_format_printer = """
 #define mali_pixel_format_print(fp, format) \\
-    fprintf(fp, "%*sFormat (v7): %s%s %s%s\\n", indent, "", \\
-        mali_format_as_str((enum mali_format)((format >> 12) & 0xFF)), \\
-        (format & (1 << 20)) ? " sRGB" : "", \\
-        mali_rgb_component_order_as_str((enum mali_rgb_component_order)(format & ((1 << 12) - 1))), \\
-        (format & (1 << 21)) ? " XXX BAD BIT" : "");
+    do { \\
+        unsigned __idx = ((format) >> 12) & 0xFF; \\
+        if (__idx == 0) { \\
+            fprintf(fp, "%*sFormat (v7): none\\n", indent, ""); \\
+        } else if (__idx >= 32 && __idx <= 61) { \\
+            fprintf(fp, "%*sFormat (v7): %s%s yuv_order=%s yuv_swap=%s yuv_chroma_siting=%s%s\\n", indent, "", \\
+                mali_format_as_str((enum mali_format)__idx), \\
+                ((format) & (1 << 20)) ? " sRGB" : "", \\
+                mali_yuv_swizzle_as_str((enum mali_yuv_swizzle)((format) & 0x7)), \\
+                ((format) & (1 << 3)) ? "swap" : "no_swap", \\
+                mali_yuv_cr_siting_as_str((enum mali_yuv_cr_siting)(((format) >> 9) & 0x7)), \\
+                ((format) & (1 << 21)) ? " XXX BAD BIT" : ""); \\
+        } else { \\
+            fprintf(fp, "%*sFormat (v7): %s%s %s%s\\n", indent, "", \\
+                mali_format_as_str((enum mali_format)__idx), \\
+                ((format) & (1 << 20)) ? " sRGB" : "", \\
+                mali_rgb_component_order_as_str((enum mali_rgb_component_order)((format) & ((1 << 12) - 1))), \\
+                ((format) & (1 << 21)) ? " XXX BAD BIT" : ""); \\
+        } \\
+    } while (0)
 """
 
 def to_alphanum(name):
