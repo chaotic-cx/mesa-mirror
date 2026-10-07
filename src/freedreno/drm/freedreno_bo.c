@@ -276,6 +276,7 @@ fd_bo_from_name(struct fd_device *dev, uint32_t name)
    };
    struct fd_bo *bo;
 
+restart:
    simple_mtx_lock(&table_lock);
 
    /* check name table first, to see if bo is already open: */
@@ -283,7 +284,6 @@ fd_bo_from_name(struct fd_device *dev, uint32_t name)
    if (bo)
       goto out_unlock;
 
-restart:
    if (drmIoctl(dev->fd, DRM_IOCTL_GEM_OPEN, &req)) {
       ERROR_MSG("gem-open failed: %s", strerror(errno));
       goto out_unlock;
