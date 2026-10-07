@@ -270,7 +270,7 @@ fd_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags, const char *fmt,
 {
    struct fd_bo *bo = _fd_bo_new(dev, size, flags);
 #ifndef NDEBUG
-   if (fmt) {
+   if (bo && fmt) {
       va_list ap;
       va_start(ap, fmt);
       _fd_bo_set_name(bo, fmt, ap);
