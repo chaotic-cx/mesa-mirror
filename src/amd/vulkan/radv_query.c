@@ -2348,6 +2348,8 @@ radv_GetQueryPoolResults(VkDevice _device, VkQueryPool queryPool, uint32_t first
                WRITE_DEST(src32[12]);
          }
 
+         dest = (char *)data + util_bitcount(pool->vk.encode_feedback_flags) *
+                ((flags & VK_QUERY_RESULT_64_BIT) ? 8 : 4);
          if (flags & VK_QUERY_RESULT_WITH_STATUS_BIT_KHR)
             WRITE_DEST(available);
 

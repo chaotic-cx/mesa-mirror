@@ -3824,7 +3824,7 @@
         "description": "radv/query: Write status to the correct location",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0973b92ec25a73c30ef53e4d79b6b5d5b845e075",
         "notes": null
