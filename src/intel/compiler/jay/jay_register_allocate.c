@@ -61,7 +61,7 @@ struct affinity {
    /** Preferred SIMD split for the block */
    unsigned split:2;
 
-   unsigned nr:8;
+   unsigned nr:10;
 
    /**
     * This SSA def should be assigned to a register of the form
@@ -75,7 +75,7 @@ struct affinity {
    /** If the representative: offset in registers from the base.
     *
     * If not the representative: offset in registers from the representative. */
-   signed offset:8;
+   signed offset:10;
 };
 static_assert(sizeof(struct affinity) == 20, "packed");
 
@@ -1674,7 +1674,7 @@ jay_register_allocate_function(jay_function *f)
                   uint32_t base_c = repr != index ? repr_c : 0;
                   ra.affinities[index].repr = repr;
                   ra.affinities[index].offset = c + j - base_c;
-                  ra.affinities[index].nr = MIN2(nr, 255);
+                  ra.affinities[index].nr = nr;
                }
 
                if (I->op == JAY_OPCODE_SEND) {
