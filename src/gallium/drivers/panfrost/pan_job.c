@@ -570,6 +570,7 @@ panfrost_batch_to_fb_info(const struct panfrost_batch *batch,
       memcpy(rts[i].swizzle, id_swz, sizeof(rts[i].swizzle));
       fb->rts[i].crc_state = &prsrc->crc_state;
       fb->rts[i].view = &rts[i];
+      fb->rts[i].yuv_full_range = surf->yuv_full_range;
 
       /* Preload if the RT is read or updated */
       if (!(batch->clear & mask) &&

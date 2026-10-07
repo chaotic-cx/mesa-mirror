@@ -163,6 +163,9 @@ st_update_framebuffer_state( struct st_context *st )
 
          framebuffer.cbufs[i] = rb->surface;
          framebuffer.cbufs[i].format = _mesa_renderbuffer_get_format(ctx, rb);
+         if (rb->is_rtt)
+            framebuffer.cbufs[i].yuv_full_range =
+               rb->TexImage->TexObject->yuv_full_range;
          update_framebuffer_size(&framebuffer, &rb->surface);
          rb->defined = GL_TRUE; /* we'll be drawing something */
       } else {

@@ -40,6 +40,7 @@ struct pan_fb_color_attachment {
    bool clear;
    bool preload;
    bool discard;
+   bool yuv_full_range;
    uint32_t clear_value[4];
 };
 
@@ -432,6 +433,7 @@ struct pan_attachment_info {
    const struct pan_image_view *iview;
    unsigned layer_or_z_slice;
    unsigned fb_tile_size_px;
+   bool yuv_full_range;
 };
 
 #if PAN_ARCH >= 5

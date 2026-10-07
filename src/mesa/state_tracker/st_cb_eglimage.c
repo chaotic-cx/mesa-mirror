@@ -457,6 +457,7 @@ st_egl_image_target_renderbuffer_storage(struct gl_context *ctx,
       surf_tmpl.level = stimg.level;
       surf_tmpl.first_layer = stimg.layer;
       surf_tmpl.last_layer = stimg.layer;
+      surf_tmpl.yuv_full_range = stimg.yuv_range == __DRI_YUV_FULL_RANGE;
 
       /* an image with the fixed little-endian variant of its format */
       enum pipe_format format = surf_tmpl.format;
