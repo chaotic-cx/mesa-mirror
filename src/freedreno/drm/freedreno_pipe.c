@@ -49,7 +49,7 @@ fd_pipe_new2(struct fd_device *dev, enum fd_pipe_id id, uint32_t prio)
       ERROR_MSG("unsupported GPU id 0x%" PRIx32 " / chip id 0x%" PRIx64,
                 pipe->dev_id.gpu_id,
                 pipe->dev_id.chip_id);
-      return NULL;
+      goto fail;
    }
 
    pipe->gen = fd_dev_gen(&pipe->dev_id);
