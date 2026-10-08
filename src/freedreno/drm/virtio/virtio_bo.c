@@ -278,7 +278,7 @@ virtio_bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle)
    if (!bo)
       return NULL;
 
-   bo->iova = fd_dev_alloc_iova(dev, size);
+   bo->iova = fd_dev_alloc_iova(dev, size, 0);
    if (!bo->iova)
       goto fail;
 
@@ -332,7 +332,7 @@ virtio_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags)
     * is used to link the created bo to the get_blob() call
     */
    req.blob_id = blob_id;
-   req.iova = fd_dev_alloc_iova(dev, size);
+   req.iova = fd_dev_alloc_iova(dev, size, 0);
    if (!req.iova)
       goto fail;
 

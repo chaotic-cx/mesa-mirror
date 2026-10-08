@@ -44,7 +44,8 @@ extern uint64_t os_page_size;
 #define SUBALLOC_SIZE (32 * 1024)
 /* Maximum known alignment requirement is a6xx's TEX_CONST at 16 dwords */
 #define SUBALLOC_ALIGNMENT 64
-#define RING_FLAGS (FD_BO_GPUREADONLY | FD_BO_CACHED_COHERENT | FD_BO_HINT_COMMAND)
+#define RING_FLAGS (FD_BO_GPUREADONLY | FD_BO_CACHED_COHERENT | FD_BO_HINT_COMMAND | \
+                    FD_BO_NO_32B_ROLLOVER)
 
 /*
  * Stupid/simple growable array implementation:
@@ -304,11 +305,12 @@ fd_dev_free_iova(struct fd_device *dev, uint64_t iova, uint32_t size)
 }
 
 static inline uint64_t
-fd_dev_alloc_iova(struct fd_device *dev, uint32_t size)
+fd_dev_alloc_iova(struct fd_device *dev, uint32_t size, uint32_t flags)
 {
    uint64_t iova;
 
    simple_mtx_lock(&dev->address_space_lock);
+   dev->address_space.nospan_shift = (flags & FD_BO_NO_32B_ROLLOVER) ? 32 : 0;
    iova = util_vma_heap_alloc(&dev->address_space, size, os_page_size);
    simple_mtx_unlock(&dev->address_space_lock);
 

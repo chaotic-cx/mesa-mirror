@@ -128,6 +128,8 @@ int fd_fence_wait(struct fd_fence *f);
 #define FD_BO_SHARED              BITSET_BIT(4)
 #define FD_BO_SCANOUT             BITSET_BIT(5)
 
+#define FD_BO_NO_32B_ROLLOVER      BITSET_BIT(6)
+
 /* internal bo flags: */
 #define _FD_BO_NOSYNC             BITSET_BIT(7) /* Avoid userspace fencing on control buffers */
 
