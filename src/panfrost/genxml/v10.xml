@@ -1858,6 +1858,7 @@
   <struct name="YUV Render Target" align="64">
     <field name="Writeback Mode" size="4" start="0:0" type="Writeback Mode" default="Compat"/>
     <field name="Internal Buffer Offset" size="12" start="0:4" type="uint" modifier="shr(4)"/>
+    <field name="Tile Orientation" size="3" start="0:16" type="uint"/>
     <field name="YUV Enable" size="1" start="0:24" type="bool" default="true"/>
     <field name="Dithered Clear" size="1" start="0:25" type="bool"/>
     <field name="Internal Format" size="6" start="0:26" type="Color Buffer Internal Format"/>
@@ -1870,6 +1871,7 @@
     <field name="Swizzle" size="12" start="1:16" type="Component Swizzle"/>
     <field name="Clean Tile Write Enable" size="1" start="1:31" type="bool"/>
     <field name="YUV Swizzle" size="3" start="2:16" type="YUV Swizzle"/>
+    <field name="Component Swap" size="1" start="2:19" type="bool" default="false"/>
     <field name="Full Range" size="1" start="2:20" type="bool"/>
     <field name="Conversion Mode" size="4" start="2:21" type="YUV Conversion Mode"/>
     <field name="Cr Siting" size="3" start="2:25" type="YUV Cr Siting"/>
@@ -1917,6 +1919,7 @@
   <struct name="AFBC YUV Render Target" align="64">
     <field name="Writeback Mode" size="4" start="0:0" type="Writeback Mode" default="Compat"/>
     <field name="Internal Buffer Offset" size="12" start="0:4" type="uint" modifier="shr(4)"/>
+    <field name="Tile Orientation" size="3" start="0:16" type="uint"/>
     <field name="YUV Enable" size="1" start="0:24" type="bool" default="true"/>
     <field name="Dithered Clear" size="1" start="0:25" type="bool"/>
     <field name="Internal Format" size="6" start="0:26" type="Color Buffer Internal Format"/>
@@ -1936,6 +1939,7 @@
     <field name="Alpha hint" size="1" start="2:5" type="bool"/>
     <field name="Compression mode" size="6" start="2:10" type="AFBC Compression Mode"/>
     <field name="YUV Swizzle" size="3" start="2:16" type="YUV Swizzle"/>
+    <field name="Component Swap" size="1" start="2:19" type="bool" default="false"/>
     <field name="Full Range" size="1" start="2:20" type="bool"/>
     <field name="Conversion Mode" size="4" start="2:21" type="YUV Conversion Mode"/>
     <field name="Cr Siting" size="3" start="2:25" type="YUV Cr Siting"/>
@@ -1969,6 +1973,7 @@
   <struct name="AFRC YUV Render Target" align="64">
     <field name="Writeback Mode" size="4" start="0:0" type="Writeback Mode" default="AFRC YUV"/>
     <field name="Internal Buffer Offset" size="12" start="0:4" type="uint" modifier="shr(4)"/>
+    <field name="Tile Orientation" size="3" start="0:16" type="uint"/>
     <field name="Dithered Clear" size="1" start="0:25" type="bool"/>
     <field name="Internal Format" size="6" start="0:26" type="Color Buffer Internal Format"/>
     <field name="Writeback Format" size="8" start="1:0" type="Color Format"/>
@@ -1980,6 +1985,7 @@
     <field name="AFRC Luma Block Size" size="4" start="2:4" type="AFRC Block Size"/>
     <field name="AFRC Luma Format" size="8" start="2:8" type="AFRC Format"/>
     <field name="YUV Swizzle" size="3" start="2:16" type="YUV Swizzle"/>
+    <field name="Component Swap" size="1" start="2:19" type="bool" default="false"/>
     <field name="Full Range" size="1" start="2:20" type="bool"/>
     <field name="Conversion Mode" size="4" start="2:21" type="YUV Conversion Mode"/>
     <field name="Cr Siting" size="3" start="2:25" type="YUV Cr Siting"/>

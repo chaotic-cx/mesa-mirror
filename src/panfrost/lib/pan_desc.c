@@ -781,6 +781,7 @@ emit_yuv_color_attachment(const struct pan_attachment_info *att, void *payload)
    }
 
    pan_cast_and_pack(payload, YUV_RENDER_TARGET, cfg) {
+      cfg.yuv_enable = true;
       cfg.write_enable = true;
       cfg.writeback_block_format = MALI_BLOCK_FORMAT_LINEAR;
       get_yuv_rt_formats(iview->format, &cfg.writeback_format,
