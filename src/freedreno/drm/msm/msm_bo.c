@@ -126,6 +126,9 @@ static const struct fd_bo_funcs funcs = {
    .destroy = fd_bo_fini_common,
 };
 
+static struct fd_bo *bo_from_handle(struct fd_device *dev, uint32_t size,
+                                    uint32_t handle, uint32_t flags);
+
 /* allocate a buffer handle: */
 static int
 new_handle(struct fd_device *dev, uint32_t size, uint32_t flags, uint32_t *handle)
@@ -157,12 +160,20 @@ msm_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags)
    if (ret)
       return NULL;
 
-   return msm_bo_from_handle(dev, size, handle);
+   simple_mtx_lock(&table_lock);
+   struct fd_bo *bo = bo_from_handle(dev, size, handle, flags);
+   simple_mtx_unlock(&table_lock);
+
+   if (!bo)
+      msm_common_gem_close(dev->fd, handle);
+
+   return bo;
 }
 
 /* allocate a new buffer object from existing handle (import) */
-struct fd_bo *
-msm_bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle)
+static struct fd_bo *
+bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle,
+               uint32_t flags)
 {
    struct msm_bo *msm_bo;
    struct fd_bo *bo;
@@ -179,4 +190,10 @@ msm_bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle)
    fd_bo_init_common(bo, dev);
 
    return bo;
+}
+
+struct fd_bo *
+msm_bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle)
+{
+   return bo_from_handle(dev, size, handle, 0);
 }
