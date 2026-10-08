@@ -569,7 +569,7 @@ emit_yuv_rt_desc(const struct pan_fb_desc_info *info,
                  uint32_t tile_rt_offset_B,
                  struct mali_yuv_render_target_packed *yuv_rt)
 {
-#if PAN_ARCH >= 10
+#if PAN_ARCH >= 9
    const struct pan_fb_layout *fb = info->fb;
    const struct pan_fb_load *load = info->load;
    const struct pan_fb_store *store = info->store;

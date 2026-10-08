@@ -741,6 +741,16 @@ get_yuv_rt_formats(enum pipe_format pfmt, uint32_t *writeback,
 
    switch (pfmt) {
 #if PAN_ARCH >= 9
+   case PIPE_FORMAT_R8_G8B8_420_UNORM:
+      *internal = MALI_COLOR_BUFFER_INTERNAL_FORMAT_R8G8B8A8;
+      *writeback = MALI_YUV_WRITEBACK_FORMAT_Y8_U8V8_420;
+      *yuv_swizzle = MALI_YUV_SWIZZLE_YUVA;
+      break;
+   case PIPE_FORMAT_R8_B8G8_420_UNORM:
+      *internal = MALI_COLOR_BUFFER_INTERNAL_FORMAT_R8G8B8A8;
+      *writeback = MALI_YUV_WRITEBACK_FORMAT_Y8_U8V8_420;
+      *yuv_swizzle = MALI_YUV_SWIZZLE_YVUA;
+      break;
    case PIPE_FORMAT_G8_B8R8_420_UNORM:
       *internal = MALI_COLOR_BUFFER_INTERNAL_FORMAT_R8G8B8A8;
       *writeback = MALI_YUV_WRITEBACK_FORMAT_Y8_U8V8_420;
@@ -765,7 +775,7 @@ get_yuv_rt_formats(enum pipe_format pfmt, uint32_t *writeback,
 static void
 emit_yuv_color_attachment(const struct pan_attachment_info *att, void *payload)
 {
-#if PAN_ARCH >= 10
+#if PAN_ARCH >= 9
    const struct pan_image_view *iview = att->iview;
    assert(pan_format_is_yuv(iview->format));
 
