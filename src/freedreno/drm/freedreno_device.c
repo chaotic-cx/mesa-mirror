@@ -209,6 +209,7 @@ fd_device_del(struct fd_device *dev)
     * util_vma_heap that it destroys:
     */
    dev->funcs->destroy(dev);
+   simple_mtx_destroy(&dev->address_space_lock);
 
    _mesa_hash_table_destroy(dev->handle_table, NULL);
    _mesa_hash_table_destroy(dev->name_table, NULL);
