@@ -15,6 +15,19 @@
 static void
 msm_device_destroy(struct fd_device *dev)
 {
+   if (!dev->has_userspace_iova)
+      return;
+
+   simple_mtx_lock(&table_lock);
+   msm_device_reap_iovas(dev, true);
+   foreach_bo_safe (bo, &to_msm_device(dev)->zombie_vmas) {
+      msm_common_gem_close(dev->fd, bo->handle);
+      list_del(&bo->node);
+      free(bo);
+   }
+   simple_mtx_unlock(&table_lock);
+
+   util_vma_heap_finish(&dev->address_space);
 }
 
 static const struct fd_device_funcs funcs = {
@@ -44,6 +57,7 @@ msm_device_new(int fd, drmVersionPtr version)
    dev = &msm_dev->base;
    dev->funcs = &funcs;
    dev->version = version->version_minor;
+   list_inithead(&msm_dev->zombie_vmas);
 
    if (version->version_minor >= FD_VERSION_CACHED_COHERENT) {
       /* The kernel is new enough to support MSM_BO_CACHED_COHERENT,

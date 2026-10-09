@@ -6,6 +6,8 @@
  *    Rob Clark <robclark@freedesktop.org>
  */
 
+#include "util/os_mman.h"
+
 #include "msm_priv.h"
 
 int
@@ -18,6 +20,67 @@ msm_bo_set_iova(struct fd_device *dev, uint32_t handle, uint64_t iova)
    };
 
    return drmCommandWriteRead(dev->fd, DRM_MSM_GEM_INFO, &req, sizeof(req));
+}
+
+void
+msm_device_reap_iovas(struct fd_device *dev, bool wait)
+{
+   struct drm_msm_gem_cpu_prep req = {
+      .op = MSM_PREP_READ | MSM_PREP_WRITE | (wait ? 0 : MSM_PREP_NOSYNC),
+   };
+
+   simple_mtx_assert_locked(&table_lock);
+
+   get_abs_timeout(&req.timeout, wait ? 3000000000ULL : 0);
+
+   foreach_bo_safe (bo, &to_msm_device(dev)->zombie_vmas) {
+      req.handle = bo->handle;
+      if (drmCommandWrite(dev->fd, DRM_MSM_GEM_CPU_PREP, &req, sizeof(req)))
+         continue;
+
+      if (msm_bo_set_iova(dev, bo->handle, 0))
+         continue;
+
+      msm_common_gem_close(dev->fd, bo->handle);
+
+      fd_dev_free_iova(dev, bo->iova, bo->size);
+      list_del(&bo->node);
+      free(bo);
+   }
+}
+
+static void
+msm_bo_destroy(struct fd_bo *bo)
+{
+   struct fd_device *dev = bo->dev;
+
+   if (!dev->has_userspace_iova) {
+      fd_bo_fini_common(bo);
+      return;
+   }
+
+   VG_BO_FREE(bo);
+   fd_bo_fini_fences(bo);
+   bo->nr_fences = 0;
+   bo->fences = &bo->_inline_fence;
+
+   if (bo->map) {
+      os_munmap(bo->map, bo->size);
+      bo->map = NULL;
+   }
+
+   simple_mtx_lock(&table_lock);
+   _mesa_hash_table_remove_key(dev->handle_table, &bo->handle);
+   if (bo->name)
+      _mesa_hash_table_remove_key(dev->name_table, &bo->name);
+
+   bo->name = 0;
+   bo->alloc_flags = 0;
+   bo->bo_reuse = NO_CACHE;
+   list_del(&bo->node);
+   list_addtail(&bo->node, &to_msm_device(dev)->zombie_vmas);
+   msm_device_reap_iovas(dev, false);
+   simple_mtx_unlock(&table_lock);
 }
 
 static int
@@ -135,7 +198,7 @@ static const struct fd_bo_funcs funcs = {
    .set_metadata = msm_bo_set_metadata,
    .get_metadata = msm_bo_get_metadata,
    .dmabuf = fd_bo_dmabuf_drm,
-   .destroy = fd_bo_fini_common,
+   .destroy = msm_bo_destroy,
 };
 
 static struct fd_bo *bo_from_handle(struct fd_device *dev, uint32_t size,
