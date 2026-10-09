@@ -126,6 +126,8 @@ int intel_virtio_init_fd(int fd)
 
    p_atomic_set(&dev->refcnt, 1);
 
+   simple_mtx_init(&dev->ring_lock, mtx_plain);
+
    simple_mtx_lock(&dev_list_lock);
    list_add(&dev->list_item, &dev_list);
    simple_mtx_unlock(&dev_list_lock);
@@ -153,6 +155,7 @@ void intel_virtio_unref_fd(int fd)
       dev->sync->finalize(dev->sync);
       vdrm_device_close(dev->vdrm);
       close(dev->fd);
+      simple_mtx_destroy(&dev->ring_lock);
       free(dev);
    }
 }
