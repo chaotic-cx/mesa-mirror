@@ -151,6 +151,9 @@ msm_bo_madvise(struct fd_bo *bo, int willneed)
 static uint64_t
 msm_bo_iova(struct fd_bo *bo)
 {
+   if (bo->dev->has_userspace_iova)
+      return bo->iova;
+
    uint64_t value;
    int ret = msm_common_gem_info_get(bo->dev->fd, bo->handle, MSM_INFO_GET_IOVA,
                                      &value);
@@ -253,6 +256,19 @@ bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle,
    struct msm_bo *msm_bo;
    struct fd_bo *bo;
 
+   if (dev->has_userspace_iova) {
+      simple_mtx_assert_locked(&table_lock);
+
+      foreach_bo (zombie, &to_msm_device(dev)->zombie_vmas) {
+         if (zombie->handle != handle)
+            continue;
+
+         list_delinit(&zombie->node);
+         fd_bo_init_common(zombie, dev);
+         return zombie;
+      }
+   }
+
    msm_bo = calloc(1, sizeof(*msm_bo));
    if (!msm_bo)
       return NULL;
@@ -262,9 +278,31 @@ bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle,
    bo->handle = handle;
    bo->funcs = &funcs;
 
+   if (dev->has_userspace_iova) {
+      assert(size && util_is_aligned(size, os_page_size));
+
+      msm_device_reap_iovas(dev, false);
+      bo->iova = fd_dev_alloc_iova(dev, size, flags);
+      if (!bo->iova) {
+         msm_device_reap_iovas(dev, true);
+         bo->iova = fd_dev_alloc_iova(dev, size, flags);
+      }
+      if (!bo->iova)
+         goto fail;
+
+      if (msm_bo_set_iova(dev, handle, bo->iova)) {
+         fd_dev_free_iova(dev, bo->iova, size);
+         goto fail;
+      }
+   }
+
    fd_bo_init_common(bo, dev);
 
    return bo;
+
+fail:
+   free(msm_bo);
+   return NULL;
 }
 
 struct fd_bo *

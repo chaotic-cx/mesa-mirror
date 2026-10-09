@@ -223,22 +223,31 @@ struct fd_device {
    bool has_cached_coherent;
 
    /*
-    * Notes on address space allocation:
+    * Notes on userspace iova allocation (has_userspace_iova):
     *
-    * In both the import (GEM_INFO) and new (GEM_NEW) path we allocate
-    * the iova.  Since the iova (vma on kernel side) is local to the
-    * address space, and that is 1:1 with drm fd (which is 1:1 with
-    * fd_device and therefore address_space) which is not shared
-    * with anything outside of the driver, and because of the handle
-    * de-duplication, we can safely assume that an iova has not yet
-    * been set on imported buffers.
+    * Both the new (GEM_NEW) and the import paths allocate the iova from
+    * address_space.  The iova (vma on the kernel side) lives in the GPU
+    * address space of the drm fd, which is 1:1 with fd_device, so nothing
+    * outside of this device can place a vma there.  A PRIME import of an
+    * object that is already open returns the existing handle, so with
+    * the handle de-duplication an imported handle that the device does
+    * not know about has no iova yet.  GEM_OPEN (flink) is the exception,
+    * as it always returns a new handle.
     *
-    * The other complication with userspace allocated iova is that
-    * the kernel holds on to a reference to the bo (and the GPU is
-    * still using it's iova) until the submit retires.  So a per-pipe
-    * retire_queue is used to hold an extra reference to the submit
-    * (and indirectly all the bo's referenced) until the out-fence is
-    * signaled.
+    * The GPU can keep using a bo's iova after the last reference to the
+    * bo is dropped, until the submits using it retire, so the range can
+    * not go straight back to the heap:
+    *
+    *  - virtio: a per-pipe retire_queue holds an extra reference to each
+    *    submit (and indirectly all the bo's it references) until the
+    *    out-fence is signaled.
+    *
+    *  - msm: a destroyed bo is moved to zombie_vmas with its GEM handle
+    *    still open.  Once the kernel reports it idle, its iova is cleared
+    *    with SET_IOVA(0), the handle is closed and the range is returned
+    *    to the heap.  Zombies are not in handle_table, so an import that
+    *    gets back a handle that a zombie still holds revives the zombie,
+    *    keeping its old iova.
     */
    struct util_vma_heap address_space;
    simple_mtx_t address_space_lock;
