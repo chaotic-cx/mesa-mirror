@@ -366,6 +366,26 @@ struct swap_desc {
    struct jay_temp_regs temp;
 };
 
+/* Extend a dword swap to disjoint UGPR ranges, each within a GRF. */
+static unsigned
+ugpr_swap_size(jay_shader *shader, const struct swap_desc *swaps,
+               unsigned num_swaps)
+{
+   unsigned a = swaps[0].a, b = swaps[0].b;
+   unsigned grf = jay_grf_size_B(shader) / 2;
+   unsigned max = MIN2(grf - a % grf, grf - b % grf);
+   max = MIN2(max, a > b ? a - b : b - a);
+
+   unsigned n;
+   for (n = 2; n < max && n < num_swaps; ++n) {
+      if (swaps[n].a != a + n || swaps[n].b != b + n)
+         break;
+   }
+
+   /* Uniform vector operations have power-of-two execution widths. */
+   return 1u << util_logbase2(n);
+}
+
 /*
  * Sequentialize a parallel copy. temps are registers free *before* the
  * parallel copy. A temporary might be the destination of a copy, but it
@@ -526,9 +546,16 @@ jay_emit_parallel_copies(jay_builder *b,
           util_is_aligned(s.b, 2) &&
           memcmp(&s.temp, &t.temp, sizeof(s.temp)) == 0) {
 
-         u.num_values_m1 = 2 - 1;
-         v.num_values_m1 = 2 - 1;
-         ++i;
+         unsigned n = u.file == UGPR ?
+            ugpr_swap_size(b->shader, &swaps[i], num_swaps - i) : 2;
+         u.num_values_m1 = n - 1;
+         v.num_values_m1 = n - 1;
+         i += n - 1;
+
+         if (n > 2) {
+            jay_SWAP(b, u, v)->uniform = true;
+            continue;
+         }
       }
 
       swap(b, u, v, s.temp);
