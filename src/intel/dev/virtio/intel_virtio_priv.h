@@ -57,11 +57,22 @@ struct intel_virtio_device {
    uint32_t refcnt;
 
    bool vpipe;
+
+   simple_mtx_t ring_lock;
+   struct {
+      uint64_t ctx_id;
+      uint32_t engine_idx;
+   } ring_map[64];
 };
 
 struct intel_virtio_device *fd_to_intel_virtio_device(int fd);
 
 int i915_virtio_gem_execbuffer2(struct intel_virtio_device *dev,
                                 struct drm_i915_gem_execbuffer2 *exec);
+
+unsigned i915_virtio_ring_alloc(struct intel_virtio_device *dev,
+                                uint64_t ctx_id, unsigned engine_idx);
+void i915_virtio_ring_free_context(struct intel_virtio_device *dev,
+                                   uint64_t ctx_id);
 
 #endif /* INTEL_VIRTIO_PRIV_H_ */

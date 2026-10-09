@@ -42,9 +42,11 @@ i915_virtio_gem_execbuffer2_submit(struct virtio_gem_execbuffer_params *params)
 
    size_t buffers_size = sizeof(*buffers) * exec->buffer_count;
    size_t relocations_size = sizeof(struct drm_i915_gem_relocation_entry) * relocs_count;
+   bool is_v3 = dev->vdrm->caps.wire_format_version >= 3;
+   size_t ring_id_size = is_v3 ? sizeof(uint32_t) : 0;
 
    unsigned req_len = sizeof(struct i915_ccmd_gem_execbuffer2_req);
-   req_len += buffers_size + relocations_size;
+   req_len += buffers_size + relocations_size + ring_id_size;
 
    uint8_t buf[req_len];
    struct i915_ccmd_gem_execbuffer2_req *req = (void *)buf;
@@ -83,8 +85,10 @@ i915_virtio_gem_execbuffer2_submit(struct virtio_gem_execbuffer_params *params)
 
    if (dev->vdrm->caps.wire_format_version == 1)
       req->hdr = I915_CCMD(GEM_EXECBUFFER2, req_len);
-   else
+   else if (dev->vdrm->caps.wire_format_version == 2)
       req->hdr = I915_CCMD(GEM_EXECBUFFER2_V2, req_len);
+   else
+      req->hdr = I915_CCMD(GEM_EXECBUFFER2_V3, req_len);
 
    req->relocs_count = relocs_count;
    req->buffer_count = exec->buffer_count;
@@ -92,8 +96,6 @@ i915_virtio_gem_execbuffer2_submit(struct virtio_gem_execbuffer_params *params)
    req->batch_len = exec->batch_len;
    req->context_id = exec->rsvd1;
    req->flags = flags & allowed_flags;
-
-   rsp = vdrm_alloc_rsp(dev->vdrm, &req->hdr, sizeof(*rsp));
 
    /* 0 reserved for cpu sync */
    unsigned ring_idx = 1 + (flags & I915_EXEC_RING_MASK);
@@ -106,14 +108,25 @@ i915_virtio_gem_execbuffer2_submit(struct virtio_gem_execbuffer_params *params)
     * Split reserved 64 rings by 8 HW engines per sub-context, this makes each
     * sub-context have own fence contexts needed for correct multi-queue syncing.
     */
-   if (dev->vdrm->caps.wire_format_version > 1) {
+   if (dev->vdrm->caps.wire_format_version == 2) {
       ring_idx += (req->context_id - 1) * 8;
 
       if (ring_idx >= 64) {
          mesa_loge("too many contexts");
          return EINVAL;
       }
+   } else if (is_v3) {
+      ring_idx = i915_virtio_ring_alloc(dev, req->context_id,
+                                        flags & I915_EXEC_RING_MASK);
+      if (!ring_idx) {
+         mesa_loge("ring allocation failed for context");
+         return EINVAL;
+      }
+
+      *(uint32_t *)(req->payload + buffers_size + relocations_size) = ring_idx;
    }
+
+   rsp = vdrm_alloc_rsp(dev->vdrm, &req->hdr, sizeof(*rsp));
 
    struct vdrm_execbuf_params p = {
       .req = &req->hdr,
