@@ -11744,7 +11744,7 @@
         "description": "intel/virtio: Support v3 ring allocation",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "65f86033aa51c58c8cc58113cdf427f443ecaabe",
         "notes": null

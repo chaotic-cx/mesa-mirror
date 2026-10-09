@@ -6,6 +6,51 @@
 #include "intel_virtio_priv.h"
 #include "i915_proto.h"
 
+unsigned
+i915_virtio_ring_alloc(struct intel_virtio_device *dev, uint64_t ctx_id,
+                       unsigned engine_idx)
+{
+   unsigned ring_id = 0, free_id = 0;
+
+   simple_mtx_lock(&dev->ring_lock);
+
+   for (unsigned i = 1; i < ARRAY_SIZE(dev->ring_map); i++) {
+      if (dev->ring_map[i].ctx_id == ctx_id &&
+          dev->ring_map[i].engine_idx == engine_idx) {
+         ring_id = i;
+         break;
+      }
+
+      if (!free_id && !dev->ring_map[i].ctx_id)
+         free_id = i;
+   }
+
+   if (!ring_id && free_id) {
+      dev->ring_map[free_id].ctx_id = ctx_id;
+      dev->ring_map[free_id].engine_idx = engine_idx;
+      ring_id = free_id;
+   }
+
+   simple_mtx_unlock(&dev->ring_lock);
+
+   return ring_id;
+}
+
+void
+i915_virtio_ring_free_context(struct intel_virtio_device *dev, uint64_t ctx_id)
+{
+   simple_mtx_lock(&dev->ring_lock);
+
+   for (unsigned i = 1; i < ARRAY_SIZE(dev->ring_map); i++) {
+      if (dev->ring_map[i].ctx_id == ctx_id) {
+         dev->ring_map[i].ctx_id = 0;
+         dev->ring_map[i].engine_idx = 0;
+      }
+   }
+
+   simple_mtx_unlock(&dev->ring_lock);
+}
+
 static int
 i915_virtio_simple_ioctl(struct intel_virtio_device *dev,
                           unsigned cmd, void *_req)
@@ -324,6 +369,19 @@ i915_virtio_gem_context_create_ext(struct intel_virtio_device *dev,
    create->ctx_id = rsp->ctx_id;
 
    return rsp->ret;
+}
+
+static int
+i915_virtio_gem_context_destroy(struct intel_virtio_device *dev,
+                                struct drm_i915_gem_context_destroy *destroy)
+{
+   int err = i915_virtio_simple_ioctl(dev, DRM_IOCTL_I915_GEM_CONTEXT_DESTROY,
+                                      destroy);
+
+   if (!err)
+      i915_virtio_ring_free_context(dev, destroy->ctx_id);
+
+   return err;
 }
 
 static int
@@ -807,8 +865,11 @@ intel_virtio_ioctl(int fd, unsigned long cmd, void *req)
       errno = i915_virtio_get_reset_stats(dev, cmd, req);
       break;
 
-   case IOC_MASKED(DRM_IOCTL_I915_REG_READ):
    case IOC_MASKED(DRM_IOCTL_I915_GEM_CONTEXT_DESTROY):
+      errno = i915_virtio_gem_context_destroy(dev, req);
+      break;
+
+   case IOC_MASKED(DRM_IOCTL_I915_REG_READ):
    case IOC_MASKED(DRM_IOCTL_I915_GEM_GET_APERTURE):
       errno = i915_virtio_simple_ioctl(dev, cmd, req);
       break;
