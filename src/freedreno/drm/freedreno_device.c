@@ -115,7 +115,18 @@ out:
        */
       use_heap = fd_dev_gen(&pipe->dev_id) >= 6;
 
+      bool initialized = true;
+      if (use_heap && dev->funcs->init_iova) {
+         fd_bo_del(pipe->control_mem);
+         pipe->control_mem = NULL;
+         pipe->control = NULL;
+         initialized = dev->funcs->init_iova(pipe);
+      }
+
       fd_pipe_del(pipe);
+
+      if (!initialized)
+         goto fail;
    }
 
    if (use_heap) {

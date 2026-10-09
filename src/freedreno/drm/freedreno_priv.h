@@ -99,6 +99,7 @@ struct fd_device_funcs {
 
    struct fd_pipe *(*pipe_new)(struct fd_device *dev, enum fd_pipe_id id,
                                unsigned prio);
+   bool (*init_iova)(struct fd_pipe *pipe);
    int (*flush)(struct fd_device *dev);
    void (*destroy)(struct fd_device *dev);
 };
@@ -238,11 +239,10 @@ struct fd_device {
     * retire_queue is used to hold an extra reference to the submit
     * (and indirectly all the bo's referenced) until the out-fence is
     * signaled.
-    *
-    * Currently only initialized/used by the virtio backend.
     */
    struct util_vma_heap address_space;
    simple_mtx_t address_space_lock;
+   bool has_userspace_iova;
 
    bool closefd; /* call close(fd) upon destruction */
 
@@ -292,10 +292,6 @@ fd_device_threaded_submit(struct fd_device *dev)
    return util_queue_is_initialized(&dev->submit_queue);
 }
 
-/**
- * Shared helpers for backends (currently just virtio) that allocate
- * userspace-assigned iova from a per-device util_vma_heap.
- */
 static inline void
 fd_dev_free_iova(struct fd_device *dev, uint64_t iova, uint32_t size)
 {
