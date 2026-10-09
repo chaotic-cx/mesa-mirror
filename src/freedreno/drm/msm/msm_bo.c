@@ -8,6 +8,18 @@
 
 #include "msm_priv.h"
 
+int
+msm_bo_set_iova(struct fd_device *dev, uint32_t handle, uint64_t iova)
+{
+   struct drm_msm_gem_info req = {
+      .handle = handle,
+      .info = MSM_INFO_SET_IOVA,
+      .value = iova,
+   };
+
+   return drmCommandWriteRead(dev->fd, DRM_MSM_GEM_INFO, &req, sizeof(req));
+}
+
 static int
 bo_allocate(struct msm_bo *msm_bo)
 {

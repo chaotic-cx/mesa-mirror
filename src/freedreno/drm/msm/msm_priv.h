@@ -61,6 +61,8 @@ struct fd_bo *msm_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags);
 struct fd_bo *msm_bo_from_handle(struct fd_device *dev, uint32_t size,
                                  uint32_t handle);
 
+int msm_bo_set_iova(struct fd_device *dev, uint32_t handle, uint64_t iova);
+
 static inline void
 msm_dump_submit(struct drm_msm_gem_submit *req)
 {
