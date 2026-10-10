@@ -257,17 +257,6 @@ merge_sbid_edges(struct swsb_sbid_edge *dst, const struct swsb_sbid_edge *src)
    return changed;
 }
 
-static inline unsigned
-hash_block_index(unsigned index)
-{
-   index ^= index >> 16;
-   index *= 0x85ebca6b;
-   index ^= index >> 13;
-   index *= 0xc2b2ae35;
-   index ^= index >> 16;
-   return index;
-}
-
 static inline void
 sync_sbids(jay_builder *b, uint32_t mask, gen_sbid_mode mode)
 {
@@ -321,7 +310,7 @@ lower_sbid_local(jay_function *func,
    /* Try to reduce conflicts across control flow edges by selecting a random
     * number to XOR with the roundrobin counter.
     */
-   unsigned hash = hash_block_index(block->index);
+   unsigned hash = hash_block_index(block);
 
    /* We assign SBIDs as soon as we first reach the block, this avoids any
     * unnecessary SBID conflicts between edges of a block and it's dominators,

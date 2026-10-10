@@ -1765,3 +1765,18 @@ jay_def_to_footprint(jay_function *func,
 
    return r;
 }
+
+/* Ideally, the compiler output should be deterministic, hashing the block index
+ * is a decent way to choose a randomized starting point.
+ */
+static inline unsigned
+hash_block_index(const jay_block *block)
+{
+   unsigned index = block->index;
+   index ^= index >> 16;
+   index *= 0x85ebca6b;
+   index ^= index >> 13;
+   index *= 0xc2b2ae35;
+   index ^= index >> 16;
+   return index;
+}

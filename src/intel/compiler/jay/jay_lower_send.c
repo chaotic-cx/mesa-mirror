@@ -11,7 +11,7 @@
 #include "jay_private.h"
 
 static void
-lower_send_gather_xe3(jay_function *func, jay_inst *I)
+lower_send_gather_xe3(jay_function *func, jay_inst *I, unsigned *rr)
 {
    if (I->op != JAY_OPCODE_SEND || jay_is_null(I->src[2]))
       return;
@@ -100,15 +100,27 @@ lower_send_gather_xe3(jay_function *func, jay_inst *I)
                             jay_null();
       }
    } else {
-      /* Otherwise, store in the scalar gather registers for SEND-gather */
+      /* Otherwise, store in the scalar gather registers for SEND-gather.
+       * Choose the gather registers round-robin to avoid serializing messages.
+       */
       jay_builder b = jay_init_builder(func, jay_before_inst(I));
       unsigned num_regs = DIV_ROUND_UP(gather_nr, 4);
+      unsigned first = align(*rr, 2 - num_regs % 2);
+      unsigned last = num_regs + first;
       unsigned units = jay_size_regs(JAY_SIZE_32);
 
+      if (last * units > JAY_MAX_GATHERS) {
+         first = 0;
+         last = num_regs;
+      }
+
+      assert(last * units <= JAY_MAX_GATHERS);
+      I->src[2].reg = first * units;
+
       for (unsigned reg = 0; reg < num_regs; ++reg) {
-         bool qw = (num_regs - reg) > 1;
+         bool qw = (num_regs - reg) > 1 && (first + reg) % 2 == 0;
          jay_def dst = jay_extract_range(I->src[2], reg, qw ? 2 : 1);
-         dst.reg = reg * units;
+         dst.reg = (first + reg) * units;
 
          if (qw) {
             jay_MOV_IMM64(&b, dst, *(uint64_t *) &gather_locs[reg++ * 4]);
@@ -116,6 +128,8 @@ lower_send_gather_xe3(jay_function *func, jay_inst *I)
             jay_MOV(&b, dst, *(uint32_t *) &gather_locs[reg * 4]);
          }
       }
+
+      *rr = last;
    }
 }
 
@@ -226,9 +240,16 @@ pass(jay_function *func)
 {
    struct util_dynarray addr_desc_imm = { 0 };
 
+   unsigned max_gathers = JAY_MAX_GATHERS / jay_size_regs(JAY_SIZE_32);
+
    jay_foreach_block(func, block) {
+      /* Reduce gather register conflicts across blocks by choosing a random
+       * starting point for each block.
+       */
+      unsigned gather_reg = hash_block_index(block) % (max_gathers - 1);
+
       jay_foreach_inst_in_block_safe(block, I) {
-         lower_send_gather_xe3(func, I);
+         lower_send_gather_xe3(func, I, &gather_reg);
          lower_send_desc_mlen(func, I, &addr_desc_imm);
       }
    }
