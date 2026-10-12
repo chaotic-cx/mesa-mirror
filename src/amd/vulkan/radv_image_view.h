@@ -79,6 +79,7 @@ struct radv_image_view_extra_create_info {
    bool disable_tc_compat_cmask_mrt;
    bool depth_compress_disable;
    bool stencil_compress_disable;
+   bool fmask_as_storage_image;
    bool from_client; /**< Set only if this came from vkCreateImage */
 };
 
@@ -101,7 +102,7 @@ void radv_make_texture_descriptor(struct radv_device *device, struct radv_image 
                                   unsigned first_level, unsigned last_level, unsigned first_layer, unsigned last_layer,
                                   unsigned width, unsigned height, unsigned depth, float min_lod, uint32_t *state,
                                   uint32_t *fmask_state, const struct ac_surf_nbc_view *nbc_view,
-                                  const VkImageViewSlicedCreateInfoEXT *sliced_3d);
+                                  const VkImageViewSlicedCreateInfoEXT *sliced_3d, bool fmask_as_storage_image);
 
 void radv_initialise_vrs_surface(struct radv_image *image, struct radv_buffer *htile_buffer,
                                  struct radv_ds_buffer_info *ds);
