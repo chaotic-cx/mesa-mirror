@@ -166,96 +166,125 @@ ac_build_gfx6_fmask_descriptor(const enum amd_gfx_level gfx_level, const struct 
    uint32_t data_format, num_format;
 
 #define FMASK(s, f) (((unsigned)(MAX2(1, s)) * 16) + (MAX2(1, f)))
-   if (gfx_level == GFX9) {
-      data_format = V_008F14_IMG_DATA_FORMAT_FMASK;
+   if (state->fmask_as_integer) {
       switch (FMASK(state->num_samples, state->num_storage_samples)) {
       case FMASK(2, 1):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_2_1;
-         break;
       case FMASK(2, 2):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_2_2;
-         break;
       case FMASK(4, 1):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_4_1;
-         break;
       case FMASK(4, 2):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_4_2;
-         break;
       case FMASK(4, 4):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_4_4;
-         break;
       case FMASK(8, 1):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_8_1;
+         data_format = V_008F14_IMG_DATA_FORMAT_8;
          break;
       case FMASK(8, 2):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_16_8_2;
+      case FMASK(16, 1):
+         data_format = V_008F14_IMG_DATA_FORMAT_16;
          break;
       case FMASK(8, 4):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_32_8_4;
-         break;
       case FMASK(8, 8):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_32_8_8;
-         break;
-      case FMASK(16, 1):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_16_16_1;
-         break;
       case FMASK(16, 2):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_32_16_2;
+         data_format = V_008F14_IMG_DATA_FORMAT_32;
          break;
       case FMASK(16, 4):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_64_16_4;
-         break;
       case FMASK(16, 8):
-         num_format = V_008F14_IMG_NUM_FORMAT_FMASK_64_16_8;
-         break;
-      default:
-         UNREACHABLE("invalid nr_samples");
-      }
-   } else {
-      switch (FMASK(state->num_samples, state->num_storage_samples)) {
-      case FMASK(2, 1):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S2_F1;
-         break;
-      case FMASK(2, 2):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S2_F2;
-         break;
-      case FMASK(4, 1):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S4_F1;
-         break;
-      case FMASK(4, 2):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S4_F2;
-         break;
-      case FMASK(4, 4):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S4_F4;
-         break;
-      case FMASK(8, 1):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S8_F1;
-         break;
-      case FMASK(8, 2):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK16_S8_F2;
-         break;
-      case FMASK(8, 4):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK32_S8_F4;
-         break;
-      case FMASK(8, 8):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK32_S8_F8;
-         break;
-      case FMASK(16, 1):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK16_S16_F1;
-         break;
-      case FMASK(16, 2):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK32_S16_F2;
-         break;
-      case FMASK(16, 4):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK64_S16_F4;
-         break;
-      case FMASK(16, 8):
-         data_format = V_008F14_IMG_DATA_FORMAT_FMASK64_S16_F8;
+         data_format = V_008F14_IMG_DATA_FORMAT_32_32;
          break;
       default:
          UNREACHABLE("invalid nr_samples");
       }
       num_format = V_008F14_IMG_NUM_FORMAT_UINT;
+   } else {
+      if (gfx_level == GFX9) {
+         data_format = V_008F14_IMG_DATA_FORMAT_FMASK;
+         switch (FMASK(state->num_samples, state->num_storage_samples)) {
+         case FMASK(2, 1):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_2_1;
+            break;
+         case FMASK(2, 2):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_2_2;
+            break;
+         case FMASK(4, 1):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_4_1;
+            break;
+         case FMASK(4, 2):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_4_2;
+            break;
+         case FMASK(4, 4):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_4_4;
+            break;
+         case FMASK(8, 1):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_8_8_1;
+            break;
+         case FMASK(8, 2):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_16_8_2;
+            break;
+         case FMASK(8, 4):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_32_8_4;
+            break;
+         case FMASK(8, 8):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_32_8_8;
+            break;
+         case FMASK(16, 1):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_16_16_1;
+            break;
+         case FMASK(16, 2):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_32_16_2;
+            break;
+         case FMASK(16, 4):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_64_16_4;
+            break;
+         case FMASK(16, 8):
+            num_format = V_008F14_IMG_NUM_FORMAT_FMASK_64_16_8;
+            break;
+         default:
+            UNREACHABLE("invalid nr_samples");
+         }
+      } else {
+         switch (FMASK(state->num_samples, state->num_storage_samples)) {
+         case FMASK(2, 1):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S2_F1;
+            break;
+         case FMASK(2, 2):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S2_F2;
+            break;
+         case FMASK(4, 1):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S4_F1;
+            break;
+         case FMASK(4, 2):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S4_F2;
+            break;
+         case FMASK(4, 4):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S4_F4;
+            break;
+         case FMASK(8, 1):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK8_S8_F1;
+            break;
+         case FMASK(8, 2):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK16_S8_F2;
+            break;
+         case FMASK(8, 4):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK32_S8_F4;
+            break;
+         case FMASK(8, 8):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK32_S8_F8;
+            break;
+         case FMASK(16, 1):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK16_S16_F1;
+            break;
+         case FMASK(16, 2):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK32_S16_F2;
+            break;
+         case FMASK(16, 4):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK64_S16_F4;
+            break;
+         case FMASK(16, 8):
+            data_format = V_008F14_IMG_DATA_FORMAT_FMASK64_S16_F8;
+            break;
+         default:
+            UNREACHABLE("invalid nr_samples");
+         }
+         num_format = V_008F14_IMG_NUM_FORMAT_UINT;
+      }
    }
 #undef FMASK
 
@@ -266,7 +295,7 @@ ac_build_gfx6_fmask_descriptor(const enum amd_gfx_level gfx_level, const struct 
    desc[2] = S_008F18_WIDTH(state->width - 1) |
              S_008F18_HEIGHT(state->height - 1);
    desc[3] = S_008F1C_DST_SEL_X(V_008F1C_SQ_SEL_X) |
-             S_008F1C_DST_SEL_Y(V_008F1C_SQ_SEL_X) |
+             S_008F1C_DST_SEL_Y(state->fmask_as_integer ? V_008F1C_SQ_SEL_Y : V_008F1C_SQ_SEL_X) |
              S_008F1C_DST_SEL_Z(V_008F1C_SQ_SEL_X) |
              S_008F1C_DST_SEL_W(V_008F1C_SQ_SEL_X) |
              S_008F1C_TYPE(state->type);
@@ -298,6 +327,12 @@ ac_build_gfx6_fmask_descriptor(const enum amd_gfx_level gfx_level, const struct 
       if (state->tc_compat_cmask) {
          const uint64_t cmask_va = state->va + surf->cmask_offset;
 
+         /* fmask_as_integer changes the format to non-FMASK, which changes the meaning of the metadata
+          * address from CMASK to DCC or HTILE, depending on tiling (Z tiling means it's HTILE, else
+          * it's DCC).
+          */
+         assert(!state->fmask_as_integer);
+
          desc[6] |= S_008F28_COMPRESSION_EN(1);
          desc[7] |= (cmask_va >> 8) | surf->fmask_tile_swizzle;
       }
@@ -312,48 +347,76 @@ ac_build_gfx10_fmask_descriptor(const enum amd_gfx_level gfx_level, const struct
    uint32_t format;
 
 #define FMASK(s, f) (((unsigned)(MAX2(1, s)) * 16) + (MAX2(1, f)))
-   switch (FMASK(state->num_samples, state->num_storage_samples)) {
-   case FMASK(2, 1):
-      format = V_008F0C_GFX10_FORMAT_FMASK8_S2_F1;
-      break;
-   case FMASK(2, 2):
-      format = V_008F0C_GFX10_FORMAT_FMASK8_S2_F2;
-      break;
-   case FMASK(4, 1):
-      format = V_008F0C_GFX10_FORMAT_FMASK8_S4_F1;
-      break;
-   case FMASK(4, 2):
-      format = V_008F0C_GFX10_FORMAT_FMASK8_S4_F2;
-      break;
-   case FMASK(4, 4):
-      format = V_008F0C_GFX10_FORMAT_FMASK8_S4_F4;
-      break;
-   case FMASK(8, 1):
-      format = V_008F0C_GFX10_FORMAT_FMASK8_S8_F1;
-      break;
-   case FMASK(8, 2):
-      format = V_008F0C_GFX10_FORMAT_FMASK16_S8_F2;
-      break;
-   case FMASK(8, 4):
-      format = V_008F0C_GFX10_FORMAT_FMASK32_S8_F4;
-      break;
-   case FMASK(8, 8):
-      format = V_008F0C_GFX10_FORMAT_FMASK32_S8_F8;
-      break;
-   case FMASK(16, 1):
-      format = V_008F0C_GFX10_FORMAT_FMASK16_S16_F1;
-      break;
-   case FMASK(16, 2):
-      format = V_008F0C_GFX10_FORMAT_FMASK32_S16_F2;
-      break;
-   case FMASK(16, 4):
-      format = V_008F0C_GFX10_FORMAT_FMASK64_S16_F4;
-      break;
-   case FMASK(16, 8):
-      format = V_008F0C_GFX10_FORMAT_FMASK64_S16_F8;
-      break;
-   default:
-      UNREACHABLE("invalid nr_samples");
+   if (state->fmask_as_integer) {
+      switch (FMASK(state->num_samples, state->num_storage_samples)) {
+      case FMASK(2, 1):
+      case FMASK(2, 2):
+      case FMASK(4, 1):
+      case FMASK(4, 2):
+      case FMASK(4, 4):
+      case FMASK(8, 1):
+         format = V_008F0C_GFX10_FORMAT_8_UINT;
+         break;
+      case FMASK(8, 2):
+      case FMASK(16, 1):
+         format = V_008F0C_GFX10_FORMAT_16_UINT;
+         break;
+      case FMASK(8, 4):
+      case FMASK(8, 8):
+      case FMASK(16, 2):
+         format = V_008F0C_GFX10_FORMAT_32_UINT;
+         break;
+      case FMASK(16, 4):
+      case FMASK(16, 8):
+         format = V_008F0C_GFX10_FORMAT_32_32_UINT;
+         break;
+      default:
+         UNREACHABLE("invalid nr_samples");
+      }
+   } else {
+      switch (FMASK(state->num_samples, state->num_storage_samples)) {
+      case FMASK(2, 1):
+         format = V_008F0C_GFX10_FORMAT_FMASK8_S2_F1;
+         break;
+      case FMASK(2, 2):
+         format = V_008F0C_GFX10_FORMAT_FMASK8_S2_F2;
+         break;
+      case FMASK(4, 1):
+         format = V_008F0C_GFX10_FORMAT_FMASK8_S4_F1;
+         break;
+      case FMASK(4, 2):
+         format = V_008F0C_GFX10_FORMAT_FMASK8_S4_F2;
+         break;
+      case FMASK(4, 4):
+         format = V_008F0C_GFX10_FORMAT_FMASK8_S4_F4;
+         break;
+      case FMASK(8, 1):
+         format = V_008F0C_GFX10_FORMAT_FMASK8_S8_F1;
+         break;
+      case FMASK(8, 2):
+         format = V_008F0C_GFX10_FORMAT_FMASK16_S8_F2;
+         break;
+      case FMASK(8, 4):
+         format = V_008F0C_GFX10_FORMAT_FMASK32_S8_F4;
+         break;
+      case FMASK(8, 8):
+         format = V_008F0C_GFX10_FORMAT_FMASK32_S8_F8;
+         break;
+      case FMASK(16, 1):
+         format = V_008F0C_GFX10_FORMAT_FMASK16_S16_F1;
+         break;
+      case FMASK(16, 2):
+         format = V_008F0C_GFX10_FORMAT_FMASK32_S16_F2;
+         break;
+      case FMASK(16, 4):
+         format = V_008F0C_GFX10_FORMAT_FMASK64_S16_F4;
+         break;
+      case FMASK(16, 8):
+         format = V_008F0C_GFX10_FORMAT_FMASK64_S16_F8;
+         break;
+      default:
+         UNREACHABLE("invalid nr_samples");
+      }
    }
 #undef FMASK
 
@@ -365,7 +428,7 @@ ac_build_gfx10_fmask_descriptor(const enum amd_gfx_level gfx_level, const struct
              S_00A008_HEIGHT_GFX10(state->height - 1) |
              S_00A008_RESOURCE_LEVEL(1);
    desc[3] = S_00A00C_DST_SEL_X_GFX10(V_008F1C_SQ_SEL_X) |
-             S_00A00C_DST_SEL_Y_GFX10(V_008F1C_SQ_SEL_X) |
+             S_00A00C_DST_SEL_Y_GFX10(state->fmask_as_integer ? V_008F1C_SQ_SEL_Y : V_008F1C_SQ_SEL_X) |
              S_00A00C_DST_SEL_Z_GFX10(V_008F1C_SQ_SEL_X) |
              S_00A00C_DST_SEL_W_GFX10(V_008F1C_SQ_SEL_X) |
              S_00A00C_SW_MODE(surf->u.gfx9.color.fmask_swizzle_mode) |
@@ -377,6 +440,12 @@ ac_build_gfx10_fmask_descriptor(const enum amd_gfx_level gfx_level, const struct
 
    if (state->tc_compat_cmask) {
       uint64_t cmask_va = state->va + surf->cmask_offset;
+
+      /* fmask_as_integer changes the format to non-FMASK, which changes the meaning of the metadata
+       * address from CMASK to DCC or HTILE, depending on tiling (Z tiling means it's HTILE, else
+       * it's DCC).
+       */
+      assert(!state->fmask_as_integer);
 
       desc[6] |= S_00A018_COMPRESSION_EN(1);
       desc[6] |= S_00A018_META_DATA_ADDRESS_LO(cmask_va >> 8);
