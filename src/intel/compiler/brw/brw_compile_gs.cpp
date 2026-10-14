@@ -37,38 +37,17 @@ brw_emit_gs_thread_end(brw_shader &s)
       s.emit_gs_control_data_bits(s.final_gs_vertex_count);
    }
 
-   const brw_builder abld = brw_builder(&s).annotate("thread end");
-   brw_urb_inst *urb;
-
-   if (s.info.gs.static_vertex_count != -1) {
-      /* Try and tag the last URB write with EOT instead of emitting a whole
-       * separate write just to finish the thread.
-       */
-      if (s.mark_last_urb_write_with_eot())
-         return;
-
-      brw_reg srcs[URB_LOGICAL_NUM_SRCS];
-      srcs[URB_LOGICAL_SRC_HANDLE] = s.gs_payload().urb_handles;
-      srcs[URB_LOGICAL_SRC_DATA] = brw_imm_ud(0);
-
-      if (s.devinfo->ver >= 20) {
-         abld.uniform().MOV(brw_flag_reg(0, 0), brw_imm_uw(0));
-         urb = abld.URB_WRITE(srcs, ARRAY_SIZE(srcs));
-         urb->predicate = BRW_PREDICATE_NORMAL;
-      } else {
-         srcs[URB_LOGICAL_SRC_CHANNEL_MASK] = brw_imm_ud(0);
-         urb = abld.URB_WRITE(srcs, ARRAY_SIZE(srcs));
-      }
-      urb->components = 1;
-   } else {
+   if (s.info.gs.static_vertex_count == -1) {
+      const brw_builder abld = brw_builder(&s).annotate("thread end");
       brw_reg srcs[URB_LOGICAL_NUM_SRCS];
       srcs[URB_LOGICAL_SRC_HANDLE] = s.gs_payload().urb_handles;
       srcs[URB_LOGICAL_SRC_DATA] = s.final_gs_vertex_count;
-      urb = abld.URB_WRITE(srcs, ARRAY_SIZE(srcs));
+      brw_urb_inst *urb = abld.URB_WRITE(srcs, ARRAY_SIZE(srcs));
       urb->components = 1;
+      urb->offset = 0;
    }
-   urb->eot = true;
-   urb->offset = 0;
+
+   s.emit_urb_terminate(s.gs_payload().urb_handles);
 }
 
 static bool

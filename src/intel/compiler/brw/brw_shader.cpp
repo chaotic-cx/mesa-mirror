@@ -36,6 +36,33 @@ brw_assign_urb_setup(brw_shader &s)
 }
 
 void
+brw_shader::emit_urb_terminate(const brw_reg &handle)
+{
+   if (mark_last_urb_write_with_eot())
+      return;
+
+   const brw_builder bld = brw_builder(this).annotate("thread end");
+   bld.emit(SHADER_OPCODE_HALT_TARGET);
+
+   brw_reg srcs[URB_LOGICAL_NUM_SRCS];
+   srcs[URB_LOGICAL_SRC_HANDLE] = handle;
+   srcs[URB_LOGICAL_SRC_DATA] = brw_imm_ud(0);
+
+   brw_urb_inst *urb;
+   if (devinfo->ver >= 20) {
+      bld.uniform().MOV(brw_flag_reg(0, 0), brw_imm_uw(0));
+      urb = bld.URB_WRITE(srcs, ARRAY_SIZE(srcs));
+      urb->predicate = BRW_PREDICATE_NORMAL;
+   } else {
+      srcs[URB_LOGICAL_SRC_CHANNEL_MASK] = brw_imm_ud(0);
+      urb = bld.URB_WRITE(srcs, ARRAY_SIZE(srcs));
+   }
+   urb->components = 1;
+   urb->offset = 0;
+   urb->eot = true;
+}
+
+void
 brw_shader::emit_tes_terminate()
 {
    assert(stage == MESA_SHADER_TESS_EVAL);
@@ -49,6 +76,7 @@ brw_shader::emit_tes_terminate()
    if (intel_needs_workaround(devinfo, 1805992985)) {
       assert(dispatch_width == 8);
       const brw_builder bld = brw_builder(this);
+      bld.emit(SHADER_OPCODE_HALT_TARGET);
       brw_reg urb_handle = tes_payload().urb_output;
       brw_reg uniform_urb_handle = retype(brw_allocate_vgrf_units(*this, 1), BRW_TYPE_UD);
       brw_reg uniform_mask = retype(brw_allocate_vgrf_units(*this, 1), BRW_TYPE_UD);
@@ -91,8 +119,7 @@ brw_shader::emit_tes_terminate()
       urb->offset = 0;
       urb->components = 4;
    } else {
-      ASSERTED bool eot = mark_last_urb_write_with_eot();
-      assert(eot);
+      emit_urb_terminate(tes_payload().urb_output);
    }
 }
 
@@ -325,6 +352,10 @@ brw_barycentric_mode(nir_intrinsic_instr *intr)
 bool
 brw_shader::mark_last_urb_write_with_eot()
 {
+   /* Keep termination separate so aborted invocations can skip output writes. */
+   if (nir->info.uses_abort)
+      return false;
+
    brw_inst *inst = cfg->last_block()->end();
    if (inst && inst->opcode == SHADER_OPCODE_URB_WRITE_LOGICAL) {
       inst->eot = true;

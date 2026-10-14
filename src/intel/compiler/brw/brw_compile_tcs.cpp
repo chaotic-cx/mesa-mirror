@@ -52,6 +52,11 @@ brw_emit_tcs_thread_end(brw_shader &s)
 
    const brw_builder bld = brw_builder(&s);
 
+   /* HALTed invocations must reconverge before preparing the mandatory URB
+    * EOT.  The optimizer removes this target when the shader has no HALTs.
+    */
+   bld.emit(SHADER_OPCODE_HALT_TARGET);
+
    /* Otherwise, we emit a URB write which writes zero to a reserved/MBZ
     * patch header DWord to end the thread.  We use DWord 0 for legacy
     * layouts, and DWord 6 for reversed layouts.
