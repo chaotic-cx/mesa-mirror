@@ -37,7 +37,6 @@ nir_shader *radv_meta_nir_build_blit_copy_fragment_shader_stencil(enum glsl_samp
 
 nir_shader *radv_meta_nir_build_itob_compute_shader(bool is_3d);
 nir_shader *radv_meta_nir_build_btoi_compute_shader(bool is_3d);
-nir_shader *radv_meta_nir_build_itoi_compute_shader(bool src_3d, bool dst_3d, uint32_t samples);
 
 typedef nir_def *(*radv_meta_nir_texel_fetch_build_func)(nir_builder *, uint32_t, nir_def *, bool, bool);
 nir_def *radv_meta_nir_build_blit2d_texel_fetch(nir_builder *b, uint32_t binding, nir_def *tex_pos, bool is_3d,
@@ -71,8 +70,6 @@ nir_shader *radv_meta_nir_build_dcc_retile_compute_shader(enum amd_gfx_level gfx
 nir_shader *radv_meta_nir_build_expand_depth_stencil_compute_shader(uint8_t samples);
 
 nir_shader *radv_meta_nir_build_dcc_decompress_compute_shader(void);
-
-nir_shader *radv_meta_nir_build_fmask_copy_compute_shader(uint32_t samples);
 
 nir_shader *radv_meta_nir_build_fmask_expand_compute_shader(uint32_t samples);
 

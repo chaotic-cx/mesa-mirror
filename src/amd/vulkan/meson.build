@@ -88,7 +88,6 @@ libradv_files = files(
   'meta/radv_meta_decompress.c',
   'meta/radv_meta_etc_decode.c',
   'meta/radv_meta_fast_clear.c',
-  'meta/radv_meta_fmask_copy.c',
   'meta/radv_meta_fmask_expand.c',
   'meta/radv_meta_resolve.c',
   'meta/radv_meta_resolve_cs.c',

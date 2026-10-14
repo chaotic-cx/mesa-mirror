@@ -553,61 +553,6 @@ radv_meta_nir_build_btoi_compute_shader(bool is_3d)
    return b.shader;
 }
 
-nir_shader *
-radv_meta_nir_build_itoi_compute_shader(bool src_3d, bool dst_3d, uint32_t samples)
-{
-   bool is_multisampled = samples > 1u;
-   enum glsl_sampler_dim src_dim = src_3d            ? GLSL_SAMPLER_DIM_3D
-                                   : is_multisampled ? GLSL_SAMPLER_DIM_MS
-                                                     : GLSL_SAMPLER_DIM_2D;
-   enum glsl_sampler_dim dst_dim = dst_3d            ? GLSL_SAMPLER_DIM_3D
-                                   : is_multisampled ? GLSL_SAMPLER_DIM_MS
-                                                     : GLSL_SAMPLER_DIM_2D;
-   const struct glsl_type *buf_type = glsl_sampler_type(src_dim, false, false, GLSL_TYPE_FLOAT);
-   const struct glsl_type *img_type = glsl_image_type(dst_dim, false, GLSL_TYPE_FLOAT);
-   nir_builder b = radv_meta_nir_init_shader(MESA_SHADER_COMPUTE, "meta_itoi_cs-%dd-%dd-%u", src_3d ? 3 : 2,
-                                             dst_3d ? 3 : 2, samples);
-   b.shader->info.workgroup_size[0] = 8;
-   b.shader->info.workgroup_size[1] = 8;
-   nir_variable *input_img = nir_variable_create(b.shader, nir_var_uniform, buf_type, "s_tex");
-   input_img->data.descriptor_set = 0;
-   input_img->data.binding = 0;
-
-   nir_variable *output_img = nir_variable_create(b.shader, nir_var_image, img_type, "out_img");
-   output_img->data.descriptor_set = 0;
-   output_img->data.binding = 1;
-
-   nir_def *global_id = radv_meta_nir_get_global_ids(&b, (src_3d || dst_3d) ? 3 : 2);
-
-   nir_def *src_offset = nir_load_push_constant(&b, src_3d ? 3 : 2, 32, nir_imm_int(&b, 0), .range = src_3d ? 12 : 8);
-   nir_def *dst_offset = nir_load_push_constant(&b, dst_3d ? 3 : 2, 32, nir_imm_int(&b, 12), .range = dst_3d ? 24 : 20);
-
-   nir_def *src_coord = nir_iadd(&b, global_id, src_offset);
-   nir_deref_instr *input_img_deref = nir_build_deref_var(&b, input_img);
-
-   nir_def *dst_coord = nir_iadd(&b, global_id, dst_offset);
-
-   nir_def *tex_vals[8];
-   if (is_multisampled) {
-      for (uint32_t i = 0; i < samples; i++) {
-         tex_vals[i] =
-            nir_txf_ms(&b, nir_trim_vector(&b, src_coord, 2), nir_imm_int(&b, i), .texture_deref = input_img_deref);
-      }
-   } else {
-      tex_vals[0] = nir_txf(&b, nir_trim_vector(&b, src_coord, 2 + src_3d), .texture_deref = input_img_deref);
-   }
-
-   nir_def *img_coord = nir_vec4(&b, nir_channel(&b, dst_coord, 0), nir_channel(&b, dst_coord, 1),
-                                 dst_3d ? nir_channel(&b, dst_coord, 2) : nir_undef(&b, 1, 32), nir_undef(&b, 1, 32));
-
-   for (uint32_t i = 0; i < samples; i++) {
-      nir_image_deref_store(&b, &nir_build_deref_var(&b, output_img)->def, img_coord, nir_imm_int(&b, i), tex_vals[i],
-                            nir_imm_int(&b, 0), .image_dim = dst_dim);
-   }
-
-   return b.shader;
-}
-
 void
 radv_meta_nir_build_clear_color_shaders(struct nir_shader **out_vs, struct nir_shader **out_fs, uint32_t frag_output,
                                         bool multiview)
@@ -990,67 +935,6 @@ radv_meta_nir_build_dcc_decompress_compute_shader()
 
    nir_image_deref_store(&b, &nir_build_deref_var(&b, output_img)->def, img_coord, nir_undef(&b, 1, 32), data,
                          nir_imm_int(&b, 0), .image_dim = GLSL_SAMPLER_DIM_2D);
-   return b.shader;
-}
-
-nir_shader *
-radv_meta_nir_build_fmask_copy_compute_shader(uint32_t samples)
-{
-   const struct glsl_type *sampler_type = glsl_sampler_type(GLSL_SAMPLER_DIM_MS, false, false, GLSL_TYPE_FLOAT);
-   const struct glsl_type *img_type = glsl_image_type(GLSL_SAMPLER_DIM_MS, false, GLSL_TYPE_FLOAT);
-
-   nir_builder b = radv_meta_nir_init_shader(MESA_SHADER_COMPUTE, "meta_fmask_copy_cs_-%u", samples);
-
-   b.shader->info.workgroup_size[0] = 8;
-   b.shader->info.workgroup_size[1] = 8;
-
-   nir_variable *input_img = nir_variable_create(b.shader, nir_var_uniform, sampler_type, "s_tex");
-   input_img->data.descriptor_set = 0;
-   input_img->data.binding = 0;
-
-   nir_variable *output_img = nir_variable_create(b.shader, nir_var_uniform, img_type, "out_img");
-   output_img->data.descriptor_set = 0;
-   output_img->data.binding = 1;
-
-   nir_def *invoc_id = nir_load_local_invocation_id(&b);
-   nir_def *wg_id = nir_load_workgroup_id(&b);
-   nir_def *block_size = nir_imm_ivec3(&b, b.shader->info.workgroup_size[0], b.shader->info.workgroup_size[1],
-                                       b.shader->info.workgroup_size[2]);
-
-   nir_def *global_id = nir_iadd(&b, nir_imul(&b, wg_id, block_size), invoc_id);
-
-   /* Get coordinates. */
-   nir_def *src_coord = nir_trim_vector(&b, global_id, 2);
-   nir_def *dst_coord = nir_vec4(&b, nir_channel(&b, src_coord, 0), nir_channel(&b, src_coord, 1), nir_undef(&b, 1, 32),
-                                 nir_undef(&b, 1, 32));
-
-   nir_def *frag_mask = nir_build_tex(&b, nir_texop_fragment_mask_fetch_amd, .coord = src_coord,
-                                      .texture_deref = nir_build_deref_var(&b, input_img));
-
-   /* Get the maximum sample used in this fragment. */
-   nir_def *max_sample_index = nir_imm_int(&b, 0);
-   for (uint32_t s = 0; s < samples; s++) {
-      /* max_sample_index = MAX2(max_sample_index, (frag_mask >> (s * 4)) & 0xf) */
-      max_sample_index = nir_umax(&b, max_sample_index,
-                                  nir_ubitfield_extract(&b, frag_mask, nir_imm_int(&b, 4 * s), nir_imm_int(&b, 4)));
-   }
-
-   nir_variable *counter = nir_local_variable_create(b.impl, glsl_int_type(), "counter");
-   nir_store_var(&b, counter, nir_imm_int(&b, 0), 0x1);
-
-   nir_loop *loop = nir_push_loop(&b);
-   {
-      nir_def *sample_id = nir_load_var(&b, counter);
-      nir_def *outval = nir_build_tex(&b, nir_texop_fragment_fetch_amd, .coord = src_coord, .ms_index = sample_id,
-                                      .texture_deref = nir_build_deref_var(&b, input_img));
-
-      nir_image_deref_store(&b, &nir_build_deref_var(&b, output_img)->def, dst_coord, sample_id, outval,
-                            nir_imm_int(&b, 0), .image_dim = GLSL_SAMPLER_DIM_MS);
-
-      radv_meta_nir_break_on_count(&b, counter, max_sample_index);
-   }
-   nir_pop_loop(&b, loop);
-
    return b.shader;
 }
 

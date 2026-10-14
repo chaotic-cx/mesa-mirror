@@ -100,7 +100,6 @@ enum radv_meta_object_key_type {
    RADV_META_OBJECT_KEY_FILL_OR_COPY_MEMORY,
    RADV_META_OBJECT_KEY_COPY_IMAGE_TO_BUFFER,
    RADV_META_OBJECT_KEY_COPY_BUFFER_TO_IMAGE,
-   RADV_META_OBJECT_KEY_COPY_IMAGE,
    RADV_META_OBJECT_KEY_COPY_MEMORY_INDIRECT_PREPROCESS_CS,
    RADV_META_OBJECT_KEY_COPY_MEMORY_INDIRECT_CS,
    RADV_META_OBJECT_KEY_COPY_MEMORY_TO_IMAGE_INDIRECT_PREPROCESS_CS,
@@ -119,7 +118,6 @@ enum radv_meta_object_key_type {
    RADV_META_OBJECT_KEY_DCC_RETILE_CS,
    RADV_META_OBJECT_KEY_HTILE_EXPAND_GFX,
    RADV_META_OBJECT_KEY_HTILE_EXPAND_CS,
-   RADV_META_OBJECT_KEY_FMASK_COPY,
    RADV_META_OBJECT_KEY_FMASK_EXPAND,
    RADV_META_OBJECT_KEY_FMASK_DECOMPRESS,
    RADV_META_OBJECT_KEY_RESOLVE_CS,
@@ -389,10 +387,6 @@ void radv_meta_buffer_to_image_cs(struct radv_cmd_buffer *cmd_buffer, struct rad
                                   struct radv_meta_blit2d_surf *dst, const VkOffset3D *offset,
                                   const VkExtent3D *extent);
 
-void radv_meta_image_to_image_cs(struct radv_cmd_buffer *cmd_buffer, struct radv_meta_blit2d_surf *src,
-                                 struct radv_meta_blit2d_surf *dst, const VkOffset3D *src_offset,
-                                 const VkOffset3D *dst_offset, const VkExtent3D *extent);
-
 void radv_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                    const VkImageSubresourceRange *subresourceRange,
                                    const VkSampleLocationsInfoEXT *sample_locs);
@@ -410,13 +404,6 @@ void radv_fmask_color_expand(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
 void radv_copy_vrs_htile(struct radv_cmd_buffer *cmd_buffer, struct radv_image_view *vrs_iview, const VkRect2D *rect,
                          struct radv_image *dst_image, uint32_t base_array_layer, uint32_t layer_count,
                          uint64_t htile_va, bool read_htile_value);
-
-bool radv_can_use_fmask_copy(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *src_image,
-                             const struct radv_image *dst_image, const VkOffset3D *src_offset,
-                             const VkOffset3D *dst_offset, const VkExtent3D *extent);
-
-void radv_fmask_copy(struct radv_cmd_buffer *cmd_buffer, struct radv_meta_blit2d_surf *src,
-                     struct radv_meta_blit2d_surf *dst);
 
 void radv_compute_resolve_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, VkFormat src_format,
                                 VkImageLayout src_image_layout, struct radv_image *dst_image, VkFormat dst_format,
