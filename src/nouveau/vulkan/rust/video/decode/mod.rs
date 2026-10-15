@@ -3,6 +3,7 @@
 
 use crate::ffi;
 use crate::video::catch_panic;
+use crate::Result;
 use nv_push_rs;
 use nvidia_headers::classes::cl906f::mthd as cl906f;
 use nvidia_headers::classes::clc5b0::NVC5B0_VIDEO_DECODER;
@@ -26,7 +27,7 @@ pub(crate) trait VideoDecoder {
         &mut self,
         cmd: &mut ffi::nvk_cmd_buffer,
         frame_info: &ffi::VkVideoDecodeInfoKHR,
-    ) -> Result<(), ffi::VkResult>;
+    ) -> Result;
 }
 
 #[unsafe(no_mangle)]

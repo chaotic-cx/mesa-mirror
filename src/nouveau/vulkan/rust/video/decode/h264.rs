@@ -19,6 +19,7 @@ use crate::nvk_cmd_buffer_push;
 use crate::util::vk_find_struct_const;
 use crate::video::align_u32;
 use crate::video::decode::VideoDecoder;
+use crate::Result;
 
 /// The type of picture being decoded.
 #[derive(Debug, Default, Clone, Copy)]
@@ -83,7 +84,7 @@ unsafe fn upload_bytes(
     cmd: &mut nvk_cmd_buffer,
     data: Option<(*const u8, usize)>,
     size: u32,
-) -> Result<u64, ffi::VkResult> {
+) -> Result<u64> {
     let mut ptr = std::ptr::null_mut();
     let mut addr = 0;
     unsafe {
@@ -109,7 +110,7 @@ fn upload_to_the_gpu(
     cmd: &mut nvk_cmd_buffer,
     nvh264: &_nvdec_h264_pic_s,
     slice_offsets: &[u32; 256],
-) -> Result<GpuBufferAddresses, ffi::VkResult> {
+) -> Result<GpuBufferAddresses> {
     let pic_size: u32 = std::mem::size_of::<ffi::nvdec_h264_pic_s>()
         .try_into()
         .unwrap();
@@ -505,7 +506,7 @@ impl VideoDecoder for Decoder {
         &mut self,
         cmd: &mut nvk_cmd_buffer,
         frame_info: &ffi::VkVideoDecodeInfoKHR,
-    ) -> Result<(), ffi::VkResult> {
+    ) -> Result {
         let h264_pic_info = vk_find_struct_const!(
             frame_info.pNext,
             VIDEO_DECODE_H264_PICTURE_INFO,
