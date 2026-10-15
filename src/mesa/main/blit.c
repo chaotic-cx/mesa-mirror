@@ -231,7 +231,11 @@ validate_color_buffer(struct gl_context *ctx, struct gl_framebuffer *readFb,
        *   destination will cause an INVALID_OPERATION error."
        */
       if (util_format_is_yuv(colorReadRb->Format) ||
-          util_format_is_yuv(colorDrawRb->Format)) {
+          util_format_is_yuv(colorDrawRb->Format) ||
+          (colorReadRb->TexImage &&
+           util_format_is_yuv(colorReadRb->TexImage->TexObject->surface_format)) ||
+          (colorDrawRb->TexImage &&
+           util_format_is_yuv(colorDrawRb->TexImage->TexObject->surface_format))) {
          _mesa_error(ctx, GL_INVALID_OPERATION,
                      "%s(YUV source or destination not supported)", func);
          return false;
