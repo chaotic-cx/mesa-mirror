@@ -181,6 +181,14 @@ pan_device(struct pipe_screen *p)
    return &(pan_screen(p)->dev);
 }
 
+struct panfrost_yuv_format_lowering {
+   unsigned nres;
+   enum pipe_format res_formats[3];
+};
+
+struct panfrost_yuv_format_lowering
+panfrost_lower_yuv_format(struct panfrost_device *dev, enum pipe_format format);
+
 int panfrost_get_driver_query_info(struct pipe_screen *pscreen, unsigned index,
                                    struct pipe_driver_query_info *info);
 

@@ -424,6 +424,21 @@ panfrost_set_framebuffer_state(struct pipe_context *pctx,
    util_copy_framebuffer_state(&ctx->pipe_framebuffer, fb);
    ctx->batch[PANFROST_BATCH_RENDER] = NULL;
 
+   /* Lower YUV RTs as no DRI function exists to lower YUV formats to RGB
+    * style YUV formats */
+   for (unsigned i = 0; i < ctx->pipe_framebuffer.nr_cbufs; i++) {
+      struct pipe_surface *surf = &ctx->pipe_framebuffer.cbufs[i];
+
+      if (!util_format_is_yuv(surf->format))
+         continue;
+
+      struct panfrost_yuv_format_lowering yuv_lowering =
+         panfrost_lower_yuv_format(pan_device(pctx->screen), surf->format);
+
+      assert(yuv_lowering.nres == 1);
+      surf->format = yuv_lowering.res_formats[0];
+   }
+
    /* Hot draw call path needs the mask of active render targets */
    ctx->fb_rt_mask = 0;
 
