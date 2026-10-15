@@ -9524,7 +9524,7 @@
         "description": "nvk/video: skip out of range bind indices",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "82d1c530aaa4de8744c8dc94f8301b9d40532294",
         "notes": null
