@@ -9,9 +9,9 @@ macro_rules! vk_find_struct_const(
             let s = unsafe {
                 paste::paste! {
                     crate::ffi::__vk_find_struct(
-                        $p as *mut _,
+                        $p.cast_mut(),
                         crate::ffi::[<VK_STRUCTURE_TYPE_ $s _ $vendor>]
-                    ) as *const crate::ffi::[<Vk $s:lower:camel $vendor>]
+                    ).cast::<crate::ffi::[<Vk $s:lower:camel $vendor>]>()
                 }
             };
 

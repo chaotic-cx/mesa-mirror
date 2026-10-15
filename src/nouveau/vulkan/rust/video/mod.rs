@@ -4,6 +4,8 @@
 // Thanks to Averne for the work on the Nvdec tracer. None of the decode work
 // would have been possible otherwise.
 
+#![deny(clippy::as_conversions)]
+
 pub mod decode;
 
 fn align_u32(value: u32, alignment: u32) -> u32 {

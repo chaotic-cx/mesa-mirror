@@ -25,13 +25,24 @@ use crate::Result;
 #[derive(Debug, Default, Clone, Copy)]
 enum PictureType {
     /// Top field has been decoded.
-    Top = 1,
+    Top,
     /// Bottom field has been decoded.
-    Bottom = 2,
+    Bottom,
     /// A frame, i.e.: either progressive content or both fields have
     /// been decoded.
     #[default]
-    Frame = 3,
+    Frame,
+}
+
+/// The DPB entry state the engine takes for each picture type.
+impl From<PictureType> for u32 {
+    fn from(ty: PictureType) -> u32 {
+        match ty {
+            PictureType::Top => 1,
+            PictureType::Bottom => 2,
+            PictureType::Frame => 3,
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -85,21 +96,17 @@ unsafe fn upload_bytes(
     data: Option<(*const u8, usize)>,
     size: u32,
 ) -> Result<u64> {
-    let mut ptr = std::ptr::null_mut();
+    let mut ptr: *mut std::ffi::c_void = std::ptr::null_mut();
     let mut addr = 0;
     unsafe {
         let res = ffi::nvk_cmd_buffer_upload_alloc(
-            cmd,
-            size,
-            256,
-            &mut addr,
-            &mut ptr as *mut *mut _ as *mut *mut std::ffi::c_void,
+            cmd, size, 256, &mut addr, &mut ptr,
         );
         if res != VK_SUCCESS {
             return Err(res);
         }
         if let Some((src, len)) = data {
-            std::ptr::copy_nonoverlapping(src, ptr as *mut u8, len);
+            std::ptr::copy_nonoverlapping(src, ptr.cast::<u8>(), len);
         }
     }
     Ok(addr)
@@ -118,8 +125,8 @@ fn upload_to_the_gpu(
         upload_bytes(
             cmd,
             Some((
-                (nvh264 as *const _nvdec_h264_pic_s).cast(),
-                pic_size as usize,
+                std::ptr::from_ref(nvh264).cast(),
+                pic_size.try_into().unwrap(),
             )),
             pic_size,
         )
@@ -130,7 +137,10 @@ fn upload_to_the_gpu(
     let slice_offsets_address = unsafe {
         upload_bytes(
             cmd,
-            Some((slice_offsets.as_ptr().cast(), slice_offsets_size as usize)),
+            Some((
+                slice_offsets.as_ptr().cast(),
+                slice_offsets_size.try_into().unwrap(),
+            )),
             slice_offsets_size,
         )
     }?;
@@ -185,6 +195,7 @@ fn addr_hi(addr: u64) -> u32 {
 
 /// The two's complement bit pattern of `v`, for hardware fields that are
 /// unsigned but hold signed values.
+#[expect(clippy::as_conversions)]
 fn i32_to_bits(v: i32) -> u32 {
     v as u32
 }
@@ -196,7 +207,7 @@ fn i32_to_bits(v: i32) -> u32 {
 fn plane_layer_base(img: *mut nvk_image, plane: u8, layer: u32) -> u32 {
     let base = unsafe { ffi::nvk_image_base_address(img, plane) };
     let array_stride =
-        unsafe { (*img).planes[plane as usize].nil.array_stride_B };
+        unsafe { (*img).planes[usize::from(plane)].nil.array_stride_B };
     addr_hi(base + u64::from(layer) * array_stride)
 }
 
@@ -222,11 +233,11 @@ impl Decoder {
         begin_info: &VkVideoBeginCodingInfoKHR,
         i: usize,
     ) -> (VkVideoReferenceSlotInfoKHR, Option<SlotKey>) {
-        if i >= begin_info.referenceSlotCount as usize {
+        if i >= usize::try_from(begin_info.referenceSlotCount).unwrap() {
             panic!("Invalid reference slot index {i}");
         }
 
-        let ref_slot = unsafe { *begin_info.pReferenceSlots.add(i as usize) };
+        let ref_slot = unsafe { *begin_info.pReferenceSlots.add(i) };
         let key = unsafe { ref_slot.pPictureResource.as_ref() }.map(slot_key);
 
         (ref_slot, key)
@@ -238,7 +249,7 @@ impl Decoder {
         frame_info: &ffi::VkVideoDecodeInfoKHR,
         i: usize,
     ) -> (VkVideoReferenceSlotInfoKHR, SlotKey) {
-        if i >= frame_info.referenceSlotCount as usize {
+        if i >= usize::try_from(frame_info.referenceSlotCount).unwrap() {
             panic!("Invalid reference slot index {i}");
         }
 
@@ -252,14 +263,13 @@ impl Decoder {
         // Mark the pictures the application still plans to use, then sweep
         // away everything else, rather than scanning the planned slots once
         // per tracked picture.
-        let mut keep = FxHashSet::with_capacity_and_hasher(
-            begin_info.referenceSlotCount as usize,
-            Default::default(),
-        );
+        let slot_count =
+            usize::try_from(begin_info.referenceSlotCount).unwrap();
+        let mut keep =
+            FxHashSet::with_capacity_and_hasher(slot_count, Default::default());
 
-        for i in 0..begin_info.referenceSlotCount {
-            let (ref_slot, key) =
-                Self::get_ith_planned_slot(begin_info, i as usize);
+        for i in 0..slot_count {
+            let (ref_slot, key) = Self::get_ith_planned_slot(begin_info, i);
 
             // A NULL pPictureResource with a non-negative slotIndex
             // deactivates the DPB slot, so its picture is not kept.
@@ -319,7 +329,7 @@ impl Decoder {
         let pic_idx = if slot_index >= 0
             && self.free_pic_slots & (1 << slot_index) != 0
         {
-            slot_index as u32
+            slot_index.try_into().unwrap()
         } else {
             assert!(self.free_pic_slots != 0, "Bad DPB management");
             self.free_pic_slots.trailing_zeros()
@@ -381,11 +391,11 @@ impl Decoder {
         frame_info: &ffi::VkVideoDecodeInfoKHR,
         (luma_base, chroma_base): (&mut [u32; 17], &mut [u32; 17]),
     ) {
-        for i in 0..frame_info.referenceSlotCount as usize {
+        for i in 0..usize::try_from(frame_info.referenceSlotCount).unwrap() {
             let (vk_ref_slot, key) =
                 Decoder::get_ith_slot_for_frame(frame_info, i);
 
-            let img = unsafe { (*key.image_view).vk.image as *mut nvk_image };
+            let img = unsafe { (*key.image_view).vk.image.cast::<nvk_image>() };
 
             let dpb_slot = vk_find_struct_const!(
                 vk_ref_slot.pNext,
@@ -418,12 +428,12 @@ impl Decoder {
                 _ => 0,
             };
 
-            let dpb_entry = &mut nvh264.dpb[dpb_idx as usize];
+            let dpb_entry = &mut nvh264.dpb[usize::try_from(dpb_idx).unwrap()];
 
             dpb_entry.set_index(pic_idx);
             dpb_entry.set_col_idx(pic_idx);
-            dpb_entry.set_is_field(is_field as u32);
-            dpb_entry.set_state(picture_ty as u32);
+            dpb_entry.set_is_field(is_field.into());
+            dpb_entry.set_state(picture_ty.into());
             dpb_entry.set_top_field_marking(top_field_marking);
             dpb_entry.set_bottom_field_marking(bottom_field_marking);
 
@@ -449,8 +459,9 @@ impl Decoder {
 
             dpb_entry.set_not_existing(vk_ref_info.flags.is_non_existing());
 
-            luma_base[pic_idx as usize] = plane_layer_base(img, 0, key.layer);
-            chroma_base[pic_idx as usize] = plane_layer_base(img, 1, key.layer);
+            let pic = usize::try_from(pic_idx).unwrap();
+            luma_base[pic] = plane_layer_base(img, 0, key.layer);
+            chroma_base[pic] = plane_layer_base(img, 1, key.layer);
         }
     }
 
@@ -526,9 +537,9 @@ impl VideoDecoder for Decoder {
         unsafe {
             ffi::vk_video_get_h264_parameters(
                 &(*cmd.state.video.vid).vk,
-                cmd.state.video.params as *const _,
-                frame_info as *const _,
-                &h264_pic_info as *const _,
+                cmd.state.video.params,
+                frame_info,
+                &h264_pic_info,
                 &mut sps_ptr,
                 &mut pps_ptr,
             );
@@ -545,7 +556,7 @@ impl VideoDecoder for Decoder {
                 frame_info.dstPictureResource.imageViewBinding,
             )
         };
-        let dst_img_ptr = unsafe { *dst_iv }.vk.image as *mut ffi::nvk_image;
+        let dst_img_ptr = unsafe { *dst_iv }.vk.image.cast::<ffi::nvk_image>();
         let dst_img = unsafe { &mut *dst_img_ptr };
 
         let mut nvh264 = _nvdec_h264_pic_s::default();
@@ -559,13 +570,16 @@ impl VideoDecoder for Decoder {
 
         nvh264.slice_count = h264_pic_info.sliceCount.into();
         nvh264.stream_len = u32::try_from(frame_info.srcBufferRange).unwrap()
-            + std::mem::size_of_val(&EOS_ARRAY) as u32;
+            + u32::try_from(std::mem::size_of_val(&EOS_ARRAY)).unwrap();
 
         nvh264.mbhist_buffer_size = mbhist_size;
         nvh264.log2_max_pic_order_cnt_lsb_minus4 =
             sps.log2_max_pic_order_cnt_lsb_minus4.into();
-        nvh264.delta_pic_order_always_zero_flag =
-            sps.flags.delta_pic_order_always_zero_flag() as i32;
+        nvh264.delta_pic_order_always_zero_flag = sps
+            .flags
+            .delta_pic_order_always_zero_flag()
+            .try_into()
+            .unwrap();
         nvh264.frame_mbs_only_flag =
             sps.flags.frame_mbs_only_flag().try_into().unwrap();
         nvh264.PicWidthInMbs =
@@ -583,19 +597,28 @@ impl VideoDecoder for Decoder {
         nvh264.set_gob_height((y_log2 - 1).into());
 
         nvh264.entropy_coding_mode_flag =
-            pps.flags.entropy_coding_mode_flag() as _;
-        nvh264.pic_order_present_flag =
-            pps.flags.bottom_field_pic_order_in_frame_present_flag() as _;
+            pps.flags.entropy_coding_mode_flag().try_into().unwrap();
+        nvh264.pic_order_present_flag = pps
+            .flags
+            .bottom_field_pic_order_in_frame_present_flag()
+            .try_into()
+            .unwrap();
         nvh264.num_ref_idx_l0_active_minus1 =
             pps.num_ref_idx_l0_default_active_minus1.into();
         nvh264.num_ref_idx_l1_active_minus1 =
             pps.num_ref_idx_l1_default_active_minus1.into();
-        nvh264.deblocking_filter_control_present_flag =
-            pps.flags.deblocking_filter_control_present_flag() as _;
-        nvh264.redundant_pic_cnt_present_flag =
-            pps.flags.redundant_pic_cnt_present_flag() as _;
+        nvh264.deblocking_filter_control_present_flag = pps
+            .flags
+            .deblocking_filter_control_present_flag()
+            .try_into()
+            .unwrap();
+        nvh264.redundant_pic_cnt_present_flag = pps
+            .flags
+            .redundant_pic_cnt_present_flag()
+            .try_into()
+            .unwrap();
         nvh264.transform_8x8_mode_flag =
-            pps.flags.transform_8x8_mode_flag() as _;
+            pps.flags.transform_8x8_mode_flag().try_into().unwrap();
         nvh264.pitch_luma = dst_img.planes[0].nil.levels[0].row_stride_B;
         nvh264.pitch_chroma = dst_img.planes[1].nil.levels[0].row_stride_B;
         nvh264.luma_bot_offset =
@@ -612,19 +635,16 @@ impl VideoDecoder for Decoder {
         nvh264.set_MbaffFrameFlag(mbaff_frame_flag.into());
 
         nvh264.set_direct_8x8_inference_flag(
-            sps.flags.direct_8x8_inference_flag() as _,
+            sps.flags.direct_8x8_inference_flag(),
         );
-        nvh264.set_weighted_pred_flag(pps.flags.weighted_pred_flag() as _);
+        nvh264.set_weighted_pred_flag(pps.flags.weighted_pred_flag());
         nvh264.set_constrained_intra_pred_flag(
-            pps.flags.constrained_intra_pred_flag() as _,
+            pps.flags.constrained_intra_pred_flag(),
         );
-        nvh264.set_ref_pic_flag(std_pic_info.flags.is_reference() as _);
-        nvh264.set_field_pic_flag(std_pic_info.flags.field_pic_flag() as _);
-        nvh264
-            .set_bottom_field_flag(std_pic_info.flags.bottom_field_flag() as _);
-        nvh264.set_second_field(
-            std_pic_info.flags.complementary_field_pair() as _
-        );
+        nvh264.set_ref_pic_flag(std_pic_info.flags.is_reference());
+        nvh264.set_field_pic_flag(std_pic_info.flags.field_pic_flag());
+        nvh264.set_bottom_field_flag(std_pic_info.flags.bottom_field_flag());
+        nvh264.set_second_field(std_pic_info.flags.complementary_field_pair());
         nvh264.set_log2_max_frame_num_minus4(
             sps.log2_max_frame_num_minus4.into(),
         );
@@ -660,11 +680,12 @@ impl VideoDecoder for Decoder {
         // final entry marking the end of the last slice. Vulkan's pSliceOffsets
         // only has sliceCount entries (the slice starts), so reading index
         // [sliceCount] is out of bounds.
+        let slice_count = usize::try_from(h264_pic_info.sliceCount).unwrap();
         let mut slice_offsets = [0; 256];
-        for i in 0..h264_pic_info.sliceCount as usize {
+        for i in 0..slice_count {
             slice_offsets[i] = unsafe { *h264_pic_info.pSliceOffsets.add(i) };
         }
-        slice_offsets[h264_pic_info.sliceCount as usize] =
+        slice_offsets[slice_count] =
             u32::try_from(frame_info.srcBufferRange).unwrap();
 
         let mut luma_base = [0; 17];
@@ -697,10 +718,9 @@ impl VideoDecoder for Decoder {
             sps.flags.qpprime_y_zero_transform_bypass_flag(),
         );
 
-        luma_base[cur_pic_idx as usize] =
-            plane_layer_base(dst_img_ptr, 0, dst_layer);
-        chroma_base[cur_pic_idx as usize] =
-            plane_layer_base(dst_img_ptr, 1, dst_layer);
+        let cur = usize::try_from(cur_pic_idx).unwrap();
+        luma_base[cur] = plane_layer_base(dst_img_ptr, 0, dst_layer);
+        chroma_base[cur] = plane_layer_base(dst_img_ptr, 1, dst_layer);
 
         let session = unsafe { cmd.state.video.vid.as_ref().unwrap() };
 

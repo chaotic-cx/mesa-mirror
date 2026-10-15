@@ -44,7 +44,7 @@ pub extern "C" fn nvk_video_create_video_session(
 pub extern "C" fn nvk_video_destroy_video_session(
     vid: &mut ffi::nvk_video_session,
 ) {
-    drop(unsafe { Box::from_raw(vid.rust as *mut SessionData) });
+    drop(unsafe { Box::from_raw(vid.rust.cast::<SessionData>()) });
 }
 
 /// Cast the opaque `nvk_video_session::rust` pointer to a mutable reference to
@@ -58,7 +58,7 @@ pub extern "C" fn nvk_video_destroy_video_session(
 fn to_session<'a>(cmd_buf: *mut ffi::nvk_cmd_buffer) -> &'a mut SessionData {
     unsafe {
         let video = (*cmd_buf).state.video;
-        let rust_ptr = (*video.vid).rust as *mut SessionData;
+        let rust_ptr = (*video.vid).rust.cast::<SessionData>();
 
         // SAFETY: Vulkan requires external synchronization for the command
         // buffer being recorded and for the video session bound to it
