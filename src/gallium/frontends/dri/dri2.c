@@ -603,6 +603,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r8_g8b8_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8_G8B8_420_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    /* For NV21, see if we have support for sampling r8_b8g8 */
@@ -611,6 +614,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r8_b8g8_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8_B8G8_420_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    /* For NV16, see if we have support for sampling r8_g8b8 */
@@ -619,6 +625,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r8_g8b8_mapping_422;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8_G8B8_422_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    /* For NV15, see if we have support for sampling r10_g10b10 */
@@ -627,6 +636,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r10_g10b10_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R10_G10B10_420_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_NV20 &&
@@ -634,6 +646,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r10_g10b10_mapping_422;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R10_G10B10_422_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    /* For P010, see if we have support for sampling x6r10_x6g10x6b10 */
@@ -650,12 +665,18 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r8g8b8_420_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8G8B8_420_UNORM_PACKED,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_Y10U10V10_420_UNORM_PACKED &&
        format_and_modifier_supported(pscreen, PIPE_FORMAT_R10G10B10_420_UNORM_PACKED,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r10g10b10_420_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R10G10B10_420_UNORM_PACKED,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    /* For YV12 and I420, see if we have support for sampling r8_b8_g8 or r8_g8_b8 */
@@ -665,11 +686,17 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                         screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
          map = &r8_g8_b8_mapping;
          tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+         if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8_G8_B8_420_UNORM,
+                                           screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+            tex_usage |= PIPE_BIND_RENDER_TARGET;
       } else if (map->dri_fourcc == DRM_FORMAT_YVU420 &&
           format_and_modifier_supported(pscreen, PIPE_FORMAT_R8_B8_G8_420_UNORM,
                                         screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
          map = &r8_b8_g8_mapping;
          tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+         if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8_B8_G8_420_UNORM,
+                                           screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+            tex_usage |= PIPE_BIND_RENDER_TARGET;
       }
    }
 
@@ -681,6 +708,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r8g8_r8b8_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8G8_R8B8_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_YVYU &&
@@ -688,6 +718,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r8b8_r8g8_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R8B8_R8G8_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_UYVY &&
@@ -695,6 +728,9 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &g8r8_b8r8_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_G8R8_B8R8_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_VYUY &&
@@ -702,18 +738,27 @@ dri_create_image_from_winsys(struct dri_screen *screen,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &b8r8_g8r8_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_B8R8_G8R8_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_Y210 &&
        format_and_modifier_supported(pscreen, PIPE_FORMAT_X6R10X6G10_X6R10X6B10_422_UNORM,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r10g10_r10b10_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_X6R10X6G10_X6R10X6B10_422_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
    if (!tex_usage && map->pipe_format == PIPE_FORMAT_Y216 &&
        format_and_modifier_supported(pscreen, PIPE_FORMAT_R16G16_R16B16_422_UNORM,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r16g16_r16b16_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+      if (format_and_modifier_supported(pscreen, PIPE_FORMAT_R16G16_R16B16_422_UNORM,
+                                        screen->target, 0, 0, PIPE_BIND_RENDER_TARGET, modifier))
+         tex_usage |= PIPE_BIND_RENDER_TARGET;
    }
 
    if (!tex_usage && util_format_is_yuv(map->pipe_format)) {
