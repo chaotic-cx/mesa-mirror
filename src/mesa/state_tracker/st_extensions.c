@@ -1920,6 +1920,9 @@ void st_init_extensions(struct pipe_screen *screen,
        (screen->is_format_supported(screen, PIPE_FORMAT_NV12, PIPE_TEXTURE_2D,
                                     0, 0,
                                     PIPE_BIND_RENDER_TARGET | PIPE_BIND_SAMPLER_VIEW) ||
+        screen->is_format_supported(screen, PIPE_FORMAT_R8_G8B8_420_UNORM, PIPE_TEXTURE_2D,
+                                    0, 0,
+                                    PIPE_BIND_RENDER_TARGET | PIPE_BIND_SAMPLER_VIEW) ||
         screen->is_format_supported(screen, PIPE_FORMAT_YUYV, PIPE_TEXTURE_2D,
                                     0, 0,
                                     PIPE_BIND_RENDER_TARGET | PIPE_BIND_SAMPLER_VIEW)))
