@@ -27,7 +27,9 @@ nvk_CmdBeginVideoCodingKHR(VkCommandBuffer commandBuffer,
    cmd->state.video.vid = vid;
    cmd->state.video.params = params;
 
-   nvk_video_cmd_begin_video_coding_khr(cmd, pBeginInfo);
+   VkResult result = nvk_video_cmd_begin_video_coding_khr(cmd, pBeginInfo);
+   if (unlikely(result != VK_SUCCESS))
+      vk_command_buffer_set_error(&cmd->vk, result);
 }
 
 VKAPI_ATTR void VKAPI_CALL
