@@ -1336,7 +1336,11 @@ impl LocalRegAlloc<'_> {
             let a = &self.affinities.get_ssa(ssa);
 
             // Include the alignment cost in the cost function
-            let cost_fn = |b: u16| cost_fn(b).saturating_add(a.align_cost(b));
+            let cost_fn = |b: u16| {
+                cost_fn(b).saturating_add(
+                    a.align_cost(b).saturating_mul(a.vec_size.max(1)),
+                )
+            };
 
             if a.vec_size > 0 {
                 // We have a vector use. Try to find a "nice" allocation
