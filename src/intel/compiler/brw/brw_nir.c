@@ -3835,6 +3835,12 @@ brw_postprocess_nir_opts(brw_pass_tracker *pt)
 
    OPT(brw_nir_tag_speculative_access);
 
+   /* Reassociate relatively late, but make sure we clean up after. */
+   if (jay) {
+      OPT(nir_opt_reassociate,
+          nir_reassociate_scalar_math | nir_reassociate_cse_heuristic);
+   }
+
    brw_nir_optimize(pt, true);
 
    if (nir_shader_has_local_variables(nir)) {
