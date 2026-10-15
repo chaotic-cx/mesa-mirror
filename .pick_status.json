@@ -9534,7 +9534,7 @@
         "description": "nvk/video: treat a NULL pPictureResource as a deactivated DPB slot",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cd6b653eeddc680dafcc39eeb5a30ce6178da71e",
         "notes": null
