@@ -24,6 +24,7 @@ from .exir_to_gallium import (
     get_ml_device,
     is_torx_convertible,
     is_torx_supported,
+    keeps_last_axis_innermost,
     max_pool_values,
 )
 from .fold_qdq_with_annotated_qparams_pass import (
@@ -165,6 +166,16 @@ class TorxPartitioner(Partitioner):
             TorxBackend.__name__,
             [],
         )
+
+    def ops_to_not_decompose(self, ep: ExportedProgram):
+        def is_quantised_linear(node: torch.fx.Node) -> bool:
+            return (keeps_last_axis_innermost(node) and
+                    all(is_dequantize(input_node) or
+                        is_dequantize_per_channel(input_node)
+                        for input_node in node.all_input_nodes) and
+                    all(is_quantize(user) for user in node.users))
+
+        return [torch.ops.aten.linear.default], is_quantised_linear
 
     def _detag_boundary_nodes(self, graph_module: torch.fx.GraphModule, tag: str) -> None:
         # Detag boundary Q/DQ just like Arm integer-only partitioning does:

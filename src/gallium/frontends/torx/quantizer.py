@@ -29,6 +29,7 @@ from .exir_to_gallium import (
     FUSABLE_ACTIVATION_OPS_ATEN,
     activation_is_absorbable,
     is_2x_resize,
+    keeps_last_axis_innermost,
 )
 
 Q_ANNOTATION_KEY = "quantization_annotation"
@@ -229,6 +230,14 @@ class TorxQuantizer(Quantizer):
                     # Fused conv+activation: output Q/DQ goes after the
                     # activation so the observer sees clamped values.
                     self._annotate_with_optional_fused_act(node, input_qspec_map)
+
+                elif node.target == torch.ops.aten.linear.default:
+                    if keeps_last_axis_innermost(node):
+                        node.meta[Q_ANNOTATION_KEY] = QuantizationAnnotation(
+                            input_qspec_map=self._weighted_input_qspec_map(node),
+                            output_qspec=self.io_spec,
+                            _annotated=True,
+                        )
 
                 elif node.target in (torch.ops.aten.add.Tensor,
                                      torch.ops.aten.add_.Tensor):
