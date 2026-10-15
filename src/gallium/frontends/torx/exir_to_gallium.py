@@ -221,6 +221,39 @@ def _set_tensor_data(graph: GalliumGraph, ptensor: gallium.pipe_tensor, data: to
                                ctypes.POINTER(ctypes.c_uint8))
 
 
+def fill_weights(weights: torch.fx.Node, ptensor: gallium.pipe_tensor, graph: GalliumGraph,
+                 weight_qparams: QuantArgs, weight_order: tuple[int, ...]):
+    fill_tensor(weights.meta['val'], ptensor, graph, weight_qparams, is_constant=True, dim_order=weight_order)
+    if 'torx_data' in weights.meta:
+        contents = weights.meta['torx_data'].permute(*weight_order).contiguous()
+        _set_tensor_data(graph, ptensor, contents)
+
+
+def fill_bias(bias: torch.fx.Node, ptensor: gallium.pipe_tensor, graph: GalliumGraph,
+              input_qparams: QuantArgs, weight_qparams: QuantArgs, bias_qparams: QuantArgs):
+    # Gallium expects biases quantized with scale = input_scale * weight_scale.
+    # Use derived qparams (not the independently observed ones from PyTorch).
+    driver_bias_qp = _derive_bias_qparams(input_qparams, weight_qparams)
+    fill_tensor(bias.meta['val'], ptensor, graph, driver_bias_qp, is_constant=True, dim_order=tuple(range(bias.meta['val'].ndim)))
+    if 'torx_data' in bias.meta:
+        # Re-quantize bias from PyTorch's observed scale to the scale the NPU
+        # expects (input_scale * weight_scale).
+        bias_data = bias.meta['torx_data']
+        src_zp = torch.tensor(bias_qparams.zp, dtype=torch.float64)
+        src_scale = torch.tensor(bias_qparams.scale, dtype=torch.float64)
+        bias_float = (bias_data.to(torch.float64) - src_zp) * src_scale
+        if driver_bias_qp.per_channel:
+            scales = torch.tensor(driver_bias_qp.scale, dtype=torch.float64)
+            bias_requantized = torch.round(bias_float / scales).clamp(
+                torch.iinfo(torch.int32).min, torch.iinfo(torch.int32).max
+            ).to(torch.int32).contiguous()
+        else:
+            bias_requantized = torch.round(bias_float / driver_bias_qp.scale).clamp(
+                torch.iinfo(torch.int32).min, torch.iinfo(torch.int32).max
+            ).to(torch.int32).contiguous()
+        _set_tensor_data(graph, ptensor, bias_requantized)
+
+
 def fill_conv(node: torch.fx.Node, poperation: gallium.pipe_ml_operation, graph: GalliumGraph, input_qparams: QuantArgs, weight_qparams: QuantArgs, bias_qparams: QuantArgs):
     weights = node.args[1]
 
@@ -235,37 +268,14 @@ def fill_conv(node: torch.fx.Node, poperation: gallium.pipe_ml_operation, graph:
     weight_order = (1, 2, 3, 0) if is_depthwise else (0, 2, 3, 1)
 
     poperation.conv.weight_tensor = ctypes.pointer(gallium.pipe_tensor())
-    fill_tensor(weights.meta['val'], poperation.conv.weight_tensor.contents, graph, weight_qparams, is_constant=True, dim_order=weight_order)
-
-    if 'torx_data' in weights.meta:
-        contents = weights.meta['torx_data'].permute(*weight_order).contiguous()
-        _set_tensor_data(graph, poperation.conv.weight_tensor.contents, contents)
+    fill_weights(weights, poperation.conv.weight_tensor.contents, graph,
+                 weight_qparams, weight_order)
 
     biases = node.args[2] if len(node.args) > 2 else None
     if biases is not None:
         poperation.conv.bias_tensor = ctypes.pointer(gallium.pipe_tensor())
-        # The Ethos-U NPU expects biases quantized with scale = input_scale * weight_scale.
-        # Use derived qparams (not the independently observed ones from PyTorch).
-        driver_bias_qp = _derive_bias_qparams(input_qparams, weight_qparams)
-        fill_tensor(biases.meta['val'], poperation.conv.bias_tensor.contents, graph, driver_bias_qp, is_constant=True, dim_order=tuple(range(biases.meta['val'].ndim)))
-        if 'torx_data' in biases.meta:
-            # Re-quantize bias from PyTorch's observed scale to the scale the NPU
-            # expects (input_scale * weight_scale).
-            bias_data = biases.meta['torx_data']
-            src_zp = torch.tensor(bias_qparams.zp, dtype=torch.float64)
-            src_scale = torch.tensor(bias_qparams.scale, dtype=torch.float64)
-            bias_float = (bias_data.to(torch.float64) - src_zp) * src_scale
-            if driver_bias_qp.per_channel:
-                scales = torch.tensor(driver_bias_qp.scale, dtype=torch.float64)
-                bias_requantized = torch.round(bias_float / scales).clamp(
-                    torch.iinfo(torch.int32).min, torch.iinfo(torch.int32).max
-                ).to(torch.int32).contiguous()
-            else:
-                bias_requantized = torch.round(bias_float / driver_bias_qp.scale).clamp(
-                    torch.iinfo(torch.int32).min, torch.iinfo(torch.int32).max
-                ).to(torch.int32).contiguous()
-            _set_tensor_data(graph, poperation.conv.bias_tensor.contents,
-                             bias_requantized)
+        fill_bias(biases, poperation.conv.bias_tensor.contents, graph,
+                  input_qparams, weight_qparams, bias_qparams)
     else:
         poperation.conv.bias_tensor = None
 
