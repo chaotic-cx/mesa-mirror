@@ -126,6 +126,10 @@ nvk_BindVideoSessionMemoryKHR(VkDevice _device,
       const VkBindVideoSessionMemoryInfoKHR *info = &pBindSessionMemoryInfos[i];
       VK_FROM_HANDLE(nvk_device_memory, mem, info->memory);
 
+      assert(info->memoryBindIndex < ARRAY_SIZE(vid->mems));
+      if (info->memoryBindIndex >= ARRAY_SIZE(vid->mems))
+         continue;
+
       vid->mems[info->memoryBindIndex].addr =
          mem->mem->va->addr + info->memoryOffset;
    }
