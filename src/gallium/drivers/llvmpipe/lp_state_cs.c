@@ -2062,7 +2062,8 @@ lp_mesh_call_draw(struct llvmpipe_context *lp,
    for (unsigned p = 0; p < prim_count; p++) {
       uint32_t *prim_idxs = (uint32_t *)(prim_ptr + p * psize + prim_out_idx * 4 * sizeof(float));
       for (unsigned elt = 0; elt < prim_len; elt++){
-         elts[elts_idx++] = prim_idxs[elt];
+         uint32_t idx = prim_out_idx >= 0 ? prim_idxs[elt] : 0;
+         elts[elts_idx++] = idx < vertex_count ? idx : 0;
       }
       prim_lengths[p] = prim_len;
    }
@@ -2271,7 +2272,7 @@ llvmpipe_draw_mesh_tasks(struct pipe_context *pipe,
                   for (unsigned t = 0; t < num_tasks; t++)
                      lp_mesh_call_draw(lp,
                                        mhs_shader->info.mesh.primitive_type,
-                                       prim_out_idx - first_per_prim_idx,
+                                       prim_out_idx >= 0 ? prim_out_idx - first_per_prim_idx : -1,
                                        cull_prim_idx, t, vbuf, task_out_size,
                                        vsize, psize, per_prim_count, prim_offset);
                   free(vbuf);
