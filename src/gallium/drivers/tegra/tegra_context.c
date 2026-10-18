@@ -496,6 +496,20 @@ tegra_set_framebuffer_state(struct pipe_context *pcontext,
                             const struct pipe_framebuffer_state *fb)
 {
    struct tegra_context *context = to_tegra_context(pcontext);
+   struct pipe_framebuffer_state state;
+   unsigned int i;
+
+   if (fb) {
+      state = *fb;
+
+      for (i = 0; i < fb->nr_cbufs; i++)
+         state.cbufs[i] = tegra_surface_unwrap(&fb->cbufs[i]);
+
+      state.zsbuf = tegra_surface_unwrap(&fb->zsbuf);
+      state.resolve = tegra_resource_unwrap(fb->resolve);
+
+      fb = &state;
+   }
 
    context->gpu->set_framebuffer_state(context->gpu, fb);
 }
@@ -735,9 +749,9 @@ tegra_clear_render_target(struct pipe_context *pcontext,
                           bool render_condition)
 {
    struct tegra_context *context = to_tegra_context(pcontext);
-   struct tegra_surface *dst = to_tegra_surface(pdst);
+   struct pipe_surface dst = tegra_surface_unwrap(pdst);
 
-   context->gpu->clear_render_target(context->gpu, dst->gpu, color, dstx,
+   context->gpu->clear_render_target(context->gpu, &dst, color, dstx,
                                      dsty, width, height, render_condition);
 }
 
@@ -754,9 +768,9 @@ tegra_clear_depth_stencil(struct pipe_context *pcontext,
                           bool render_condition)
 {
    struct tegra_context *context = to_tegra_context(pcontext);
-   struct tegra_surface *dst = to_tegra_surface(pdst);
+   struct pipe_surface dst = tegra_surface_unwrap(pdst);
 
-   context->gpu->clear_depth_stencil(context->gpu, dst->gpu, flags, depth,
+   context->gpu->clear_depth_stencil(context->gpu, &dst, flags, depth,
                                      stencil, dstx, dsty, width, height,
                                      render_condition);
 }

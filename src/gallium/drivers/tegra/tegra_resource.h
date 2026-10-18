@@ -54,24 +54,14 @@ tegra_resource_unwrap(struct pipe_resource *resource)
    return to_tegra_resource(resource)->gpu;
 }
 
-struct tegra_surface {
-   struct pipe_surface base;
-   struct pipe_surface *gpu;
-};
-
-static inline struct tegra_surface *
-to_tegra_surface(struct pipe_surface *surface)
+static inline struct pipe_surface
+tegra_surface_unwrap(const struct pipe_surface *surface)
 {
-   return (struct tegra_surface *)surface;
-}
+   struct pipe_surface gpu = *surface;
 
-static inline struct pipe_surface *
-tegra_surface_unwrap(struct pipe_surface *surface)
-{
-   if (!surface)
-      return NULL;
+   gpu.texture = tegra_resource_unwrap(surface->texture);
 
-   return to_tegra_surface(surface)->gpu;
+   return gpu;
 }
 
 #endif /* TEGRA_RESOURCE_H */
