@@ -1370,7 +1370,9 @@ impl LocalRegAlloc<'_> {
                         };
 
                         let end = start + u16::from(a.vec_size);
-                        if end > self.arena.limit() {
+                        if end > self.arena.limit()
+                            || !self.arena.is_contiguous(start..end)
+                        {
                             return a.vec_size;
                         }
 
