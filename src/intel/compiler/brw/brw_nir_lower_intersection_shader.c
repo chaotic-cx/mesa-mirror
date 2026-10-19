@@ -212,6 +212,7 @@ brw_nir_lower_intersection_shader(nir_shader *intersection,
    struct hash_table *any_hit_var_remap = NULL;
    bool ahs_has_reject_or_terminate = false;
    if (any_hit) {
+      intersection->info.uses_abort |= any_hit->info.uses_abort;
       nir_shader *any_hit_tmp = nir_shader_clone(dead_ctx, any_hit);
       ahs_has_reject_or_terminate = any_hit_has_reject_or_terminate(any_hit_tmp);
       NIR_PASS(_, any_hit_tmp, nir_opt_dce);
@@ -233,9 +234,17 @@ brw_nir_lower_intersection_shader(nir_shader *intersection,
       nir_local_variable_create(impl, glsl_bool_type(), "ray_commit");
    nir_store_var(b, commit, nir_imm_false(b), 0x1);
 
-   assert(nir_block_num_preds(impl->end_block) == 1);
+   nir_block *normal_exit = NULL;
    nir_foreach_pred(block, impl->end_block) {
-      b->cursor = nir_after_block_before_jump(block);
+      if (nir_block_ends_in_jump(block) &&
+          nir_instr_as_jump(nir_block_last_instr(block))->type == nir_jump_abort)
+         continue;
+
+      assert(normal_exit == NULL);
+      normal_exit = block;
+   }
+   if (normal_exit != NULL) {
+      b->cursor = nir_after_block_before_jump(normal_exit);
       nir_push_if(b, nir_load_var(b, commit));
       {
          build_accept_ray(b, devinfo, sector_layout);
@@ -245,7 +254,6 @@ brw_nir_lower_intersection_shader(nir_shader *intersection,
          nir_ignore_ray_intersection(b);
       }
       nir_pop_if(b, NULL);
-      break;
    }
 
    nir_foreach_block_safe(block, impl) {

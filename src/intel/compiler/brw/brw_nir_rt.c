@@ -336,11 +336,36 @@ lower_ray_walk_intrinsics(nir_shader *shader,
    return nir_progress(progress, impl, nir_metadata_none);
 }
 
+static bool
+lower_rt_abort_jumps(nir_shader *shader)
+{
+   nir_function_impl *impl = nir_shader_get_entrypoint(shader);
+   nir_builder b = nir_builder_create(impl);
+   bool progress = false;
+
+   nir_foreach_block(block, impl) {
+      if (!nir_block_ends_in_jump(block))
+         continue;
+
+      nir_jump_instr *jump = nir_instr_as_jump(nir_block_last_instr(block));
+      if (jump->type != nir_jump_abort)
+         continue;
+
+      b.cursor = nir_before_instr(&jump->instr);
+      brw_nir_btd_retire(&b);
+      jump->type = nir_jump_halt;
+      progress = true;
+   }
+
+   return nir_progress(progress, impl, nir_metadata_control_flow);
+}
+
 void
 brw_nir_lower_raygen(nir_shader *nir, const struct brw_nir_lower_rt_state *state)
 {
    assert(nir->info.stage == MESA_SHADER_RAYGEN);
    NIR_PASS(_, nir, brw_nir_lower_shader_returns);
+   NIR_PASS(_, nir, lower_rt_abort_jumps);
    lower_rt_io_and_scratch(nir, state);
 }
 
@@ -350,6 +375,7 @@ brw_nir_lower_any_hit(nir_shader *nir, const struct brw_nir_lower_rt_state *stat
    assert(nir->info.stage == MESA_SHADER_ANY_HIT);
    NIR_PASS(_, nir, brw_nir_lower_shader_returns);
    NIR_PASS(_, nir, lower_ray_walk_intrinsics, state->devinfo, state->key);
+   NIR_PASS(_, nir, lower_rt_abort_jumps);
    lower_rt_io_and_scratch(nir, state);
 }
 
@@ -358,6 +384,7 @@ brw_nir_lower_closest_hit(nir_shader *nir, const struct brw_nir_lower_rt_state *
 {
    assert(nir->info.stage == MESA_SHADER_CLOSEST_HIT);
    NIR_PASS(_, nir, brw_nir_lower_shader_returns);
+   NIR_PASS(_, nir, lower_rt_abort_jumps);
    lower_rt_io_and_scratch(nir, state);
 }
 
@@ -366,6 +393,7 @@ brw_nir_lower_miss(nir_shader *nir, const struct brw_nir_lower_rt_state *state)
 {
    assert(nir->info.stage == MESA_SHADER_MISS);
    NIR_PASS(_, nir, brw_nir_lower_shader_returns);
+   NIR_PASS(_, nir, lower_rt_abort_jumps);
    lower_rt_io_and_scratch(nir, state);
 }
 
@@ -374,6 +402,7 @@ brw_nir_lower_callable(nir_shader *nir, const struct brw_nir_lower_rt_state *sta
 {
    assert(nir->info.stage == MESA_SHADER_CALLABLE);
    NIR_PASS(_, nir, brw_nir_lower_shader_returns);
+   NIR_PASS(_, nir, lower_rt_abort_jumps);
    lower_rt_io_and_scratch(nir, state);
 }
 
@@ -388,6 +417,7 @@ brw_nir_lower_combined_intersection_any_hit(nir_shader *intersection,
    NIR_PASS(_, intersection, brw_nir_lower_intersection_shader,
               any_hit, state);
    NIR_PASS(_, intersection, lower_ray_walk_intrinsics, state->devinfo, state->key);
+   NIR_PASS(_, intersection, lower_rt_abort_jumps);
    lower_rt_io_and_scratch(intersection, state);
 }
 

@@ -52,8 +52,13 @@ brw_nir_lower_shader_returns(nir_shader *shader)
       shader->scratch_size += BRW_BTD_STACK_CALLEE_DATA_SIZE;
 
    nir_builder b = nir_builder_create(impl);
+   ASSERTED bool seen_normal_exit = false;
 
    nir_foreach_pred(block, impl->end_block) {
+      if (nir_block_ends_in_jump(block) &&
+          nir_instr_as_jump(nir_block_last_instr(block))->type == nir_jump_abort)
+         continue;
+
       b.cursor = nir_after_block_before_jump(block);
 
       switch (shader->info.stage) {
@@ -62,7 +67,8 @@ brw_nir_lower_shader_returns(nir_shader *shader)
           * it ends, we retire the bindless stack ID and no further shaders
           * will be executed.
           */
-         assert(nir_block_num_preds(impl->end_block) == 1);
+         assert(!seen_normal_exit);
+         seen_normal_exit = true;
          brw_nir_btd_retire(&b);
          break;
 
@@ -85,7 +91,8 @@ brw_nir_lower_shader_returns(nir_shader *shader)
           * action at the end.  They simply return back to the previous shader
           * in the call stack.
           */
-         assert(nir_block_num_preds(impl->end_block) == 1);
+         assert(!seen_normal_exit);
+         seen_normal_exit = true;
          brw_nir_btd_return(&b);
          break;
 

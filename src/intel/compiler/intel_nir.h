@@ -85,6 +85,26 @@ unsigned intel_nir_split_conversions_cb(const nir_instr *instr, void *data);
 
 bool intel_nir_lower_printf(nir_shader *nir);
 
+/* Reservation offset initially points past this header and is buffer-relative.
+ * Each record commits by setting INTEL_SHADER_ABORT_RECORD_READY after its
+ * payload is flushed to system memory.
+ */
+struct intel_shader_abort_header {
+   uint64_t reservation_offset;
+};
+
+#define INTEL_SHADER_ABORT_RECORD_READY (1u << 31)
+
+/* API records contain a 64-bit length followed by the payload, with
+ * each record starting on an 8-byte boundary.  In the GPU buffer, bit 31
+ * of message_size marks a committed record until cleared by the host.
+ */
+struct intel_shader_abort_record {
+   uint64_t message_size;
+};
+
+bool intel_nir_lower_abort(nir_shader *nir, unsigned buffer_size);
+
 #ifdef __cplusplus
 }
 #endif
