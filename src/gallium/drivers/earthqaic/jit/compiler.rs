@@ -109,13 +109,27 @@ unsafe fn build_llvm_for_hexagon(module: LLVMModuleRef, obj_file: &str) {
     LLVMDisposeTargetMachine(target_machine);
 }
 
+struct TempFile {
+    _file: fs::File,
+    path: String,
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        if let Err(e) = fs::remove_file(&self.path) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                eqaic_eprintln!("Error removing temporary file {}: {}", self.path, e);
+            }
+        }
+    }
+}
+
 /*
  * Create a uniquely-named temporary file with the given suffix (e.g.
- * ".o") in the system temp dir, returning both the open file (kept
- * alive to hold the fd reservation until the caller is done with the
- * path) and the path itself.
+ * ".o") in the system temp dir. The open file keeps the fd reservation
+ * alive until the caller is done with the path, and Drop removes the file.
  */
-fn make_temp_file(suffix: &str) -> Result<(fs::File, String), JitError> {
+fn make_temp_file(suffix: &str) -> Result<TempFile, JitError> {
     let template = format!(
         "{}/earthqaicXXXXXX{}",
         std::env::temp_dir().display(),
@@ -138,7 +152,7 @@ fn make_temp_file(suffix: &str) -> Result<(fs::File, String), JitError> {
     template_bytes.pop(); // drop the trailing NUL
     let path = String::from_utf8(template_bytes).unwrap();
     let file = unsafe { fs::File::from_raw_fd(fd) };
-    Ok((file, path))
+    Ok(TempFile { _file: file, path })
 }
 
 /*
@@ -172,45 +186,32 @@ unsafe fn build_and_link(
         ));
     }
 
-    let (_o_fd_guard, o_file) = make_temp_file(".o")?;
-    build_llvm_for_hexagon(module, &o_file);
+    let o_file = make_temp_file(".o")?;
+    build_llvm_for_hexagon(module, &o_file.path);
 
     LLVMDisposeModule(module);
     LLVMContextDispose(context);
 
-    let (_so_fd_guard, so_file) = make_temp_file(".so")?;
-    let exe_name = std::path::Path::new(&so_file)
+    let so_file = make_temp_file(".so")?;
+    let exe_name = std::path::Path::new(&so_file.path)
         .file_name()
         .unwrap()
         .to_str()
         .unwrap()
         .to_string();
 
-    let mut objs: Vec<&str> = vec![&o_file];
+    let mut objs: Vec<&str> = vec![&o_file.path];
     objs.extend(extra_objs.iter().map(|s| s.as_str()));
-    let linked = link_to_so(&objs, &so_file);
-
-    match fs::remove_file(&o_file) {
-        Ok(_) => {}
-        Err(e) => eqaic_eprintln!("Error removing file: {}", e),
-    }
+    let linked = link_to_so(&objs, &so_file.path);
 
     if !linked {
-        match fs::remove_file(&so_file) {
-            Ok(_) => {}
-            Err(e) => eqaic_eprintln!("Error removing file: {}", e),
-        }
         return Err(JitError::CompileError(format!(
             "Failed to link {}",
-            so_file
+            so_file.path
         )));
     }
 
-    let so_bytes = std::fs::read(&so_file).unwrap();
-    match fs::remove_file(&so_file) {
-        Ok(_) => {}
-        Err(e) => eqaic_eprintln!("Error removing file: {}", e),
-    }
+    let so_bytes = std::fs::read(&so_file.path).unwrap();
 
     Ok((so_bytes, exe_name))
 }
