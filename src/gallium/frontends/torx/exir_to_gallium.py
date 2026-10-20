@@ -358,6 +358,15 @@ def set_conv_activation_range(node: torch.fx.Node,
                                              zp + int(high / scale + 0.5))
 
 
+def admitted_input_ranks(node: torch.fx.Node, operation_type: int,
+                         rank: int) -> tuple[int, ...] | None:
+    if is_data_layout_op(node):
+        return (3, 4) if delegates_layout_op(node) else None
+    if rank != 4 or operation_type == gallium.PIPE_ML_OPERATION_TYPE_RESHAPE:
+        return None
+    return (4,)
+
+
 def is_2x_resize(node: torch.fx.Node) -> bool:
     """Return whether a resize node doubles both spatial dimensions.
 
@@ -486,14 +495,8 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
     operation = gallium.pipe_ml_operation()
     operation.type = supported_ops[node.target]
 
-    # Rank 3 is admitted only for the view, permute and concatenation
-    # the dim order pass admitted; every other operation reaches the
-    # driver as rank-4 NHWC, and a rank-4 view or permute is not lowered.
-    layout_op = is_data_layout_op(node)
-    if layout_op:
-        if not delegates_layout_op(node):
-            return None
-    elif rank != 4 or operation.type == gallium.PIPE_ML_OPERATION_TYPE_RESHAPE:
+    input_ranks = admitted_input_ranks(node, operation.type, rank)
+    if input_ranks is None:
         return None
 
     if (operation.type == gallium.PIPE_ML_OPERATION_TYPE_RESIZE and
@@ -524,7 +527,7 @@ def exir_to_operation(node: torch.fx.Node, graph: GalliumGraph) -> gallium.pipe_
         if not isinstance(input_node, torch.fx.Node):
             return None
         input_tensor = input_node.meta['val']
-        if input_tensor.dim() not in ((3, 4) if layout_op else (4,)):
+        if input_tensor.dim() not in input_ranks:
             return None
         input_qp = input_qps[inp_idx]
         _require_quant_args_dtype_in(input_qp, f"input{inp_idx}", (torch.qint8, torch.int8))
