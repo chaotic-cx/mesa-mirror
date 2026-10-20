@@ -457,6 +457,95 @@ TEST_F(gl_nir_lower_mediump_test, func_return)
    EXPECT_EQ(op_dest_bits(nir_op_fmul), 16);
 }
 
+TEST_F(gl_nir_lower_mediump_test, lowered_array_mediump_index_expression)
+{
+   ASSERT_NO_FATAL_FAILURE(compile(
+       R"(#version 310 es
+         precision mediump float;
+         precision mediump int;
+         uniform float a, b;
+         uniform highp float c;
+         uniform int index;
+         out highp float result;
+
+         void main()
+         {
+            float values[2];
+            values[0] = a;
+            values[1] = b;
+            int i = index;
+            result = values[(i + 1) & 1] + c;
+         }
+    )"));
+
+   EXPECT_EQ(op_dest_bits(nir_op_iadd), 16);
+   EXPECT_EQ(op_dest_bits(nir_op_fadd), 32);
+}
+
+TEST_F(gl_nir_lower_mediump_test, lowered_array_of_arrays_mediump_indices)
+{
+   ASSERT_NO_FATAL_FAILURE(compile(
+       R"(#version 310 es
+         precision mediump float;
+         precision mediump int;
+         uniform float a, b;
+         uniform highp float c;
+         uniform int row, column;
+         out highp float result;
+
+         void main()
+         {
+            float values[2][2];
+            values[0][0] = a;
+            values[0][1] = b;
+            values[1][0] = b;
+            values[1][1] = a;
+            int i = row;
+            int j = column;
+            result = values[i][j] + c;
+         }
+    )"));
+
+   EXPECT_EQ(op_dest_bits(nir_op_fadd), 32);
+}
+
+/* Returning a lowered array element from a highp function also moves the
+ * dereference into a new assignment that copies it to a highp temporary:
+ *
+ *    (assign (x) (var_ref lowerp)
+ *       (expression float f162f
+ *          (array_ref (var_ref values) (var_ref lowerp@2))))
+ *    (return (var_ref lowerp))
+ */
+TEST_F(gl_nir_lower_mediump_test, lowered_array_mediump_index_return)
+{
+   ASSERT_NO_FATAL_FAILURE(compile(
+       R"(#version 310 es
+         precision mediump float;
+         precision mediump int;
+         uniform float a, b;
+         uniform highp float c;
+         uniform int index;
+         out highp float result;
+
+         highp float func()
+         {
+            float values[2];
+            values[0] = a;
+            values[1] = b;
+            int i = index;
+            return values[i];
+         }
+
+         void main()
+         {
+            result = func() + c;
+         }
+    )"));
+
+   EXPECT_EQ(op_dest_bits(nir_op_fadd), 32);
+}
+
 TEST_F(gl_nir_lower_mediump_test, func_args_in_mediump)
 {
    ASSERT_NO_FATAL_FAILURE(compile(
