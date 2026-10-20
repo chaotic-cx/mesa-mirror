@@ -939,15 +939,15 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
       analyze_reconstructed(&ctx, impl);
 
    /* Step 5: Actually do the replacement. */
-   struct hash_table *remap_table =
-      _mesa_pointer_hash_table_create(NULL);
+   struct hash_table remap_table;
+   _mesa_pointer_hash_table_init(&remap_table, NULL);
    nir_function_impl *preamble =
       nir_shader_get_preamble(impl->function->shader);
    nir_builder preamble_builder = nir_builder_at(nir_before_impl(preamble));
    nir_builder *b = &preamble_builder;
    struct set instr_set;
    nir_instr_set_init(&instr_set, NULL);
-   replace_for_cf_list(b, &ctx, remap_table, &impl->body, &instr_set);
+   replace_for_cf_list(b, &ctx, &remap_table, &impl->body, &instr_set);
    _mesa_set_fini(&instr_set, NULL);
 
    /* Iterate through every cloned candidate in the preamble, try to allocate a
@@ -1033,7 +1033,7 @@ nir_opt_preamble(nir_shader *shader, const nir_opt_preamble_options *options,
 
    nir_progress(true, impl, nir_metadata_control_flow);
 
-   ralloc_free(remap_table);
+   _mesa_hash_table_fini(&remap_table, NULL);
    _mesa_hash_table_fini(&candidate_store_map, NULL);
    free(candidates);
    free(ctx.states);
