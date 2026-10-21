@@ -207,7 +207,6 @@ struct radv_accel_struct_header {
    uint32_t root_flags;
    vk_aabb aabb;
 
-   /* Everything after this gets either updated/copied from the CPU or written by header.comp. */
    uint64_t compacted_size;
    uint64_t serialization_size;
    uint32_t copy_dispatch_size[3];
