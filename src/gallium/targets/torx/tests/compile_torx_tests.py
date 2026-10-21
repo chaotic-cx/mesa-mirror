@@ -134,11 +134,20 @@ def _write_artifacts(out_dir, module, example_inputs, quant_outputs,
     write_json(out_dir / (device + ".json"), meta)
 
 
+def _remove_device_artifacts(op_dir, device):
+    for path in [*op_dir.glob(device + "-input-*.data"),
+                 op_dir / (device + ".pte"),
+                 op_dir / (device + ".json")]:
+        path.unlink(missing_ok=True)
+
+
 def compile_op(op_dir, device):
     pt2_path = op_dir / "op.pt2"
     if not pt2_path.exists():
         print(f"op.pt2 not found in {op_dir}", file=sys.stderr)
         sys.exit(1)
+
+    _remove_device_artifacts(op_dir, device)
 
     ep = torch.export.load(str(pt2_path))
     module = ep.module()
@@ -195,6 +204,7 @@ def compile_model(pt2_path, out_dir, device, output_convention=None,
         sys.exit(1)
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    _remove_device_artifacts(out_dir, device)
 
     ep = torch.export.load(str(pt2_path))
     module = ep.module()
