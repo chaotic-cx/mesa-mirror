@@ -423,10 +423,26 @@ radv_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_st
    }
 
    for (uint32_t i = 0; i < build_count; i++) {
-      if (states[i].config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
+      const struct vk_acceleration_structure_build_state *state = &states[i];
+      if (state->config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
          struct vk_ir_header header = VK_IR_HEADER_INIT;
-         radv_update_memory_cp(cmd_buffer,
-                               states[i].build_info->scratchData.deviceAddress + states[i].scratch.header_offset,
+
+         struct acceleration_structure_layout layout;
+         radv_get_acceleration_structure_layout(device, state, &layout);
+
+         header.dst_node_offset = layout.internal_nodes_offset - layout.bvh_offset;
+
+         if (state->config.build_flags & RADV_BUILD_FLAG_BVH8) {
+            header.dst_leaf_node_offset = layout.leaf_nodes_offset - layout.bvh_offset;
+            header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_INVOCATIONS_X] = 0;
+            header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_INVOCATIONS_Y] = 1;
+            header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_INVOCATIONS_Z] = 1;
+            header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_X] = 0;
+            header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_Y] = 1;
+            header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_Z] = 1;
+         }
+
+         radv_update_memory_cp(cmd_buffer, state->build_info->scratchData.deviceAddress + state->scratch.header_offset,
                                &header, sizeof(header));
       }
    }
@@ -594,12 +610,6 @@ radv_encode_as(VkCommandBuffer commandBuffer, struct vk_device *vk_device, struc
       uint64_t intermediate_header_addr = state->build_info->scratchData.deviceAddress + state->scratch.header_offset;
       uint64_t intermediate_bvh_addr = state->build_info->scratchData.deviceAddress + state->scratch.ir_offset;
 
-      uint32_t dst_offset = layout.internal_nodes_offset - layout.bvh_offset;
-      radv_update_memory_cp(cmd_buffer, intermediate_header_addr + offsetof(struct vk_ir_header, dst_node_offset),
-                            &dst_offset, sizeof(uint32_t));
-      if (radv_device_physical(device)->info.cp_sdma_ge_use_system_memory_scope)
-         cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
-
       const struct encode_args args = {
          .intermediate_bvh = intermediate_bvh_addr,
          .output_bvh = vk_acceleration_structure_get_va(dst) + layout.bvh_offset,
@@ -657,34 +667,6 @@ radv_encode_as_gfx12(VkCommandBuffer commandBuffer, struct vk_device *vk_device,
 
       uint64_t intermediate_header_addr = state->build_info->scratchData.deviceAddress + state->scratch.header_offset;
       uint64_t intermediate_bvh_addr = state->build_info->scratchData.deviceAddress + state->scratch.ir_offset;
-
-      struct vk_ir_header header = {
-         .sync_data =
-            {
-               .current_phase_end_counter = TASK_INDEX_INVALID,
-               /* Will be updated by the first PLOC shader invocation */
-               .task_counts = {TASK_INDEX_INVALID, TASK_INDEX_INVALID},
-            },
-         .dst_node_offset = layout.internal_nodes_offset - layout.bvh_offset,
-         .dst_leaf_node_offset = layout.leaf_nodes_offset - layout.bvh_offset,
-         .driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_INVOCATIONS_X] = 0,
-         .driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_INVOCATIONS_Y] = 1,
-         .driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_INVOCATIONS_Z] = 1,
-         .driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_X] = 0,
-         .driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_Y] = 1,
-         .driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_Z] = 1,
-      };
-
-      uint32_t header_update_size =
-         offsetof(struct vk_ir_header, driver_internal) - offsetof(struct vk_ir_header, sync_data);
-      if (state->config.build_flags & RADV_BUILD_FLAG_BATCH_COMPRESS_TRIANGLES)
-         header_update_size = sizeof(struct vk_ir_header) - offsetof(struct vk_ir_header, sync_data);
-
-      const uint8_t *update_data = ((const uint8_t *)&header + offsetof(struct vk_ir_header, sync_data));
-      radv_update_memory_cp(cmd_buffer, intermediate_header_addr + offsetof(struct vk_ir_header, sync_data),
-                            update_data, header_update_size);
-      if (radv_device_physical(device)->info.cp_sdma_ge_use_system_memory_scope)
-         cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
 
       const struct encode_gfx12_args args = {
          .intermediate_bvh = intermediate_bvh_addr,
