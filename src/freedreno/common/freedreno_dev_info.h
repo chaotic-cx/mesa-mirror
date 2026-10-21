@@ -111,6 +111,12 @@ struct fd_dev_info {
       bool concurrent_resolve;
       bool has_z24uint_s8uint;
 
+      /* Whether accessing D24S8 MSAA UBWC-compressed image via Z24_UNORM_S8_UINT_AS_R8G8B8A8 color alias is broken.
+       * Proprietary driver does relevant operations via 3D draws.
+       * TODO/A640: implement those ops via 3d draws and enable UBWC for D24S8+MSAA.
+       */
+      bool broken_msaa_z24s8_ubwc_quirk;
+
       /* on a650, vertex shader <-> tess control io uses LDL/STL */
       bool tess_use_shared;
 
