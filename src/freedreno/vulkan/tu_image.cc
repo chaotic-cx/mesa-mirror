@@ -418,10 +418,12 @@ ubwc_possible(struct tu_device *device,
        (stencil_usage & (VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT)))
       return false;
 
-   if (!info->props.has_z24uint_s8uint &&
+   if ((!info->props.has_z24uint_s8uint || info->props.broken_msaa_z24s8_ubwc_quirk) &&
        (format == VK_FORMAT_D24_UNORM_S8_UINT ||
         format == VK_FORMAT_X8_D24_UNORM_PACK32) &&
-       samples > VK_SAMPLE_COUNT_1_BIT) {
+       (samples > VK_SAMPLE_COUNT_1_BIT ||
+        (info->props.broken_msaa_z24s8_ubwc_quirk &&
+         (flags & VK_IMAGE_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT)))) {
       return false;
    }
 

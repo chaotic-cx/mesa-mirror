@@ -235,6 +235,7 @@ a6xx_gen2 = GPUProps(
         instr_cache_size = 64, # TODO
         supports_multiview_mask = True,
         has_z24uint_s8uint = True,
+        broken_msaa_z24s8_ubwc_quirk = True,
         indirect_draw_wfm_quirk = True,
         draw_auto_stale_stride_quirk = True,
         depth_bounds_require_depth_test_quirk = True, # TODO: check if true
