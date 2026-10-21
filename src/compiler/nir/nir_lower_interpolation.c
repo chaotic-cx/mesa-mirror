@@ -95,6 +95,9 @@ nir_lower_interpolation_instr(nir_builder *b, nir_instr *instr, void *cb_data)
 
    b->cursor = nir_before_instr(instr);
 
+   uint32_t fp_math_ctrl = b->fp_math_ctrl;
+   b->fp_math_ctrl |= nir_fp_exact;
+
    nir_def *comps[NIR_MAX_VEC_COMPONENTS];
    for (int i = 0; i < intr->num_components; i++) {
       nir_def *iid =
@@ -115,6 +118,9 @@ nir_lower_interpolation_instr(nir_builder *b, nir_instr *instr, void *cb_data)
 
       comps[i] = val;
    }
+
+   b->fp_math_ctrl = fp_math_ctrl;
+
    nir_def *vec = nir_vec(b, comps, intr->num_components);
    nir_def_rewrite_uses(&intr->def, vec);
 
