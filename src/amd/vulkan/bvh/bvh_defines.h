@@ -206,14 +206,11 @@ struct radv_accel_struct_header {
    /* Copy of the root node's box flags for quicker access (no indirection through bvh_offset) */
    uint32_t root_flags;
    vk_aabb aabb;
-
    uint64_t compacted_size;
    uint64_t serialization_size;
    uint32_t copy_dispatch_size[3];
    uint32_t padding1;
    uint64_t size;
-
-   /* Everything after this gets updated/copied from the CPU. */
    uint32_t geometry_type;
    uint32_t geometry_count;
    uint64_t leaf_nodes_offset;
@@ -222,7 +219,6 @@ struct radv_accel_struct_header {
    uint32_t leaf_node_offsets_offset;
    uint32_t build_flags;
    uint32_t type;
-
    /* Padd the struct to a multiple of 8 bytes so member offsets match between C and GLSL if radv_accel_struct_header is
     * nested.
     */
@@ -251,6 +247,23 @@ TYPE(radv_gfx12_instance_node, 8);
 TYPE(radv_gfx12_instance_node_user_data, 4);
 TYPE(radv_gfx12_primitive_node, 4);
 TYPE(radv_triangle_encode_task, 4);
+#endif
+
+struct radv_header_init_data {
+   REF(vk_ir_header) src;
+   REF(radv_accel_struct_header) dst;
+   uint32_t bvh_offset;
+   uint32_t internal_nodes_offset;
+   uint32_t primitive_count;
+   uint32_t type;
+   uint32_t geometry_type;
+   uint32_t geometry_count;
+   uint32_t leaf_node_offsets_offset;
+   uint32_t build_flags;
+};
+
+#ifdef VULKAN
+TYPE(radv_header_init_data, 8);
 #endif
 
 #define RADV_COPY_MODE_COPY        0
@@ -305,12 +318,7 @@ struct encode_triangles_gfx12_args {
 #define RADV_HEADER_BUILD_FLAGS (RADV_BUILD_FLAG_BVH8)
 
 struct header_args {
-   REF(vk_ir_header) src;
-   REF(radv_accel_struct_header) dst;
-   uint32_t bvh_offset;
-   uint32_t internal_nodes_offset;
-   uint32_t primitive_count;
-   uint32_t type;
+   REF(radv_header_init_data) headers;
 };
 
 #define RADV_UPDATE_BUILD_FLAGS (VK_BUILD_FLAG_PROPAGATE_CULL_FLAGS | RADV_BUILD_FLAG_UPDATE_IN_PLACE)

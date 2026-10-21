@@ -855,9 +855,25 @@ radv_init_header(VkCommandBuffer commandBuffer, struct vk_device *vk_device, str
       radv_utrace_begin_init_header(cmd_buffer, build_flags);
    }
 
-   radv_bvh_build_bind_pipeline(commandBuffer, RADV_META_OBJECT_KEY_BVH_HEADER, header_spv, sizeof(header_spv),
-                                sizeof(struct header_args), build_flags);
+   uint32_t invocation_count = 0;
+   for (uint32_t i = 0; i < build_count; i++) {
+      struct vk_acceleration_structure_build_state *state = &states[i];
+      if (state->config.internal_type == VK_INTERNAL_BUILD_TYPE_UPDATE)
+         continue;
+      if ((state->config.build_flags & RADV_HEADER_BUILD_FLAGS) != build_flags)
+         continue;
+      invocation_count++;
+   }
 
+   uint64_t data_addr = 0;
+   void *data = NULL;
+   if (!radv_cmd_buffer_upload_alloc(cmd_buffer, build_count * sizeof(struct radv_header_init_data),
+                                     alignof(struct radv_header_init_data), &data_addr, &data))
+      return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+
+   struct radv_header_init_data *headers = data;
+
+   invocation_count = 0;
    for (uint32_t i = 0; i < build_count; i++) {
       struct vk_acceleration_structure_build_state *state = &states[i];
       if (state->config.internal_type == VK_INTERNAL_BUILD_TYPE_UPDATE)
@@ -869,55 +885,32 @@ radv_init_header(VkCommandBuffer commandBuffer, struct vk_device *vk_device, str
 
       uint64_t intermediate_header_addr = state->build_info->scratchData.deviceAddress + state->scratch.header_offset;
 
-      size_t base = offsetof(struct radv_accel_struct_header, compacted_size);
-
       struct acceleration_structure_layout layout;
       radv_get_acceleration_structure_layout(device, state, &layout);
 
-      base = offsetof(struct radv_accel_struct_header, geometry_type);
-
-      struct header_args args = {
+      headers[invocation_count] = (struct radv_header_init_data){
          .src = intermediate_header_addr,
          .dst = vk_acceleration_structure_get_va(dst),
          .bvh_offset = layout.bvh_offset,
          .internal_nodes_offset = layout.internal_nodes_offset - layout.bvh_offset,
          .primitive_count = state->leaf_node_count,
          .type = state->build_info->type,
+         .geometry_type = vk_get_as_geometry_type(state->build_info),
+         .geometry_count = state->build_info->geometryCount,
+         .leaf_node_offsets_offset = layout.leaf_node_offsets_offset,
+         .build_flags = state->build_info->flags,
       };
-      radv_bvh_build_set_args(commandBuffer, &args, sizeof(args));
-
-      radv_unaligned_dispatch(cmd_buffer, 1, 1, 1);
-
-      struct radv_accel_struct_header header;
-
-      header.leaf_nodes_offset = layout.bvh_offset + sizeof(struct radv_bvh_box32_node);
-      header.primitive_count = state->leaf_node_count;
-      header.instance_count =
-         (state->build_info->type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR ? state->leaf_node_count : 0);
-      header.leaf_node_offsets_offset = layout.leaf_node_offsets_offset;
-      header.compacted_size = layout.size;
-
-      header.copy_dispatch_size[0] = DIV_ROUND_UP(header.compacted_size, 16 * 64);
-      header.copy_dispatch_size[1] = 1;
-      header.copy_dispatch_size[2] = 1;
-
-      uint32_t blas_addrs_size = 0;
-      if (state->build_info->type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR)
-         blas_addrs_size = state->leaf_node_count * sizeof(uint64_t);
-
-      header.serialization_size =
-         header.compacted_size + align(sizeof(struct radv_accel_struct_serialization_header) + blas_addrs_size, 128);
-
-      header.size = header.serialization_size - sizeof(struct radv_accel_struct_serialization_header) - blas_addrs_size;
-
-      header.build_flags = state->build_info->flags;
-      header.geometry_type = vk_get_as_geometry_type(state->build_info);
-      header.geometry_count = state->build_info->geometryCount;
-      header.type = state->build_info->type;
-
-      radv_update_memory_cp(cmd_buffer, vk_acceleration_structure_get_va(dst) + base, (const char *)&header + base,
-                            sizeof(header) - base);
+      invocation_count++;
    }
+
+   radv_bvh_build_bind_pipeline(commandBuffer, RADV_META_OBJECT_KEY_BVH_HEADER, header_spv, sizeof(header_spv),
+                                sizeof(struct header_args), build_flags);
+
+   struct header_args args = {
+      .headers = data_addr,
+   };
+   radv_bvh_build_set_args(commandBuffer, &args, sizeof(args));
+   radv_unaligned_dispatch(cmd_buffer, invocation_count, 1, 1);
 
    if (vk_args->emit_markers) {
       vk_accel_struct_cmd_end_debug_marker(commandBuffer, NULL);
