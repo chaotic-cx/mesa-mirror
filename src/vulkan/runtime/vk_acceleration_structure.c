@@ -672,6 +672,8 @@ build_leaves(VkCommandBuffer commandBuffer, struct vk_device *device,
 
       const VkAccelerationStructureBuildGeometryInfoKHR *build_info = states[i].build_info;
 
+      states[i].leaf_node_count = 0;
+
       uint64_t scratch_addr = build_info->scratchData.deviceAddress;
       struct leaf_args leaf_consts = {
          .bvh = scratch_addr + states[i].scratch.ir_offset,
@@ -1257,8 +1259,6 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
                                                  pInfos + i, args);
 
       states[i].build_range_infos = ppBuildRangeInfos[i];
-      /* The leaf node dispatch code uses leaf_node_count as a base index. */
-      states[i].leaf_node_count = 0;
 
       if (states[i].config.updateable)
          batch_state.any_updateable = true;
@@ -1275,8 +1275,6 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
          batch_state.any_lbvh = true;
       } else if (states[i].config.internal_type == VK_INTERNAL_BUILD_TYPE_UPDATE) {
          batch_state.any_update = true;
-         /* For updates, the leaf node pass never runs, so set leaf_node_count here. */
-         states[i].leaf_node_count = leaf_node_count;
       } else {
          UNREACHABLE("Unknown internal_build_type");
       }
