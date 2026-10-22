@@ -268,6 +268,23 @@ vk_ir_node_size(VkGeometryTypeKHR geometry_type, uint32_t build_flags)
    return size;
 }
 
+/* The internal node count is updated in lbvh_build_internal for LBVH
+ * and from the PLOC shader for PLOC.
+ */
+#define VK_IR_HEADER_INIT                                             \
+   (struct vk_ir_header) {                                            \
+      .min_bounds = {0x7fffffff, 0x7fffffff, 0x7fffffff},             \
+      .max_bounds = {0x80000000, 0x80000000, 0x80000000},             \
+      .dispatch_size_y = 1,                                           \
+      .dispatch_size_z = 1,                                           \
+      .sync_data =                                                    \
+         {                                                            \
+            .current_phase_end_counter = TASK_INDEX_INVALID,          \
+            /* Will be updated by the first PLOC shader invocation */ \
+            .task_counts = {TASK_INDEX_INVALID, TASK_INDEX_INVALID},  \
+         },                                                           \
+   }
+
 #ifdef __cplusplus
 }
 #endif
