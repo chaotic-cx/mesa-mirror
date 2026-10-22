@@ -134,6 +134,7 @@ enum radv_meta_object_key_type {
    RADV_META_OBJECT_KEY_BVH_ENCODE_TRIANGLES_GFX12,
    RADV_META_OBJECT_KEY_BVH_UPDATE,
    RADV_META_OBJECT_KEY_BVH_HEADER,
+   RADV_META_OBJECT_KEY_UPDATE_MEMORY_BATCH,
 };
 
 enum radv_meta_htile_preserve_flags {

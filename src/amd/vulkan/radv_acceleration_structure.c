@@ -5,6 +5,7 @@
  */
 
 #include "meta/radv_meta.h"
+#include "nir/radv_meta_nir.h"
 #include "radv_buffer.h"
 #include "radv_entrypoints.h"
 #include "radv_tracepoints.h"
@@ -13,6 +14,9 @@
 
 #include "vk_acceleration_structure.h"
 #include "vk_common_entrypoints.h"
+#include "vk_shader_module.h"
+
+#include "nir_builder.h"
 
 static const uint32_t copy_addrs_spv[] = {
 #include "bvh/copy_addrs.spv.h"
@@ -360,6 +364,160 @@ radv_bvh_build_set_args(VkCommandBuffer commandBuffer, const void *args, uint32_
    radv_CmdPushConstants2(commandBuffer, &pc_info);
 }
 
+struct radv_update_memory_batch {
+   uint32_t dword_count;
+   uint32_t update_count;
+   void *data;
+   uint64_t src_addr;
+   bool use_cpdma;
+};
+
+static void
+radv_update_memory_batch_init(struct radv_update_memory_batch *batch, struct radv_cmd_buffer *cmd_buffer, uint32_t size,
+                              uint32_t count)
+{
+   memset(batch, 0, sizeof(struct radv_update_memory_batch));
+
+   assert(!(size & 0x3));
+   batch->dword_count = size / 4;
+
+   batch->update_count = count;
+
+   batch->use_cpdma = size * count < RADV_BUFFER_UPDATE_THRESHOLD;
+   if (batch->use_cpdma)
+      return;
+
+   if (!radv_cmd_buffer_upload_alloc(cmd_buffer, (align(size, sizeof(uint64_t)) + sizeof(uint64_t)) * count,
+                                     sizeof(uint64_t), &batch->src_addr, &batch->data))
+      vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_DEVICE_MEMORY);
+}
+
+static void
+radv_update_memory_batch_add(struct radv_update_memory_batch *batch, struct radv_cmd_buffer *cmd_buffer,
+                             uint64_t dst_addr, void *data, uint32_t count)
+{
+   if (batch->use_cpdma) {
+      radv_update_memory(cmd_buffer, dst_addr, count * batch->dword_count * sizeof(uint32_t), data,
+                         VK_ADDRESS_COPY_DEVICE_LOCAL_BIT_KHR);
+      return;
+   }
+
+   uint32_t update_size = batch->dword_count * sizeof(uint32_t);
+
+   uint8_t *src = data;
+   for (uint32_t i = 0; i < count; i++) {
+      uint8_t *dst = batch->data;
+
+      *((uint64_t *)dst) = dst_addr;
+      dst += sizeof(uint64_t);
+
+      memcpy(dst, src, update_size);
+      dst += align(update_size, sizeof(uint64_t));
+
+      batch->data = dst;
+
+      dst_addr += update_size;
+      src += update_size;
+   }
+}
+
+struct radv_update_memory_key {
+   enum radv_meta_object_key_type type;
+   uint32_t dword_count;
+};
+
+static VkResult
+radv_get_update_memory_pipeline(struct radv_device *device, uint32_t dword_count, VkPipeline *pipeline_out,
+                                VkPipelineLayout *layout_out)
+{
+   struct radv_update_memory_key key;
+   VkResult result;
+
+   memset(&key, 0, sizeof(key));
+   key.type = RADV_META_OBJECT_KEY_UPDATE_MEMORY_BATCH;
+   key.dword_count = dword_count;
+
+   const VkPushConstantRange pc_range = {
+      .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+      .size = sizeof(uint64_t),
+   };
+
+   result = vk_meta_get_pipeline_layout(&device->vk, &device->meta_state.device, NULL, &pc_range, &key.type,
+                                        sizeof(key.type), layout_out);
+   if (result != VK_SUCCESS)
+      return result;
+
+   VkPipeline pipeline_from_cache = vk_meta_lookup_pipeline(&device->meta_state.device, &key, sizeof(key));
+   if (pipeline_from_cache != VK_NULL_HANDLE) {
+      *pipeline_out = pipeline_from_cache;
+      return VK_SUCCESS;
+   }
+
+   nir_builder _b = radv_meta_nir_init_shader(MESA_SHADER_COMPUTE, "update_memory_batch(dword_count=%u)", dword_count);
+   nir_builder *b = &_b;
+   b->shader->info.workgroup_size[0] = 64;
+
+   nir_def *invocation_index = radv_meta_nir_get_global_ids(b, 1);
+   nir_def *params_addr = nir_load_push_constant(b, 1, 64, nir_imm_int(b, 0), .range = sizeof(uint64_t));
+   uint32_t stride = align(dword_count * sizeof(uint32_t), sizeof(uint64_t)) + sizeof(uint64_t);
+   params_addr = nir_iadd(b, params_addr, nir_u2u64(b, nir_imul_imm(b, invocation_index, stride)));
+
+   nir_def *dst_addr = nir_load_global(b, 1, 64, params_addr, .align_mul = sizeof(uint64_t),
+                                       .access = ACCESS_CAN_REORDER | ACCESS_NON_WRITEABLE);
+
+   for (uint32_t i = 0; i < dword_count; i++) {
+      nir_def *data =
+         nir_load_global(b, 1, 32, nir_iadd_imm(b, params_addr, sizeof(uint64_t) + i * sizeof(uint32_t)),
+                         .align_mul = sizeof(uint32_t), .access = ACCESS_CAN_REORDER | ACCESS_NON_WRITEABLE);
+      nir_store_global(b, data, nir_iadd_imm(b, dst_addr, i * sizeof(uint32_t)), .align_mul = sizeof(uint32_t),
+                       .access = ACCESS_CAN_REORDER | ACCESS_NON_READABLE);
+   }
+
+   const VkPipelineShaderStageCreateInfo stage_info = {
+      .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+      .stage = VK_SHADER_STAGE_COMPUTE_BIT,
+      .module = vk_shader_module_handle_from_nir(b->shader),
+      .pName = "main",
+      .pSpecializationInfo = NULL,
+   };
+
+   const VkComputePipelineCreateInfo pipeline_info = {
+      .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+      .stage = stage_info,
+      .flags = 0,
+      .layout = *layout_out,
+   };
+
+   result = vk_meta_create_compute_pipeline(&device->vk, &device->meta_state.device, &pipeline_info, &key, sizeof(key),
+                                            pipeline_out);
+
+   ralloc_free(b->shader);
+   return result;
+}
+
+static void
+radv_update_memory_batch_finish(struct radv_update_memory_batch *batch, struct radv_cmd_buffer *cmd_buffer)
+{
+   if (batch->use_cpdma)
+      return;
+
+   struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   VkPipeline pipeline;
+   VkPipelineLayout layout;
+   VkResult result = radv_get_update_memory_pipeline(device, batch->dword_count, &pipeline, &layout);
+   if (result != VK_SUCCESS) {
+      vk_command_buffer_set_error(&cmd_buffer->vk, result);
+      return;
+   }
+
+   radv_meta_bind_compute_pipeline(cmd_buffer, pipeline);
+
+   radv_meta_push_constants(cmd_buffer, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint64_t), &batch->src_addr);
+
+   radv_unaligned_dispatch(cmd_buffer, batch->update_count, 1, 1);
+}
+
 static void
 radv_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_structure_build_state *states,
                   uint32_t build_count)
@@ -383,6 +541,27 @@ radv_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_st
                        layout.size - layout.internal_ready_count_offset, 0x0, VK_ADDRESS_COPY_DEVICE_LOCAL_BIT_KHR,
                        false);
    }
+
+   uint32_t total_header_update_count = 0;
+   uint32_t total_geometry_update_count = 0;
+   for (uint32_t i = 0; i < build_count; i++) {
+      const struct vk_acceleration_structure_build_state *state = &states[i];
+      if (state->config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
+         total_header_update_count++;
+         continue;
+      }
+
+      /* geometryCount == 1 passes the data as push constant. */
+      if (radv_use_bvh8(pdev) && !(state->config.build_flags & RADV_BUILD_FLAG_UPDATE_SINGLE_GEOMETRY))
+         total_geometry_update_count += state->build_info->geometryCount;
+   }
+
+   struct radv_update_memory_batch header_batch;
+   radv_update_memory_batch_init(&header_batch, cmd_buffer, sizeof(struct vk_ir_header), total_header_update_count);
+
+   struct radv_update_memory_batch geometry_batch;
+   radv_update_memory_batch_init(&geometry_batch, cmd_buffer, sizeof(struct vk_bvh_geometry_data),
+                                 total_geometry_update_count);
 
    for (uint32_t i = 0; i < build_count; i++) {
       const struct vk_acceleration_structure_build_state *state = &states[i];
@@ -415,9 +594,8 @@ radv_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_st
             first_id += build_range_info->primitiveCount;
          }
 
-         radv_update_memory(cmd_buffer, scratch + layout.geometry_data_offset, data_size, data,
-                            VK_ADDRESS_COPY_DEVICE_LOCAL_BIT_KHR);
-
+         radv_update_memory_batch_add(&geometry_batch, cmd_buffer, scratch + layout.geometry_data_offset, data,
+                                      state->build_info->geometryCount);
          free(data);
       }
    }
@@ -442,15 +620,23 @@ radv_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_st
             header.driver_internal[RADV_IR_HEADER_ENCODE_TRIANGLES_RETRY_INVOCATIONS_Z] = 1;
          }
 
-         radv_update_memory_cp(cmd_buffer, state->build_info->scratchData.deviceAddress + state->scratch.header_offset,
-                               &header, sizeof(header));
+         radv_update_memory_batch_add(&header_batch, cmd_buffer,
+                                      state->build_info->scratchData.deviceAddress + state->scratch.header_offset,
+                                      &header, 1);
       }
    }
+
+   radv_update_memory_batch_finish(&geometry_batch, cmd_buffer);
+   radv_update_memory_batch_finish(&header_batch, cmd_buffer);
 
    cmd_buffer->state.flush_bits |= AC_BARRIER_SYNC_CP_DMA;
 
    if (pdev->info.cp_sdma_ge_use_system_memory_scope)
       cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
+
+   /* Only wait for header init since updates always sync compute. */
+   if (!header_batch.use_cpdma)
+      vk_bvh_build_barrier_compute_to_compute(commandBuffer, false);
 }
 
 static VkResult
