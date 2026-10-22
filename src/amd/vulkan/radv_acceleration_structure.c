@@ -1101,6 +1101,9 @@ radv_accel_struct_cmd_begin_debug_marker(VkCommandBuffer commandBuffer,
    switch (marker->step) {
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_TOP:
       break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH:
+      radv_utrace_begin_init_scratch(cmd_buffer);
+      break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_BUILD_LEAVES:
       radv_utrace_begin_leaves(cmd_buffer);
       break;
@@ -1133,6 +1136,9 @@ radv_accel_struct_cmd_end_debug_marker(VkCommandBuffer commandBuffer,
 
    switch (marker->step) {
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_TOP:
+      break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH:
+      radv_utrace_end_init_scratch(cmd_buffer);
       break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_BUILD_LEAVES:
       radv_utrace_end_leaves(cmd_buffer);

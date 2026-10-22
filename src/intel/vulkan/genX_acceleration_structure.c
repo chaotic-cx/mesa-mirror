@@ -44,6 +44,9 @@ begin_debug_marker(VkCommandBuffer commandBuffer,
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_TOP:
       trace_intel_begin_as_build(&cmd_buffer->trace);
       break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH:
+      trace_intel_begin_as_init_scratch(&cmd_buffer->trace);
+      break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_BUILD_LEAVES:
       trace_intel_begin_as_build_leaves(&cmd_buffer->trace);
       break;
@@ -84,6 +87,9 @@ end_debug_marker(VkCommandBuffer commandBuffer,
       trace_intel_end_as_build(&cmd_buffer->trace,
                                marker->top.tlas_count,
                                marker->top.blas_count);
+      break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH:
+      trace_intel_end_as_init_scratch(&cmd_buffer->trace);
       break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_BUILD_LEAVES:
       trace_intel_end_as_build_leaves(&cmd_buffer->trace);

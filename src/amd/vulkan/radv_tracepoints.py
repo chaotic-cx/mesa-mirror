@@ -97,6 +97,7 @@ begin_end_tp('resolve_rendering', toggle_name='internal')
 begin_end_tp('compute_copy_memory', toggle_name='internal', tp_args=[Arg(type='uint32_t', var='size', c_format=r'%u')])
 begin_end_tp('cp_dma_copy_memory', toggle_name='internal', tp_args=[Arg(type='uint32_t', var='size', c_format=r'%u')])
 
+begin_end_tp('init_scratch', toggle_name='internal')
 begin_end_tp('leaves', toggle_name='internal')
 begin_end_tp('morton_sort', toggle_name='internal')
 begin_end_tp('lbvh_main', toggle_name='internal')

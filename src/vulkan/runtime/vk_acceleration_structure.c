@@ -581,6 +581,9 @@ vk_accel_struct_cmd_begin_debug_marker(VkCommandBuffer commandBuffer,
       snprintf(name, sizeof(name), "vkCmdBuildAccelerationStructuresKHR(blas_count=%u, tlas_count=%u)",
                marker->top.blas_count, marker->top.tlas_count);
       break;
+   case VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH:
+      snprintf(name, sizeof(name), "init_scratch");
+      break;
    case VK_ACCELERATION_STRUCTURE_BUILD_STEP_BUILD_LEAVES:
       snprintf(name, sizeof(name), "build_leaves");
       break;
@@ -1280,6 +1283,12 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
       }
    }
 
+   if (args->emit_markers) {
+      struct vk_acceleration_structure_build_marker marker = {
+         .step = VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH,
+      };
+      device->as_build_ops->begin_debug_marker(commandBuffer, &marker);
+   }
    if (batch_state.any_lbvh || batch_state.any_ploc || batch_state.any_hploc) {
       for (uint32_t i = 0; i < infoCount; ++i) {
          if (states[i].config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
@@ -1295,6 +1304,12 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
    }
    bool flushed_compute_after_init_scratch = false;
    ops->init_scratch(commandBuffer, states, infoCount);
+   if (args->emit_markers) {
+      struct vk_acceleration_structure_build_marker marker = {
+         .step = VK_ACCELERATION_STRUCTURE_BUILD_STEP_INIT_SCRATCH,
+      };
+      device->as_build_ops->end_debug_marker(commandBuffer, &marker);
+   }
 
    if (batch_state.any_lbvh || batch_state.any_ploc || batch_state.any_hploc) {
       vk_bvh_build_barrier_transfer_to_compute(commandBuffer);
