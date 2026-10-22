@@ -156,12 +156,37 @@ tu_get_build_config(VkDevice device,
 }
 
 static void
+tu_init_scratch(VkCommandBuffer commandBuffer,
+                const struct vk_acceleration_structure_build_state *states,
+                uint32_t build_count)
+{
+   for (uint32_t i = 0; i < build_count; ++i) {
+      const struct vk_acceleration_structure_build_state *state = &states[i];
+
+      struct vk_ir_header header = VK_IR_HEADER_INIT;
+      tu_write_buffer_cp(commandBuffer, state->build_info->scratchData.deviceAddress + state->scratch.header_offset,
+                         &header, sizeof(header));
+   }
+
+   tu_flush_buffer_write_cp(commandBuffer);
+
+   VkMemoryBarrier barrier = {
+      .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
+      .srcAccessMask = 0,
+      .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+   };
+   vk_common_CmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                0, /* dependencyFlags */
+                                1, &barrier, 0, NULL, 0, NULL);
+}
+
+static void
 tu_encode(VkCommandBuffer commandBuffer,
           struct vk_device *vk_device,
           struct vk_meta_device *meta,
           const struct vk_acceleration_structure_build_args *args,
           struct vk_acceleration_structure_build_state *states,
-          uint32_t build_count, bool flushed_compute_after_init_update_scratch)
+          uint32_t build_count, bool flushed_compute_after_init_scratch)
 {
    VK_FROM_HANDLE(tu_cmd_buffer, cmdbuf, commandBuffer);
    struct tu_device *device = cmdbuf->device;
@@ -293,6 +318,7 @@ tu_encode(VkCommandBuffer commandBuffer,
 const struct vk_acceleration_structure_build_ops tu_as_build_ops = {
    .get_build_config = tu_get_build_config,
    .get_as_size = get_bvh_size,
+   .init_scratch = tu_init_scratch,
    .encode = tu_encode,
 };
 

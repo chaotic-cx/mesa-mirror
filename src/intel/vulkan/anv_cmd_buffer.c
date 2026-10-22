@@ -1442,25 +1442,6 @@ anv_cmd_buffer_restore_state(struct anv_cmd_buffer *cmd_buffer,
 }
 
 void
-anv_cmd_write_buffer_cp(VkCommandBuffer commandBuffer,
-                        VkDeviceAddress dstAddr,
-                        void *data,
-                        uint32_t size)
-{
-   ANV_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
-
-   anv_cmd_buffer_update_addr(cmd_buffer,
-                              anv_address_from_u64(cmd_buffer->device->info, dstAddr),
-                              size, data);
-}
-
-void
-anv_cmd_flush_buffer_write_cp(VkCommandBuffer commandBuffer)
-{
-   vk_bvh_build_barrier_transfer_to_compute(commandBuffer);
-}
-
-void
 anv_cmd_dispatch_unaligned(VkCommandBuffer commandBuffer,
                            uint32_t invocations_x,
                            uint32_t invocations_y,

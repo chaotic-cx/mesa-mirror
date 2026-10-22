@@ -1278,40 +1278,9 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
       } else {
          UNREACHABLE("Unknown internal_build_type");
       }
-
-      if (states[i].config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
-         struct vk_ir_header header = VK_IR_HEADER_INIT;
-         device->write_buffer_cp(commandBuffer, pInfos[i].scratchData.deviceAddress + states[i].scratch.header_offset,
-                                 &header, sizeof(header));
-      }
    }
 
-   if (batch_state.any_update)
-      ops->init_update_scratch(commandBuffer, states, infoCount);
-
-   bool flushed_compute_after_init_update_scratch = false;
-
-   /* Wait for the write_buffer_cp to land before using in compute shaders */
-   device->flush_buffer_write_cp(commandBuffer);
-   device->dispatch_table.CmdPipelineBarrier(commandBuffer,
-                                             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                                             0, /* dependencyFlags */
-                                             1,
-                                             &(VkMemoryBarrier) {
-                                                .srcAccessMask = 0,
-                                                .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
-                                             }, 0, NULL, 0, NULL);
-
    if (batch_state.any_lbvh || batch_state.any_ploc || batch_state.any_hploc) {
-      VkResult result = vk_build_stage(build_leaves, commandBuffer, device, meta, args, states, infoCount,
-                                       VK_LEAF_BUILD_FLAGS, false);
-      if (result != VK_SUCCESS) {
-         free(states);
-         vk_command_buffer_set_error(cmd_buffer, result);
-         return;
-      }
-
       for (uint32_t i = 0; i < infoCount; ++i) {
          if (states[i].config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
             device->cmd_fill_buffer_addr(commandBuffer, pInfos[i].scratchData.deviceAddress + states[i].scratch.sort_internal_offset,
@@ -1323,8 +1292,21 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
                                          sizeof(uint32_t) * states[i].internal_node_count, 0xffffffff);
          }
       }
+   }
+   bool flushed_compute_after_init_scratch = false;
+   ops->init_scratch(commandBuffer, states, infoCount);
 
+   if (batch_state.any_lbvh || batch_state.any_ploc || batch_state.any_hploc) {
       vk_bvh_build_barrier_transfer_to_compute(commandBuffer);
+
+      VkResult result = vk_build_stage(build_leaves, commandBuffer, device, meta, args, states, infoCount,
+                                       VK_LEAF_BUILD_FLAGS, false);
+      if (result != VK_SUCCESS) {
+         free(states);
+         vk_command_buffer_set_error(cmd_buffer, result);
+         return;
+      }
+
       vk_bvh_build_barrier_compute_to_compute(commandBuffer, false);
 
       result = vk_build_stage(morton_generate, commandBuffer, device, meta, args, states, infoCount, VK_MORTON_BUILD_FLAGS, false);
@@ -1382,11 +1364,11 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
          }
       }
 
-      flushed_compute_after_init_update_scratch = true;
+      flushed_compute_after_init_scratch = true;
    }
 
    ops->encode(commandBuffer, device, meta, args, states, infoCount,
-               flushed_compute_after_init_update_scratch);
+               flushed_compute_after_init_scratch);
 
    if (args->emit_markers)
       device->as_build_ops->end_debug_marker(commandBuffer, &top_marker);

@@ -3322,8 +3322,6 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
    }
 
    device->vk.cmd_dispatch_unaligned = tu_dispatch_unaligned;
-   device->vk.write_buffer_cp = tu_write_buffer_cp;
-   device->vk.flush_buffer_write_cp = tu_flush_buffer_write_cp;
    device->vk.cmd_fill_buffer_addr = tu_cmd_fill_buffer_addr;
 
    device->vis_stream_count = 0;

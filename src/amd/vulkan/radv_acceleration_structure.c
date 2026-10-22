@@ -361,8 +361,8 @@ radv_bvh_build_set_args(VkCommandBuffer commandBuffer, const void *args, uint32_
 }
 
 static void
-radv_init_update_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_structure_build_state *states,
-                         uint32_t build_count)
+radv_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_structure_build_state *states,
+                  uint32_t build_count)
 {
    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
@@ -421,6 +421,20 @@ radv_init_update_scratch(VkCommandBuffer commandBuffer, const struct vk_accelera
          free(data);
       }
    }
+
+   for (uint32_t i = 0; i < build_count; i++) {
+      if (states[i].config.internal_type != VK_INTERNAL_BUILD_TYPE_UPDATE) {
+         struct vk_ir_header header = VK_IR_HEADER_INIT;
+         radv_update_memory_cp(cmd_buffer,
+                               states[i].build_info->scratchData.deviceAddress + states[i].scratch.header_offset,
+                               &header, sizeof(header));
+      }
+   }
+
+   cmd_buffer->state.flush_bits |= AC_BARRIER_SYNC_CP_DMA;
+
+   if (pdev->info.cp_sdma_ge_use_system_memory_scope)
+      cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
 }
 
 static VkResult
@@ -947,7 +961,7 @@ static void
 radv_encode(VkCommandBuffer commandBuffer, struct vk_device *vk_device, struct vk_meta_device *meta,
             const struct vk_acceleration_structure_build_args *args,
             struct vk_acceleration_structure_build_state *states, uint32_t build_count,
-            bool flushed_compute_after_init_update_scratch)
+            bool flushed_compute_after_init_scratch)
 {
    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
@@ -969,7 +983,7 @@ radv_encode(VkCommandBuffer commandBuffer, struct vk_device *vk_device, struct v
    }
 
    if (has_update) {
-      if (!flushed_compute_after_init_update_scratch) {
+      if (!flushed_compute_after_init_scratch) {
          vk_bvh_build_barrier_compute_to_compute(commandBuffer, false);
          flushed_compute = true;
       }
@@ -1058,26 +1072,6 @@ pack_geometry_id_and_flags(uint32_t geometry_id, uint32_t flags)
       geometry_id_and_flags |= RADV_GEOMETRY_OPAQUE;
 
    return geometry_id_and_flags;
-}
-
-static void
-radv_write_buffer_cp(VkCommandBuffer commandBuffer, VkDeviceAddress addr, void *data, uint32_t size)
-{
-   VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
-   radv_update_memory_cp(cmd_buffer, addr, data, size);
-}
-
-static void
-radv_flush_buffer_write_cp(VkCommandBuffer commandBuffer)
-{
-   VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
-   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   const struct radv_physical_device *pdev = radv_device_physical(device);
-
-   cmd_buffer->state.flush_bits |= AC_BARRIER_SYNC_CP_DMA;
-
-   if (pdev->info.cp_sdma_ge_use_system_memory_scope)
-      cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
 }
 
 static void
@@ -1178,7 +1172,7 @@ radv_device_init_accel_struct_build_state(struct radv_device *device)
       .get_as_size = radv_get_as_size,
       .get_encode_scratch_size = radv_get_encode_scratch_size,
       .get_update_scratch_size = radv_get_update_scratch_size,
-      .init_update_scratch = radv_init_update_scratch,
+      .init_scratch = radv_init_scratch,
       .encode = radv_encode,
    };
 
@@ -1188,8 +1182,6 @@ radv_device_init_accel_struct_build_state(struct radv_device *device)
    }
 
    device->vk.as_build_ops = &device->meta_state.accel_struct_build.build_ops;
-   device->vk.write_buffer_cp = radv_write_buffer_cp;
-   device->vk.flush_buffer_write_cp = radv_flush_buffer_write_cp;
    device->vk.cmd_dispatch_unaligned = radv_cmd_dispatch_unaligned;
    device->vk.cmd_fill_buffer_addr = radv_cmd_fill_buffer_addr;
 

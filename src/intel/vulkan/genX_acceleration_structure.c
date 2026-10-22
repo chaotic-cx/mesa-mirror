@@ -744,9 +744,9 @@ anv_get_update_scratch_size(VkDevice _device,
 }
 
 static void
-anv_init_update_scratch(VkCommandBuffer commandBuffer,
-                        const struct vk_acceleration_structure_build_state *states,
-                        uint32_t build_count)
+anv_init_scratch(VkCommandBuffer commandBuffer,
+                 const struct vk_acceleration_structure_build_state *states,
+                 uint32_t build_count)
 {
    VK_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
    struct anv_device *device = cmd_buffer->device;
@@ -767,6 +767,18 @@ anv_init_update_scratch(VkCommandBuffer commandBuffer,
       anv_cmd_fill_buffer_addr(commandBuffer, scratch, layout.aabb_offset,
                                0x0);
    }
+
+   for (uint32_t i = 0; i < build_count; ++i) {
+      const struct vk_acceleration_structure_build_state *state = &states[i];
+      if (state->config.internal_type == VK_INTERNAL_BUILD_TYPE_UPDATE)
+         continue;
+
+      struct vk_ir_header header = VK_IR_HEADER_INIT;
+      uint64_t header_addr = state->build_info->scratchData.deviceAddress + state->scratch.header_offset;
+      anv_cmd_buffer_update_addr(cmd_buffer, anv_address_from_u64(device->info, header_addr), sizeof(header), &header);
+   }
+
+   vk_bvh_build_barrier_transfer_to_compute(commandBuffer);
 }
 
 static VkResult
@@ -884,7 +896,7 @@ anv_update_as(VkCommandBuffer commandBuffer, struct vk_device *vk_device,
 static void
 anv_encode(VkCommandBuffer commandBuffer, struct vk_device *device, struct vk_meta_device *meta,
            const struct vk_acceleration_structure_build_args *args, struct vk_acceleration_structure_build_state *states,
-           uint32_t build_count, bool flushed_compute_after_init_update_scratch)
+           uint32_t build_count, bool flushed_compute_after_init_scratch)
 {
    bool has_build = false;
    bool has_update = false;
@@ -898,7 +910,7 @@ anv_encode(VkCommandBuffer commandBuffer, struct vk_device *device, struct vk_me
    }
 
    if (has_update) {
-      if (!flushed_compute_after_init_update_scratch) {
+      if (!flushed_compute_after_init_scratch) {
          vk_bvh_build_barrier_transfer_to_compute(commandBuffer);
          flushed_compute = true;
       }
@@ -929,7 +941,7 @@ static const struct vk_acceleration_structure_build_ops anv_build_ops = {
    .get_as_size = anv_get_as_size,
    .get_build_config = anv_get_build_config,
    .get_update_scratch_size = anv_get_update_scratch_size,
-   .init_update_scratch = anv_init_update_scratch,
+   .init_scratch = anv_init_scratch,
    .encode = anv_encode,
    .pair_triangles_spirv_override = pair_triangles_spv,
    .pair_triangles_spirv_override_size = sizeof(pair_triangles_spv),
@@ -945,8 +957,6 @@ anv_device_init_accel_struct_build_state(struct anv_device *device)
       goto exit;
 
    device->vk.as_build_ops = &anv_build_ops;
-   device->vk.write_buffer_cp = anv_cmd_write_buffer_cp;
-   device->vk.flush_buffer_write_cp = anv_cmd_flush_buffer_write_cp;
    device->vk.cmd_dispatch_unaligned = anv_cmd_dispatch_unaligned;
    device->vk.cmd_fill_buffer_addr = anv_cmd_fill_buffer_addr;
 

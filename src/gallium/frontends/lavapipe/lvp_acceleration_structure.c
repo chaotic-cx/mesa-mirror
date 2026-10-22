@@ -70,8 +70,17 @@ lvp_write_buffer_cp(VkCommandBuffer cmdbuf, VkDeviceAddress addr,
 }
 
 static void
-lvp_flush_buffer_write_cp(VkCommandBuffer cmdbuf)
+lvp_init_scratch(VkCommandBuffer commandBuffer, const struct vk_acceleration_structure_build_state *states, uint32_t build_count)
 {
+   for (uint32_t i = 0; i < build_count; ++i) {
+      const struct vk_acceleration_structure_build_state *state = &states[i];
+      if (state->config.internal_type == VK_INTERNAL_BUILD_TYPE_UPDATE)
+         continue;
+
+      struct vk_ir_header header = VK_IR_HEADER_INIT;
+      lvp_write_buffer_cp(commandBuffer, state->build_info->scratchData.deviceAddress + states[i].scratch.header_offset,
+                          &header, sizeof(header));
+   }
 }
 
 static void
@@ -118,7 +127,7 @@ lvp_cmd_fill_buffer_addr(VkCommandBuffer cmdbuf, VkDeviceAddress addr,
 static void
 lvp_enqueue_encode(VkCommandBuffer commandBuffer, struct vk_device *device, struct vk_meta_device *meta,
                    const struct vk_acceleration_structure_build_args *args, struct vk_acceleration_structure_build_state *states,
-                   uint32_t build_count, bool flushed_compute_after_init_update_scratch)
+                   uint32_t build_count, bool flushed_compute_after_init_scratch)
 {
    VK_FROM_HANDLE(lvp_cmd_buffer, cmd_buffer, commandBuffer);
 
@@ -579,6 +588,7 @@ lvp_CopyAccelerationStructureToMemoryKHR(VkDevice _device, VkDeferredOperationKH
 
 const struct vk_acceleration_structure_build_ops accel_struct_ops = {
    .get_as_size = lvp_get_as_size,
+   .init_scratch = lvp_init_scratch,
    .encode = lvp_enqueue_encode,
 };
 
@@ -590,8 +600,6 @@ lvp_device_init_accel_struct_state(struct lvp_device *device)
    device->accel_struct_args.morton_sort_kvs_per_thread = 2;
 
    device->vk.as_build_ops = &accel_struct_ops;
-   device->vk.write_buffer_cp = lvp_write_buffer_cp;
-   device->vk.flush_buffer_write_cp = lvp_flush_buffer_write_cp;
    device->vk.cmd_dispatch_unaligned = lvp_cmd_dispatch_unaligned;
    device->vk.cmd_fill_buffer_addr = lvp_cmd_fill_buffer_addr;
 
