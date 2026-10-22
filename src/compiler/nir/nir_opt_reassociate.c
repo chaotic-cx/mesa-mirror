@@ -173,7 +173,7 @@ struct chain {
    nir_alu_instr *root;
    unsigned length;
    nir_scalar srcs[MAX_CHAIN_LENGTH];
-   bool do_global_cse, prefer_convergent;
+   bool do_global_cse, sort_by_rank, prefer_convergent;
    unsigned fp_math_ctrl;
 };
 
@@ -397,7 +397,7 @@ find_chains(nir_function_impl *impl, struct hash_table *pair_freq,
          c.do_global_cse &= nr_lowest != (c.length - 1);
 
          /* If all the ranks are the same, sort-by-rank is pointless */
-         bool sort_by_rank = nr_lowest != c.length;
+         c.sort_by_rank = nr_lowest != c.length;
 
          /* If all ranks are maximal except one, sort-by-rank is unlikely to
           * help much. This is a chain like "scalar + vector + vector", which is
@@ -405,10 +405,10 @@ find_chains(nir_function_impl *impl, struct hash_table *pair_freq,
           * a chain is likely to increase register pressure without improving
           * instruction count, so bail. This is a heuristic tradeoff.
           */
-         sort_by_rank &= nr_highest != (c.length - 1);
+         c.sort_by_rank &= nr_highest != (c.length - 1);
 
          /* Reassociate the chain if one of our heuristics can improve it */
-         if (sort_by_rank || c.do_global_cse) {
+         if (c.sort_by_rank || c.do_global_cse) {
             util_dynarray_append(chains, c);
          }
       }
@@ -476,6 +476,8 @@ reassociate_chain(struct chain *c, void *pair_freq)
          SWAP(c->srcs[0], c->srcs[best_pair.i]);
          SWAP(c->srcs[1], c->srcs[best_pair.j]);
          pinned = 2;
+      } else if (!c->sort_by_rank) {
+         return false;
       }
    }
 
