@@ -232,7 +232,8 @@ struct fd_device {
     * object that is already open returns the existing handle, so with
     * the handle de-duplication an imported handle that the device does
     * not know about has no iova yet.  GEM_OPEN (flink) is the exception,
-    * as it always returns a new handle.
+    * as it always returns a new handle, so msm only enables this on
+    * render nodes, where GEM_OPEN is not allowed.
     *
     * The GPU can keep using a bo's iova after the last reference to the
     * bo is dropped, until the submits using it retire, so the range can
