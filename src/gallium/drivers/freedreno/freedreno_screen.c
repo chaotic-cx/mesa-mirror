@@ -82,6 +82,7 @@ static const struct debug_named_value fd_debug_options[] = {
    {"nosbin",    FD_DBG_NOSBIN,   "Execute GMEM bins in raster order instead of 'S' pattern"},
    {"stomp",     FD_DBG_STOMP,    "Enable register stomper"},
    {"abort",     FD_DBG_ABORT,    "Abort on GPU reset"},
+   {"nouservm",  0,               "Disable native MSM userspace IOVA allocation"},
    DEBUG_NAMED_VALUE_END
 };
 /* clang-format on */
