@@ -235,6 +235,12 @@ msm_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags)
    int ret;
 
    ret = new_handle(dev, size, flags, &handle);
+   if (ret && dev->has_userspace_iova) {
+      simple_mtx_lock(&table_lock);
+      msm_device_reap_iovas(dev, true);
+      simple_mtx_unlock(&table_lock);
+      ret = new_handle(dev, size, flags, &handle);
+   }
    if (ret)
       return NULL;
 
