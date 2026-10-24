@@ -100,7 +100,12 @@ import_bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle)
 
    simple_mtx_assert_locked(&table_lock);
 
-   bo = dev->funcs->bo_from_handle(dev, size, handle);
+   size = align(size, os_page_size);
+   if (size)
+      bo = dev->funcs->bo_from_handle(dev, size, handle);
+   else
+      bo = NULL;
+
    if (!bo) {
       struct drm_gem_close req = {
          .handle = handle,
