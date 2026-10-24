@@ -200,6 +200,20 @@ fd_bo_from_handle(struct fd_device *dev, uint32_t handle, uint32_t size)
    if (bo)
       goto out_unlock;
 
+   if (!size) {
+      int fd;
+
+      if (drmPrimeHandleToFD(dev->fd, handle, DRM_CLOEXEC, &fd))
+         goto out_unlock;
+
+      off_t dmabuf_size = lseek(fd, 0, SEEK_END);
+      close(fd);
+      if (dmabuf_size <= 0 || dmabuf_size > UINT32_MAX)
+         goto out_unlock;
+
+      size = dmabuf_size;
+   }
+
    bo = import_bo_from_handle(dev, size, handle);
 
    VG_BO_ALLOC(bo);

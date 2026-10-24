@@ -153,6 +153,8 @@ msm_dump_rd(struct fd_pipe *pipe, struct drm_msm_gem_submit *req)
        * the handle table.  Which it should be.
        */
       struct fd_bo *bo = fd_bo_from_handle(pipe->dev, bos[i].handle, 0);
+      if (!bo)
+         continue;
 
       __snapshot_buf(rd, bo, 0, 0, __should_dump(bo));
 
@@ -162,6 +164,9 @@ msm_dump_rd(struct fd_pipe *pipe, struct drm_msm_gem_submit *req)
    for (unsigned i = 0; i < req->nr_cmds; i++) {
       struct drm_msm_gem_submit_cmd *cmd = &cmds[i];
       struct fd_bo *bo = fd_bo_from_handle(pipe->dev, bos[cmd->submit_idx].handle, 0);
+      if (!bo)
+         continue;
+
       uint64_t iova = fd_bo_get_iova(bo) + cmd->submit_offset;
 
       /* snapshot cmdstream bo's (if we haven't already): */
