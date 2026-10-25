@@ -488,8 +488,10 @@ genX(emit_simple_shader_dispatch)(struct anv_simple_shader *state,
       struct anv_state vs_data_state =
          anv_state_stream_alloc(state->dynamic_state_stream,
                                 9 * sizeof(uint32_t), 32);
-      if (vs_data_state.map == NULL)
+      if (vs_data_state.map == NULL) {
+         anv_batch_set_error(state->batch, VK_ERROR_OUT_OF_DEVICE_MEMORY);
          return;
+      }
 
       float x0 = 0.0f, x1 = MIN2(num_threads, 8192);
       float y0 = 0.0f, y1 = DIV_ROUND_UP(num_threads, 8192);
