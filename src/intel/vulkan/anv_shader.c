@@ -800,7 +800,7 @@ anv_shader_create(struct anv_device *device,
                   struct vk_shader **shader_out)
 {
    const bool save_internal_representations = shader_data->info &&
-      (shader_data->info->flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA);
+      (shader_data->info->internal_flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA);
 
    struct internal_representation internal_representations = {0};
    if (save_internal_representations) {

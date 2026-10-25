@@ -138,15 +138,31 @@ typedef struct VkPipelineShaderStageNirCreateInfoMESA {
 #define VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_NIR_CREATE_INFO_MESA_cast \
    VkPipelineShaderStageNirCreateInfoMESA
 
+typedef VkFlags64 VkShaderCreateFlagsMESA;
 
-static const VkPipelineCreateFlagBits2
-   VK_PIPELINE_CREATE_2_UNALIGNED_DISPATCH_BIT_MESA = 0x20000000000ull;
+/* May be chained into VkPipelineShaderStageCreateInfo or
+ * VkShaderCreateInfoEXT to pass Mesa-internal shader creation flags.
+ */
+typedef struct VkShaderCreateInfoMESA {
+   VkStructureType sType;
+   const void *pNext;
+   VkShaderCreateFlagsMESA flags;
+} VkShaderCreateInfoMESA;
 
+#define VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_MESA \
+   (VkStructureType)1000290002
 
-#define VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA 0x00080000
-#define VK_SHADER_CREATE_UNALIGNED_DISPATCH_BIT_MESA               0x00100000
-#define VK_SHADER_CREATE_DESCRIPTOR_BUFFER_BIT_MESA                0x00200000
-#define VK_SHADER_CREATE_DESCRIPTOR_LEGACY_BIT_MESA                0x00400000
+#define VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_MESA_cast \
+   VkShaderCreateInfoMESA
+
+static const VkShaderCreateFlagsMESA
+   VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA = 0x00000001ull;
+static const VkShaderCreateFlagsMESA
+   VK_SHADER_CREATE_UNALIGNED_DISPATCH_BIT_MESA = 0x00000002ull;
+static const VkShaderCreateFlagsMESA
+   VK_SHADER_CREATE_DESCRIPTOR_BUFFER_BIT_MESA = 0x00000004ull;
+static const VkShaderCreateFlagsMESA
+   VK_SHADER_CREATE_DESCRIPTOR_LEGACY_BIT_MESA = 0x00000008ull;
 
 #ifdef __cplusplus
 }

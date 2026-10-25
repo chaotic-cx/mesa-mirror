@@ -1073,7 +1073,7 @@ panvk_lower_nir_io(nir_shader *nir)
 
 static VkResult
 panvk_compile_nir(struct panvk_device *dev, nir_shader *nir,
-                  VkShaderCreateFlagsEXT shader_flags,
+                  VkShaderCreateFlagsMESA internal_flags,
                   const struct pan_compile_inputs *compile_input,
                   const struct vk_graphics_pipeline_state *state,
                   const uint32_t *noperspective_varyings,
@@ -1081,7 +1081,7 @@ panvk_compile_nir(struct panvk_device *dev, nir_shader *nir,
                   struct panvk_shader_variant *shader)
 {
    const bool dump_asm =
-      shader_flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA;
+      internal_flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA;
 
    /* We're going to modify this so make our own copy to be nicer to callers */
    struct pan_compile_inputs input = *compile_input;
@@ -1677,7 +1677,7 @@ panvk_compile_shader(struct panvk_device *dev,
 
          variant->own_bin = true;
 
-         result = panvk_compile_nir(dev, nir, info->flags, &variant_inputs,
+         result = panvk_compile_nir(dev, nir, info->internal_flags, &variant_inputs,
                                     state, noperspective_varyings,
                                     &shader->desc_info, variant);
 
@@ -1760,7 +1760,7 @@ panvk_compile_shader(struct panvk_device *dev,
             variant_inputs.varying_layout = &varying_layout;
          }
 
-         result = panvk_compile_nir(dev, nir, info->flags,
+         result = panvk_compile_nir(dev, nir, info->internal_flags,
                                     &variant_inputs, state,
                                     noperspective_varyings, &shader->desc_info,
                                     variant);
@@ -1832,8 +1832,8 @@ panvk_compile_shader(struct panvk_device *dev,
 
       variant->own_bin = true;
 
-      result = panvk_compile_nir(dev, nir, info->flags, &inputs, state,
-                                 noperspective_varyings,
+      result = panvk_compile_nir(dev, nir, info->internal_flags,
+                                 &inputs, state, noperspective_varyings,
                                  &shader->desc_info, variant);
       if (result != VK_SUCCESS) {
          panvk_shader_destroy(&dev->vk, &shader->vk, pAllocator);
@@ -1863,8 +1863,8 @@ panvk_compile_shader(struct panvk_device *dev,
                       info->robustness, state, &shader->desc_info);
       variant->own_bin = true;
 
-      result = panvk_compile_nir(dev, nir, info->flags, &inputs, state,
-                                 noperspective_varyings,
+      result = panvk_compile_nir(dev, nir, info->internal_flags,
+                                 &inputs, state, noperspective_varyings,
                                  &shader->desc_info, variant);
       if (result != VK_SUCCESS) {
          panvk_shader_destroy(&dev->vk, &shader->vk, pAllocator);

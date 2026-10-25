@@ -562,6 +562,7 @@ nvk_shader_dump(struct nvk_shader *shader)
 static VkResult
 nvk_compile_nir(struct nvk_device *dev, nir_shader *nir,
                 VkShaderCreateFlagsEXT shader_flags,
+                VkShaderCreateFlagsMESA internal_flags,
                 const struct vk_pipeline_robustness_state *rs,
                 const struct nak_fs_key *fs_key,
                 struct nvk_shader *shader)
@@ -569,7 +570,7 @@ nvk_compile_nir(struct nvk_device *dev, nir_shader *nir,
    const struct nvk_physical_device *pdev = nvk_device_physical(dev);
 
    const bool dump_asm =
-      shader_flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA;
+      internal_flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA;
 
    const bool has_task_shader =
       (shader_flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT) == 0;
@@ -1160,7 +1161,8 @@ nvk_compile_shader(struct nvk_device *dev,
       fs_key = &fs_key_tmp;
    }
 
-   result = nvk_compile_nir(dev, nir, info->flags, info->robustness,
+   result = nvk_compile_nir(dev, nir, info->flags, info->internal_flags,
+                            info->robustness,
                             fs_key, shader);
    ralloc_free(nir);
    if (result != VK_SUCCESS) {

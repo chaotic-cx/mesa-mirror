@@ -452,25 +452,25 @@ vk_get_bvh_build_pipeline_spv(struct vk_device *device, struct vk_meta_device *m
       .requiredSubgroupSize = args->subgroup_size,
    };
 
+   VkShaderCreateInfoMESA internal_flags_info = {
+      .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_MESA,
+      .pNext = &rssci,
+      .flags = unaligned_dispatch ? VK_SHADER_CREATE_UNALIGNED_DISPATCH_BIT_MESA : 0,
+   };
+
    uint32_t shader_flags = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT_EXT;
 
    VkPipelineShaderStageCreateInfo shader_stage = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-      .pNext = &rssci,
+      .pNext = &internal_flags_info,
       .flags = shader_flags,
       .stage = VK_SHADER_STAGE_COMPUTE_BIT,
       .pName = "main",
       .pSpecializationInfo = &spec_info,
    };
 
-   VkPipelineCreateFlags2CreateInfo pipeline_flags_info = {
-      .sType = VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO,
-      .flags = unaligned_dispatch ? VK_PIPELINE_CREATE_2_UNALIGNED_DISPATCH_BIT_MESA : 0,
-   };
-
    VkComputePipelineCreateInfo pipeline_info = {
       .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-      .pNext = &pipeline_flags_info,
       .stage = shader_stage,
       .flags = 0,
       .layout = layout,

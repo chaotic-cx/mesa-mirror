@@ -94,6 +94,7 @@ struct vk_shader_compile_info {
     *    - VK_PIPELINE_CREATE_2_DISALLOW_OPACITY_MICROMAP_BIT_ARM
    */
    VkPipelineCreateFlags2KHR rt_flags;
+   VkShaderCreateFlagsMESA internal_flags;
    VkShaderStageFlags next_stage_mask;
    struct nir_shader *nir;
 
