@@ -3828,6 +3828,7 @@ late_optimizations = [
    (('ior', ('flt', a, b), ('flt', b, a)), ('fneo', a, b), 'options->has_fneo_fcmpu'),
    (('flt', 0.0, ('fabs', a)), ('fneo', 0.0, a), 'options->has_fneo_fcmpu'),
 
+   (('iand', ('fneo', 0.0, a), ('flt', '#b(is_a_number)', ('fabs', a))), ('flt', ('fmax', 0.0, b), ('fabs', a))),
 
    # These don't interfere with the previous optimizations which include this
    # in the search expression, because nir_algebraic_impl visits instructions
