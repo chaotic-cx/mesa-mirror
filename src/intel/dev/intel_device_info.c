@@ -1319,7 +1319,8 @@ static const struct intel_device_info intel_device_info_nvl_u_h = {
    .ver = 35,                                                   \
    .verx10 = 350,                                               \
    .has_integer_dword_mul = true,                               \
-   .has_64bit_semaphore_token = true
+   .has_64bit_semaphore_token = true,                           \
+   .has_fp8 = true
 
 #define XE3P_PAT_ENTRIES                                        \
    /* BSpec 71582 (r60903) */                                   \
