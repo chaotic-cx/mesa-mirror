@@ -604,7 +604,8 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
    /* Some kind of HW limitation. */
    if (pCreateInfo->usage &
           VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR &&
-       image->vk.extent.width < 16) {
+       (image->vk.extent.width < 16 ||
+        !device->physical_device->info->props.has_fsr_attachment_tile_mode)) {
       force_linear_tile = true;
    }
 

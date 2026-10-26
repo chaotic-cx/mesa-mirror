@@ -574,6 +574,11 @@ struct fd_dev_info {
        */
       bool has_resbase;
 
+      /* Whether GRAS_QUALITY_BUFFER_INFO.TILE_MODE exists (a740+). Without it
+       * the fragment shading rate attachment is always read as linear.
+       */
+      bool has_fsr_attachment_tile_mode;
+
       /* On a750+ SUBPASS_FENCE also implicitly does CCU_RESOLVE_CLEAN */
       bool subpass_fence_cleans_resolve;
    } props;
