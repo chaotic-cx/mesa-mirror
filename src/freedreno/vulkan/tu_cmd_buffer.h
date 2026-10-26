@@ -913,7 +913,8 @@ tu_emit_event_write(struct tu_cmd_buffer *cmd,
 
 template <chip CHIP>
 void
-tu_flush_for_access(struct tu_cache_state *cache,
+tu_flush_for_access(struct tu_device *dev,
+                    struct tu_cache_state *cache,
                     enum tu_cmd_access_mask src_mask,
                     enum tu_cmd_access_mask dst_mask);
 

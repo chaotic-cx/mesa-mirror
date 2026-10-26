@@ -856,6 +856,7 @@ a7xx_gen2 = GPUProps(
         has_implicit_fragface_fragcoord_ij_linear = True,
         has_resbase = True,
         has_fsr_attachment_tile_mode = True,
+        has_subpass_fence = True,
 
         QCTDD08049535 = True,
         QCTDD08901551 = True,
@@ -893,6 +894,7 @@ a7xx_gen3 = GPUProps(
         has_64b_image_atomics = True,
         has_implicit_fragface_fragcoord_ij_linear = True,
         has_fsr_attachment_tile_mode = True,
+        has_subpass_fence = True,
         subpass_fence_cleans_resolve = True,
 
         QCTDD08901551 = False,

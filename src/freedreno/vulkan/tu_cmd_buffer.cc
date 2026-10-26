@@ -4092,7 +4092,7 @@ tu_cmd_render_tiles(struct tu_cmd_buffer *cmd,
     */
    if (cmd->state.rp.read_only_input_attachments &&
        cmd->state.rp.input_attachment_read_barrier) {
-      tu_flush_for_access<CHIP>(&cmd->state.cache, TU_ACCESS_NONE,
+      tu_flush_for_access<CHIP>(cmd->device, &cmd->state.cache, TU_ACCESS_NONE,
                                 TU_ACCESS_UCHE_READ);
    }
 
@@ -5877,7 +5877,8 @@ tu_CmdBindPipeline(VkCommandBuffer commandBuffer,
 
 template <chip CHIP>
 void
-tu_flush_for_access(struct tu_cache_state *cache,
+tu_flush_for_access(struct tu_device *dev,
+                    struct tu_cache_state *cache,
                     enum tu_cmd_access_mask src_mask,
                     enum tu_cmd_access_mask dst_mask)
 {
@@ -5965,11 +5966,11 @@ tu_flush_for_access(struct tu_cache_state *cache,
    }
 
    if (dst_mask & TU_ACCESS_UCHE_READ_GMEM) {
-      /* On a7xx+, use SUBPASS_FENCE (SUBPASS_SLICE_FENCE on a8xx) which
-       * guarantees accesses for GMEM accesses through UCHE instead of
+      /* When available (A7XX gen2+), use SUBPASS_FENCE (SUBPASS_SLICE_FENCE on a8xx)
+       * which guarantees accesses for GMEM accesses through UCHE instead of
        * invalidating all of UCHE.
        */
-      if (CHIP >= A7XX) {
+      if (dev->physical_device->info->props.has_subpass_fence) {
          flush_bits |= TU_CMD_FLAG_CACHE_INVALIDATE_GMEM;
       } else {
          flush_bits |= TU_CMD_FLAG_CACHE_INVALIDATE;
@@ -6374,7 +6375,8 @@ vk2tu_dst_stage(struct tu_device *dev,
 
 template <chip CHIP>
 static void
-tu_flush_for_stage(struct tu_cache_state *cache,
+tu_flush_for_stage(struct tu_device *dev,
+                   struct tu_cache_state *cache,
                    enum tu_stage src_stage, enum tu_stage dst_stage,
                    bool by_region)
 {
@@ -6404,7 +6406,7 @@ tu_flush_for_stage(struct tu_cache_state *cache,
                cache->pending_flush_bits |= TU_CMD_FLAG_WAIT_FOR_ME;
          }
       } else {
-         if (CHIP >= A7XX && by_region)
+         if (by_region && dev->physical_device->info->props.has_subpass_fence)
             cache->flush_bits |= TU_CMD_FLAG_SUBPASS_SLICE_FENCE;
          else
             cache->flush_bits |= TU_CMD_FLAG_WAIT_FOR_IDLE;
@@ -6878,11 +6880,12 @@ tu_subpass_barrier(struct tu_cmd_buffer *cmd_buffer,
          dst_flags |= TU_ACCESS_UCHE_READ;
    }
 
-   tu_flush_for_access<CHIP>(cache, src_flags, dst_flags);
+   tu_flush_for_access<CHIP>(cmd_buffer->device, cache, src_flags, dst_flags);
 
    enum tu_stage src_stage = vk2tu_src_stage(cmd_buffer->device, src_stage_vk);
    enum tu_stage dst_stage = vk2tu_dst_stage(cmd_buffer->device, dst_stage_vk);
-   tu_flush_for_stage<CHIP>(cache, src_stage, dst_stage, !barrier->non_fb_local);
+   tu_flush_for_stage<CHIP>(cmd_buffer->device, cache, src_stage, dst_stage,
+                            !barrier->non_fb_local);
 }
 
 template <chip CHIP>
@@ -7257,10 +7260,10 @@ template <chip CHIP>
 static void
 tu_feedback_invalidate(struct tu_cmd_buffer *cmd)
 {
-   tu_flush_for_access<CHIP>(&cmd->state.renderpass_cache,
+   tu_flush_for_access<CHIP>(cmd->device, &cmd->state.renderpass_cache,
                              TU_ACCESS_BLIT_WRITE_GMEM,
                              TU_ACCESS_UCHE_READ_GMEM);
-   tu_flush_for_stage<CHIP>(&cmd->state.renderpass_cache,
+   tu_flush_for_stage<CHIP>(cmd->device, &cmd->state.renderpass_cache,
                             TU_STAGE_BR, TU_STAGE_BR, true);
 }
 
@@ -7401,7 +7404,8 @@ tu_emit_rendering_attachment_locations(struct tu_cmd_buffer *cmd)
     */
    if (cmd->device->physical_device->info->chip == 6) {
       struct tu_cache_state *cache = &cmd->state.renderpass_cache;
-      tu_flush_for_access<CHIP>(cache, TU_ACCESS_CCU_COLOR_INCOHERENT_WRITE,
+      tu_flush_for_access<CHIP>(cmd->device, cache,
+                                TU_ACCESS_CCU_COLOR_INCOHERENT_WRITE,
                                 TU_ACCESS_CCU_COLOR_INCOHERENT_WRITE);
       cache->flush_bits |= TU_CMD_FLAG_WAIT_FOR_IDLE;
    }
@@ -10904,13 +10908,14 @@ tu_barrier(struct tu_cmd_buffer *cmd,
    if (cmd->state.pass && (dst_flags & TU_ACCESS_UCHE_READ_GMEM))
       cmd->state.rp.input_attachment_read_barrier = true;
 
-   TU_CALLX(cmd->device, tu_flush_for_access)(cache, src_flags, dst_flags);
+   TU_CALLX(cmd->device, tu_flush_for_access)(cmd->device, cache, src_flags,
+                                              dst_flags);
 
    if (!no_sync) {
       enum tu_stage src_stage = vk2tu_src_stage(cmd->device, srcStage);
       enum tu_stage dst_stage = vk2tu_dst_stage(cmd->device, dstStage);
-      TU_CALLX(cmd->device, tu_flush_for_stage)(cache, src_stage, dst_stage,
-                                                by_region);
+      TU_CALLX(cmd->device, tu_flush_for_stage)(cmd->device, cache, src_stage,
+                                                dst_stage, by_region);
    }
 }
 
@@ -11117,7 +11122,8 @@ tu_CmdWriteBufferMarker2AMD(VkCommandBuffer commandBuffer,
     * Flush CCU in order to make the results of previous transfer
     * operation visible to CP.
     */
-   tu_flush_for_access<CHIP>(cache, TU_ACCESS_NONE, TU_ACCESS_SYSMEM_WRITE);
+   tu_flush_for_access<CHIP>(cmd->device, cache, TU_ACCESS_NONE,
+                             TU_ACCESS_SYSMEM_WRITE);
 
    /* Flags that only require a top-of-pipe event. DrawIndirect parameters are
     * read by the CP, so the draw indirect stage counts as top-of-pipe too.
@@ -11165,7 +11171,8 @@ tu_CmdWriteBufferMarker2AMD(VkCommandBuffer commandBuffer,
    }
 
    /* Make sure the result of this write is visible to others. */
-   tu_flush_for_access<CHIP>(cache, TU_ACCESS_CP_WRITE, TU_ACCESS_NONE);
+   tu_flush_for_access<CHIP>(cmd->device, cache, TU_ACCESS_CP_WRITE,
+                             TU_ACCESS_NONE);
 }
 TU_GENX(tu_CmdWriteBufferMarker2AMD);
 
@@ -11191,6 +11198,7 @@ tu_flush_buffer_write_cp(VkCommandBuffer commandBuffer)
    VK_FROM_HANDLE(tu_cmd_buffer, cmd, commandBuffer);
 
    struct tu_cache_state *cache = &cmd->state.cache;
-   TU_CALLX(cmd->device, tu_flush_for_access)(cache, TU_ACCESS_CP_WRITE,
+   TU_CALLX(cmd->device, tu_flush_for_access)(cmd->device, cache,
+                                              TU_ACCESS_CP_WRITE,
                                               static_cast<enum tu_cmd_access_mask>(0));
 }

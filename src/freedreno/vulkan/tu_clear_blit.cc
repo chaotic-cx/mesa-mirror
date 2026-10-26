@@ -2451,7 +2451,7 @@ handle_buffer_unaligned_store(struct tu_cmd_buffer *cmd,
       return;
 
    if ((dst_va & 63) || (size & 63)) {
-      tu_flush_for_access<CHIP>(&cmd->state.cache, TU_ACCESS_NONE,
+      tu_flush_for_access<CHIP>(cmd->device, &cmd->state.cache, TU_ACCESS_NONE,
                                 TU_ACCESS_CCU_COLOR_INCOHERENT_WRITE);
       /* Wait for invalidations to land. */
       cmd->state.cache.flush_bits |= TU_CMD_FLAG_WAIT_FOR_IDLE;
@@ -2466,7 +2466,7 @@ after_buffer_unaligned_buffer_store(struct tu_cmd_buffer *cmd,
                                     bool unaligned_store)
 {
    if (unaligned_store) {
-      tu_flush_for_access<CHIP>(&cmd->state.cache,
+      tu_flush_for_access<CHIP>(cmd->device, &cmd->state.cache,
                                 TU_ACCESS_CCU_COLOR_INCOHERENT_WRITE,
                                 TU_ACCESS_NONE);
    }
@@ -5022,7 +5022,7 @@ tu_emit_clear_gmem_attachment(struct tu_cmd_buffer *cmd,
       }
    }
 
-   tu_flush_for_access<CHIP>(&cmd->state.renderpass_cache,
+   tu_flush_for_access<CHIP>(cmd->device, &cmd->state.renderpass_cache,
                              TU_ACCESS_BLIT_WRITE_GMEM, TU_ACCESS_NONE);
 
    trace_end_gmem_clear(&cmd->rp_trace, cs);
@@ -5292,7 +5292,7 @@ tu_clear_attachments_generic(struct tu_cmd_buffer *cmd,
 
    tu_emit_resolve_group<A7XX>(cmd, cs, &resolve_group);
 
-   TU_CALLX(cmd->device, tu_flush_for_access)(&cmd->state.renderpass_cache, TU_ACCESS_BLIT_WRITE_GMEM, TU_ACCESS_NONE);
+   TU_CALLX(cmd->device, tu_flush_for_access)(cmd->device, &cmd->state.renderpass_cache, TU_ACCESS_BLIT_WRITE_GMEM, TU_ACCESS_NONE);
 }
 
 template <chip CHIP>
@@ -5517,7 +5517,7 @@ tu7_generic_clear_attachment(struct tu_cmd_buffer *cmd,
    }
 
    TU_CALLX(cmd->device, tu_flush_for_access)(
-      &cmd->state.renderpass_cache, TU_ACCESS_BLIT_WRITE_GMEM, TU_ACCESS_NONE);
+      cmd->device, &cmd->state.renderpass_cache, TU_ACCESS_BLIT_WRITE_GMEM, TU_ACCESS_NONE);
 
    trace_end_generic_clear(&cmd->rp_trace, cs);
 }
@@ -5714,7 +5714,7 @@ tu_emit_blit(struct tu_cmd_buffer *cmd,
       event_blit_run<CHIP>(cmd, cs, attachment, fdl_view, i, separate_stencil);
    }
 
-   tu_flush_for_access<CHIP>(&cmd->state.cache, TU_ACCESS_BLIT_WRITE_GMEM,
+   tu_flush_for_access<CHIP>(cmd->device, &cmd->state.cache, TU_ACCESS_BLIT_WRITE_GMEM,
                              TU_ACCESS_NONE);
 }
 
