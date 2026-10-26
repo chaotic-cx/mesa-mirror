@@ -110,7 +110,8 @@ static const struct {
    { "dpas.8x8 (16) r0:f r1:f r2:hf r3:hf", VALID, { .ge = 200 } },
 
    { "srnd (8) r0<2>:hf r1:f r2:f", "SRND is Gfx20+ only.", { .lt = 200 } },
-   { "srnd (8) r0<2>:hf r1:f r2:f", VALID,                  { .ge = 200 } },
+   { "srnd (8) r0<2>:hf r1:f r2:f", VALID, { .ge = 200, .lt = 350 } },
+   { "srnd (8) r0<2>:hf r1:f r2:f", "Unsupported SRND type combination", { .ge = 350 } },
 
 
    /* Sources vs. null register. */
@@ -566,6 +567,30 @@ static const struct {
    { "mov (8) r0:hf r1:f",
      "Float and 64-bit source regions must preserve the LSB channel bit location unless using scalar broadcast.", { .ge = 125 }
    },
+
+
+   { "(W) mov (16) r40<1>:hf8 r10<1>:hf",
+     "FP8 destination requires fp8 support.", { .lt = 350 }
+   },
+   { "(W) mov (16) r40<1>:bf8 r10<1>:hf", SAME_ERROR, { .lt = 350 } },
+   { "(W) mov (16) r40<1>:hf r10<1>:hf8",
+     "FP8 source requires fp8 support.", { .lt = 350 }
+   },
+   { "(W) mov (16) r40<1>:hf r10<1>:bf8", SAME_ERROR, { .lt = 350 } },
+
+
+   { "mov (8) r0<4>:hf8 r1:f",
+     "Unsupported MOV type combination", { .ge = 350 }
+   },
+   { "mov (8) r0:f r1:hf8",  SAME_ERROR, { .ge = 350 } },
+   { "mov (8) r0:bf r1:hf8", SAME_ERROR, { .ge = 350, .has_bfloat16 = true } },
+   { "rndu (8) r0:hf8 r1:hf8",
+     "FP8 destination is only supported for MOV, SRND, and DPAS.", { .ge = 350 }
+   },
+   { "add (8) r0:f r1:hf8 r2:f",
+     "FP8 source is only supported for MOV, SRND, and DPAS.", { .ge = 350 }
+   },
+   { "add (8) r0:f r1:bf8 r2:f", SAME_ERROR, { .ge = 350 } },
 
 
    { "mov (8) r0:f r1:f",    VALID, { .ge = 125 } },
@@ -1067,12 +1092,20 @@ static const struct {
 
 
    { "srnd (8) r0<2>:hf r1:f r2<2>:uw",
-     "Unsupported SRND type combination", { .ge = 200 }
+     "Unsupported SRND type combination", { .ge = 200, .lt = 350 }
    },
+   { "(W) srnd (8) r0<2>:hf r1:f r2<2>:uw", VALID, { .ge = 350 } },
 
-   { "srnd (8) r0<2>:hf r1:f 0x0:f", VALID, { .ge = 200 } },
+   { "srnd (8) r0<2>:hf r1:f 0x0:f", VALID, { .ge = 200, .lt = 350 } },
+   { "srnd (8) r0<2>:hf r1:f 0x0:f", "Unsupported SRND type combination", { .ge = 350 } },
    { "srnd (8) r0<2>:hf r1:f r2:uw",
-     "Unsupported SRND type combination", { .ge = 200 }
+     "Unsupported SRND type combination", { .ge = 200, .lt = 350 }
+   },
+   { "srnd (8) r0<2>:hf r1:f r2:uw",
+     "On Xe3P+, src1 and dst byte stride must match.", { .ge = 350 }
+   },
+   { "(W) srnd (8) r0:hf8 r1:hf8 r2:f",
+     "Unsupported SRND type combination", { .ge = 350 }
    },
 
 

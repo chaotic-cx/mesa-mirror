@@ -12,6 +12,12 @@
          report_errorf(msg, ##__VA_ARGS__);             \
    } while(0)
 
+static bool
+is_fp8_type(gen_reg_type type)
+{
+   return type == GEN_TYPE_HF8 || type == GEN_TYPE_BF8;
+}
+
 struct gen_validator {
    const intel_device_info *devinfo;
 
@@ -95,6 +101,8 @@ private:
       BF  = BITFIELD_BIT(GEN_TYPE_BF),
       F   = BITFIELD_BIT(GEN_TYPE_F),
       DF  = BITFIELD_BIT(GEN_TYPE_DF),
+      HF8 = BITFIELD_BIT(GEN_TYPE_HF8),
+      BF8 = BITFIELD_BIT(GEN_TYPE_BF8),
    };
 
    static bool
@@ -423,6 +431,15 @@ private:
 
       if (src0_exec_type == GEN_TYPE_DF || src1_exec_type == GEN_TYPE_DF)
          return GEN_TYPE_DF;
+
+      if (src0_exec_type == GEN_TYPE_F || src1_exec_type == GEN_TYPE_F)
+         return GEN_TYPE_F;
+
+      if (src0_exec_type == GEN_TYPE_HF || src1_exec_type == GEN_TYPE_HF)
+         return GEN_TYPE_HF;
+
+      if (is_fp8_type(src0_exec_type) || is_fp8_type(src1_exec_type))
+         return src0_exec_type;
 
       UNREACHABLE("invalid execution type");
    }
@@ -908,7 +925,9 @@ private:
 
          if (num_sources == 2 && !is_null(inst->src[1]) &&
              inst->src[1].file != GEN_BAD_FILE) {
-            ERROR_IF(gen_type_size_bytes(inst->src[1].type) == 1,
+            ERROR_IF(gen_type_size_bytes(inst->src[1].type) == 1 &&
+                     !(devinfo->ver >= 35 && inst->opcode == GEN_OP_SRND &&
+                       inst->src[1].file != GEN_IMM),
                      "Byte data type is not supported for src1 regioning.");
          }
       }
@@ -919,7 +938,9 @@ private:
             int min_verx10, max_verx10;
             uint32_t dst, src0, src1;
          } type_combinations[] = {
-            { 200,   0, HF,        F,       F  },
+            { 200, 300, HF,        F,       F  },
+            { 350,   0, HF,        F,       UW },
+            { 350,   0, HF8 | BF8, HF | BF, UB },
          };
 
          bool valid_types = false;
@@ -944,9 +965,16 @@ private:
          return;
 
       const gen_reg_type dst_type = inst->dst.type;
+      const bool allows_fp8 = inst->opcode == GEN_OP_MOV ||
+                              inst->opcode == GEN_OP_SRND ||
+                              inst->opcode == GEN_OP_DPAS;
 
-      ERROR_IF(gen_type_is_bfloat(dst_type) && !devinfo->has_bfloat16,
+      ERROR_IF(dst_type == GEN_TYPE_BF && !devinfo->has_bfloat16,
                "Bfloat destination requires bfloat16 support.");
+      ERROR_IF(is_fp8_type(dst_type) && !devinfo->has_fp8,
+               "FP8 destination requires fp8 support.");
+      ERROR_IF(is_fp8_type(dst_type) && !allows_fp8,
+               "FP8 destination is only supported for MOV, SRND, and DPAS.");
       ERROR_IF(dst_type == GEN_TYPE_DF && !devinfo->has_64bit_float,
                "64-bit float destination requires 64-bit float support.");
       ERROR_IF((dst_type == GEN_TYPE_Q || dst_type == GEN_TYPE_UQ) &&
@@ -959,8 +987,12 @@ private:
 
          const gen_reg_type src_type = inst->src[s].type;
 
-         ERROR_IF(gen_type_is_bfloat(src_type) && !devinfo->has_bfloat16,
+         ERROR_IF(src_type == GEN_TYPE_BF && !devinfo->has_bfloat16,
                   "Bfloat source requires bfloat16 support.");
+         ERROR_IF(is_fp8_type(src_type) && !devinfo->has_fp8,
+                  "FP8 source requires fp8 support.");
+         ERROR_IF(is_fp8_type(src_type) && !allows_fp8,
+                  "FP8 source is only supported for MOV, SRND, and DPAS.");
          ERROR_IF(src_type == GEN_TYPE_DF && !devinfo->has_64bit_float,
                   "64-bit float source requires 64-bit float support.");
          ERROR_IF((src_type == GEN_TYPE_Q || src_type == GEN_TYPE_UQ) &&
@@ -1676,6 +1708,8 @@ private:
              */
             { 125, F,                            BF                                },
             { 350, BF,                           BF                                },
+            { 350, HF8 | BF8,                    HF                                },
+            { 350, HF,                           HF8 | BF8                         },
          };
 
          const gen_reg_type dst_type = inst->dst.type;
