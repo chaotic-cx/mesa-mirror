@@ -120,7 +120,6 @@ enum radv_meta_object_key_type {
    RADV_META_OBJECT_KEY_HTILE_EXPAND_CS,
    RADV_META_OBJECT_KEY_FMASK_EXPAND,
    RADV_META_OBJECT_KEY_FMASK_DECOMPRESS,
-   RADV_META_OBJECT_KEY_RESOLVE_CS,
    RADV_META_OBJECT_KEY_RESOLVE_GFX,
    RADV_META_OBJECT_KEY_DGC,
    RADV_META_OBJECT_KEY_QUERY,
@@ -404,11 +403,6 @@ void radv_fmask_color_expand(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
 void radv_copy_vrs_htile(struct radv_cmd_buffer *cmd_buffer, struct radv_image_view *vrs_iview, const VkRect2D *rect,
                          struct radv_image *dst_image, uint32_t base_array_layer, uint32_t layer_count,
                          uint64_t htile_va, bool read_htile_value);
-
-void radv_compute_resolve_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, VkFormat src_format,
-                                VkImageLayout src_image_layout, struct radv_image *dst_image, VkFormat dst_format,
-                                VkImageLayout dst_image_layout, VkResolveModeFlagBits resolve_mode,
-                                const VkImageResolve2 *region);
 
 void radv_gfx_resolve_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, VkFormat src_format,
                             VkImageLayout src_image_layout, struct radv_image *dst_image, VkFormat dst_format,

@@ -8,7 +8,6 @@
  */
 
 #include "radv_meta_nir.h"
-#include "nir/nir_format_convert.h"
 #include "ac_descriptors.h"
 #include "ac_nir_surface.h"
 #include "ac_surface.h"
@@ -975,106 +974,6 @@ radv_meta_nir_build_fmask_expand_compute_shader(uint32_t samples)
                             .image_dim = GLSL_SAMPLER_DIM_MS, .image_array = true);
    }
 
-   return b.shader;
-}
-
-static nir_def *
-radv_meta_build_resolve_srgb_conversion(nir_builder *b, nir_def *input)
-{
-   unsigned i;
-   nir_def *comp[4];
-   for (i = 0; i < 3; i++)
-      comp[i] = nir_format_linear_to_srgb(b, nir_channel(b, input, i));
-   comp[3] = nir_channels(b, input, 1 << 3);
-   return nir_vec(b, comp, 4);
-}
-
-static const char *
-radv_meta_resolve_compute_type_name(enum radv_meta_resolve_compute_type type)
-{
-   switch (type) {
-   case RADV_META_RESOLVE_COMPUTE_NORM:
-      return "norm";
-   case RADV_META_RESOLVE_COMPUTE_NORM_SRGB:
-      return "srgb";
-   case RADV_META_RESOLVE_COMPUTE_INTEGER:
-      return "integer";
-   case RADV_META_RESOLVE_COMPUTE_FLOAT:
-      return "float";
-   default:
-      UNREACHABLE("invalid compute resolve type");
-   }
-}
-
-static const char *
-get_resolve_mode_str(VkResolveModeFlagBits resolve_mode)
-{
-   switch (resolve_mode) {
-   case VK_RESOLVE_MODE_SAMPLE_ZERO_BIT:
-      return "zero";
-   case VK_RESOLVE_MODE_AVERAGE_BIT:
-      return "average";
-   case VK_RESOLVE_MODE_MIN_BIT:
-      return "min";
-   case VK_RESOLVE_MODE_MAX_BIT:
-      return "max";
-   default:
-      UNREACHABLE("invalid resolve mode");
-   }
-}
-
-nir_shader *
-radv_meta_nir_build_resolve_cs(bool use_fmask, enum radv_meta_resolve_compute_type type, uint8_t samples,
-                               VkImageAspectFlags aspects, VkResolveModeFlagBits resolve_mode)
-{
-   enum glsl_base_type img_base_type =
-      (aspects == VK_IMAGE_ASPECT_COLOR_BIT && type == RADV_META_RESOLVE_COMPUTE_INTEGER) ||
-            aspects == VK_IMAGE_ASPECT_STENCIL_BIT
-         ? GLSL_TYPE_UINT
-         : GLSL_TYPE_FLOAT;
-   const struct glsl_type *sampler_type = glsl_sampler_type(GLSL_SAMPLER_DIM_MS, false, true, img_base_type);
-   const struct glsl_type *img_type = glsl_image_type(GLSL_SAMPLER_DIM_2D, true, img_base_type);
-
-   nir_builder b = radv_meta_nir_init_shader(MESA_SHADER_COMPUTE, "meta_resolve_cs");
-   b.shader->info.workgroup_size[0] = 8;
-   b.shader->info.workgroup_size[1] = 8;
-
-   nir_variable *input_img = nir_variable_create(b.shader, nir_var_uniform, sampler_type, "s_tex");
-   input_img->data.descriptor_set = 0;
-   input_img->data.binding = 0;
-
-   nir_variable *output_img = nir_variable_create(b.shader, nir_var_image, img_type, "out_img");
-   output_img->data.descriptor_set = 0;
-   output_img->data.binding = 1;
-
-   nir_def *global_id = radv_meta_nir_get_global_ids(&b, 3);
-
-   nir_def *src_offset = nir_load_push_constant(&b, 2, 32, nir_imm_int(&b, 0), .range = 8);
-   nir_def *dst_offset = nir_load_push_constant(&b, 3, 32, nir_imm_int(&b, 8), .range = 20);
-
-   nir_def *src_coord = nir_iadd(&b, nir_trim_vector(&b, global_id, 2), src_offset);
-   nir_def *dst_coord = nir_iadd(&b, global_id, dst_offset);
-
-   nir_def *src_img_coord =
-      nir_vec3(&b, nir_channel(&b, src_coord, 0), nir_channel(&b, src_coord, 1), nir_channel(&b, global_id, 2));
-
-   nir_variable *output_var = nir_local_variable_create(b.impl, glsl_vec4_type(), "output_var");
-   radv_meta_nir_build_resolve_shader_core(&b, false, samples, aspects, resolve_mode, input_img, output_var,
-                                           src_img_coord);
-   nir_def *outval = nir_load_var(&b, output_var);
-
-   if (aspects == VK_IMAGE_ASPECT_COLOR_BIT) {
-      if (type == RADV_META_RESOLVE_COMPUTE_NORM_SRGB)
-         outval = radv_meta_build_resolve_srgb_conversion(&b, outval);
-
-      if (type == RADV_META_RESOLVE_COMPUTE_NORM || type == RADV_META_RESOLVE_COMPUTE_NORM_SRGB)
-         outval = nir_f2f32(&b, nir_f2f16_rtz(&b, outval));
-   }
-
-   nir_def *coord = nir_vec4(&b, nir_channel(&b, dst_coord, 0), nir_channel(&b, dst_coord, 1),
-                             nir_channel(&b, dst_coord, 2), nir_undef(&b, 1, 32));
-   nir_image_deref_store(&b, &nir_build_deref_var(&b, output_img)->def, coord, nir_undef(&b, 1, 32), outval,
-                         nir_imm_int(&b, 0), .image_dim = GLSL_SAMPLER_DIM_2D, .image_array = true);
    return b.shader;
 }
 

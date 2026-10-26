@@ -73,16 +73,6 @@ nir_shader *radv_meta_nir_build_dcc_decompress_compute_shader(void);
 
 nir_shader *radv_meta_nir_build_fmask_expand_compute_shader(uint32_t samples);
 
-enum radv_meta_resolve_compute_type {
-   RADV_META_RESOLVE_COMPUTE_NORM,
-   RADV_META_RESOLVE_COMPUTE_NORM_SRGB,
-   RADV_META_RESOLVE_COMPUTE_INTEGER,
-   RADV_META_RESOLVE_COMPUTE_FLOAT,
-   RADV_META_RESOLVE_COMPUTE_COUNT,
-};
-
-nir_shader *radv_meta_nir_build_resolve_cs(bool use_fmask, enum radv_meta_resolve_compute_type type, uint8_t samples,
-                                           VkImageAspectFlags aspects, VkResolveModeFlagBits resolve_mode);
 nir_shader *radv_meta_nir_build_resolve_fs(bool use_fmask, uint32_t samples, bool is_integer,
                                            VkImageAspectFlags aspects, VkResolveModeFlagBits resolve_mode);
 
