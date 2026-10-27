@@ -18,6 +18,7 @@
 #include "spirv/nir_spirv.h"
 #include "tools/radv_debug_hang.h"
 #include "tools/radv_debug_nir.h"
+#include "tools/radv_sqtt.h"
 #include "util/memstream.h"
 #include "util/mesa-blake3.h"
 #include "util/streaming-load-memcpy.h"
@@ -3512,6 +3513,9 @@ void
 radv_shader_part_destroy(struct radv_device *device, struct radv_shader_part *shader_part)
 {
    assert(shader_part->ref_count == 0);
+
+   if (device->sqtt.bo)
+      radv_sqtt_unregister_shader_part(device, shader_part);
 
    if (device->shader_use_invisible_vram) {
       /* Wait for any pending upload to complete, or we'll be writing into freed shader memory. */

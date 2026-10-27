@@ -107,11 +107,19 @@ void radv_sqtt_emit_relocated_shaders(struct radv_cmd_buffer *cmd_buffer, struct
 void radv_write_user_event_marker(struct radv_cmd_buffer *cmd_buffer, enum rgp_sqtt_marker_user_event_type type,
                                   const char *str);
 
+VkResult radv_sqtt_register_shader_part(struct radv_device *device, struct radv_shader_part *shader_part,
+                                        const struct radv_shader_part_binary *binary, unsigned wave_size,
+                                        mesa_shader_stage stage);
+
+void radv_sqtt_unregister_shader_part(struct radv_device *device, struct radv_shader_part *shader_part);
+
 void radv_describe_begin_cmd_buffer(struct radv_cmd_buffer *cmd_buffer);
 
 void radv_describe_end_cmd_buffer(struct radv_cmd_buffer *cmd_buffer);
 
 void radv_describe_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info draw_info, bool use_gang_cs);
+
+void radv_describe_bind_shader_part(struct radv_cmd_buffer *cmd_buffer, const struct radv_shader_part *shader_part);
 
 void radv_describe_dispatch(struct radv_cmd_buffer *cmd_buffer, const struct radv_dispatch_info *info);
 

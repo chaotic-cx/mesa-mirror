@@ -429,6 +429,9 @@ radv_sqtt_init(struct radv_device *device)
 
    ac_sqtt_init(sqtt);
 
+   simple_mtx_init(&device->sqtt_correlations_mtx, mtx_plain);
+   device->sqtt_correlations = _mesa_hash_table_u64_create(NULL);
+
    radv_register_queues(device, sqtt);
 
    return true;
@@ -451,6 +454,9 @@ radv_sqtt_finish(struct radv_device *device)
    radv_sqtt_finish_queue_event(device);
 
    radv_unregister_queues(device, sqtt);
+
+   _mesa_hash_table_u64_destroy(device->sqtt_correlations);
+   simple_mtx_destroy(&device->sqtt_correlations_mtx);
 
    ac_sqtt_finish(sqtt);
 }

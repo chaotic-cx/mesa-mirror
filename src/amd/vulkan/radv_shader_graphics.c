@@ -13,6 +13,7 @@
 #include "nir/nir_xfb_info.h"
 #include "nir/radv_nir.h"
 #include "tools/radv_debug_hang.h"
+#include "tools/radv_sqtt.h"
 #include "util/os_time.h"
 #include "radv_aco_shader_info.h"
 #include "radv_device.h"
@@ -2412,6 +2413,9 @@ radv_create_vs_prolog(struct radv_device *device, const struct radv_vs_prolog_ke
    prolog->key.vs = *key;
    prolog->nontrivial_divisors = key->nontrivial_divisors;
 
+   if (device->sqtt.bo)
+      radv_sqtt_register_shader_part(device, prolog, binary, stage.info.wave_size, MESA_SHADER_VERTEX);
+
    if (dump_shader) {
       fprintf(stderr, "Vertex prolog");
       fprintf(stderr, "\ndisasm:\n%s\n", prolog->disasm_string);
@@ -2476,6 +2480,9 @@ radv_create_ps_epilog(struct radv_device *device, const struct radv_ps_epilog_ke
       goto fail;
 
    epilog->key.ps = *key;
+
+   if (device->sqtt.bo)
+      radv_sqtt_register_shader_part(device, epilog, binary, info.wave_size, MESA_SHADER_FRAGMENT);
 
    if (dump_shader) {
       fprintf(stderr, "Fragment epilog");

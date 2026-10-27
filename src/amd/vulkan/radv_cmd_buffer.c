@@ -6811,6 +6811,9 @@ radv_emit_vs_prolog_state(struct radv_cmd_buffer *cmd_buffer)
 
    cmd_buffer->state.emitted_vs_prolog = prolog;
 
+   if (device->sqtt.bo)
+      radv_describe_bind_shader_part(cmd_buffer, prolog);
+
    if (radv_device_fault_detection_enabled(device))
       radv_save_vs_prolog(cmd_buffer, prolog);
 }
@@ -9671,6 +9674,9 @@ radv_bind_ps_epilog(struct radv_cmd_buffer *cmd_buffer)
 
    assert(cmd_buffer->state.custom_blend_mode == 0);
    radv_bind_fragment_output_state(cmd_buffer, ps, ps_epilog, 0);
+
+   if (device->sqtt.bo)
+      radv_describe_bind_shader_part(cmd_buffer, ps_epilog);
 
    if (cmd_buffer->state.ps_epilog == ps_epilog)
       return;

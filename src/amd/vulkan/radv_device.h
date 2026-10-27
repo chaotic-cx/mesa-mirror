@@ -215,6 +215,9 @@ struct radv_device {
    bool sqtt_enabled;
    bool sqtt_triggered;
 
+   simple_mtx_t sqtt_correlations_mtx;
+   struct hash_table_u64 *sqtt_correlations; /* API PSO hash -> set of correlated code objects */
+
    VkCommandBuffer sqtt_start_cmdbuf[2];
    VkCommandBuffer sqtt_stop_cmdbuf[2];
 
