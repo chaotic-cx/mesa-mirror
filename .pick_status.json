@@ -5194,7 +5194,7 @@
         "description": "kraid/ra: Pick the first candidate when everything has maximum cost",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a425e8f7ebb95193de5c5d8695d79335f0040bfa",
         "notes": null
