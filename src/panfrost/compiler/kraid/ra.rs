@@ -1210,7 +1210,7 @@ impl LocalRegAlloc<'_> {
         align: RegAlignConstraint,
         cost_fn: impl Fn(u16) -> u8,
     ) -> Option<u16> {
-        let mut best = (u16::MAX, u8::MAX);
+        let mut best = None;
 
         // First, loop through unused registers in the hopes that one of them
         // ends up having cost 0
@@ -1245,8 +1245,9 @@ impl LocalRegAlloc<'_> {
             let c = cost_fn(b);
             if c == 0 {
                 return Some(b);
-            } else if c < best.1 {
-                best = (b, c);
+            }
+            if best.map(|(_, cost)| c < cost).unwrap_or(true) {
+                best = Some((b, c));
             }
         }
 
@@ -1279,16 +1280,12 @@ impl LocalRegAlloc<'_> {
             }
 
             let c = cost_fn(b);
-            if c < best.1 {
-                best = (b, c);
+            if best.map(|(_, cost)| c < cost).unwrap_or(true) {
+                best = Some((b, c));
             }
         }
 
-        if best.0 == u16::MAX {
-            None
-        } else {
-            Some(best.0)
-        }
+        best.map(|(b, _)| b)
     }
 
     fn choose_bytes(
