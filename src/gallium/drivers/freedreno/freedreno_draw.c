@@ -646,6 +646,10 @@ fd_launch_grid(struct pipe_context *pctx,
       resource_written(batch, *res);
    }
 
+   /* Track resources referenced through pipe_grid_info::globals. */
+   for (unsigned i = 0; i < info->num_globals; i++)
+      resource_written(batch, info->globals[i]);
+
    if (info->indirect)
       resource_read(batch, info->indirect);
 
