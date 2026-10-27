@@ -40,12 +40,14 @@ struct instruction_req {
  * return 16-bit. But where we have a choice, prefer 32-bit to reduce shuffling.
  */
 static enum jay_stride
-assumed_stride(jay_inst *I, signed i)
+assumed_stride(jay_shader *shader, jay_inst *I, signed i)
 {
-   enum jay_stride min_stride = i >= 0 ? jay_src_stride_minmax(I, i, false) :
-                                         jay_dst_stride_minmax(I, false);
-   enum jay_stride max_stride = i >= 0 ? jay_src_stride_minmax(I, i, true) :
-                                         jay_dst_stride_minmax(I, true);
+   enum jay_stride min_stride =
+      i >= 0 ? jay_src_stride_minmax(shader, I, i, false) :
+               jay_dst_stride_minmax(shader, I, false);
+   enum jay_stride max_stride =
+      i >= 0 ? jay_src_stride_minmax(shader, I, i, true) :
+               jay_dst_stride_minmax(shader, I, true);
 
    bool allow_4 = (min_stride <= JAY_STRIDE_4 && JAY_STRIDE_4 <= max_stride);
    return allow_4 ? JAY_STRIDE_4 : min_stride;
@@ -78,15 +80,19 @@ analyze_per_inst(jay_shader *shader, unsigned base_split)
                 * changes, we'll need to complicate the partition a bit.
                 */
                if (i >= 0) {
-                  assert(jay_src_stride_minmax(I, i, false) == JAY_STRIDE_4);
-                  assert(jay_src_stride_minmax(I, i, true) == JAY_STRIDE_4);
+                  assert(jay_src_stride_minmax(shader, I, i, false) ==
+                         JAY_STRIDE_4);
+                  assert(jay_src_stride_minmax(shader, I, i, true) ==
+                         JAY_STRIDE_4);
                } else {
-                  assert(jay_dst_stride_minmax(I, false) == JAY_STRIDE_4);
-                  assert(jay_dst_stride_minmax(I, true) == JAY_STRIDE_4);
+                  assert(jay_dst_stride_minmax(shader, I, false) ==
+                         JAY_STRIDE_4);
+                  assert(jay_dst_stride_minmax(shader, I, true) ==
+                         JAY_STRIDE_4);
                }
                local.gpr_split += size;
             } else if (x.file == GPR) {
-               local.gpr[assumed_stride(I, i)] += size;
+               local.gpr[assumed_stride(shader, I, i)] += size;
             }
          }
       }
@@ -493,7 +499,7 @@ jay_partition_grf(jay_shader *shader)
    unsigned counts[3] = { [JAY_STRIDE_4] = 1 };
    jay_foreach_inst_in_shader(shader, block, I) {
       if (I->dst.file == GPR) {
-         counts[assumed_stride(I, -1)] += jay_num_values(I->dst);
+         counts[assumed_stride(shader, I, -1)] += jay_num_values(I->dst);
       }
    }
 
