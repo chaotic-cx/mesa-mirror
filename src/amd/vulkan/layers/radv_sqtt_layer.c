@@ -508,8 +508,8 @@ radv_describe_end_accel_struct_build(struct radv_cmd_buffer *cmd_buffer)
 }
 
 static void
-radv_describe_pipeline_bind(struct radv_cmd_buffer *cmd_buffer, VkPipelineBindPoint pipelineBindPoint,
-                            struct radv_pipeline *pipeline)
+radv_write_bind_pipeline_marker(struct radv_cmd_buffer *cmd_buffer, VkPipelineBindPoint bind_point,
+                                uint64_t api_pso_hash, enum radv_sqtt_userdata_flags flags)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct rgp_sqtt_marker_pipeline_bind marker = {0};
@@ -519,19 +519,25 @@ radv_describe_pipeline_bind(struct radv_cmd_buffer *cmd_buffer, VkPipelineBindPo
 
    marker.identifier = RGP_SQTT_MARKER_IDENTIFIER_BIND_PIPELINE;
    marker.cb_id = cmd_buffer->sqtt_cb_id;
-   marker.bind_point = pipelineBindPoint;
-   marker.api_pso_hash[0] = pipeline->pipeline_hash;
-   marker.api_pso_hash[1] = pipeline->pipeline_hash >> 32;
+   marker.bind_point = bind_point;
+   marker.api_pso_hash[0] = api_pso_hash;
+   marker.api_pso_hash[1] = api_pso_hash >> 32;
 
-   radv_emit_sqtt_userdata(cmd_buffer, &marker, sizeof(marker) / 4, RADV_SQTT_USERDATA_MAIN_CS);
+   radv_emit_sqtt_userdata(cmd_buffer, &marker, sizeof(marker) / 4, flags);
+}
+
+static void
+radv_describe_pipeline_bind(struct radv_cmd_buffer *cmd_buffer, VkPipelineBindPoint pipelineBindPoint,
+                            struct radv_pipeline *pipeline)
+{
+   radv_write_bind_pipeline_marker(cmd_buffer, pipelineBindPoint, pipeline->pipeline_hash, RADV_SQTT_USERDATA_MAIN_CS);
 
    if (pipeline->type == RADV_PIPELINE_GRAPHICS) {
       const struct radv_graphics_pipeline *graphics_pipeline = radv_pipeline_to_graphics(pipeline);
 
       if (radv_pipeline_has_stage(graphics_pipeline, MESA_SHADER_TASK)) {
-         marker.bind_point = VK_PIPELINE_BIND_POINT_COMPUTE;
-
-         radv_emit_sqtt_userdata(cmd_buffer, &marker, sizeof(marker) / 4, RADV_SQTT_USERDATA_GANG_CS);
+         radv_write_bind_pipeline_marker(cmd_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline->pipeline_hash,
+                                         RADV_SQTT_USERDATA_GANG_CS);
       }
    }
 }
