@@ -932,6 +932,15 @@ sqtt_CmdDrawIndexedIndirectCount2KHR(VkCommandBuffer commandBuffer, const VkDraw
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawIndirectByteCountEXT(VkCommandBuffer commandBuffer, uint32_t instanceCount, uint32_t firstInstance,
+                                 VkBuffer counterBuffer, VkDeviceSize counterBufferOffset, uint32_t counterOffset,
+                                 uint32_t vertexStride)
+{
+   EVENT_MARKER_ALIAS(DrawIndirectByteCountEXT, DrawIndirect, commandBuffer, instanceCount, firstInstance,
+                      counterBuffer, counterBufferOffset, counterOffset, vertexStride);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdDrawIndirectByteCount2EXT(VkCommandBuffer commandBuffer, uint32_t instanceCount, uint32_t firstInstance,
                                   const VkBindTransformFeedbackBuffer2InfoEXT *pCounterInfo, uint32_t counterOffset,
                                   uint32_t vertexStride)
