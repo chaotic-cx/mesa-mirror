@@ -594,6 +594,7 @@ struct radv_cmd_buffer {
    } transfer;
 
    uint32_t sqtt_cb_id;
+   uint64_t sqtt_gfx_api_hash; /* API PSO hash of bound graphics shader objects */
 
    struct set *accel_struct_buffers;
    struct util_dynarray ray_history;

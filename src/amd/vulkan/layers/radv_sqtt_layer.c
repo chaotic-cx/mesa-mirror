@@ -13,6 +13,7 @@
 #include "radv_pipeline_rt.h"
 #include "radv_queue.h"
 #include "radv_shader.h"
+#include "radv_shader_object.h"
 #include "vk_semaphore.h"
 
 #include "util/u_memory.h"
@@ -278,6 +279,8 @@ radv_describe_begin_cmd_buffer(struct radv_cmd_buffer *cmd_buffer)
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    uint64_t device_id = (uintptr_t)device;
    struct rgp_sqtt_marker_cb_start marker = {0};
+
+   cmd_buffer->sqtt_gfx_api_hash = 0;
 
    if (likely(!device->sqtt.bo))
       return;
@@ -1259,6 +1262,9 @@ sqtt_CmdBindPipeline(VkCommandBuffer commandBuffer, VkPipelineBindPoint pipeline
 
    API_MARKER(BindPipeline, commandBuffer, pipelineBindPoint, _pipeline);
 
+   if (pipelineBindPoint == VK_PIPELINE_BIND_POINT_GRAPHICS)
+      cmd_buffer->sqtt_gfx_api_hash = 0;
+
    if (pipelineBindPoint == VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR) {
       /* RGP seems to expect a compute bind point to detect and report RT pipelines, which makes
        * sense somehow given that RT shaders are compiled to an unified compute shader.
@@ -1925,18 +1931,18 @@ radv_add_correlation(struct radv_device *device, uint64_t api_hash, const void *
 }
 
 static void
-radv_remove_correlations(struct radv_device *device, uint64_t api_hash)
+radv_remove_correlations_locked(struct radv_device *device, uint64_t api_hash)
 {
    struct rgp_pso_correlation *pso_correlation = &device->sqtt.rgp_pso_correlation;
    struct set *code_objects;
 
-   simple_mtx_lock(&device->sqtt_correlations_mtx);
+   simple_mtx_assert_locked(&device->sqtt_correlations_mtx);
+
    code_objects = _mesa_hash_table_u64_search(device->sqtt_correlations, api_hash);
    if (code_objects) {
       _mesa_hash_table_u64_remove(device->sqtt_correlations, api_hash);
       _mesa_set_destroy(code_objects, NULL);
    }
-   simple_mtx_unlock(&device->sqtt_correlations_mtx);
 
    simple_mtx_lock(&pso_correlation->lock);
    list_for_each_entry_safe (struct rgp_pso_correlation_record, record, &pso_correlation->record, list) {
@@ -1947,6 +1953,14 @@ radv_remove_correlations(struct radv_device *device, uint64_t api_hash)
       }
    }
    simple_mtx_unlock(&pso_correlation->lock);
+}
+
+static void
+radv_remove_correlations(struct radv_device *device, uint64_t api_hash)
+{
+   simple_mtx_lock(&device->sqtt_correlations_mtx);
+   radv_remove_correlations_locked(device, api_hash);
+   simple_mtx_unlock(&device->sqtt_correlations_mtx);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -2058,11 +2072,235 @@ radv_describe_bind_shader_part(struct radv_cmd_buffer *cmd_buffer, const struct 
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_graphics_pipeline *pipeline = cmd_buffer->state.graphics_pipeline;
+   const uint64_t api_hash = pipeline ? pipeline->base.pipeline_hash : cmd_buffer->sqtt_gfx_api_hash;
 
-   if (!pipeline)
+   if (!api_hash)
       return;
 
-   radv_add_correlation(device, pipeline->base.pipeline_hash, shader_part);
+   /* Correlate with the bound graphics pipeline or with the hash of bound graphics shader objects. */
+   radv_add_correlation(device, api_hash, shader_part);
+}
+
+static VkResult
+radv_register_shader(struct radv_device *device, struct radv_shader *shader)
+{
+   struct rgp_code_object *code_object = &device->sqtt.rgp_code_object;
+   struct rgp_code_object_record *record;
+   const uint64_t hash = (uint64_t)(uintptr_t)shader;
+
+   record = calloc(1, sizeof(struct rgp_code_object_record));
+   if (!record)
+      return VK_ERROR_OUT_OF_HOST_MEMORY;
+
+   radv_fill_code_object_record(device, &record->shader_data[shader->info.stage], shader, shader->va);
+
+   record->shader_stages_mask = 1 << shader->info.stage;
+   record->num_shaders_combined = 1;
+   record->pipeline_hash[0] = hash;
+   record->pipeline_hash[1] = hash;
+
+   simple_mtx_lock(&code_object->lock);
+   list_addtail(&record->list, &code_object->record);
+   code_object->record_count++;
+   simple_mtx_unlock(&code_object->lock);
+
+   if (!ac_sqtt_add_code_object_loader_event(&device->sqtt, hash, shader->va))
+      return VK_ERROR_OUT_OF_HOST_MEMORY;
+
+   return VK_SUCCESS;
+}
+
+static VkResult
+radv_register_shader_object(struct radv_device *device, struct radv_shader_object *shader_obj)
+{
+   VkResult result;
+
+   /* Main shader. */
+   if (shader_obj->shader) {
+      result = radv_register_shader(device, shader_obj->shader);
+      if (result != VK_SUCCESS)
+         return result;
+   }
+
+   /* Shader variants. */
+   if (shader_obj->as_ls.shader) {
+      result = radv_register_shader(device, shader_obj->as_ls.shader);
+      if (result != VK_SUCCESS)
+         return result;
+   }
+
+   if (shader_obj->as_es.shader) {
+      result = radv_register_shader(device, shader_obj->as_es.shader);
+      if (result != VK_SUCCESS)
+         return result;
+   }
+
+   if (shader_obj->gs.copy_shader) {
+      result = radv_register_shader(device, shader_obj->gs.copy_shader);
+      if (result != VK_SUCCESS)
+         return result;
+   }
+
+   return VK_SUCCESS;
+}
+
+static void
+radv_unregister_shader(struct radv_device *device, const struct radv_shader *shader)
+{
+   if (!shader)
+      return;
+
+   /* API PSO hashes of bound shader objects are computed from the shader objects themselves, so
+    * all API PSO hashes this shader is correlated with can't be bound anymore.
+    */
+   simple_mtx_lock(&device->sqtt_correlations_mtx);
+   hash_table_u64_foreach (device->sqtt_correlations, entry) {
+      if (_mesa_set_search(entry.data, shader))
+         radv_remove_correlations_locked(device, entry.key);
+   }
+   simple_mtx_unlock(&device->sqtt_correlations_mtx);
+
+   radv_unregister_records(device, (uintptr_t)shader);
+}
+
+static void
+radv_unregister_shader_object(struct radv_device *device, struct radv_shader_object *shader_obj)
+{
+   radv_unregister_shader(device, shader_obj->shader);
+   radv_unregister_shader(device, shader_obj->as_ls.shader);
+   radv_unregister_shader(device, shader_obj->as_es.shader);
+   radv_unregister_shader(device, shader_obj->gs.copy_shader);
+}
+
+VKAPI_ATTR VkResult VKAPI_CALL
+sqtt_CreateShadersEXT(VkDevice _device, uint32_t createInfoCount, const VkShaderCreateInfoEXT *pCreateInfos,
+                      const VkAllocationCallbacks *pAllocator, VkShaderEXT *pShaders)
+{
+   VK_FROM_HANDLE(radv_device, device, _device);
+   VkResult result;
+
+   result = device->layer_dispatch.rgp.CreateShadersEXT(_device, createInfoCount, pCreateInfos, pAllocator, pShaders);
+   if (result != VK_SUCCESS)
+      return result;
+
+   for (uint32_t i = 0; i < createInfoCount; i++) {
+      VK_FROM_HANDLE(radv_shader_object, shader_obj, pShaders[i]);
+
+      if (!shader_obj)
+         continue;
+
+      result = radv_register_shader_object(device, shader_obj);
+      if (result != VK_SUCCESS)
+         goto fail;
+   }
+
+   return VK_SUCCESS;
+
+fail:
+   for (uint32_t i = 0; i < createInfoCount; i++) {
+      sqtt_DestroyShaderEXT(_device, pShaders[i], pAllocator);
+      pShaders[i] = VK_NULL_HANDLE;
+   }
+   return result;
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_DestroyShaderEXT(VkDevice _device, VkShaderEXT shader, const VkAllocationCallbacks *pAllocator)
+{
+   VK_FROM_HANDLE(radv_device, device, _device);
+   VK_FROM_HANDLE(radv_shader_object, shader_obj, shader);
+
+   if (!shader)
+      return;
+
+   radv_unregister_shader_object(device, shader_obj);
+
+   device->layer_dispatch.rgp.DestroyShaderEXT(_device, shader, pAllocator);
+}
+
+static void
+radv_add_shader_obj_correlations(struct radv_device *device, uint64_t api_hash,
+                                 const struct radv_shader_object *shader_obj)
+{
+   if (shader_obj->shader)
+      radv_add_correlation(device, api_hash, shader_obj->shader);
+   if (shader_obj->as_ls.shader)
+      radv_add_correlation(device, api_hash, shader_obj->as_ls.shader);
+   if (shader_obj->as_es.shader)
+      radv_add_correlation(device, api_hash, shader_obj->as_es.shader);
+   if (shader_obj->gs.copy_shader)
+      radv_add_correlation(device, api_hash, shader_obj->gs.copy_shader);
+}
+
+static void
+radv_describe_shaders_bind(struct radv_cmd_buffer *cmd_buffer, uint32_t stageCount,
+                           const VkShaderStageFlagBits *pStages)
+{
+   struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   VkShaderStageFlags stages = 0;
+   blake3_hash blake3;
+   blake3_hasher ctx;
+
+   for (uint32_t i = 0; i < stageCount; i++) {
+      stages |= pStages[i];
+   }
+
+   /* Compute a separate API PSO hash for compute and graphics that will be used to correlate with
+    * the registered shaders.
+    */
+   if (stages & VK_SHADER_STAGE_COMPUTE_BIT) {
+      struct radv_shader_object *shader_obj = cmd_buffer->state.shader_objs[MESA_SHADER_COMPUTE];
+
+      _mesa_blake3_init(&ctx);
+      if (shader_obj) {
+         const uint64_t shader_obj_hash = (uint64_t)(uintptr_t)shader_obj;
+         _mesa_blake3_update(&ctx, &shader_obj_hash, sizeof(shader_obj_hash));
+      }
+      _mesa_blake3_final(&ctx, blake3);
+
+      radv_write_bind_pipeline_marker(cmd_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, *(uint64_t *)blake3,
+                                      RADV_SQTT_USERDATA_MAIN_CS);
+
+      if (shader_obj)
+         radv_add_shader_obj_correlations(device, *(uint64_t *)blake3, shader_obj);
+   }
+
+   if (stages & RADV_GRAPHICS_STAGE_BITS) {
+      _mesa_blake3_init(&ctx);
+      radv_foreach_stage (s, RADV_GRAPHICS_STAGE_BITS) {
+         if (cmd_buffer->state.shader_objs[s]) {
+            const uint64_t shader_obj_hash = (uint64_t)(uintptr_t)cmd_buffer->state.shader_objs[s];
+            _mesa_blake3_update(&ctx, &shader_obj_hash, sizeof(shader_obj_hash));
+         }
+      }
+      _mesa_blake3_final(&ctx, blake3);
+
+      /* Store the hash of the bound graphics shader objects. */
+      cmd_buffer->sqtt_gfx_api_hash = *(uint64_t *)blake3;
+
+      radv_write_bind_pipeline_marker(cmd_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *(uint64_t *)blake3,
+                                      RADV_SQTT_USERDATA_MAIN_CS);
+
+      /* VS prologs and PS epilogs are correlated when they are emitted. */
+      radv_foreach_stage (s, RADV_GRAPHICS_STAGE_BITS) {
+         if (cmd_buffer->state.shader_objs[s])
+            radv_add_shader_obj_correlations(device, *(uint64_t *)blake3, cmd_buffer->state.shader_objs[s]);
+      }
+
+      if (cmd_buffer->state.shader_objs[MESA_SHADER_TASK]) {
+         radv_write_bind_pipeline_marker(cmd_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, *(uint64_t *)blake3,
+                                         RADV_SQTT_USERDATA_GANG_CS);
+      }
+   }
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdBindShadersEXT(VkCommandBuffer commandBuffer, uint32_t stageCount, const VkShaderStageFlagBits *pStages,
+                       const VkShaderEXT *pShaders)
+{
+   API_MARKER_ALIAS(BindShadersEXT, BindPipeline, commandBuffer, stageCount, pStages, pShaders);
+
+   radv_describe_shaders_bind(cmd_buffer, stageCount, pStages);
 }
 
 #undef API_MARKER
