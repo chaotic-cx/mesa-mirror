@@ -1637,6 +1637,14 @@ radv_register_pipeline(struct radv_device *device, struct radv_pipeline *pipelin
       radv_add_correlation(device, pipeline->pipeline_hash, shader);
    }
 
+   if (pipeline->gs_copy_shader) {
+      result = radv_register_shader(device, pipeline->gs_copy_shader);
+      if (result != VK_SUCCESS)
+         return result;
+
+      radv_add_correlation(device, pipeline->pipeline_hash, pipeline->gs_copy_shader);
+   }
+
    return VK_SUCCESS;
 }
 
@@ -1818,6 +1826,9 @@ sqtt_DestroyPipeline(VkDevice _device, VkPipeline _pipeline, const VkAllocationC
          if (pipeline->shaders[i])
             radv_unregister_records(device, (uintptr_t)pipeline->shaders[i]);
       }
+
+      if (pipeline->gs_copy_shader)
+         radv_unregister_records(device, (uintptr_t)pipeline->gs_copy_shader);
 
       radv_remove_correlations(device, pipeline->pipeline_hash);
    }
