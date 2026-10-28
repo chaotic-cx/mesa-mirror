@@ -16574,7 +16574,7 @@
         "description": "v3dv: re-emit CFG_BITS when dynamic depth state changes",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "b6e473cd5859268bdc18429f00630edca5a13196",
         "notes": null
