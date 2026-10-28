@@ -16584,7 +16584,7 @@
         "description": "v3dv: fix job state merging for suspend/resume chains",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "2478939b6988ae26ecef9b9f15376c122af134f6",
         "notes": null
