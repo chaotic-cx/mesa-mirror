@@ -835,9 +835,14 @@ sqtt_QueueSubmit2(VkQueue _queue, uint32_t submitCount, const VkSubmitInfo2 *pSu
          sqtt_submit.commandBufferInfoCount > 0 ? sqtt_submit.commandBufferInfoCount * 2 + 1 : 0;
       uint32_t cmdbuf_idx = 0;
 
-      new_cmdbufs = malloc(new_cmdbuf_count * sizeof(*new_cmdbufs));
-      if (!new_cmdbufs)
-         return VK_ERROR_OUT_OF_HOST_MEMORY;
+      new_cmdbufs = NULL;
+      if (new_cmdbuf_count) {
+         new_cmdbufs = malloc(new_cmdbuf_count * sizeof(*new_cmdbufs));
+         if (!new_cmdbufs) {
+            result = VK_ERROR_OUT_OF_HOST_MEMORY;
+            goto fail;
+         }
+      }
 
       /* Allocate timed cmdbuf. */
       const uint32_t num_timed_cmdbufs =
