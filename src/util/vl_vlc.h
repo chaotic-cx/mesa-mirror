@@ -204,6 +204,7 @@ vl_vlc_init(struct vl_vlc *vlc, unsigned num_inputs,
 static inline unsigned
 vl_vlc_valid_bits(struct vl_vlc *vlc)
 {
+   assert(vlc->invalid_bits <= 32);
    return 32 - vlc->invalid_bits;
 }
 
@@ -234,7 +235,11 @@ vl_vlc_peekbits(struct vl_vlc *vlc, unsigned num_bits)
 static inline void
 vl_vlc_eatbits(struct vl_vlc *vlc, unsigned num_bits)
 {
-   assert(vl_vlc_valid_bits(vlc) >= num_bits);
+   unsigned valid = vl_vlc_valid_bits(vlc);
+
+   assert(valid >= num_bits);
+
+   num_bits = MIN2(valid, num_bits);
 
    vlc->buffer <<= num_bits;
    vlc->invalid_bits += num_bits;
@@ -346,6 +351,12 @@ vl_vlc_search_byte(struct vl_vlc *vlc, unsigned num_bits, uint8_t value)
 static inline void
 vl_vlc_removebits(struct vl_vlc *vlc, unsigned pos, unsigned num_bits)
 {
+   unsigned valid = vl_vlc_valid_bits(vlc);
+
+   assert(valid >= pos + num_bits);
+
+   num_bits = valid > pos ? MIN2(valid - pos, num_bits) : 0;
+
    uint64_t lo = (vlc->buffer & (UINT64_MAX >> (pos + num_bits))) << num_bits;
    uint64_t hi = vlc->buffer & ~(UINT64_MAX >> pos);
    vlc->buffer = lo | hi;
