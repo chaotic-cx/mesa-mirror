@@ -1983,7 +1983,7 @@ sqtt_DestroyPipeline(VkDevice _device, VkPipeline _pipeline, const VkAllocationC
       }
 
       radv_remove_correlations(device, pipeline->pipeline_hash);
-   } else {
+   } else if (pipeline->type != RADV_PIPELINE_GRAPHICS_LIB) {
       radv_unregister_records(device, pipeline->pipeline_hash);
       radv_remove_correlations(device, pipeline->pipeline_hash);
    }
