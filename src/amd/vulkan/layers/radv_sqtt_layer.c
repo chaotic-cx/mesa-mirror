@@ -908,9 +908,10 @@ sqtt_CmdDrawIndexedIndirectCount(VkCommandBuffer commandBuffer, VkBuffer buffer,
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdDispatch(VkCommandBuffer commandBuffer, uint32_t x, uint32_t y, uint32_t z)
+sqtt_CmdDispatchBase(VkCommandBuffer commandBuffer, uint32_t base_x, uint32_t base_y, uint32_t base_z, uint32_t x,
+                     uint32_t y, uint32_t z)
 {
-   EVENT_MARKER_ALIAS(DispatchBase, Dispatch, commandBuffer, 0, 0, 0, x, y, z);
+   EVENT_MARKER_ALIAS(DispatchBase, Dispatch, commandBuffer, base_x, base_y, base_z, x, y, z);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -1133,19 +1134,16 @@ sqtt_CmdBindPipeline(VkCommandBuffer commandBuffer, VkPipelineBindPoint pipeline
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdBindDescriptorSets(VkCommandBuffer commandBuffer, VkPipelineBindPoint pipelineBindPoint,
-                           VkPipelineLayout layout, uint32_t firstSet, uint32_t descriptorSetCount,
-                           const VkDescriptorSet *pDescriptorSets, uint32_t dynamicOffsetCount,
-                           const uint32_t *pDynamicOffsets)
+sqtt_CmdBindDescriptorSets2(VkCommandBuffer commandBuffer, const VkBindDescriptorSetsInfo *pBindDescriptorSetsInfo)
 {
-   API_MARKER(BindDescriptorSets, commandBuffer, pipelineBindPoint, layout, firstSet, descriptorSetCount,
-              pDescriptorSets, dynamicOffsetCount, pDynamicOffsets);
+   API_MARKER_ALIAS(BindDescriptorSets2, BindDescriptorSets, commandBuffer, pBindDescriptorSetsInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdBindIndexBuffer(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset, VkIndexType indexType)
+sqtt_CmdBindIndexBuffer2(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size,
+                         VkIndexType indexType)
 {
-   API_MARKER(BindIndexBuffer, commandBuffer, buffer, offset, indexType);
+   API_MARKER_ALIAS(BindIndexBuffer2, BindIndexBuffer, commandBuffer, buffer, offset, size, indexType);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -1158,15 +1156,16 @@ sqtt_CmdBindVertexBuffers2(VkCommandBuffer commandBuffer, uint32_t firstBinding,
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdBeginQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query, VkQueryControlFlags flags)
+sqtt_CmdBeginQueryIndexedEXT(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query,
+                             VkQueryControlFlags flags, uint32_t index)
 {
-   API_MARKER(BeginQuery, commandBuffer, queryPool, query, flags);
+   API_MARKER_ALIAS(BeginQueryIndexedEXT, BeginQuery, commandBuffer, queryPool, query, flags, index);
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdEndQuery(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query)
+sqtt_CmdEndQueryIndexedEXT(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t query, uint32_t index)
 {
-   API_MARKER(EndQuery, commandBuffer, queryPool, query);
+   API_MARKER_ALIAS(EndQueryIndexedEXT, EndQuery, commandBuffer, queryPool, query, index);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -1177,10 +1176,9 @@ sqtt_CmdWriteTimestamp2(VkCommandBuffer commandBuffer, VkPipelineStageFlags2 sta
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdPushConstants(VkCommandBuffer commandBuffer, VkPipelineLayout layout, VkShaderStageFlags stageFlags,
-                      uint32_t offset, uint32_t size, const void *pValues)
+sqtt_CmdPushConstants2(VkCommandBuffer commandBuffer, const VkPushConstantsInfo *pPushConstantsInfo)
 {
-   API_MARKER(PushConstants, commandBuffer, layout, stageFlags, offset, size, pValues);
+   API_MARKER_ALIAS(PushConstants2, PushConstants, commandBuffer, pPushConstantsInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -1190,9 +1188,9 @@ sqtt_CmdBeginRendering(VkCommandBuffer commandBuffer, const VkRenderingInfo *pRe
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdEndRendering(VkCommandBuffer commandBuffer)
+sqtt_CmdEndRendering2KHR(VkCommandBuffer commandBuffer, const VkRenderingEndInfoKHR *pRenderingEndInfo)
 {
-   API_MARKER_ALIAS(EndRendering, EndRenderPass, commandBuffer);
+   API_MARKER_ALIAS(EndRendering2KHR, EndRenderPass, commandBuffer, pRenderingEndInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -1231,10 +1229,9 @@ sqtt_CmdSetLineWidth(VkCommandBuffer commandBuffer, float lineWidth)
 }
 
 VKAPI_ATTR void VKAPI_CALL
-sqtt_CmdSetDepthBias(VkCommandBuffer commandBuffer, float depthBiasConstantFactor, float depthBiasClamp,
-                     float depthBiasSlopeFactor)
+sqtt_CmdSetDepthBias2EXT(VkCommandBuffer commandBuffer, const VkDepthBiasInfoEXT *pDepthBiasInfo)
 {
-   API_MARKER(SetDepthBias, commandBuffer, depthBiasConstantFactor, depthBiasClamp, depthBiasSlopeFactor);
+   API_MARKER_ALIAS(SetDepthBias2EXT, SetDepthBias, commandBuffer, pDepthBiasInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
