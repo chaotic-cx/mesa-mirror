@@ -1502,7 +1502,7 @@ radv_get_rgp_shader_stage(struct radv_shader *shader)
    }
 }
 
-static void
+static VkResult
 radv_fill_code_object_record(struct radv_device *device, struct rgp_shader_data *shader_data,
                              struct radv_shader *shader, uint64_t va)
 {
@@ -1514,7 +1514,11 @@ radv_fill_code_object_record(struct radv_device *device, struct rgp_shader_data 
    shader_data->hash[1] = (uint64_t)(uintptr_t)shader >> 32;
    shader_data->code_size =
       shader->exec_size; /* Only include executable size so RGP doesn't try to disassemble constant data. */
+
    shader_data->code = malloc(shader->code_size);
+   if (!shader_data->code)
+      return VK_ERROR_OUT_OF_HOST_MEMORY;
+
    radv_shader_get_code(device, shader, shader_data->code);
    shader_data->vgpr_count = shader->config.num_vgprs;
    shader_data->sgpr_count = shader->config.num_sgprs;
@@ -1525,6 +1529,8 @@ radv_fill_code_object_record(struct radv_device *device, struct rgp_shader_data 
    shader_data->elf_symbol_offset = 0;
    shader_data->hw_stage = radv_get_rgp_shader_stage(shader);
    shader_data->is_combined = false;
+
+   return VK_SUCCESS;
 }
 
 static VkResult
@@ -1533,6 +1539,7 @@ radv_add_code_object(struct radv_device *device, struct radv_pipeline *pipeline)
    struct ac_sqtt *sqtt = &device->sqtt;
    struct rgp_code_object *code_object = &sqtt->rgp_code_object;
    struct rgp_code_object_record *record;
+   VkResult result;
 
    record = malloc(sizeof(struct rgp_code_object_record));
    if (!record)
@@ -1550,7 +1557,14 @@ radv_add_code_object(struct radv_device *device, struct radv_pipeline *pipeline)
       if (!shader)
          continue;
 
-      radv_fill_code_object_record(device, &record->shader_data[i], shader, radv_sqtt_shader_get_va_reloc(pipeline, i));
+      result = radv_fill_code_object_record(device, &record->shader_data[i], shader,
+                                            radv_sqtt_shader_get_va_reloc(pipeline, i));
+      if (result != VK_SUCCESS) {
+         u_foreach_bit (j, record->shader_stages_mask)
+            free(record->shader_data[j].code);
+         free(record);
+         return result;
+      }
 
       record->shader_stages_mask |= (1 << i);
       record->num_shaders_combined++;
@@ -1569,6 +1583,8 @@ radv_add_rt_record(struct radv_device *device, struct rgp_code_object *code_obje
                    struct radv_ray_tracing_pipeline *pipeline, struct radv_shader *shader, uint32_t stack_size,
                    uint32_t index, uint64_t hash)
 {
+   VkResult result;
+
    struct rgp_code_object_record *record = malloc(sizeof(struct rgp_code_object_record));
    if (!record)
       return VK_ERROR_OUT_OF_HOST_MEMORY;
@@ -1580,7 +1596,12 @@ radv_add_rt_record(struct radv_device *device, struct rgp_code_object *code_obje
    record->pipeline_hash[0] = hash;
    record->pipeline_hash[1] = hash;
 
-   radv_fill_code_object_record(device, shader_data, shader, shader->va);
+   result = radv_fill_code_object_record(device, shader_data, shader, shader->va);
+   if (result != VK_SUCCESS) {
+      free(record);
+      return result;
+   }
+
    shader_data->rt_stack_size = stack_size;
    shader_data->is_rt_traversal = false;
 
