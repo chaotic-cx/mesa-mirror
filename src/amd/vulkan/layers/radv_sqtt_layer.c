@@ -885,10 +885,22 @@ sqtt_CmdDrawIndirect(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSiz
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawIndirect2KHR(VkCommandBuffer commandBuffer, const VkDrawIndirect2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DrawIndirect2KHR, DrawIndirect, commandBuffer, pInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdDrawIndexedIndirect(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset, uint32_t drawCount,
                             uint32_t stride)
 {
    EVENT_MARKER(DrawIndexedIndirect, commandBuffer, buffer, offset, drawCount, stride);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawIndexedIndirect2KHR(VkCommandBuffer commandBuffer, const VkDrawIndirect2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DrawIndexedIndirect2KHR, DrawIndexedIndirect, commandBuffer, pInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -899,12 +911,33 @@ sqtt_CmdDrawIndirectCount(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDevi
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawIndirectCount2KHR(VkCommandBuffer commandBuffer, const VkDrawIndirectCount2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DrawIndirectCount2KHR, DrawIndirectCount, commandBuffer, pInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdDrawIndexedIndirectCount(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset,
                                  VkBuffer countBuffer, VkDeviceSize countBufferOffset, uint32_t maxDrawCount,
                                  uint32_t stride)
 {
    EVENT_MARKER(DrawIndexedIndirectCount, commandBuffer, buffer, offset, countBuffer, countBufferOffset, maxDrawCount,
                 stride);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawIndexedIndirectCount2KHR(VkCommandBuffer commandBuffer, const VkDrawIndirectCount2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DrawIndexedIndirectCount2KHR, DrawIndexedIndirectCount, commandBuffer, pInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawIndirectByteCount2EXT(VkCommandBuffer commandBuffer, uint32_t instanceCount, uint32_t firstInstance,
+                                  const VkBindTransformFeedbackBuffer2InfoEXT *pCounterInfo, uint32_t counterOffset,
+                                  uint32_t vertexStride)
+{
+   EVENT_MARKER_ALIAS(DrawIndirectByteCount2EXT, DrawIndirect, commandBuffer, instanceCount, firstInstance,
+                      pCounterInfo, counterOffset, vertexStride);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -921,9 +954,21 @@ sqtt_CmdDispatchIndirect(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDevic
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDispatchIndirect2KHR(VkCommandBuffer commandBuffer, const VkDispatchIndirect2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DispatchIndirect2KHR, DispatchIndirect, commandBuffer, pInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdCopyBuffer2(VkCommandBuffer commandBuffer, const VkCopyBufferInfo2 *pCopyBufferInfo)
 {
    EVENT_MARKER_ALIAS(CopyBuffer2, CopyBuffer, commandBuffer, pCopyBufferInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdCopyMemoryKHR(VkCommandBuffer commandBuffer, const VkCopyDeviceMemoryInfoKHR *pCopyMemoryInfo)
+{
+   EVENT_MARKER_ALIAS(CopyMemoryKHR, CopyBuffer, commandBuffer, pCopyMemoryInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -934,10 +979,24 @@ sqtt_CmdFillBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSi
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdFillMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRangeKHR *pDstRange,
+                      VkAddressCommandFlagsKHR dstFlags, uint32_t data)
+{
+   EVENT_MARKER_ALIAS(FillMemoryKHR, FillBuffer, commandBuffer, pDstRange, dstFlags, data);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdUpdateBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSize dstOffset, VkDeviceSize dataSize,
                      const void *pData)
 {
    EVENT_MARKER(UpdateBuffer, commandBuffer, dstBuffer, dstOffset, dataSize, pData);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdUpdateMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRangeKHR *pDstRange,
+                        VkAddressCommandFlagsKHR dstFlags, VkDeviceSize dataSize, const void *pData)
+{
+   EVENT_MARKER_ALIAS(UpdateMemoryKHR, UpdateBuffer, commandBuffer, pDstRange, dstFlags, dataSize, pData);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -953,9 +1012,21 @@ sqtt_CmdCopyBufferToImage2(VkCommandBuffer commandBuffer, const VkCopyBufferToIm
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdCopyMemoryToImageKHR(VkCommandBuffer commandBuffer, const VkCopyDeviceMemoryImageInfoKHR *pCopyMemoryInfo)
+{
+   EVENT_MARKER_ALIAS(CopyMemoryToImageKHR, CopyBufferToImage, commandBuffer, pCopyMemoryInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdCopyImageToBuffer2(VkCommandBuffer commandBuffer, const VkCopyImageToBufferInfo2 *pCopyImageToBufferInfo)
 {
    EVENT_MARKER_ALIAS(CopyImageToBuffer2, CopyImageToBuffer, commandBuffer, pCopyImageToBufferInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdCopyImageToMemoryKHR(VkCommandBuffer commandBuffer, const VkCopyDeviceMemoryImageInfoKHR *pCopyMemoryInfo)
+{
+   EVENT_MARKER_ALIAS(CopyImageToMemoryKHR, CopyImageToBuffer, commandBuffer, pCopyMemoryInfo);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -1018,6 +1089,15 @@ sqtt_CmdCopyQueryPoolResults(VkCommandBuffer commandBuffer, VkQueryPool queryPoo
 {
    EVENT_MARKER(CopyQueryPoolResults, commandBuffer, queryPool, firstQuery, queryCount, dstBuffer, dstOffset, stride,
                 flags);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdCopyQueryPoolResultsToMemoryKHR(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uint32_t firstQuery,
+                                        uint32_t queryCount, const VkStridedDeviceAddressRangeKHR *pDstRange,
+                                        VkAddressCommandFlagsKHR dstFlags, VkQueryResultFlags queryResultFlags)
+{
+   EVENT_MARKER_ALIAS(CopyQueryPoolResultsToMemoryKHR, CopyQueryPoolResults, commandBuffer, queryPool, firstQuery,
+                      queryCount, pDstRange, dstFlags, queryResultFlags);
 }
 
 #define EVENT_RT_MARKER(cmd_name, flags, ...) EVENT_MARKER_BASE(cmd_name, Dispatch, cmd_name | flags, __VA_ARGS__);
@@ -1089,12 +1169,24 @@ sqtt_CmdDrawMeshTasksIndirectEXT(VkCommandBuffer commandBuffer, VkBuffer buffer,
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawMeshTasksIndirect2EXT(VkCommandBuffer commandBuffer, const VkDrawIndirect2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DrawMeshTasksIndirect2EXT, DrawMeshTasksIndirectEXT, commandBuffer, pInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdDrawMeshTasksIndirectCountEXT(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset,
                                       VkBuffer countBuffer, VkDeviceSize countBufferOffset, uint32_t maxDrawCount,
                                       uint32_t stride)
 {
    EVENT_MARKER(DrawMeshTasksIndirectCountEXT, commandBuffer, buffer, offset, countBuffer, countBufferOffset,
                 maxDrawCount, stride);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdDrawMeshTasksIndirectCount2EXT(VkCommandBuffer commandBuffer, const VkDrawIndirectCount2InfoKHR *pInfo)
+{
+   EVENT_MARKER_ALIAS(DrawMeshTasksIndirectCount2EXT, DrawMeshTasksIndirectCountEXT, commandBuffer, pInfo);
 }
 
 #undef EVENT_RT_MARKER_ALIAS
@@ -1147,12 +1239,25 @@ sqtt_CmdBindIndexBuffer2(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDevic
 }
 
 VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdBindIndexBuffer3KHR(VkCommandBuffer commandBuffer, const VkBindIndexBuffer3InfoKHR *pInfo)
+{
+   API_MARKER_ALIAS(BindIndexBuffer3KHR, BindIndexBuffer, commandBuffer, pInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 sqtt_CmdBindVertexBuffers2(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
                            const VkBuffer *pBuffers, const VkDeviceSize *pOffsets, const VkDeviceSize *pSizes,
                            const VkDeviceSize *pStrides)
 {
    API_MARKER_ALIAS(BindVertexBuffers2, BindVertexBuffers, commandBuffer, firstBinding, bindingCount, pBuffers,
                     pOffsets, pSizes, pStrides);
+}
+
+VKAPI_ATTR void VKAPI_CALL
+sqtt_CmdBindVertexBuffers3KHR(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
+                              const VkBindVertexBuffer3InfoKHR *pBindingInfos)
+{
+   API_MARKER_ALIAS(BindVertexBuffers3KHR, BindVertexBuffers, commandBuffer, firstBinding, bindingCount, pBindingInfos);
 }
 
 VKAPI_ATTR void VKAPI_CALL
