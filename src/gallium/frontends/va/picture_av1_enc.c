@@ -71,7 +71,7 @@ static unsigned av1_uvlc(struct vl_vlc *vlc)
    unsigned value;
    unsigned leadingZeros = 0;
 
-   while (1) {
+   while (vl_vlc_bits_left(vlc)) {
       bool done = av1_f(vlc, 1);
       if (done)
          break;
@@ -83,7 +83,7 @@ static unsigned av1_uvlc(struct vl_vlc *vlc)
 
    value = av1_f(vlc, leadingZeros);
 
-   return value + (1 << leadingZeros) - 1;
+   return value + (1u << leadingZeros) - 1;
 }
 
 static unsigned av1_uleb128(struct vl_vlc *vlc)
