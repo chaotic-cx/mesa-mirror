@@ -1091,9 +1091,9 @@ v3dv_queue_driver_submit(struct vk_queue *vk_queue,
          if (job->resuming) {
             assert(first_suspend_job);
             assert(current_suspend_job);
-            v3d_X((&job->device->devinfo), job_patch_resume_address)(first_suspend_job,
-                                                          current_suspend_job,
-                                                          job);
+            v3d_X((&job->device->devinfo), job_patch_resume)(first_suspend_job,
+                                                             current_suspend_job,
+                                                             job);
             current_suspend_job = NULL;
          }
 

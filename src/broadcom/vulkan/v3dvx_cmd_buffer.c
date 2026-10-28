@@ -1866,9 +1866,12 @@ cmd_buffer_decide_global_ez_enable(struct v3dv_cmd_buffer *cmd_buffer)
    }
 
 #if V3D_VERSION == 42
-   /* Using early-Z in a render pass split in a suspend/resume chain can
-    * violate the early-Z constraints on V3D 4.2, so disable it for the whole
-    * chain.
+   /* FIXME: in v42 if the resuming job gets an incompatible EZ direction
+    * we need to turn off EZ in the RCL for the entire chain. Identifying
+    * this scenario would require that we inspect the entire chain of jobs
+    * at submit time to merge the EZ behavior and then patch the RCL of the
+    * first job in the chain accordingly, like we do for the resume address.
+    * For now we just disable eZ for the entire chain.
     */
    if (state->suspending || state->resuming) {
       perf_debug("Suspending or resuming a render pass disables early-Z tests.\n");
@@ -3070,9 +3073,9 @@ v3dX(cmd_buffer_suspend)(struct v3dv_cmd_buffer *cmd_buffer)
 }
 
 void
-v3dX(job_patch_resume_address)(struct v3dv_job *first_suspend,
-                               struct v3dv_job *suspend,
-                               struct v3dv_job *resume)
+v3dX(job_patch_resume)(struct v3dv_job *first_suspend,
+                       struct v3dv_job *suspend,
+                       struct v3dv_job *resume)
 {
    assert(resume && resume->resuming);
    assert(first_suspend && first_suspend->suspending);
@@ -3095,6 +3098,10 @@ v3dX(job_patch_resume_address)(struct v3dv_job *first_suspend,
          v3dv_job_add_bo(first_suspend, bo);
       }
    }
+
+   first_suspend->uses_buffer_device_address |=
+      resume->uses_buffer_device_address;
+   first_suspend->tmu_dirty_rcl |= resume->tmu_dirty_rcl;
 
    first_suspend->suspended_bcl_end = resume->bcl.bo->offset +
                                       v3dv_cl_offset(&resume->bcl);
