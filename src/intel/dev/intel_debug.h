@@ -152,6 +152,9 @@ extern uint32_t intel_threads_per_eu_min;
 extern uint32_t intel_threads_per_eu_set;
 extern uint64_t intel_threads_per_eu_srchash;
 
+/* Sentinel for unset *_SRCHASH debug variables */
+#define INTEL_SRCHASH_EMPTY ((uint64_t)-1)
+
 #define INTEL_SIMD(type, size)        (!!(intel_simd & (DEBUG_ ## type ## _SIMD ## size)))
 
 /* VS, TCS, TES and GS stages are dispatched in one size */

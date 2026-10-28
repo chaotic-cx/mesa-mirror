@@ -68,7 +68,7 @@ brw_assign_regs_trivial(brw_shader &s)
    }
 
    if (devinfo->ver >= 30 && intel_threads_per_eu_set != (uint32_t)-1 &&
-       (intel_threads_per_eu_srchash == BRW_SRCHASH_EMPTY ||
+       (intel_threads_per_eu_srchash == INTEL_SRCHASH_EMPTY ||
         intel_threads_per_eu_srchash == s.info.source_hash))
       s.info.grf_used = MAX2(s.info.grf_used,
                              ROUND_DOWN_TO(1024 / intel_threads_per_eu_set, 32));
@@ -293,7 +293,7 @@ public:
       debug_limit_registers =
          (intel_threads_per_eu_min != (uint32_t)-1 ||
           intel_threads_per_eu_set != (uint32_t)-1) &&
-         (intel_threads_per_eu_srchash == BRW_SRCHASH_EMPTY ||
+         (intel_threads_per_eu_srchash == INTEL_SRCHASH_EMPTY ||
           intel_threads_per_eu_srchash == fs->info.source_hash);
       if (unlikely(debug_limit_registers)) {
          if (intel_threads_per_eu_set != (uint32_t)-1) {

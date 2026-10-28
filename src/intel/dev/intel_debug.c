@@ -194,7 +194,7 @@ uint32_t intel_debug_bkp_after_dispatch_count = 0;
 
 uint32_t intel_threads_per_eu_min = -1;
 uint32_t intel_threads_per_eu_set = -1;
-uint64_t intel_threads_per_eu_srchash = -1;
+uint64_t intel_threads_per_eu_srchash = INTEL_SRCHASH_EMPTY;
 bool intel_force_probe_jay = false;
 
 static void
@@ -257,7 +257,8 @@ process_intel_debug_variable_once(void)
    intel_threads_per_eu_set =
       debug_get_unsigned_option("INTEL_THREADS_PER_EU_SET", -1);
    intel_threads_per_eu_srchash =
-      debug_get_unsigned_option("INTEL_THREADS_PER_EU_SRCHASH", (uint64_t)-1);
+      debug_get_unsigned_option("INTEL_THREADS_PER_EU_SRCHASH",
+                                INTEL_SRCHASH_EMPTY);
 
    if (intel_threads_per_eu_set != -1 &&
        (intel_threads_per_eu_set < 4 || intel_threads_per_eu_set > 10)) {
