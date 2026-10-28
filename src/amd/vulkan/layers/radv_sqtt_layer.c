@@ -1753,21 +1753,8 @@ static void
 radv_unregister_records(struct radv_device *device, uint64_t hash)
 {
    struct ac_sqtt *sqtt = &device->sqtt;
-   struct rgp_pso_correlation *pso_correlation = &sqtt->rgp_pso_correlation;
    struct rgp_loader_events *loader_events = &sqtt->rgp_loader_events;
    struct rgp_code_object *code_object = &sqtt->rgp_code_object;
-
-   /* Destroy the PSO correlation record. */
-   simple_mtx_lock(&pso_correlation->lock);
-   list_for_each_entry_safe (struct rgp_pso_correlation_record, record, &pso_correlation->record, list) {
-      if (record->pipeline_hash[0] == hash) {
-         pso_correlation->record_count--;
-         list_del(&record->list);
-         free(record);
-         break;
-      }
-   }
-   simple_mtx_unlock(&pso_correlation->lock);
 
    /* Destroy the code object loader record. */
    simple_mtx_lock(&loader_events->lock);
@@ -1974,6 +1961,8 @@ sqtt_DestroyPipeline(VkDevice _device, VkPipeline _pipeline, const VkAllocationC
          compute_unique_rt_sha(pipeline->pipeline_hash, i, blake3);
          radv_unregister_records(device, *(uint64_t *)blake3);
       }
+
+      radv_remove_correlations(device, pipeline->pipeline_hash);
    } else {
       radv_unregister_records(device, pipeline->pipeline_hash);
       radv_remove_correlations(device, pipeline->pipeline_hash);
