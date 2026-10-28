@@ -1915,8 +1915,10 @@ sqtt_DestroyPipeline(VkDevice _device, VkPipeline _pipeline, const VkAllocationC
       struct radv_graphics_pipeline *graphics_pipeline = radv_pipeline_to_graphics(pipeline);
       struct radv_sqtt_shaders_reloc *reloc = graphics_pipeline->sqtt_shaders_reloc;
 
-      radv_free_shader_memory(device, reloc->alloc);
-      free(reloc);
+      if (reloc) {
+         radv_free_shader_memory(device, reloc->alloc);
+         free(reloc);
+      }
    }
 
    device->layer_dispatch.rgp.DestroyPipeline(_device, _pipeline, pAllocator);
