@@ -1144,7 +1144,7 @@
         "description": "vulkan/runtime: only check for EFR with fragment output state",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "31940c3e01f8c7e1d92186f434d59507019e53c5",
         "notes": null
