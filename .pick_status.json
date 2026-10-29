@@ -6694,7 +6694,7 @@
         "description": "brw: fix the forced dual-SIMD16 threshold check",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "fb2e7af27ecfd5a3707ac17205467c2df5050bd5",
         "notes": null
