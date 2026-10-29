@@ -16554,7 +16554,7 @@
         "description": "v3dv: check depth test compatibility when disabling early-Z for a draw",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0f65838933bfee7c189ffbd17fa1d04a005db8c3",
         "notes": null
