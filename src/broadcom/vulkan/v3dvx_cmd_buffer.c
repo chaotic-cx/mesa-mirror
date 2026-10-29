@@ -2014,7 +2014,7 @@ cmd_buffer_update_ez_state(struct v3dv_cmd_buffer *cmd_buffer,
        */
       if (job->ez_state == V3D_EZ_UNDECIDED) {
          job->ez_state = cmd_buffer->state.ez_state;
-      } else if (job->ez_state != pipeline->ez_state) {
+      } else if (job->ez_state != cmd_buffer->state.ez_state) {
          disable_ez = true;
          incompatible_test = true;
       }
