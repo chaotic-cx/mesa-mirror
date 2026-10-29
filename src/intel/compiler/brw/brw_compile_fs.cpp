@@ -1597,7 +1597,7 @@ brw_compile_fs(const struct brw_compiler *compiler,
 
          if (!vmulti && devinfo->ver >= 20 &&
              max_dispatch_width >= 32 &&
-             (!beyond_threshold[2] || INTEL_SIMD_FORCE(4X8)) &&
+             (!beyond_threshold[2] || INTEL_SIMD_FORCE(2X16)) &&
              2 * info.fs.num_varying_inputs <= MAX_VARYING &&
              INTEL_SIMD_FORCE(2X16)) {
             /* Try a dual-SIMD16 compile */
