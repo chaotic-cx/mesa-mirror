@@ -2004,6 +2004,7 @@ private:
             { 200, F | BF, F | BF, BF,        BF        },
             { 125, D,      D | UD, B | UB,    B | UB    },
             { 125, UD,     UD,     UB,        UB        },
+            { 350, F | BF, F | BF, HF8 | BF8, HF8 | BF8 },
          };
 
          bool valid_types = false;
