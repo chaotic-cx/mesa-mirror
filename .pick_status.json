@@ -7164,7 +7164,7 @@
         "description": "drirc: parse files in /etc/drirc.d/* as well as /etc/drirc",
         "nominated": true,
         "nomination_type": 4,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
