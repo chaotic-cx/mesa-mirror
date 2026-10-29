@@ -1551,6 +1551,7 @@ driParseConfigFiles(driOptionCache *cache, const driOptionCache *info,
    } else {
       parseConfigDir(&userData, DATADIR "/drirc.d");
       parseOneConfigFile(&userData, SYSCONFDIR "/drirc");
+      parseConfigDir(&userData, SYSCONFDIR "/drirc.d");
    }
 
    if ((home = os_get_option("HOME"))) {
