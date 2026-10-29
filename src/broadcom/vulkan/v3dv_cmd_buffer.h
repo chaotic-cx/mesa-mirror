@@ -574,11 +574,6 @@ struct v3dv_cmd_buffer_state {
     * to keep track of it in the cmd_buffer state
     */
    enum v3dv_ez_state ez_state;
-
-   /* incompatible_ez_test can be dynamic since VK_EXT_extended_dynamic_state
-    * so we need to keep track of it in the cmd_buffer state
-    */
-   bool incompatible_ez_test;
 };
 
 void

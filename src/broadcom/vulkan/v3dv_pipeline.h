@@ -368,11 +368,6 @@ struct v3dv_pipeline {
 
    enum v3dv_ez_state ez_state;
 
-   /* If ez_state is V3D_EZ_DISABLED, if the reason for disabling is that the
-    * pipeline selects an incompatible depth test function.
-    */
-   bool incompatible_ez_test;
-
    bool rasterization_enabled;
    bool msaa;
    bool sample_rate_shading;
@@ -603,11 +598,13 @@ v3dv_get_aa_line_width(struct v3dv_pipeline *pipeline,
                        struct v3dv_cmd_buffer *buffer);
 
 
+enum v3dv_ez_state
+v3dv_compare_op_ez_direction(VkCompareOp compare_op);
+
 void
 v3dv_compute_ez_state(struct vk_dynamic_graphics_state *dyn,
                       struct v3dv_pipeline *pipeline,
-                      enum v3dv_ez_state *ez_state,
-                      bool *incompatible_ez_test);
+                      enum v3dv_ez_state *ez_state);
 
 uint32_t v3dv_pipeline_primitive(VkPrimitiveTopology vk_prim);
 

@@ -2848,6 +2848,28 @@ stencil_op_is_no_op(struct vk_stencil_test_face_state *stencil)
           stencil->op.compare == VK_COMPARE_OP_ALWAYS;
 }
 
+/* Returns the EZ direction that is compatible with a depth compare op.
+ * V3D_EZ_UNDECIDED means that it is compatible with both directions and
+ * V3D_EZ_DISABLED that it is not compatible with any of them.
+ */
+enum v3dv_ez_state
+v3dv_compare_op_ez_direction(VkCompareOp compare_op)
+{
+   switch (compare_op) {
+   case VK_COMPARE_OP_LESS:
+   case VK_COMPARE_OP_LESS_OR_EQUAL:
+      return V3D_EZ_LT_LE;
+   case VK_COMPARE_OP_GREATER:
+   case VK_COMPARE_OP_GREATER_OR_EQUAL:
+      return V3D_EZ_GT_GE;
+   case VK_COMPARE_OP_NEVER:
+   case VK_COMPARE_OP_EQUAL:
+      return V3D_EZ_UNDECIDED;
+   default:
+      return V3D_EZ_DISABLED;
+   }
+}
+
 /* Computes the ez_state based on a given vk_dynamic_graphics_state.  Note
  * that the parameter dyn doesn't need to be pipeline->dynamic_graphics_state,
  * as this method can be used by the cmd_buffer too.
@@ -2855,32 +2877,14 @@ stencil_op_is_no_op(struct vk_stencil_test_face_state *stencil)
 void
 v3dv_compute_ez_state(struct vk_dynamic_graphics_state *dyn,
                       struct v3dv_pipeline *pipeline,
-                      enum v3dv_ez_state *ez_state,
-                      bool *incompatible_ez_test)
+                      enum v3dv_ez_state *ez_state)
 {
    if (!dyn->ds.depth.test_enable)  {
       *ez_state = V3D_EZ_DISABLED;
       return;
    }
 
-   switch (dyn->ds.depth.compare_op) {
-   case VK_COMPARE_OP_LESS:
-   case VK_COMPARE_OP_LESS_OR_EQUAL:
-      *ez_state = V3D_EZ_LT_LE;
-      break;
-   case VK_COMPARE_OP_GREATER:
-   case VK_COMPARE_OP_GREATER_OR_EQUAL:
-      *ez_state = V3D_EZ_GT_GE;
-      break;
-   case VK_COMPARE_OP_NEVER:
-   case VK_COMPARE_OP_EQUAL:
-      *ez_state = V3D_EZ_UNDECIDED;
-      break;
-   default:
-      *ez_state = V3D_EZ_DISABLED;
-      *incompatible_ez_test = true;
-      break;
-   }
+   *ez_state = v3dv_compare_op_ez_direction(dyn->ds.depth.compare_op);
 
    /* If stencil is enabled and is not a no-op, we need to disable EZ */
    if (dyn->ds.stencil.test_enable &&
@@ -3166,8 +3170,7 @@ pipeline_init(struct v3dv_pipeline *pipeline,
    /* This must be done after the pipeline has been compiled */
    v3dv_compute_ez_state(&pipeline->dynamic_graphics_state,
                          pipeline,
-                         &pipeline->ez_state,
-                         &pipeline->incompatible_ez_test);
+                         &pipeline->ez_state);
 
    return result;
 }

@@ -1950,12 +1950,8 @@ cmd_buffer_update_ez_state(struct v3dv_cmd_buffer *cmd_buffer,
        !BITSET_TEST(dyn->set, MESA_VK_DYNAMIC_DS_DEPTH_TEST_ENABLE) &&
        !BITSET_TEST(dyn->set, MESA_VK_DYNAMIC_DS_DEPTH_COMPARE_OP)) {
       cmd_buffer->state.ez_state = pipeline->ez_state;
-      cmd_buffer->state.incompatible_ez_test =
-         pipeline->incompatible_ez_test;
    } else {
-      v3dv_compute_ez_state(dyn, pipeline,
-                            &cmd_buffer->state.ez_state,
-                            &cmd_buffer->state.incompatible_ez_test);
+      v3dv_compute_ez_state(dyn, pipeline, &cmd_buffer->state.ez_state);
    }
 
    struct v3dv_job *job = cmd_buffer->state.job;
@@ -2020,10 +2016,32 @@ cmd_buffer_update_ez_state(struct v3dv_cmd_buffer *cmd_buffer,
       }
       break;
 
-   case V3D_EZ_DISABLED:
-         disable_ez = true;
-         incompatible_test = cmd_buffer->state.incompatible_ez_test;
+   case V3D_EZ_DISABLED: {
+      disable_ez = true;
+
+#if V3D_VERSION == 42
+      /* EZ may be disabled for reasons other than the depth test (such as
+       * stencil or the FS writing depth), but if the draw writes depth, its
+       * depth test still needs to be compatible with the EZ direction of the
+       * job, or the EZ buffer would no longer match the depth buffer. If we
+       * haven't decided on a direction yet, pick the one of this draw.
+       */
+      if (!cmd_buffer->state.z_updates_enable)
+         break;
+
+      enum v3dv_ez_state test_dir =
+         v3dv_compare_op_ez_direction(dyn->ds.depth.compare_op);
+      if (test_dir == V3D_EZ_DISABLED) {
+         incompatible_test = true;
+      } else if (test_dir != V3D_EZ_UNDECIDED) {
+         if (job->ez_state == V3D_EZ_UNDECIDED)
+            job->ez_state = test_dir;
+         else if (job->ez_state != test_dir)
+            incompatible_test = true;
+      }
+#endif
       break;
+   }
    }
 
    if (job->first_ez_state == V3D_EZ_UNDECIDED && !disable_ez) {
@@ -2068,6 +2086,19 @@ merge_secondary_ez_state(struct v3dv_cmd_buffer *primary,
       p->ez_state = V3D_EZ_DISABLED;
       return;
    }
+
+   /* Draws in the secondary that write depth with EZ disabled may have
+    * picked a direction even if there are no EZ draws.
+    */
+   if (!s->has_ez_draws) {
+      if (s->ez_state != V3D_EZ_UNDECIDED) {
+         if (p->ez_state == V3D_EZ_UNDECIDED)
+            p->ez_state = s->ez_state;
+         else if (p->ez_state != s->ez_state)
+            p->ez_state = V3D_EZ_DISABLED;
+      }
+      return;
+   }
 #endif
 
    if (!s->has_ez_draws)
@@ -2089,20 +2120,33 @@ merge_secondary_ez_state(struct v3dv_cmd_buffer *primary,
       break;
 
    case V3D_EZ_LT_LE:
-   case V3D_EZ_GT_GE:
-      if (s->first_ez_state != V3D_EZ_UNDECIDED &&
-          s->first_ez_state != p->ez_state) {
+   case V3D_EZ_GT_GE: {
+      /* The direction may have been picked by a draw with EZ disabled after
+       * EZ draws with EQUAL or NEVER tests.
+       */
+      enum v3dv_ez_state s_dir =
+         s->first_ez_state != V3D_EZ_UNDECIDED ? s->first_ez_state :
+                                                 s->ez_state;
+      if ((s_dir == V3D_EZ_LT_LE || s_dir == V3D_EZ_GT_GE) &&
+          s_dir != p->ez_state) {
          /* The secondary's early-Z draws use the opposite direction;
           * conflict, give up early-Z.
           */
          p->first_ez_state = V3D_EZ_DISABLED;
          p->ez_state = V3D_EZ_DISABLED;
       } else {
-         /* Compatible direction. */
+         /* Compatible direction. The primary's direction may have been
+          * picked by draws with EZ disabled, so it may not have any EZ
+          * draws yet.
+          */
+         if (p->first_ez_state == V3D_EZ_UNDECIDED)
+            p->first_ez_state = p->ez_state;
+         p->has_ez_draws = true;
          if (s->ez_state == V3D_EZ_DISABLED)
             p->ez_state = V3D_EZ_DISABLED;
       }
       break;
+   }
 
    case V3D_EZ_DISABLED:
       /* The primary already gave up, but the secondary's draws used early-Z,
