@@ -1861,12 +1861,8 @@ cmd_buffer_update_ez_state(struct v3dv_cmd_buffer *cmd_buffer,
        !BITSET_TEST(dyn->set, MESA_VK_DYNAMIC_DS_DEPTH_TEST_ENABLE) &&
        !BITSET_TEST(dyn->set, MESA_VK_DYNAMIC_DS_DEPTH_COMPARE_OP)) {
       cmd_buffer->state.ez_state = pipeline->ez_state;
-      cmd_buffer->state.incompatible_ez_test =
-         pipeline->incompatible_ez_test;
    } else {
-      v3dv_compute_ez_state(dyn, pipeline,
-                            &cmd_buffer->state.ez_state,
-                            &cmd_buffer->state.incompatible_ez_test);
+      v3dv_compute_ez_state(dyn, pipeline, &cmd_buffer->state.ez_state);
    }
 
    struct v3dv_job *job = cmd_buffer->state.job;
@@ -2005,10 +2001,32 @@ cmd_buffer_update_ez_state(struct v3dv_cmd_buffer *cmd_buffer,
       }
       break;
 
-   case V3D_EZ_DISABLED:
-         disable_ez = true;
-         incompatible_test = cmd_buffer->state.incompatible_ez_test;
+   case V3D_EZ_DISABLED: {
+      disable_ez = true;
+
+#if V3D_VERSION == 42
+      /* EZ may be disabled for reasons other than the depth test (such as
+       * stencil or the FS writing depth), but if the draw writes depth, its
+       * depth test still needs to be compatible with the EZ direction of the
+       * job, or the EZ buffer would no longer match the depth buffer. If we
+       * haven't decided on a direction yet, pick the one of this draw.
+       */
+      if (!cmd_buffer->state.z_updates_enable)
+         break;
+
+      enum v3dv_ez_state test_dir =
+         v3dv_compare_op_ez_direction(dyn->ds.depth.compare_op);
+      if (test_dir == V3D_EZ_DISABLED) {
+         incompatible_test = true;
+      } else if (test_dir != V3D_EZ_UNDECIDED) {
+         if (job->ez_state == V3D_EZ_UNDECIDED)
+            job->ez_state = test_dir;
+         else if (job->ez_state != test_dir)
+            incompatible_test = true;
+      }
+#endif
       break;
+   }
    }
 
    if (job->first_ez_state == V3D_EZ_UNDECIDED && !disable_ez) {
