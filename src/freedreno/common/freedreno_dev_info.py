@@ -44,6 +44,7 @@ class CCUColorCacheFraction(Enum):
 quirk_names = {
     "QCTDD05884411": "stencil_toggle",
     "QCTDD06363318": "movs_half",
+    "QCTDD07824087": "alias_fp_hp",
     "QCTDD08049535": "numnonposvar_alignment",
     "QCTDD08407086": "cs_lock_unlock",
     "QCTDD08517960": "fs_constlen",

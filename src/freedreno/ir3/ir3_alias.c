@@ -222,6 +222,9 @@ struct alias_table_state {
     */
    reg_bitset full_alloc;
    reg_bitset half_alloc;
+
+   /* QCTDD07824087: allocate half registers from full_alloc as well. */
+   bool share_half_full_alloc;
 };
 
 static void
@@ -240,6 +243,14 @@ clear_table(struct alias_table_state *state)
    BITSET_ZERO(state->full_alloc);
    BITSET_ZERO(state->half_alloc);
    state->num_entries = 0;
+}
+
+static reg_bitset *
+get_alloc_regs(struct alias_table_state *state, struct ir3_register *reg)
+{
+   if ((reg->flags & IR3_REG_HALF) && !state->share_half_full_alloc)
+      return &state->half_alloc;
+   return &state->full_alloc;
 }
 
 static unsigned
@@ -363,8 +374,7 @@ alloc_alias(struct alias_table_state *state, struct ir3_instruction *instr,
 
    assert(num_aliases > 0);
 
-   reg_bitset *alloc_regs =
-      (src0->flags & IR3_REG_HALF) ? &state->half_alloc : &state->full_alloc;
+   reg_bitset *alloc_regs = get_alloc_regs(state, src0);
 
    /* All the GPRs used by this alias group that aren't already allocated by
     * previous alias groups.
@@ -540,9 +550,7 @@ alloc_aliases(struct alias_table_state *state, struct ir3_instruction *instr,
     */
    foreach_src (src, instr) {
       if (can_alias_src(src) && !(src->flags & IR3_REG_ALIAS)) {
-         reg_bitset *alloc_regs = (src->flags & IR3_REG_HALF)
-                                     ? &state->half_alloc
-                                     : &state->full_alloc;
+         reg_bitset *alloc_regs = get_alloc_regs(state, src);
          BITSET_SET(*alloc_regs, src->num);
       }
    }
@@ -573,7 +581,10 @@ insert_aliases(struct ir3_instruction *instr)
 {
    bool progress = false;
 
-   struct alias_table_state state = {0};
+   struct alias_table_state state = {
+      .share_half_full_alloc =
+         IR3_QUIRK(instr->block->shader->compiler, QCTDD07824087_alias_fp_hp),
+   };
    struct ir3_cursor cursor = ir3_before_instr(instr);
 
    unsigned regs[instr->srcs_count];

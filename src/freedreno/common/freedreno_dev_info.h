@@ -592,6 +592,10 @@ struct fd_dev_info {
        * of dst_type
        */
       bool QCTDD06363318_movs_half : 1;
+      /* alias.tex gives wrong results when a tex instruction has a half and
+       * a full alias register with the same number, e.g. hr40.x and r40.x.
+       */
+      bool QCTDD07824087_alias_fp_hp : 1;
       /* On a7xx gen1/gen2, when the FS varyings in VPC take an odd number of
        * vec4 slots (+ some conditions about number of contexts and visible
        * prims that are impossible to detect), VPC_PS_CNTL::NUMNONPOSVAR has to
