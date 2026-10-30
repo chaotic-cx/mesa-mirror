@@ -1,3 +1,8 @@
+# VKCTS test bug: https://gitlab.khronos.org/Tracker/vk-gl-cts/-/work_items/7298
+dEQP-VK.api.copy_and_blit.copy_commands2.image_to_image_transfer_queue.misc.ms_then_ss,Fail
+dEQP-VK.api.copy_and_blit.copy_commands2.image_to_image_transfer_queue.misc.ms_then_ss_all_commands_barrier,Fail
+dEQP-VK.api.copy_and_blit.copy_commands2.image_to_image_transfer_queue.misc.ms_then_ss_bottom_of_pipe_barrier,Fail
+dEQP-VK.api.copy_and_blit.copy_commands2.image_to_image_transfer_queue.misc.ms_then_ss_transfer_barrier,Fail
 
 # https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16182
 dEQP-VK.wsi.display.create_display_mode,Fail
