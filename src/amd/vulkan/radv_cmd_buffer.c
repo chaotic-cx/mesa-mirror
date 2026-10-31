@@ -1777,14 +1777,11 @@ static const VkPipelineStageFlags2 radv_post_cs_stage_mask =
 
 /* Stages that require flushing PS/CS workload (various transfer operations). */
 static const VkPipelineStageFlags2 radv_post_transfer_stage_mask =
+   VK_PIPELINE_STAGE_2_BLIT_BIT |
    VK_PIPELINE_STAGE_2_COPY_BIT |
    VK_PIPELINE_STAGE_2_RESOLVE_BIT |
    VK_PIPELINE_STAGE_2_CLEAR_BIT |
    VK_PIPELINE_STAGE_2_COPY_INDIRECT_BIT_KHR;
-
-/* Stages that require flushing PS workload (blit operations). */
-static const VkPipelineStageFlags2 radv_post_transfer_ps_only_stage_mask =
-   VK_PIPELINE_STAGE_2_BLIT_BIT;
 
 /* Stages that require waiting for CP DMA.
  *
@@ -7937,8 +7934,8 @@ radv_stage_flush(struct radv_cmd_buffer *cmd_buffer, VkPipelineStageFlags2 src_s
 
    const VkPipelineStageFlags2 vs_stage_mask = radv_pre_rast_stage_mask;
 
-   const VkPipelineStageFlags2 ps_stage_mask = radv_post_ps_stage_mask | radv_post_cb_stage_mask |
-                                               radv_post_transfer_stage_mask | radv_post_transfer_ps_only_stage_mask;
+   const VkPipelineStageFlags2 ps_stage_mask =
+      radv_post_ps_stage_mask | radv_post_cb_stage_mask | radv_post_transfer_stage_mask;
 
    const VkPipelineStageFlags2 cs_stage_mask = radv_post_cs_stage_mask | radv_post_transfer_stage_mask;
 

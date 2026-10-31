@@ -525,6 +525,27 @@ blit_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, VkI
    radv_sampler_finish(device, &sampler);
 }
 
+static void
+normalize_blit_axis(int32_t *src_offset, int32_t *src_extent, int32_t *dst_offset, int32_t *dst_extent)
+{
+   /* If any dst extents are negative, swap the end points to make them positive. The resulting
+    * regions are equivalent to the original regions. It simplifies the representation and is
+    * required by ac_nir_meta_cs_blit.
+    */
+   if (*dst_extent < 0) {
+      *dst_offset += *dst_extent;
+      *dst_extent *= -1;
+      *src_offset += *src_extent;
+      *src_extent *= -1;
+   }
+
+   /* When an unscaled dimension flip has only one layer/slice, it doesn't flip at all, so make it positive. */
+   if (*src_extent == -1 && *dst_extent == 1) {
+      *src_offset -= 1;
+      *src_extent = 1;
+   }
+}
+
 VKAPI_ATTR void VKAPI_CALL
 radv_CmdBlitImage2(VkCommandBuffer commandBuffer, const VkBlitImageInfo2 *pBlitImageInfo)
 {
@@ -532,16 +553,83 @@ radv_CmdBlitImage2(VkCommandBuffer commandBuffer, const VkBlitImageInfo2 *pBlitI
    VK_FROM_HANDLE(radv_image, src_image, pBlitImageInfo->srcImage);
    VK_FROM_HANDLE(radv_image, dst_image, pBlitImageInfo->dstImage);
 
+   STACK_ARRAY(struct radv_meta_cs_blit_region, regions, pBlitImageInfo->regionCount);
+   if (!regions) {
+      vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      return;
+   }
+
    radv_suspend_conditional_rendering(cmd_buffer);
 
    radv_meta_begin(cmd_buffer);
 
-   for (unsigned r = 0; r < pBlitImageInfo->regionCount; r++) {
-      blit_image(cmd_buffer, src_image, pBlitImageInfo->srcImageLayout, dst_image, pBlitImageInfo->dstImageLayout,
-                 &pBlitImageInfo->pRegions[r], pBlitImageInfo->filter);
+   const VkImageBlit2 *blit_regions = pBlitImageInfo->pRegions;
+   const bool src_is_3d = src_image->vk.image_type == VK_IMAGE_TYPE_3D;
+   const bool dst_is_3d = dst_image->vk.image_type == VK_IMAGE_TYPE_3D;
+
+   /* Convert blit info into our list of regions. */
+   for (unsigned i = 0; i < pBlitImageInfo->regionCount; i++) {
+      struct radv_meta_cs_blit_region *region = &regions[i];
+
+      region->src_aspect = blit_regions[i].srcSubresource.aspectMask;
+      region->dst_aspect = blit_regions[i].dstSubresource.aspectMask;
+      region->src_format = src_image->vk.format;
+      region->dst_format = dst_image->vk.format;
+      region->src_level = blit_regions[i].srcSubresource.mipLevel;
+      region->dst_level = blit_regions[i].dstSubresource.mipLevel;
+      region->src_offset = blit_regions[i].srcOffsets[0];
+      region->dst_offset = blit_regions[i].dstOffsets[0];
+
+      region->src_extent = (VkOffset3D){
+         blit_regions[i].srcOffsets[1].x - blit_regions[i].srcOffsets[0].x,
+         blit_regions[i].srcOffsets[1].y - blit_regions[i].srcOffsets[0].y,
+         blit_regions[i].srcOffsets[1].z - blit_regions[i].srcOffsets[0].z,
+      };
+
+      region->dst_extent = (VkOffset3D){
+         blit_regions[i].dstOffsets[1].x - blit_regions[i].dstOffsets[0].x,
+         blit_regions[i].dstOffsets[1].y - blit_regions[i].dstOffsets[0].y,
+         blit_regions[i].dstOffsets[1].z - blit_regions[i].dstOffsets[0].z,
+      };
+
+      /* Represent layers as 3D. */
+      if (!src_is_3d) {
+         region->src_offset.z = blit_regions[i].srcSubresource.baseArrayLayer;
+         region->src_extent.z = vk_image_subresource_layer_count(&src_image->vk, &blit_regions[i].srcSubresource);
+      }
+
+      if (!dst_is_3d) {
+         region->dst_offset.z = blit_regions[i].dstSubresource.baseArrayLayer;
+         region->dst_extent.z = vk_image_subresource_layer_count(&dst_image->vk, &blit_regions[i].dstSubresource);
+      }
+
+      normalize_blit_axis(&region->src_offset.x, &region->src_extent.x, &region->dst_offset.x, &region->dst_extent.x);
+      normalize_blit_axis(&region->src_offset.y, &region->src_extent.y, &region->dst_offset.y, &region->dst_extent.y);
+      normalize_blit_axis(&region->src_offset.z, &region->src_extent.z, &region->dst_offset.z, &region->dst_extent.z);
+   }
+
+   const struct radv_meta_cs_blit_info info = {
+      .src_image = src_image,
+      .dst_image = dst_image,
+      .src_layout = pBlitImageInfo->srcImageLayout,
+      .dst_layout = pBlitImageInfo->dstImageLayout,
+      .src_stencil_layout = pBlitImageInfo->srcImageLayout,
+      .dst_stencil_layout = pBlitImageInfo->dstImageLayout,
+      .linear_filter = pBlitImageInfo->filter == VK_FILTER_LINEAR,
+      .num_regions = pBlitImageInfo->regionCount,
+      .regions = regions,
+   };
+
+   if (!radv_meta_cs_blit_execute(cmd_buffer, &info)) {
+      for (unsigned r = 0; r < pBlitImageInfo->regionCount; r++) {
+         blit_image(cmd_buffer, src_image, pBlitImageInfo->srcImageLayout, dst_image, pBlitImageInfo->dstImageLayout,
+                    &pBlitImageInfo->pRegions[r], pBlitImageInfo->filter);
+      }
    }
 
    radv_meta_end(cmd_buffer);
 
    radv_resume_conditional_rendering(cmd_buffer);
+
+   STACK_ARRAY_FINISH(regions);
 }
