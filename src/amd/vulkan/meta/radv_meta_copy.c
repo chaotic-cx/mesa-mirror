@@ -713,11 +713,6 @@ radv_CmdCopyImageToMemoryKHR(VkCommandBuffer commandBuffer, const VkCopyDeviceMe
    radv_resume_conditional_rendering(cmd_buffer);
 }
 
-static void gfx_or_compute_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image,
-                                      VkImageLayout src_image_layout, struct radv_image *dst_image,
-                                      VkImageLayout dst_image_layout, const VkImageCopy2 *region,
-                                      const bool use_compute);
-
 static void
 transfer_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, VkImageLayout src_image_layout,
                     struct radv_image *dst_image, VkImageLayout dst_image_layout, const VkImageCopy2 *region)
@@ -728,23 +723,16 @@ transfer_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_i
    unsigned int dst_aspect_mask_remaining = region->dstSubresource.aspectMask;
    VkImageSubresourceLayers src_subresource = region->srcSubresource;
    VkImageSubresourceLayers dst_subresource = region->dstSubresource;
+   const VkImageAspectFlags src_aspect_mask = region->srcSubresource.aspectMask;
+   const unsigned src_bind_idx = src_image->disjoint ? radv_plane_from_aspect(src_aspect_mask) : 0;
+   const VkImageAspectFlags dst_aspect_mask = region->dstSubresource.aspectMask;
+   const unsigned dst_bind_idx = dst_image->disjoint ? radv_plane_from_aspect(dst_aspect_mask) : 0;
 
-   if (!radv_sdma_supports_image(cmd_buffer, src_image, src_image_layout, &src_subresource, false) ||
-       !radv_sdma_supports_image(cmd_buffer, dst_image, dst_image_layout, &dst_subresource, true)) {
-      if (!radv_gang_init(cmd_buffer))
-         return;
+   radv_cs_add_buffer(device->ws, cs->b, src_image->bindings[src_bind_idx].bo);
+   radv_cs_add_buffer(device->ws, cs->b, dst_image->bindings[dst_bind_idx].bo);
 
-      if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
-         radv_wait_gang_leader(cmd_buffer);
-         cmd_buffer->gang.flush_bits |= AC_BARRIER_INV_L2;
-      }
-
-      radv_gang_cache_flush(cmd_buffer);
-
-      gfx_or_compute_copy_image(cmd_buffer, src_image, src_image_layout, dst_image, dst_image_layout, region, true);
-
-      return;
-   }
+   assert(radv_sdma_supports_image(cmd_buffer, src_image, src_image_layout, &src_subresource, false) &&
+          radv_sdma_supports_image(cmd_buffer, dst_image, dst_image_layout, &dst_subresource, true));
 
    const VkOffset3D dst_offset_el = vk_image_offset_to_elements(&dst_image->vk, region->dstOffset);
    const VkOffset3D src_offset_el = vk_image_offset_to_elements(&src_image->vk, region->srcOffset);
@@ -804,6 +792,7 @@ struct radv_copy_info {
    VkOffset3D src_offset;
    VkOffset3D dst_offset;
    VkExtent3D src_extent;
+   VkExtent3D dst_extent;
    VkFormat src_format;
    VkFormat dst_format;
    bool src_needs_dcc_decompress;
@@ -856,6 +845,12 @@ get_copy_info(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, 
     */
    out->src_extent = vk_image_extent_to_elements(&src_image->vk, region->extent);
 
+   out->dst_extent = (VkExtent3D){
+      out->src_extent.width,
+      out->src_extent.height,
+      dst_image->vk.image_type == VK_IMAGE_TYPE_3D ? region->extent.depth : 1,
+   };
+
    /* Determine the copy formats. */
    VkFormat src_format = get_copy_format(src_image, &region->srcSubresource);
    VkFormat dst_format = get_copy_format(dst_image, &region->dstSubresource);
@@ -893,9 +888,8 @@ get_copy_info(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, 
 }
 
 static void
-gfx_or_compute_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image,
-                          VkImageLayout src_image_layout, struct radv_image *dst_image, VkImageLayout dst_image_layout,
-                          const VkImageCopy2 *region, const bool use_compute)
+gfx_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image, VkImageLayout src_image_layout,
+               struct radv_image *dst_image, VkImageLayout dst_image_layout, const VkImageCopy2 *region)
 {
    struct radv_copy_info info;
 
@@ -934,7 +928,7 @@ gfx_or_compute_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image 
    /* DCC decompression is done by radv_meta_fixup_dst_metadata for compute when image stores with DCC
     * are unsupported and when the DCC formats are incompatible.
     */
-   if (info.dst_needs_dcc_decompress && !use_compute) {
+   if (info.dst_needs_dcc_decompress) {
       radv_describe_barrier_start(cmd_buffer, RGP_BARRIER_UNKNOWN_REASON);
       radv_decompress_dcc(cmd_buffer, dst_image,
                           &(VkImageSubresourceRange){
@@ -945,11 +939,6 @@ gfx_or_compute_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image 
                              .layerCount = layer_count,
                           });
       radv_describe_barrier_end(cmd_buffer);
-   }
-
-   if (use_compute) {
-      radv_meta_fixup_dst_metadata(cmd_buffer, dst_image, dst_image_layout, dst_image_layout, &region->dstSubresource,
-                                   &region->dstOffset, &region->extent, info.dst_format, true);
    }
 
    /* Create blit surfaces */
@@ -969,26 +958,144 @@ gfx_or_compute_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image 
    b_dst.disable_compression = info.dst_needs_dcc_decompress;
 
    for (unsigned layer = 0; layer < layer_count; layer++) {
-      /* Perform Blit */
-      if (use_compute) {
-         radv_meta_image_to_image_cs(cmd_buffer, &b_src, &b_dst, &src_offset_el, &dst_offset_el, &img_extent_el);
-      } else {
-         if (radv_can_use_fmask_copy(cmd_buffer, b_src.image, b_dst.image, &src_offset_el, &dst_offset_el,
-                                     &img_extent_el)) {
-            radv_fmask_copy(cmd_buffer, &b_src, &b_dst);
-         } else {
-            radv_gfx_copy_image(cmd_buffer, &b_src, &b_dst, &src_offset_el, &dst_offset_el, &img_extent_el);
-         }
-      }
+      radv_gfx_copy_image(cmd_buffer, &b_src, &b_dst, &src_offset_el, &dst_offset_el, &img_extent_el);
 
       b_src.layer++;
       b_dst.layer++;
    }
+}
 
-   if (use_compute) {
-      radv_meta_fixup_dst_metadata(cmd_buffer, dst_image, dst_image_layout, dst_image_layout, &region->dstSubresource,
-                                   &region->dstOffset, &region->extent, info.dst_format, false);
+static bool
+compute_or_transfer_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_image,
+                               struct radv_image *dst_image, const VkCopyImageInfo2 *pCopyImageInfo)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+
+   /* The list of remaining regions to execute, so that SDMA can execute what's supported and the rest is
+    * left for compute.
+    */
+   const unsigned num_regions = pCopyImageInfo->regionCount;
+   unsigned num_remaining_regions = num_regions;
+   STACK_ARRAY(BITSET_WORD, remaining_regions, BITSET_WORDS(num_regions));
+
+   if (!remaining_regions) {
+      vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      return true;
    }
+
+   /* Note that BITSET_FOREACH_SET ignores the padding bits, so setting them to 1 is fine. */
+   memset(remaining_regions, 0xff, BITSET_BYTES(num_regions));
+
+   /* Execute SDMA copies. */
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+      for (unsigned i = 0; i < num_regions; i++) {
+         const VkImageCopy2 *vk_region = &pCopyImageInfo->pRegions[i];
+
+         if (radv_sdma_supports_image(cmd_buffer, src_image, pCopyImageInfo->srcImageLayout, &vk_region->srcSubresource,
+                                      false) &&
+             radv_sdma_supports_image(cmd_buffer, dst_image, pCopyImageInfo->dstImageLayout, &vk_region->dstSubresource,
+                                      true)) {
+            transfer_copy_image(cmd_buffer, src_image, pCopyImageInfo->srcImageLayout, dst_image,
+                                pCopyImageInfo->dstImageLayout, vk_region);
+            BITSET_CLEAR(remaining_regions, i);
+            num_remaining_regions--;
+         }
+      }
+
+      /* All is done or ACE can't be initialized. */
+      if (!num_remaining_regions || !radv_gang_init(cmd_buffer)) {
+         STACK_ARRAY_FINISH(remaining_regions);
+         return true;
+      }
+
+      /* SDMA doesn't support some copies. Let's execute them on ACE. */
+      if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
+         radv_wait_gang_leader(cmd_buffer);
+         cmd_buffer->gang.flush_bits |= AC_BARRIER_INV_L2;
+      }
+
+      radv_gang_cache_flush(cmd_buffer);
+   }
+
+   /* We need to convert all copy info into our own regions. */
+   STACK_ARRAY(struct radv_meta_cs_blit_region, regions, num_remaining_regions);
+   if (!regions) {
+      vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+
+      STACK_ARRAY_FINISH(remaining_regions);
+      return true;
+   }
+
+   /* Gather all regions for compute. If SDMA executed, these are the regions it didn't support. */
+   unsigned num = 0;
+   unsigned i;
+   BITSET_FOREACH_SET (i, remaining_regions, num_regions) {
+      const VkImageCopy2 *vk_region = &pCopyImageInfo->pRegions[i];
+      struct radv_copy_info info;
+
+      get_copy_info(cmd_buffer, src_image, dst_image, pCopyImageInfo->srcImageLayout, pCopyImageInfo->dstImageLayout,
+                    vk_region, &info);
+
+      regions[num] = (struct radv_meta_cs_blit_region){
+         .src_aspect = vk_region->srcSubresource.aspectMask,
+         .dst_aspect = vk_region->dstSubresource.aspectMask,
+         .src_format = info.src_format,
+         .dst_format = info.dst_format,
+         .src_level = vk_region->srcSubresource.mipLevel,
+         .dst_level = vk_region->dstSubresource.mipLevel,
+         .src_offset = info.src_offset,
+         .dst_offset = info.dst_offset,
+         .src_extent = (VkOffset3D){info.src_extent.width, info.src_extent.height, info.src_extent.depth},
+         .dst_extent = (VkOffset3D){info.dst_extent.width, info.dst_extent.height, info.dst_extent.depth},
+      };
+
+      if (src_image->vk.image_type != VK_IMAGE_TYPE_3D) {
+         regions[num].src_offset.z = vk_region->srcSubresource.baseArrayLayer;
+         regions[num].src_extent.z = vk_image_subresource_layer_count(&src_image->vk, &vk_region->srcSubresource);
+      }
+
+      if (dst_image->vk.image_type != VK_IMAGE_TYPE_3D) {
+         regions[num].dst_offset.z = vk_region->dstSubresource.baseArrayLayer;
+         regions[num].dst_extent.z = vk_image_subresource_layer_count(&dst_image->vk, &vk_region->dstSubresource);
+      }
+
+      num++;
+   }
+
+   const struct radv_meta_cs_blit_info info = {
+      .src_image = src_image,
+      .dst_image = dst_image,
+      .src_layout = pCopyImageInfo->srcImageLayout,
+      .dst_layout = pCopyImageInfo->dstImageLayout,
+      .src_stencil_layout = pCopyImageInfo->srcImageLayout,
+      .dst_stencil_layout = pCopyImageInfo->dstImageLayout,
+      .num_regions = num,
+      .regions = regions,
+      .check_dcc_format_compatibility = true,
+   };
+
+   bool success = radv_meta_cs_blit_execute(cmd_buffer, &info);
+
+   /* We can only return a failure on a gfx queue because it has a draw-based fallback. All other
+    * queues should always return success.
+    */
+   if (!success && cmd_buffer->qf != RADV_QUEUE_GENERAL && pdev->info.gfx_level <= GFX10_3 &&
+       dst_image->vk.samples > 1 && vk_format_is_depth_or_stencil(dst_image->vk.format)) {
+      /* MSAA Z/S image stores are unsupported by GFX6-10.3. A failure here would use the draw-based path
+       * on compute and transfer queues and emit draw packets, so report success because a usable fallback
+       * path doesn't exist.
+       *
+       * Only VKD3D-Proton hits this case. MSAA Z/S copies are forbidden on compute and transfer queues
+       * in VK.
+       */
+      success = true;
+   }
+   assert(success || cmd_buffer->qf == RADV_QUEUE_GENERAL);
+
+   STACK_ARRAY_FINISH(regions);
+   STACK_ARRAY_FINISH(remaining_regions);
+   return success;
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -999,36 +1106,17 @@ radv_CmdCopyImage2(VkCommandBuffer commandBuffer, const VkCopyImageInfo2 *pCopyI
    VK_FROM_HANDLE(radv_image, dst_image, pCopyImageInfo->dstImage);
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   struct radv_cmd_stream *cs = cmd_buffer->cs;
 
    radv_suspend_conditional_rendering(cmd_buffer);
 
    radv_meta_begin(cmd_buffer);
 
-   for (unsigned r = 0; r < pCopyImageInfo->regionCount; r++) {
-      const VkImageCopy2 *region = &pCopyImageInfo->pRegions[r];
-      const VkImageAspectFlags src_aspect_mask = region->srcSubresource.aspectMask;
-      const unsigned src_bind_idx = src_image->disjoint ? radv_plane_from_aspect(src_aspect_mask) : 0;
-      const VkImageAspectFlags dst_aspect_mask = region->dstSubresource.aspectMask;
-      const unsigned dst_bind_idx = dst_image->disjoint ? radv_plane_from_aspect(dst_aspect_mask) : 0;
+   if (!compute_or_transfer_copy_image(cmd_buffer, src_image, dst_image, pCopyImageInfo)) {
+      assert(cmd_buffer->qf == RADV_QUEUE_GENERAL);
 
-      radv_cs_add_buffer(device->ws, cs->b, src_image->bindings[src_bind_idx].bo);
-      radv_cs_add_buffer(device->ws, cs->b, dst_image->bindings[dst_bind_idx].bo);
-
-      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-         transfer_copy_image(cmd_buffer, src_image, pCopyImageInfo->srcImageLayout, dst_image,
-                             pCopyImageInfo->dstImageLayout, region);
-      } else {
-         const bool use_compute =
-            cmd_buffer->qf == RADV_QUEUE_COMPUTE || !radv_image_is_renderable(pdev, dst_image) ||
-            ((pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_COMPUTE ||
-              pdev->drirc.performance.image_meta_path == RADV_IMAGE_META_PATH_FAST_CLEAR_ELSE_COMPUTE) &&
-             !(dst_aspect_mask & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) &&
-             radv_layout_fmask_compression(device, dst_image, pCopyImageInfo->dstImageLayout,
-                                           radv_image_queue_family_mask(dst_image, cmd_buffer->qf)) ==
-                RADV_FMASK_COMPRESSION_NONE);
-         gfx_or_compute_copy_image(cmd_buffer, src_image, pCopyImageInfo->srcImageLayout, dst_image,
-                                   pCopyImageInfo->dstImageLayout, region, use_compute);
+      for (unsigned r = 0; r < pCopyImageInfo->regionCount; r++) {
+         gfx_copy_image(cmd_buffer, src_image, pCopyImageInfo->srcImageLayout, dst_image,
+                        pCopyImageInfo->dstImageLayout, &pCopyImageInfo->pRegions[r]);
       }
    }
 
