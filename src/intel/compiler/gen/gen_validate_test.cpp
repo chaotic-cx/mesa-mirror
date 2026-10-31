@@ -1195,31 +1195,19 @@ static const struct {
 
 
    { "dpas.8x8 (8) r0:hf r1:hf r2:hf r3:hf",
-     "DPAS destination type must be F before Gfx20 in floating-point mode.", { .ge = 125, .lt = 200 }
+     "Unsupported DPAS type combination", { .ge = 125, .lt = 200 }
    },
-   { "dpas.8x8 (8) r0:f r1:hf r2:hf r3:hf",
-     "DPAS src0 type must be F before Gfx20 in floating-point mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0:hf r1:f r2:hf r3:hf",
-     "DPAS destination type must be F before Gfx20 in floating-point mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0:f r1:f r2:f r3:hf",
-     "DPAS src1 type must be HF or BF in floating-point mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0:f r1:f r2:hf r3:f",
-     "DPAS src2 type must be HF or BF in floating-point mode.", { .ge = 125, .lt = 200 }
-   },
+   { "dpas.8x8 (8) r0:f r1:hf r2:hf r3:hf", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0:hf r1:f r2:hf r3:hf", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0:f r1:f r2:f r3:hf", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0:f r1:f r2:hf r3:f", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:f r1:f r2:bf r3:bf", VALID, { .ge = 125, .lt = 200, .has_bfloat16 = true } },
    { "dpas.8x8 (8) r0:bf r1:bf r2:bf r3:bf",
-     "DPAS destination type must be F before Gfx20 in floating-point mode.", { .ge = 125, .lt = 200, .has_bfloat16 = true }
+     "Unsupported DPAS type combination", { .ge = 125, .lt = 200, .has_bfloat16 = true }
    },
    { "dpas.8x8 (8) r0:bf r1:f r2:bf r3:bf", SAME_ERROR, { .ge = 125, .lt = 200, .has_bfloat16 = true } },
-   { "dpas.8x8 (8) r0:f r1:bf r2:bf r3:bf",
-     "DPAS src0 type must be F before Gfx20 in floating-point mode.", { .ge = 125, .lt = 200, .has_bfloat16 = true }
-   },
-   { "dpas.8x8 (8) r0:df r1:df r2:df r3:df",
-     "DPAS destination type must be F before Gfx20 in floating-point mode.", { .ge = 125, .lt = 200 }
-   },
+   { "dpas.8x8 (8) r0:f r1:bf r2:bf r3:bf", SAME_ERROR, { .ge = 125, .lt = 200, .has_bfloat16 = true } },
+   { "dpas.8x8 (8) r0:df r1:df r2:df r3:df", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:df r1:df r2:df r3:f", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:df r1:df r2:f r3:df", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:df r1:f r2:df r3:df", SAME_ERROR, { .ge = 125, .lt = 200 } },
@@ -1227,19 +1215,11 @@ static const struct {
    { "dpas.8x8 (8) r0:df r1:df r2:hf r3:df", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:df r1:hf r2:df r3:df", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0 r1 r2:ub r3:ub", VALID, { .ge = 125, .lt = 200 } },
-   { "dpas.8x8 (8) r0 r1 r2:ub r3", "DPAS src2 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 } },
-   { "dpas.8x8 (8) r0 r1 r2 r3:ub",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0 r1 r2:ub r3:uw",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0 r1 r2:uw r3:ub",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0 r1:ub r2:ub r3:ub",
-     "DPAS src0 type must be D or UD in integer mode.", { .ge = 125, .lt = 200 }
-   },
+   { "dpas.8x8 (8) r0 r1 r2:ub r3", "Unsupported DPAS type combination", { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0 r1 r2 r3:ub", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0 r1 r2:ub r3:uw", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0 r1 r2:uw r3:ub", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0 r1:ub r2:ub r3:ub", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0 r1:uw r2:ub r3:ub", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:uq r1:uq r2:ub r3:ub",
      "64-bit integer destination requires 64-bit integer support.", { .ge = 125, .lt = 200 }
@@ -1252,20 +1232,12 @@ static const struct {
    { "dpas.8x8 (8) r0:d r1:d r2:ub r3:b", VALID, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:d r1 r2:b r3:b", VALID, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:d r1:d r2:b r3:d",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
+     "Unsupported DPAS type combination", { .ge = 125, .lt = 200 }
    },
-   { "dpas.8x8 (8) r0:d r1:d r2:d r3:b",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0:d r1:d r2:b r3:w",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0:d r1:d r2:w r3:b",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 125, .lt = 200 }
-   },
-   { "dpas.8x8 (8) r0:d r1:b r2:b r3:b",
-     "DPAS src0 type must be D or UD in integer mode.", { .ge = 125, .lt = 200 }
-   },
+   { "dpas.8x8 (8) r0:d r1:d r2:d r3:b", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0:d r1:d r2:b r3:w", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0:d r1:d r2:w r3:b", SAME_ERROR, { .ge = 125, .lt = 200 } },
+   { "dpas.8x8 (8) r0:d r1:b r2:b r3:b", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:d r1:w r2:b r3:b", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:q r1:q r2:b r3:b",
      "64-bit integer destination requires 64-bit integer support.", { .ge = 125, .lt = 200 }
@@ -1275,7 +1247,7 @@ static const struct {
    { "dpas.8x8 (8) r0:q r1:q r2:b r3:w", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0:q r1:q r2:w r3:b", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0 r1 r2:ub r3:b",
-     "DPAS with an unsigned destination requires all source types to be unsigned.", { .ge = 125, .lt = 200 }
+     "Unsupported DPAS type combination", { .ge = 125, .lt = 200 }
    },
    { "dpas.8x8 (8) r0 r1 r2:b r3:ub", SAME_ERROR, { .ge = 125, .lt = 200 } },
    { "dpas.8x8 (8) r0 r1:d r2:ub r3:ub", SAME_ERROR, { .ge = 125, .lt = 200 } },
@@ -1285,48 +1257,32 @@ static const struct {
    { "dpas.8x8 (16) r0:f r1:hf r2:hf r3:hf", VALID, { .ge = 200 } },
    { "dpas.8x8 (16) r0:hf r1:f r2:hf r3:hf", VALID, { .ge = 200 } },
    { "dpas.8x8 (16) r0:f r1:f r2:f r3:hf",
-     "DPAS src1 type must be HF or BF in floating-point mode.", { .ge = 200 }
+     "Unsupported DPAS type combination", { .ge = 200 }
    },
-   { "dpas.8x8 (16) r0:f r1:f r2:hf r3:f",
-     "DPAS src2 type must be HF or BF in floating-point mode.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0:f r1:f r2:hf r3:f", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:f r1:f r2:bf r3:bf", VALID, { .ge = 200, .has_bfloat16 = true } },
    { "dpas.8x8 (16) r0:bf r1:bf r2:bf r3:bf", VALID, { .ge = 200, .has_bfloat16 = true } },
    { "dpas.8x8 (16) r0:bf r1:f r2:bf r3:bf", VALID, { .ge = 200, .has_bfloat16 = true } },
    { "dpas.8x8 (16) r0:f r1:bf r2:bf r3:bf", VALID, { .ge = 200, .has_bfloat16 = true } },
    { "dpas.8x8 (16) r0:df r1:df r2:df r3:df",
-     "DPAS src1 type must be HF or BF in floating-point mode.", { .ge = 200 }
+     "Unsupported DPAS type combination", { .ge = 200 }
    },
    { "dpas.8x8 (16) r0:df r1:df r2:df r3:f", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:df r1:df r2:f r3:df", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:df r1:f r2:df r3:df", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:df r1:df r2:df r3:hf", SAME_ERROR, { .ge = 200 } },
-   { "dpas.8x8 (16) r0:df r1:df r2:hf r3:df",
-     "DPAS src2 type must be HF or BF in floating-point mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0:df r1:hf r2:df r3:df",
-     "DPAS src1 type must be HF or BF in floating-point mode.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0:df r1:df r2:hf r3:df", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0:df r1:hf r2:df r3:df", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0 r1 r2:ub r3:ub", VALID, { .ge = 200 } },
    { "dpas.8x8 (16) r0 r1 r2:ub r3",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 200 }
+     "Unsupported DPAS type combination", { .ge = 200 }
    },
-   { "dpas.8x8 (16) r0 r1 r2 r3:ub",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0 r1 r2:ub r3:uw",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0 r1 r2:uw r3:ub",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0 r1:ub r2:ub r3:ub",
-     "DPAS src0 type must be D or UD in integer mode.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0 r1 r2 r3:ub", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0 r1 r2:ub r3:uw", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0 r1 r2:uw r3:ub", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0 r1:ub r2:ub r3:ub", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0 r1:uw r2:ub r3:ub", SAME_ERROR, { .ge = 200 } },
-   { "dpas.8x8 (16) r0:uq r1:uq r2:ub r3:ub",
-     "DPAS destination type must be D or UD in integer mode.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0:uq r1:uq r2:ub r3:ub", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:uq r1:uq r2:ub r3:uq", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:uq r1:uq r2:uq r3:ub", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:uq r1:uq r2:ub r3:uw", SAME_ERROR, { .ge = 200 } },
@@ -1335,31 +1291,19 @@ static const struct {
    { "dpas.8x8 (16) r0:d r1:d r2:ub r3:b", VALID, { .ge = 200 } },
    { "dpas.8x8 (16) r0:d r1 r2:b r3:b", VALID, { .ge = 200 } },
    { "dpas.8x8 (16) r0:d r1:d r2:b r3:d",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 200 }
+     "Unsupported DPAS type combination", { .ge = 200 }
    },
-   { "dpas.8x8 (16) r0:d r1:d r2:d r3:b",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0:d r1:d r2:b r3:w",
-     "DPAS src2 type must be B or UB in integer mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0:d r1:d r2:w r3:b",
-     "DPAS src1 type must be B or UB in integer mode.", { .ge = 200 }
-   },
-   { "dpas.8x8 (16) r0:d r1:b r2:b r3:b",
-     "DPAS src0 type must be D or UD in integer mode.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0:d r1:d r2:d r3:b", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0:d r1:d r2:b r3:w", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0:d r1:d r2:w r3:b", SAME_ERROR, { .ge = 200 } },
+   { "dpas.8x8 (16) r0:d r1:b r2:b r3:b", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:d r1:w r2:b r3:b", SAME_ERROR, { .ge = 200 } },
-   { "dpas.8x8 (16) r0:q r1:q r2:b r3:b",
-     "DPAS destination type must be D or UD in integer mode.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0:q r1:q r2:b r3:b", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:q r1:q r2:b r3:q", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:q r1:q r2:q r3:b", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:q r1:q r2:b r3:w", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0:q r1:q r2:w r3:b", SAME_ERROR, { .ge = 200 } },
-   { "dpas.8x8 (16) r0 r1 r2:ub r3:b",
-     "DPAS with an unsigned destination requires all source types to be unsigned.", { .ge = 200 }
-   },
+   { "dpas.8x8 (16) r0 r1 r2:ub r3:b", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0 r1 r2:b r3:ub", SAME_ERROR, { .ge = 200 } },
    { "dpas.8x8 (16) r0 r1:d r2:ub r3:ub", SAME_ERROR, { .ge = 200 } },
 
