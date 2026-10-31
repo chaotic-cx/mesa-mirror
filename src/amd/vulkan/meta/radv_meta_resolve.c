@@ -531,6 +531,40 @@ radv_cmd_buffer_resolve_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRe
          VK_FROM_HANDLE(radv_image_view, src_iview, att->imageView);
          VK_FROM_HANDLE(radv_image_view, dst_iview, att->resolveImageView);
 
+         const VkRenderingAttachmentFlagsInfoKHR *att_flags =
+            vk_find_struct_const(att->pNext, RENDERING_ATTACHMENT_FLAGS_INFO_KHR);
+         const bool no_srgb =
+            att_flags && att_flags->flags & VK_ATTACHMENT_DESCRIPTION_RESOLVE_SKIP_TRANSFER_FUNCTION_BIT_KHR;
+         VkFormat src_format = no_srgb ? vk_format_no_srgb(src_iview->vk.format) : src_iview->vk.format;
+         VkFormat dst_format = no_srgb ? vk_format_no_srgb(dst_iview->vk.format) : dst_iview->vk.format;
+
+         const struct radv_meta_cs_blit_region cs_region = {
+            .src_aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+            .dst_aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+            .src_format = src_format,
+            .dst_format = dst_format,
+            .src_level = src_iview->vk.base_mip_level,
+            .dst_level = dst_iview->vk.base_mip_level,
+            .src_offset = {resolve_area.offset.x, resolve_area.offset.y, src_iview->vk.base_array_layer},
+            .dst_offset = {resolve_area.offset.x, resolve_area.offset.y, dst_iview->vk.base_array_layer},
+            .src_extent = {resolve_area.extent.width, resolve_area.extent.height, layer_count},
+            .dst_extent = {resolve_area.extent.width, resolve_area.extent.height, layer_count},
+         };
+         const struct radv_meta_cs_blit_info info = {
+            .src_image = src_iview->image,
+            .dst_image = dst_iview->image,
+            .src_layout = att->imageLayout,
+            .dst_layout = att->resolveImageLayout,
+            .resolve_mode = att->resolveMode,
+            .num_regions = 1,
+            .regions = &cs_region,
+         };
+
+         if (radv_meta_cs_blit_execute(cmd_buffer, &info)) {
+            used_compute = true;
+            continue;
+         }
+
          VkImageLayout src_layout = att->imageLayout;
          struct radv_image *src_img = src_iview->image;
          VkImageLayout dst_layout = att->resolveImageLayout;
@@ -567,16 +601,6 @@ radv_cmd_buffer_resolve_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRe
             .srcOffset = {resolve_area.offset.x, resolve_area.offset.y, 0},
             .dstOffset = {resolve_area.offset.x, resolve_area.offset.y, dst_offset_z},
          };
-
-         VkFormat src_format = src_iview->vk.format;
-         VkFormat dst_format = dst_iview->vk.format;
-
-         const VkRenderingAttachmentFlagsInfoKHR *att_flags =
-            vk_find_struct_const(att->pNext, RENDERING_ATTACHMENT_FLAGS_INFO_KHR);
-         if (att_flags && att_flags->flags & VK_ATTACHMENT_DESCRIPTION_RESOLVE_SKIP_TRANSFER_FUNCTION_BIT_KHR) {
-            src_format = vk_format_no_srgb(src_format);
-            dst_format = vk_format_no_srgb(dst_format);
-         }
 
          if (resolve_method == RESOLVE_FRAGMENT) {
             radv_gfx_resolve_image(cmd_buffer, src_iview->image, src_format, src_layout, dst_iview->image, dst_format,
