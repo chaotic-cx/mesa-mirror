@@ -399,10 +399,44 @@ radv_cmd_buffer_resolve_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRe
          ds_att_aspects = VK_IMAGE_ASPECT_STENCIL_BIT;
       }
 
+      /* Clear aspects for NONE resolve modes. */
+      if (depth_att->resolveMode == VK_RESOLVE_MODE_NONE)
+         ds_att_aspects &= ~VK_IMAGE_ASPECT_DEPTH_BIT;
+
+      if (stencil_att->resolveMode == VK_RESOLVE_MODE_NONE)
+         ds_att_aspects &= ~VK_IMAGE_ASPECT_STENCIL_BIT;
+
       struct radv_image_view *src_iview = d_iview ? d_iview : s_iview;
       struct radv_image_view *dst_iview = d_res_iview ? d_res_iview : s_res_iview;
 
-      {
+      const struct radv_meta_cs_blit_region cs_region = {
+         .src_aspect = ds_att_aspects,
+         .dst_aspect = ds_att_aspects,
+         .src_format = src_iview->vk.format,
+         .dst_format = dst_iview->vk.format,
+         .src_level = src_iview->vk.base_mip_level,
+         .dst_level = dst_iview->vk.base_mip_level,
+         .src_offset = {resolve_area.offset.x, resolve_area.offset.y, src_iview->vk.base_array_layer},
+         .dst_offset = {resolve_area.offset.x, resolve_area.offset.y, dst_iview->vk.base_array_layer},
+         .src_extent = {resolve_area.extent.width, resolve_area.extent.height, layer_count},
+         .dst_extent = {resolve_area.extent.width, resolve_area.extent.height, layer_count},
+      };
+      const struct radv_meta_cs_blit_info info = {
+         .src_image = src_iview->image,
+         .dst_image = dst_iview->image,
+         .src_layout = depth_att->imageLayout,
+         .dst_layout = depth_att->resolveImageLayout,
+         .resolve_mode = depth_att->resolveMode,
+         .src_stencil_layout = stencil_att->imageLayout,
+         .dst_stencil_layout = stencil_att->resolveImageLayout,
+         .stencil_resolve_mode = stencil_att->resolveMode,
+         .num_regions = 1,
+         .regions = &cs_region,
+      };
+
+      if (radv_meta_cs_blit_execute(cmd_buffer, &info)) {
+         used_compute = true;
+      } else {
          const enum radv_resolve_method resolve_method =
             radv_get_resolve_method(cmd_buffer, src_iview->image, dst_iview->image);
 
