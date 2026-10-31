@@ -230,20 +230,108 @@ radv_CmdResolveImage2(VkCommandBuffer commandBuffer, const VkResolveImageInfo2 *
    const VkResolveImageModeInfoKHR *resolve_mode_info =
       vk_find_struct_const(pResolveImageInfo->pNext, RESOLVE_IMAGE_MODE_INFO_KHR);
 
+   STACK_ARRAY(struct radv_meta_cs_blit_region, regions, pResolveImageInfo->regionCount);
+   if (!regions) {
+      vk_command_buffer_set_error(&cmd_buffer->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      return;
+   }
+
    radv_suspend_conditional_rendering(cmd_buffer);
 
    radv_meta_begin(cmd_buffer);
 
-   for (uint32_t r = 0; r < pResolveImageInfo->regionCount; r++) {
-      const VkImageResolve2 *region = &pResolveImageInfo->pRegions[r];
+   const VkImageResolve2 *resolve_regions = pResolveImageInfo->pRegions;
+   const VkResolveModeFlagBits resolve_mode = resolve_mode_info                        ? resolve_mode_info->resolveMode
+                                              : vk_format_is_int(src_image->vk.format) ? VK_RESOLVE_MODE_SAMPLE_ZERO_BIT
+                                                                                       : VK_RESOLVE_MODE_AVERAGE_BIT;
+   const VkResolveModeFlagBits stencil_resolve_mode =
+      resolve_mode_info ? resolve_mode_info->stencilResolveMode : VK_RESOLVE_MODE_NONE;
+   const bool dst_is_3d = dst_image->vk.image_type == VK_IMAGE_TYPE_3D;
+   unsigned num_regions = 0;
 
-      radv_resolve_image(cmd_buffer, src_image, src_image_layout, dst_image, dst_image_layout, region,
-                         resolve_mode_info);
+   /* Convert resolve info into our own list of regions. */
+   for (unsigned i = 0; i < pResolveImageInfo->regionCount; i++) {
+      /* Zero extents are possible and should be rejected. */
+      if (!resolve_regions[i].extent.width || !resolve_regions[i].extent.height || !resolve_regions[i].extent.depth)
+         continue;
+
+      struct radv_meta_cs_blit_region *region = &regions[num_regions];
+
+      region->src_aspect = resolve_regions[i].srcSubresource.aspectMask;
+      region->dst_aspect = resolve_regions[i].dstSubresource.aspectMask;
+
+      /* Mask out aspects if the resolve mode is NONE.
+       * Aspects must be equal for src and dst, so check only src_aspect.
+       */
+      if (region->src_aspect & ~VK_IMAGE_ASPECT_STENCIL_BIT && resolve_mode == VK_RESOLVE_MODE_NONE) {
+         region->src_aspect &= VK_IMAGE_ASPECT_STENCIL_BIT;
+         region->dst_aspect &= VK_IMAGE_ASPECT_STENCIL_BIT;
+      }
+
+      if (region->src_aspect & VK_IMAGE_ASPECT_STENCIL_BIT && stencil_resolve_mode == VK_RESOLVE_MODE_NONE) {
+         region->src_aspect &= ~VK_IMAGE_ASPECT_STENCIL_BIT;
+         region->dst_aspect &= ~VK_IMAGE_ASPECT_STENCIL_BIT;
+      }
+
+      if (!region->src_aspect || !region->dst_aspect)
+         continue;
+
+      region->src_format = src_image->vk.format;
+      region->dst_format = dst_image->vk.format;
+
+      if (resolve_mode_info && resolve_mode_info->flags & VK_RESOLVE_IMAGE_SKIP_TRANSFER_FUNCTION_BIT_KHR) {
+         region->src_format = vk_format_no_srgb(region->src_format);
+         region->dst_format = vk_format_no_srgb(region->dst_format);
+      }
+
+      region->src_level = resolve_regions[i].srcSubresource.mipLevel;
+      region->dst_level = resolve_regions[i].dstSubresource.mipLevel;
+
+      region->src_offset = resolve_regions[i].srcOffset;
+      region->dst_offset = resolve_regions[i].dstOffset;
+
+      region->src_extent = region->dst_extent = (VkOffset3D){
+         resolve_regions[i].extent.width, resolve_regions[i].extent.height, resolve_regions[i].extent.depth};
+
+      /* Represent layers as 3D. */
+      region->src_offset.z = resolve_regions[i].srcSubresource.baseArrayLayer;
+      region->src_extent.z = vk_image_subresource_layer_count(&src_image->vk, &resolve_regions[i].srcSubresource);
+
+      if (!dst_is_3d) {
+         region->dst_offset.z = resolve_regions[i].dstSubresource.baseArrayLayer;
+         region->dst_extent.z = vk_image_subresource_layer_count(&dst_image->vk, &resolve_regions[i].dstSubresource);
+      }
+
+      num_regions++;
+   }
+
+   const struct radv_meta_cs_blit_info info = {
+      .src_image = src_image,
+      .dst_image = dst_image,
+      .src_layout = src_image_layout,
+      .dst_layout = dst_image_layout,
+      .src_stencil_layout = src_image_layout,
+      .dst_stencil_layout = dst_image_layout,
+      .resolve_mode = resolve_mode,
+      .stencil_resolve_mode = stencil_resolve_mode,
+      .num_regions = num_regions,
+      .regions = regions,
+   };
+
+   if (!radv_meta_cs_blit_execute(cmd_buffer, &info)) {
+      for (uint32_t r = 0; r < pResolveImageInfo->regionCount; r++) {
+         const VkImageResolve2 *region = &pResolveImageInfo->pRegions[r];
+
+         radv_resolve_image(cmd_buffer, src_image, src_image_layout, dst_image, dst_image_layout, region,
+                            resolve_mode_info);
+      }
    }
 
    radv_meta_end(cmd_buffer);
 
    radv_resume_conditional_rendering(cmd_buffer);
+
+   STACK_ARRAY_FINISH(regions);
 }
 
 /**
