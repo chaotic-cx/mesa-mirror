@@ -402,87 +402,89 @@ radv_cmd_buffer_resolve_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRe
       struct radv_image_view *src_iview = d_iview ? d_iview : s_iview;
       struct radv_image_view *dst_iview = d_res_iview ? d_res_iview : s_res_iview;
 
-      const enum radv_resolve_method resolve_method =
-         radv_get_resolve_method(cmd_buffer, src_iview->image, dst_iview->image);
+      {
+         const enum radv_resolve_method resolve_method =
+            radv_get_resolve_method(cmd_buffer, src_iview->image, dst_iview->image);
 
-      VkImageResolve2 region = {
-         .sType = VK_STRUCTURE_TYPE_IMAGE_RESOLVE_2,
-         .extent =
-            {
-               .width = resolve_area.extent.width,
-               .height = resolve_area.extent.height,
-               .depth = 1,
-            },
-         .srcSubresource =
-            (VkImageSubresourceLayers){
-               .aspectMask = ds_att_aspects,
-               .mipLevel = src_iview->vk.base_mip_level,
-               .baseArrayLayer = src_iview->vk.base_array_layer,
-               .layerCount = layer_count,
-            },
-         .dstSubresource =
-            (VkImageSubresourceLayers){
-               .aspectMask = ds_att_aspects,
-               .mipLevel = dst_iview->vk.base_mip_level,
-               .baseArrayLayer = dst_iview->vk.base_array_layer,
-               .layerCount = layer_count,
-            },
-         .srcOffset = {resolve_area.offset.x, resolve_area.offset.y, 0},
-         .dstOffset = {resolve_area.offset.x, resolve_area.offset.y, 0},
-      };
+         VkImageResolve2 region = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_RESOLVE_2,
+            .extent =
+               {
+                  .width = resolve_area.extent.width,
+                  .height = resolve_area.extent.height,
+                  .depth = 1,
+               },
+            .srcSubresource =
+               (VkImageSubresourceLayers){
+                  .aspectMask = ds_att_aspects,
+                  .mipLevel = src_iview->vk.base_mip_level,
+                  .baseArrayLayer = src_iview->vk.base_array_layer,
+                  .layerCount = layer_count,
+               },
+            .dstSubresource =
+               (VkImageSubresourceLayers){
+                  .aspectMask = ds_att_aspects,
+                  .mipLevel = dst_iview->vk.base_mip_level,
+                  .baseArrayLayer = dst_iview->vk.base_array_layer,
+                  .layerCount = layer_count,
+               },
+            .srcOffset = {resolve_area.offset.x, resolve_area.offset.y, 0},
+            .dstOffset = {resolve_area.offset.x, resolve_area.offset.y, 0},
+         };
 
-      if ((region.srcSubresource.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) &&
-          depth_att->resolveMode != VK_RESOLVE_MODE_NONE) {
-         VkImageResolve2 depth_region = region;
-         depth_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-         depth_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+         if ((region.srcSubresource.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) &&
+             depth_att->resolveMode != VK_RESOLVE_MODE_NONE) {
+            VkImageResolve2 depth_region = region;
+            depth_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+            depth_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
 
-         if (resolve_method == RESOLVE_FRAGMENT) {
-            radv_gfx_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, depth_att->imageLayout,
-                                   dst_iview->image, dst_iview->vk.format, depth_att->resolveImageLayout,
-                                   depth_att->resolveMode, &depth_region);
-         } else {
-            assert(resolve_method == RESOLVE_COMPUTE);
-            radv_compute_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, depth_att->imageLayout,
-                                       dst_iview->image, dst_iview->vk.format, depth_att->resolveImageLayout,
-                                       depth_att->resolveMode, &depth_region);
-            used_compute = true;
+            if (resolve_method == RESOLVE_FRAGMENT) {
+               radv_gfx_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, depth_att->imageLayout,
+                                      dst_iview->image, dst_iview->vk.format, depth_att->resolveImageLayout,
+                                      depth_att->resolveMode, &depth_region);
+            } else {
+               assert(resolve_method == RESOLVE_COMPUTE);
+               radv_compute_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, depth_att->imageLayout,
+                                          dst_iview->image, dst_iview->vk.format, depth_att->resolveImageLayout,
+                                          depth_att->resolveMode, &depth_region);
+               used_compute = true;
+            }
          }
-      }
 
-      if ((region.srcSubresource.aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) &&
-          stencil_att->resolveMode != VK_RESOLVE_MODE_NONE) {
-         VkImageResolve2 stencil_region = region;
-         stencil_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
-         stencil_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+         if ((region.srcSubresource.aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) &&
+             stencil_att->resolveMode != VK_RESOLVE_MODE_NONE) {
+            VkImageResolve2 stencil_region = region;
+            stencil_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+            stencil_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
 
-         if (resolve_method == RESOLVE_FRAGMENT) {
-            radv_gfx_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, stencil_att->imageLayout,
-                                   dst_iview->image, dst_iview->vk.format, stencil_att->resolveImageLayout,
-                                   stencil_att->resolveMode, &stencil_region);
-         } else {
-            assert(resolve_method == RESOLVE_COMPUTE);
-            radv_compute_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, stencil_att->imageLayout,
-                                       dst_iview->image, dst_iview->vk.format, stencil_att->resolveImageLayout,
-                                       stencil_att->resolveMode, &stencil_region);
-            used_compute = true;
+            if (resolve_method == RESOLVE_FRAGMENT) {
+               radv_gfx_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, stencil_att->imageLayout,
+                                      dst_iview->image, dst_iview->vk.format, stencil_att->resolveImageLayout,
+                                      stencil_att->resolveMode, &stencil_region);
+            } else {
+               assert(resolve_method == RESOLVE_COMPUTE);
+               radv_compute_resolve_image(cmd_buffer, src_iview->image, src_iview->vk.format, stencil_att->imageLayout,
+                                          dst_iview->image, dst_iview->vk.format, stencil_att->resolveImageLayout,
+                                          stencil_att->resolveMode, &stencil_region);
+               used_compute = true;
+            }
          }
-      }
 
-      /* From the Vulkan spec 1.4.343:
-       *
-       * "VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT specifies write access to a color, resolve, or
-       *  depth/stencil resolve attachment during a render pass or via certain render pass load and
-       *  store operations. Such access occurs in the VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
-       *  pipeline stage."
-       *
-       * This is a special case for depth/stencil resolves, and emitting the barrier here seems more
-       * optimal that flushing DB for COLOR_ATTACHMENT_WRITE unconditionally.
-       */
-      const VkImageSubresourceRange dst_range = vk_image_view_subresource_range(&dst_iview->vk);
-      cmd_buffer->state.flush_bits |=
-         radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                               VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, 0, dst_iview->image, &dst_range);
+         /* From the Vulkan spec 1.4.343:
+          *
+          * "VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT specifies write access to a color, resolve, or
+          *  depth/stencil resolve attachment during a render pass or via certain render pass load and
+          *  store operations. Such access occurs in the VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+          *  pipeline stage."
+          *
+          * This is a special case for depth/stencil resolves, and emitting the barrier here seems more
+          * optimal that flushing DB for COLOR_ATTACHMENT_WRITE unconditionally.
+          */
+         const VkImageSubresourceRange dst_range = vk_image_view_subresource_range(&dst_iview->vk);
+         cmd_buffer->state.flush_bits |=
+            radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                  VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, 0, dst_iview->image, &dst_range);
+      }
    }
 
    if (has_color_resolve) {
