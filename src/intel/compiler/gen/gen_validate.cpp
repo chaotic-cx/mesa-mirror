@@ -18,6 +18,34 @@ is_fp8_type(gen_reg_type type)
    return type == GEN_TYPE_HF8 || type == GEN_TYPE_BF8;
 }
 
+static gen_reg_type
+conversion_src_type(const gen_inst &inst)
+{
+   /* VF encodes F values, not a separate register format. */
+   return inst.src[0].type == GEN_TYPE_VF ? GEN_TYPE_F : inst.src[0].type;
+}
+
+static bool
+is_format_conversion(const gen_inst &inst)
+{
+   const gen_reg_type src_type = conversion_src_type(inst);
+   return (inst.opcode == GEN_OP_MOV || inst.opcode == GEN_OP_SRND) &&
+          inst.dst.type != src_type &&
+          ((gen_type_is_float_or_bfloat(inst.dst.type) &&
+            gen_type_size_bytes(inst.dst.type) <= 4) ||
+           (gen_type_is_float_or_bfloat(src_type) && gen_type_is_int(inst.dst.type)));
+}
+
+static bool
+is_float_format_conversion(const gen_inst &inst)
+{
+   const gen_reg_type src_type = conversion_src_type(inst);
+   return is_format_conversion(inst) &&
+          gen_type_is_float_or_bfloat(inst.dst.type) &&
+          gen_type_is_float_or_bfloat(src_type) &&
+          gen_type_size_bytes(src_type) <= 4;
+}
+
 struct gen_validator {
    const intel_device_info *devinfo;
 
@@ -74,6 +102,7 @@ struct gen_validator {
       general_restrictions_on_region_parameters();
       special_restrictions_for_mixed_float_mode();
       region_alignment_rules();
+      float_conversion_alignment_rules();
       vector_immediate_restrictions();
       special_requirements_for_handling_double_precision_data_types();
       instruction_restrictions();
@@ -1050,7 +1079,9 @@ private:
 
       if (is_half_float_conversion()) {
          const gen_reg_type src0_type = inst->src[0].type;
-         const bool has_src1 = num_sources > 1 && !is_null(inst->src[1]);
+         /* SRND src1 is noise, not data being converted. */
+         const bool has_src1 = num_sources > 1 && inst->opcode != GEN_OP_SRND &&
+                               !is_null(inst->src[1]);
          const gen_reg_type src1_type = has_src1 ? inst->src[1].type : GEN_TYPE_INVALID;
 
          ERROR_IF(dst_type == GEN_TYPE_HF &&
@@ -1078,7 +1109,8 @@ private:
                         "Conversions between integer and HF must be strided by a DWord on the destination.");
                ERROR_IF(inst->dst.subnr % 4 != 0,
                         "Conversions between integer and HF must be DWord-aligned on the destination.");
-            } else if (dst_type == GEN_TYPE_HF) {
+            } else if (dst_type == GEN_TYPE_HF &&
+                       (devinfo->ver < 35 || !is_float_format_conversion(*inst))) {
                ERROR_IF(dst_stride != 2 &&
                         !(is_mixed_float() &&
                           dst_stride == 1 &&
@@ -1092,7 +1124,9 @@ private:
       const unsigned exec_type_size = gen_type_size_bytes(exec_type);
       const unsigned dst_type_size = gen_type_size_bytes(dst_type);
       const bool validate_dst_size_and_exec_size_ratio =
-         !is_mixed_float() && !is_mixed_bfloat();
+         !is_mixed_float() && !is_mixed_bfloat() &&
+         !(devinfo->ver >= 35 && inst->opcode == GEN_OP_SRND &&
+           is_float_format_conversion(*inst));
 
       if (validate_dst_size_and_exec_size_ratio && exec_type_size > dst_type_size) {
          if (!(dst_type_is_byte && inst_is_raw_move())) {
@@ -1221,35 +1255,6 @@ private:
       const unsigned dst_stride = has_dst ?
          inst->dst.region.hstride * gen_type_size_bytes(inst->dst.type) : 0;
 
-      if (inst->opcode == GEN_OP_MOV) {
-         /* Format conversion. */
-         if (!dst_is_bfloat)
-            return;
-
-         const unsigned src_size = gen_type_size_bytes(inst->src[0].type);
-
-         if (dst_stride == gen_type_size_bytes(inst->dst.type) &&
-             src_size > gen_type_size_bytes(inst->dst.type)) {
-            ERROR_IF(inst->dst.file != GEN_GRF ||
-                     (inst->dst.subnr != 0 &&
-                      inst->dst.subnr != 16 * gen_type_size_bytes(inst->dst.type)),
-                     "Packed bfloat down conversion destination must be a GRF "
-                     "with register offset 0 or 16 elements.");
-            ERROR_IF(inst->src[0].file != GEN_GRF ||
-                     gen_byte_stride(inst->src[0]) != src_size ||
-                     inst->src[0].subnr != 0 ||
-                     inst->exec_size * src_size > devinfo->grf_size,
-                     "Packed bfloat down conversion source must be a packed GRF "
-                     "with register offset 0 within a single register.");
-         } else {
-            const unsigned elem_size = gen_type_size_bytes(inst->dst.type);
-            ERROR_IF(dst_stride != 2 * elem_size ||
-                     (inst->dst.subnr != 0 && inst->dst.subnr != elem_size),
-                     "Unpacked bfloat destination must have stride 2 and register offset 0 or 1 element.");
-         }
-         return;
-      }
-
       if (inst->opcode == GEN_OP_MATH) {
          ERROR_IF(dst_is_bfloat && dst_stride != 2 && dst_stride != 4,
                   "Bfloat math destination must be packed or have stride 2.");
@@ -1294,6 +1299,12 @@ private:
    special_restrictions_for_mixed_float_mode()
    {
       if (inst->opcode == GEN_OP_DPAS || inst->opcode == GEN_OP_SRND)
+         return;
+
+      /* Format conversions use their own layout rules.
+       * In particular, BF8 is not a BF16 arithmetic operand.
+       */
+      if (devinfo->ver >= 35 && is_float_format_conversion(*inst))
          return;
 
       ERROR_IF(is_pure_bfloat(),
@@ -1616,15 +1627,17 @@ private:
 
          if (devinfo->verx10 >= 125 &&
              (gen_type_is_float(dst_type) || is_double_precision)) {
-            ERROR_IF(!gen_type_is_bfloat(type) &&
+            const bool xe3p_conversion = devinfo->ver >= 35 && is_format_conversion(*inst);
+            ERROR_IF(!xe3p_conversion && !gen_type_is_bfloat(type) &&
                      !is_scalar_region &&
                      !src_indirect &&
                      (!gen_region_is_linear(src.region) ||
-                      src_stride != dst_stride ||
-                      subreg != dst_subreg),
+                      src_stride != dst_stride || subreg != dst_subreg),
                      "Float and 64-bit source regions must preserve the LSB channel bit location unless using scalar broadcast.");
 
-            ERROR_IF((!src_indirect && src.file == GEN_ARF &&
+            const bool allow_arf_src =
+               xe3p_conversion && !is_double_precision && i == 0;
+            ERROR_IF((!allow_arf_src && !src_indirect && src.file == GEN_ARF &&
                       reg != GEN_ARF_SCALAR &&
                       reg != GEN_ARF_NULL &&
                       !is_accumulator(src)) ||
@@ -2340,10 +2353,87 @@ private:
             }
          }
 
+         if (devinfo->ver >= 35 && is_float_format_conversion(*inst) &&
+             (src_idx == 1 || (dst_stride == 1 && dst_size < src_size)))
+            allowed = true;
+
          ERROR_IF(!allowed,
                   "Invalid register region for source %u. See special restrictions section.",
                   src_idx);
       }
+   }
+
+   /* BSpec 73578 (r77473), section 8:
+    * "Register Alignment Rules for Format convert instructions".
+    */
+   void
+   float_conversion_alignment_rules()
+   {
+      if (devinfo->ver < 35 || !is_float_format_conversion(*inst))
+         return;
+
+      const gen_operand &dst = inst->dst;
+      const gen_operand &src = inst->src[0];
+      const unsigned dst_size = gen_type_size_bytes(dst.type);
+      const unsigned src_size = gen_type_size_bytes(src.type);
+
+      if (dst_size == 1 || src_size == 1) {
+         if (inst->opcode == GEN_OP_MOV) {
+            ERROR_IF(!inst->no_mask, "FP8 MOV conversions require NoMask.");
+            ERROR_IF(inst->pred_control != GEN_PREDICATE_NONE ||
+                     inst->cmod != GEN_CONDITION_NONE || src.negate || src.abs,
+                     "FP8 MOV conversions must not use predication, conditional modifiers or source modifiers.");
+            ERROR_IF(src_size == 1 && inst->saturate,
+                     "FP8 MOV up-conversions must not use saturation.");
+         } else {
+            ERROR_IF(inst->src[1].file == GEN_IMM,
+                     "FP8 SRND must not use immediate noise.");
+         }
+      }
+
+      if (inst->opcode == GEN_OP_SRND && inst->src[1].file == GEN_GRF) {
+         /* FP8 noise uses byte 0 of a word; dst may use byte 0 or 1. */
+         const gen_operand &src1 = inst->src[1];
+         const bool byte_src1 = dst_size == 1 && src1.type == GEN_TYPE_UB;
+         ERROR_IF(byte_src1 && !src1.indirect && (src1.subnr & 1),
+                  "FP8 SRND GRF src1 offset must be even.");
+         if (!gen_region_is_scalar(src1.region)) {
+            const unsigned alignment = byte_src1 ? 2 : dst_size;
+            const unsigned src_stride = gen_byte_stride(src1);
+            const unsigned dst_stride = dst.region.hstride * dst_size;
+            bool aligned = src_stride == dst_stride || inst->exec_size == 1;
+            for (unsigned channel = 0; channel < inst->exec_size; channel++) {
+               const unsigned src_byte = src1.subnr + channel * src_stride;
+               const unsigned dst_byte = dst.subnr + channel * dst.region.hstride * dst_size;
+               aligned &= (src1.indirect || dst.indirect ||
+                           src_byte / alignment == dst_byte / alignment);
+            }
+            ERROR_IF(!aligned,
+                     "SRND GRF src1 must match every destination channel.");
+         }
+      }
+
+      if (dst_size >= src_size || dst.region.hstride != 1 || inst->exec_size == 1)
+         return;
+
+      /* Spec offsets are in elements; gen_operand::subnr is in bytes. */
+      ERROR_IF(src.file != GEN_GRF || !gen_region_is_packed(src.region),
+               "Packed floating-point down-conversions require a packed GRF source.");
+      /* Indirect offsets must satisfy these rules at execution time. */
+      ERROR_IF(!src.indirect &&
+               ((src_size == 4 && src.subnr != 0) ||
+                (src_size == 2 && src.subnr != 0 && src.subnr != 32)),
+               "Packed floating-point down-conversion source offset must be 0 for F, or 0/16 elements for HF/BF.");
+      ERROR_IF((src.indirect ? 0 : src.subnr) + inst->exec_size * src_size > devinfo->grf_size,
+               "Packed floating-point down-conversion source must not cross a GRF boundary.");
+
+      ERROR_IF(dst.file != GEN_GRF,
+               "Packed floating-point down-conversions require a GRF destination.");
+      ERROR_IF(!dst.indirect && dst.subnr % (dst_size == 1 ? 16 : 32) != 0,
+               "Packed floating-point down-conversion destination offset must be 0/16 elements for HF/BF, or 0/16/32/48 for FP8.");
+      ERROR_IF(!src.indirect && !dst.indirect && src_size == 2 && dst_size == 1 &&
+               dst.subnr % 32 != src.subnr / src_size,
+               "Packed HF-to-FP8 conversion offsets must match in elements modulo 32.");
    }
 
    void
