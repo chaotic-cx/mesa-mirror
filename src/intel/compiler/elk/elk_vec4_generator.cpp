@@ -1492,7 +1492,7 @@ generate_zero_oob_push_regs(struct elk_codegen *p,
             retype(elk_vec8_grf(push_start + i, 0), ELK_REGISTER_TYPE_D);
 
          elk_set_default_exec_size(p, ELK_EXECUTE_8);
-         elk_AND(p, push_reg, push_reg, vec1(suboffset(mask_d16, i)));
+         elk_AND(p, push_reg, push_reg, vec1(suboffset(mask_d16, i % 16)));
       }
    }
 
