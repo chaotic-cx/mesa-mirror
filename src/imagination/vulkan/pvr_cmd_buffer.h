@@ -645,11 +645,6 @@ static inline bool pvr_sub_cmd_gfx_requires_split_submit(
    return sub_cmd->job.run_frag && sub_cmd->rstate->layers > 1;
 }
 
-VkResult
-pvr_cmd_buffer_insert_mid_frag_barrier_event(struct pvr_cmd_buffer *cmd_buffer,
-                                             uint32_t src_stage_mask,
-                                             uint32_t dst_stage_mask);
-
 #define PVR_CHECK_COMMAND_BUFFER_BUILDING_STATE(cmd_buffer)                  \
    do {                                                                      \
       struct pvr_cmd_buffer *const _cmd_buffer = (cmd_buffer);               \
@@ -852,6 +847,14 @@ VkResult PVR_PER_ARCH(emit_xfb_sync_state)(
 VkResult PVR_PER_ARCH(validate_xfb_state)(struct pvr_cmd_buffer *cmd_buffer);
 
 #   define pvr_arch_validate_xfb_state PVR_PER_ARCH(validate_xfb_state)
+
+VkResult PVR_PER_ARCH(cmd_buffer_insert_mid_frag_barrier_event)(
+   struct pvr_cmd_buffer *cmd_buffer,
+   uint32_t src_stage_mask,
+   uint32_t dst_stage_mask);
+
+#   define pvr_arch_cmd_buffer_insert_mid_frag_barrier_event \
+      PVR_PER_ARCH(cmd_buffer_insert_mid_frag_barrier_event)
 
 #endif /* PVR_PER_ARCH */
 

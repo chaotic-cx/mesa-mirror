@@ -10158,7 +10158,7 @@ static bool pvr_is_stencil_store_load_needed(
 }
 
 VkResult
-pvr_cmd_buffer_insert_mid_frag_barrier_event(struct pvr_cmd_buffer *cmd_buffer,
+PVR_PER_ARCH(cmd_buffer_insert_mid_frag_barrier_event)(struct pvr_cmd_buffer *cmd_buffer,
                                              uint32_t src_stage_mask,
                                              uint32_t dst_stage_mask)
 {
@@ -10342,7 +10342,7 @@ void PVR_PER_ARCH(CmdPipelineBarrier2)(VkCommandBuffer commandBuffer,
 
    if (is_stencil_store_load_needed) {
       assert(render_pass);
-      result = pvr_cmd_buffer_insert_mid_frag_barrier_event(cmd_buffer,
+      result = pvr_arch_cmd_buffer_insert_mid_frag_barrier_event(cmd_buffer,
                                                             src_stage_mask,
                                                             dst_stage_mask);
       if (result != VK_SUCCESS)

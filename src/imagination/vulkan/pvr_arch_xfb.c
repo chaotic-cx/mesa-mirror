@@ -414,7 +414,7 @@ static VkResult pvr_xfb_end(struct pvr_cmd_buffer *cmd_buffer)
 
    if (state->current_sub_cmd &&
        state->current_sub_cmd->type == PVR_SUB_CMD_TYPE_GRAPHICS) {
-      pvr_cmd_buffer_insert_mid_frag_barrier_event(cmd_buffer,
+      pvr_arch_cmd_buffer_insert_mid_frag_barrier_event(cmd_buffer,
                                                    PVR_PIPELINE_STAGE_GEOM_BIT,
                                                    PVR_PIPELINE_STAGE_GEOM_BIT);
    }
