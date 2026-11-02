@@ -842,7 +842,7 @@ static void amdgpu_cs_destroy(struct radeon_cmdbuf *rcs)
    for (unsigned i = 0; i < ARRAY_SIZE(acs->csc); i++)
       amdgpu_destroy_cs_context(acs->aws, &acs->csc[i]);
    amdgpu_fence_reference(&acs->next_fence, NULL);
-   FREE(acs);
+   FREE_CL(acs);
 }
 
 static bool
@@ -856,7 +856,7 @@ amdgpu_cs_create(struct radeon_cmdbuf *rcs,
    struct amdgpu_ctx *ctx = (struct amdgpu_ctx*)rwctx;
    struct amdgpu_cs *acs;
 
-   acs = CALLOC_STRUCT(amdgpu_cs);
+   acs = CALLOC_STRUCT_CL(amdgpu_cs);
    if (!acs) {
       return false;
    }
