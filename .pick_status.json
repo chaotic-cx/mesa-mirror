@@ -414,7 +414,7 @@
         "description": "intel/dev: size Gfx9 compute scratch for 4 subslices per slice",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c0d809820f35378928f719c1e2ddba9a41d5fbd9",
         "notes": null
