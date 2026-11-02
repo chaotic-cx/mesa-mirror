@@ -366,7 +366,7 @@ test_all(unsigned verbose, FILE *fp)
    bool success = true;
    unsigned use_cache;
 
-   cache_ptr = align_malloc(sizeof(struct lp_build_format_cache), 16);
+   cache_ptr = align_malloc(sizeof(struct lp_build_format_cache), MESA_CACHE_LINE_SIZE);
 
    for (use_cache = 0; use_cache < 2; use_cache++) {
       for (format = 1; format < PIPE_FORMAT_COUNT; ++format) {

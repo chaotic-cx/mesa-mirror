@@ -1289,7 +1289,7 @@ lp_rast_create(unsigned num_threads)
       task->rast = rast;
       task->thread_index = i;
       task->thread_data.cache =
-         align_malloc(sizeof(struct lp_build_format_cache), 16);
+         align_malloc(sizeof(struct lp_build_format_cache), MESA_CACHE_LINE_SIZE);
       if (!task->thread_data.cache) {
          goto no_thread_data_cache;
       }

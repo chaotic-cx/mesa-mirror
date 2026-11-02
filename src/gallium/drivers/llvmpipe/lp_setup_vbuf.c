@@ -87,7 +87,7 @@ lp_setup_allocate_vertices(struct vbuf_render *vbr,
 
    if (setup->vertex_buffer_size < size) {
       align_free(setup->vertex_buffer);
-      setup->vertex_buffer = align_malloc(size, 16);
+      setup->vertex_buffer = align_malloc(size, MESA_CACHE_LINE_SIZE);
       setup->vertex_buffer_size = size;
    }
 

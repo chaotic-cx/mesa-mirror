@@ -262,7 +262,7 @@ llvmpipe_create_context(struct pipe_screen *screen, void *priv,
    if (!llvmpipe_screen_late_init(lp_screen))
       return NULL;
 
-   llvmpipe = align_malloc(sizeof(struct llvmpipe_context), 16);
+   llvmpipe = align_malloc(sizeof(struct llvmpipe_context), MESA_CACHE_LINE_SIZE);
    if (!llvmpipe)
       return NULL;
 
