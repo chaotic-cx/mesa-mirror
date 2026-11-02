@@ -25,6 +25,7 @@
 #include "tu_image.h"
 #include "tu_knl.h"
 #include "tu_perfetto.h"
+#include "tu_query_pool.h"
 #include "tu_scratch_ram.h"
 #include "tu_subsampled_image.h"
 #include "tu_tile_config.h"
@@ -3885,7 +3886,9 @@ tu6_render_tile(struct tu_cmd_buffer *cmd, struct tu_cs *cs,
    if (cmd->state.prim_generated_query_running_before_rp)
       tu_emit_event_write<CHIP>(cmd, cs, FD_STOP_PRIMITIVE_CTRS);
 
+   tu_occlusion_query_draws_begin<CHIP>(cmd, cs);
    tu_cs_emit_call(cs, &cmd->draw_cs);
+   tu_occlusion_query_draws_end<CHIP>(cmd, cs);
 
    if (cmd->state.prim_generated_query_running_before_rp)
       tu_emit_event_write<CHIP>(cmd, cs, FD_START_PRIMITIVE_CTRS);
@@ -4248,7 +4251,9 @@ tu_cmd_render_sysmem(struct tu_cmd_buffer *cmd,
 
    trace_start_draw_ib_sysmem(&cmd->trace, &cmd->cs, cmd);
 
+   tu_occlusion_query_draws_begin<CHIP>(cmd, &cmd->cs);
    tu_cs_emit_call(&cmd->cs, &cmd->draw_cs);
+   tu_occlusion_query_draws_end<CHIP>(cmd, &cmd->cs);
 
    trace_end_draw_ib_sysmem(&cmd->trace, &cmd->cs);
 
@@ -4273,11 +4278,15 @@ tu_cmd_render(struct tu_cmd_buffer *cmd_buffer,
 
    tu_autotune::rp_key_opt rp_key = cmd_buffer->device->autotune->emit_preempt_latency_tracking_rp_hash(cmd_buffer);
 
+   tu_occlusion_query_render_begin<CHIP>(cmd_buffer);
+
    tu_autotune::rp_ctx_t rp_ctx = NULL;
    if (use_sysmem_rendering(cmd_buffer, &rp_ctx, rp_key))
       tu_cmd_render_sysmem<CHIP>(cmd_buffer, rp_ctx);
    else
       tu_cmd_render_tiles<CHIP>(cmd_buffer, rp_ctx, fdm_offsets);
+
+   tu_occlusion_query_render_end<CHIP>(cmd_buffer);
 }
 
 static void tu_reset_render_pass(struct tu_cmd_buffer *cmd_buffer)
@@ -4632,6 +4641,8 @@ tu_BeginCommandBuffer(VkCommandBuffer commandBuffer,
 
       cmd_buffer->inherited_pipeline_statistics =
          pBeginInfo->pInheritanceInfo->pipelineStatistics;
+      cmd_buffer->inherited_occlusion_query =
+         pBeginInfo->pInheritanceInfo->occlusionQueryEnable;
 
       cmd_buffer->state.occlusion_query_may_be_running =
          pBeginInfo->pInheritanceInfo->occlusionQueryEnable;
@@ -6697,7 +6708,9 @@ tu_CmdExecuteCommands(VkCommandBuffer commandBuffer,
          case SR_NONE:
             assert(tu_cs_is_empty(&secondary->draw_cs));
             assert(tu_cs_is_empty(&secondary->draw_epilogue_cs));
+            TU_CALLX(cmd->device, tu_occlusion_query_execute_begin)(cmd, secondary);
             tu_cs_add_entries(&cmd->cs, &secondary->cs);
+            TU_CALLX(cmd->device, tu_occlusion_query_execute_end)(cmd, secondary);
             TU_CALLX(cmd->device, tu_clone_trace)(cmd, &cmd->cs, &cmd->trace, &secondary->trace);
             break;
 
@@ -6768,7 +6781,9 @@ tu_CmdExecuteCommands(VkCommandBuffer commandBuffer,
                tu_reset_render_pass(cmd);
             }
 
+            TU_CALLX(cmd->device, tu_occlusion_query_execute_begin)(cmd, secondary);
             tu_cs_add_entries(&cmd->cs, &secondary->cs);
+            TU_CALLX(cmd->device, tu_occlusion_query_execute_end)(cmd, secondary);
 
             if (secondary->state.suspend_resume == SR_IN_CHAIN_AFTER_PRE_CHAIN ||
                 secondary->state.suspend_resume == SR_IN_CHAIN) {

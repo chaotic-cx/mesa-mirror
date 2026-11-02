@@ -65,4 +65,33 @@ struct tu_query_pool
 VK_DEFINE_NONDISP_HANDLE_CASTS(tu_query_pool, vk.base, VkQueryPool,
                                VK_OBJECT_TYPE_QUERY_POOL)
 
+/* Before and after rendering a render pass. */
+template <chip CHIP>
+void
+tu_occlusion_query_render_begin(struct tu_cmd_buffer *cmd);
+
+template <chip CHIP>
+void
+tu_occlusion_query_render_end(struct tu_cmd_buffer *cmd);
+
+/* Around each call of draw_cs while rendering, in cs. */
+template <chip CHIP>
+void
+tu_occlusion_query_draws_begin(struct tu_cmd_buffer *cmd, struct tu_cs *cs);
+
+template <chip CHIP>
+void
+tu_occlusion_query_draws_end(struct tu_cmd_buffer *cmd, struct tu_cs *cs);
+
+/* Around executing a secondary. */
+template <chip CHIP>
+void
+tu_occlusion_query_execute_begin(struct tu_cmd_buffer *cmd,
+                                 struct tu_cmd_buffer *secondary);
+
+template <chip CHIP>
+void
+tu_occlusion_query_execute_end(struct tu_cmd_buffer *cmd,
+                               struct tu_cmd_buffer *secondary);
+
 #endif /* TU_QUERY_POOL_H */

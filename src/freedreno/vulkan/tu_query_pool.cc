@@ -1099,7 +1099,9 @@ TU_GENX(tu_ResetQueryPool);
 
 /* Resume counting samples into the occlusion query slot at slot_iova: the
  * begin half of a ZPASS_DONE event pair, which emit_occlusion_query_pause()
- * closes and adds to the slot's result.
+ * closes and adds to the slot's result. The pair is emitted around draws that
+ * run on one tile at a time (draw_cs, or each tile's call of it), so each
+ * tile's samples are added on their own.
  */
 template <chip CHIP>
 static void
@@ -1128,26 +1130,12 @@ emit_occlusion_query_resume(struct tu_cmd_buffer *cmdbuf,
                                        .write_sample_count = true).value);
       tu_cs_emit_qw(cs, begin_iova);
 
-      /* ZPASS_DONE events should come in begin-end pairs. When emitting and
-       * occlusion query outside of a renderpass, we emit a fake end event that
-       * closes the previous one since the autotuner's ZPASS_DONE use could end
-       * up causing problems. This events writes into the end field of the query
-       * slot, but it will be overwritten by events in
-       * emit_occlusion_query_pause() with the proper value.
-       * When inside a renderpass, the corresponding ZPASS_DONE event will be
-       * emitted in emit_occlusion_query_pause(). We note the use of ZPASS_DONE
-       * on the state object, enabling autotuner to optimize its own events.
+      /* ZPASS_DONE events should come in begin-end pairs. The corresponding
+       * ZPASS_DONE event will be emitted in emit_occlusion_query_pause(). We
+       * note the use of ZPASS_DONE on the state object, enabling autotuner to
+       * optimize its own events.
        */
-      if (!cmdbuf->state.pass) {
-         tu_cs_emit_pkt7(cs, CP_EVENT_WRITE7, 3);
-         tu_cs_emit(cs, CP_EVENT_WRITE7_0(.event = ZPASS_DONE,
-                                          .write_sample_count = true,
-                                          .sample_count_end_offset = true,
-                                          .write_accum_sample_count_diff = true).value);
-         tu_cs_emit_qw(cs, begin_iova);
-      } else {
-         cmdbuf->state.rp.has_zpass_done_sample_count_write_in_rp = true;
-      }
+      cmdbuf->state.rp.has_zpass_done_sample_count_write_in_rp = true;
    }
 }
 
@@ -1170,12 +1158,16 @@ emit_begin_occlusion_query(struct tu_cmd_buffer *cmdbuf,
     * is then run on every tile during render, so we just need to accumulate
     * sample counts in slot->result to compute the query result.
     */
-   struct tu_cs *cs = cmdbuf->state.pass ? &cmdbuf->draw_cs : &cmdbuf->cs;
    cmdbuf->state.occlusion_query_may_be_running = true;
    cmdbuf->state.dirty |= TU_CMD_DIRTY_DISABLE_FS | TU_CMD_DIRTY_LRZ;
 
-   emit_occlusion_query_resume<CHIP>(cmdbuf, cs,
-                                     occlusion_query_slot_iova(pool, query));
+   if (cmdbuf->state.pass) {
+      emit_occlusion_query_resume<CHIP>(cmdbuf, &cmdbuf->draw_cs,
+                                        occlusion_query_slot_iova(pool, query));
+   } else {
+      cmdbuf->state.outside_occlusion_query_pool = pool;
+      cmdbuf->state.outside_occlusion_query = query;
+   }
 }
 
 template <chip CHIP>
@@ -1574,20 +1566,6 @@ emit_occlusion_query_pause(struct tu_cmd_buffer *cmdbuf,
 
       tu_cs_emit_pkt7(cs, CP_WAIT_MEM_WRITES, 0);
    } else {
-      /* When outside of renderpass, potential autotuner activity can cause
-       * interference between ZPASS_DONE event pairs. In that case, like at the
-       * beginning of the occlusion query, a fake ZPASS_DONE event is emitted to
-       * compose a begin-end event pair. The first event will write into the end
-       * field, but that will be overwritten by the second ZPASS_DONE which will
-       * also handle the diff accumulation.
-       */
-      if (!cmdbuf->state.pass) {
-         tu_cs_emit_pkt7(cs, CP_EVENT_WRITE7, 3);
-         tu_cs_emit(cs, CP_EVENT_WRITE7_0(.event = ZPASS_DONE,
-                                          .write_sample_count = true).value);
-         tu_cs_emit_qw(cs, end_iova);
-      }
-
       tu_cs_emit_pkt7(cs, CP_EVENT_WRITE7, 3);
       tu_cs_emit(cs, CP_EVENT_WRITE7_0(.event = ZPASS_DONE,
                                        .write_sample_count = true,
@@ -1606,18 +1584,17 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
                          uint32_t query)
 {
    /* If vkCmdEndQuery is *not* called from within the scope of a render pass,
-    * the slot's available bit can be set since the query is now done. If it
-    * *is* called from within the scope of a render pass, we cannot mark it as
+    * the render passes the query contained have counted its samples, and the
+    * slot's available bit can be set since the query is now done. If it *is*
+    * called from within the scope of a render pass, we cannot mark it as
     * available yet since the commands in draw_cs are not run until
     * vkCmdEndRenderPass.
     */
-   const struct tu_render_pass *pass = cmdbuf->state.pass;
-   struct tu_cs *cs = pass ? &cmdbuf->draw_cs : &cmdbuf->cs;
+   struct tu_cs *cs = &cmdbuf->cs;
+   if (cmdbuf->state.pass) {
+      emit_occlusion_query_pause<CHIP>(cmdbuf, &cmdbuf->draw_cs,
+                                       occlusion_query_slot_iova(pool, query));
 
-   emit_occlusion_query_pause<CHIP>(cmdbuf, cs,
-                                    occlusion_query_slot_iova(pool, query));
-
-   if (pass)
       /* Technically, queries should be tracked per-subpass, but here we track
        * at the render pass level to simply the code a bit. This is safe
        * because the only commands that use the available bit are
@@ -1625,6 +1602,11 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
        * cannot be invoked from inside a render pass scope.
        */
       cs = &cmdbuf->draw_epilogue_cs;
+   } else {
+      assert(cmdbuf->state.outside_occlusion_query_pool == pool &&
+             cmdbuf->state.outside_occlusion_query == query);
+      cmdbuf->state.outside_occlusion_query_pool = NULL;
+   }
 
    if (cmdbuf->device->physical_device->info->props.has_event_write_sample_count) {
       /* ZPASS_DONE with write_accum_sample_count_diff accumulates the result asynchronously,
@@ -1647,6 +1629,162 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
    cmdbuf->state.occlusion_query_may_be_running = false;
    cmdbuf->state.dirty |= TU_CMD_DIRTY_DISABLE_FS | TU_CMD_DIRTY_LRZ;
 }
+
+/* The slot that cmd counts the samples of an occlusion query begun outside of
+ * render passes into, 0 if there is none.
+ */
+static uint64_t
+get_outside_occlusion_query_iova(struct tu_cmd_buffer *cmd)
+{
+   if (cmd->state.outside_occlusion_query_pool) {
+      /* The query cmd began itself. */
+      return occlusion_query_slot_iova(cmd->state.outside_occlusion_query_pool,
+                                       cmd->state.outside_occlusion_query);
+   }
+
+   if (cmd->inherited_occlusion_query) {
+      /* A secondary that may run inside a query begun by the command buffer
+       * executing it counts into a slot of its own, which that command buffer
+       * adds to its count after executing it.
+       */
+      if (!cmd->state.own_occlusion_query_iova) {
+         /* tu_cs_alloc() aligns to the size, which must be a power of two. */
+         static_assert(sizeof(struct occlusion_query_slot) <= 16 * 4);
+         struct tu_cs_memory memory;
+         tu_cs_set_writeable(&cmd->sub_cs, true);
+         VkResult result = tu_cs_alloc(&cmd->sub_cs, 1, 16, &memory);
+         tu_cs_set_writeable(&cmd->sub_cs, false);
+         if (result != VK_SUCCESS) {
+            vk_command_buffer_set_error(&cmd->vk, result);
+            return 0;
+         }
+         cmd->state.own_occlusion_query_iova = memory.iova;
+      }
+
+      return cmd->state.own_occlusion_query_iova;
+   }
+
+   return 0;
+}
+
+/* An occlusion query begun outside of a render pass is counted when each
+ * render pass it contains is rendered, with a ZPASS_DONE pair around the draws
+ * of each tile, or of the SYSMEM render pass: GMEM rendering can be preempted
+ * between tiles, and the sample count isn't kept across the switch, so no pair
+ * may stay open across tiles. Only draws count samples, and a query contains
+ * whole render passes, so one that is active when a render pass is rendered
+ * contains every suspended and resumed part of it, wherever they were recorded.
+ */
+template <chip CHIP>
+void
+tu_occlusion_query_render_begin(struct tu_cmd_buffer *cmd)
+{
+   /* A secondary command buffer that begins an occlusion query in this render
+    * pass can't be executed while one is active
+    * (VUID-vkCmdExecuteCommands-pCommandBuffers-00105), so nothing would read
+    * its own slot, and the pair counting into it would be around the query's.
+    */
+   if (!cmd->state.outside_occlusion_query_pool &&
+       cmd->state.rp.has_zpass_done_sample_count_write_in_rp)
+      return;
+
+   cmd->state.rendering_occlusion_query_iova =
+      get_outside_occlusion_query_iova(cmd);
+
+   /* The autotuner's ZPASS_DONE events go around ours. */
+   if (cmd->state.rendering_occlusion_query_iova &&
+       cmd->device->physical_device->info->props.has_event_write_sample_count)
+      cmd->state.rp.has_zpass_done_sample_count_write_in_rp = true;
+}
+TU_GENX(tu_occlusion_query_render_begin);
+
+template <chip CHIP>
+void
+tu_occlusion_query_render_end(struct tu_cmd_buffer *cmd)
+{
+   cmd->state.rendering_occlusion_query_iova = 0;
+}
+TU_GENX(tu_occlusion_query_render_end);
+
+template <chip CHIP>
+void
+tu_occlusion_query_draws_begin(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
+{
+   uint64_t iova = cmd->state.rendering_occlusion_query_iova;
+   if (iova)
+      emit_occlusion_query_resume<CHIP>(cmd, cs, iova);
+}
+TU_GENX(tu_occlusion_query_draws_begin);
+
+template <chip CHIP>
+void
+tu_occlusion_query_draws_end(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
+{
+   uint64_t iova = cmd->state.rendering_occlusion_query_iova;
+   if (iova)
+      emit_occlusion_query_pause<CHIP>(cmd, cs, iova);
+}
+TU_GENX(tu_occlusion_query_draws_end);
+
+template <chip CHIP>
+void
+tu_occlusion_query_execute_begin(struct tu_cmd_buffer *cmd,
+                                 struct tu_cmd_buffer *secondary)
+{
+   uint64_t secondary_iova = secondary->state.own_occlusion_query_iova;
+   if (!secondary_iova || !get_outside_occlusion_query_iova(cmd))
+      return;
+
+   /* Every execution of the secondary shares its slot, which is safe because
+    * executions never overlap: even with
+    * VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT, Turnip has one graphics
+    * queue, and an emulated second queue shares its submit queue. A previous
+    * execution's ZPASS_DONE events may still be adding to the slot though,
+    * and WFIs and memory waits don't wait for them.
+    */
+   if (cmd->device->physical_device->info->props.has_event_write_sample_count)
+      tu7_wait_for_rb_done(&cmd->cs, CP_SET_THREAD_BR, true);
+
+   tu_cs_emit_pkt7(&cmd->cs, CP_MEM_WRITE, 4);
+   tu_cs_emit_qw(&cmd->cs, secondary_iova + offsetof(struct occlusion_query_slot, result));
+   tu_cs_emit_qw(&cmd->cs, 0);
+}
+TU_GENX(tu_occlusion_query_execute_begin);
+
+template <chip CHIP>
+void
+tu_occlusion_query_execute_end(struct tu_cmd_buffer *cmd,
+                               struct tu_cmd_buffer *secondary)
+{
+   uint64_t secondary_iova = secondary->state.own_occlusion_query_iova;
+   if (!secondary_iova)
+      return;
+
+   uint64_t iova = get_outside_occlusion_query_iova(cmd);
+   if (!iova)
+      return;
+
+   uint64_t result_iova = iova + offsetof(struct occlusion_query_slot, result);
+   uint64_t secondary_result_iova =
+      secondary_iova + offsetof(struct occlusion_query_slot, result);
+
+   /* ZPASS_DONE events add to both results asynchronously, the secondary's
+    * from its render passes and ours from the ones before it.
+    */
+   if (cmd->device->physical_device->info->props.has_event_write_sample_count)
+      tu7_wait_for_rb_done(&cmd->cs, CP_SET_THREAD_BR, true);
+
+   /* result (dst) = result (srcA) + the secondary's result (srcB) */
+   tu_cs_emit_pkt7(&cmd->cs, CP_MEM_TO_MEM, 7);
+   tu_cs_emit(&cmd->cs, CP_MEM_TO_MEM_0_DOUBLE |
+                        CP_MEM_TO_MEM_0_WAIT_FOR_MEM_WRITES);
+   tu_cs_emit_qw(&cmd->cs, result_iova);
+   tu_cs_emit_qw(&cmd->cs, result_iova);
+   tu_cs_emit_qw(&cmd->cs, secondary_result_iova);
+
+   tu_cs_emit_pkt7(&cmd->cs, CP_WAIT_MEM_WRITES, 0);
+}
+TU_GENX(tu_occlusion_query_execute_end);
 
 /* PRIMITIVE_CTRS is used for two distinct queries:
  * - VK_QUERY_TYPE_PRIMITIVES_GENERATED_EXT

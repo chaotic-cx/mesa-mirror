@@ -650,6 +650,14 @@ struct tu_cmd_state
 
    bool occlusion_query_may_be_running;
 
+   /* The occlusion query begun outside of a render pass, if any, and how its
+    * samples are counted.
+    */
+   struct tu_query_pool *outside_occlusion_query_pool;
+   uint32_t outside_occlusion_query;
+   uint64_t own_occlusion_query_iova;
+   uint64_t rendering_occlusion_query_iova;
+
    bool trace_draws_enabled;
    enum tu_pipeline_type trace_draws_pipeline_type;
 
@@ -726,6 +734,7 @@ struct tu_cmd_buffer
    VkCommandBufferUsageFlags usage_flags;
 
    VkQueryPipelineStatisticFlags inherited_pipeline_statistics;
+   bool inherited_occlusion_query;
 
    struct tu_cmd_state state;
    uint32_t queue_family_index;
