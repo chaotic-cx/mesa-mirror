@@ -35,6 +35,9 @@
 #error "Must not be included directly. Include os_memory.h instead"
 #endif
 
+#include <assert.h>
+#include "util/macros.h"
+#include "util/u_math.h"
 #include "util/u_overflow.h"
 
 #if defined(HAVE_POSIX_MEMALIGN)
@@ -42,9 +45,14 @@
 static inline void *
 os_malloc_aligned(size_t size, size_t alignment)
 {
+   assert(util_is_power_of_two_nonzero_uintptr(alignment));
+   assert(size != 0);
+
+   /* posix_memalign requires alignment to be a multiple of sizeof(void*). */
+   alignment = MAX2(alignment, sizeof(void*));
+
    void *ptr;
-   alignment = (alignment + sizeof(void*) - 1) & ~(sizeof(void*) - 1);
-   if(posix_memalign(&ptr, alignment, size) != 0)
+   if (unlikely(posix_memalign(&ptr, alignment, size) != 0))
       return NULL;
    return ptr;
 }
@@ -59,6 +67,9 @@ os_malloc_aligned(size_t size, size_t alignment)
 static inline void *
 os_malloc_aligned(size_t size, size_t alignment)
 {
+   assert(util_is_power_of_two_nonzero_uintptr(alignment));
+   assert(size != 0);
+
    char *ptr, *buf;
    size_t alloc_size;
 
