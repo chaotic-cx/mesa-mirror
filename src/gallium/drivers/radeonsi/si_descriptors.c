@@ -60,7 +60,7 @@ static uint64_t si_desc_extract_buffer_address(const uint32_t *desc)
 static void si_init_descriptors(struct si_descriptors *desc, short shader_userdata_rel_index,
                                 unsigned element_dw_size, unsigned num_elements)
 {
-   desc->list = CALLOC(num_elements, element_dw_size * 4);
+   desc->list = (uint32_t *)align_calloc(num_elements * element_dw_size * 4, MESA_CACHE_LINE_SIZE);
    desc->element_dw_size = element_dw_size;
    desc->num_elements = num_elements;
    desc->shader_userdata_offset = shader_userdata_rel_index * 4;
@@ -70,7 +70,7 @@ static void si_init_descriptors(struct si_descriptors *desc, short shader_userda
 static void si_release_descriptors(struct si_descriptors *desc)
 {
    si_resource_reference(&desc->buffer, NULL);
-   FREE(desc->list);
+   align_free(desc->list);
 }
 
 static void si_upload_descriptors(struct si_context *sctx, struct si_descriptors *desc)

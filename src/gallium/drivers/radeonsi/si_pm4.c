@@ -32,7 +32,7 @@ void si_pm4_free_state(struct si_context *sctx, struct si_pm4_state *state, unsi
       }
    }
 
-   FREE(state);
+   align_free(state);
 }
 
 void si_pm4_emit_commands(struct si_context *sctx, struct ac_pm4_state *state)
@@ -85,7 +85,7 @@ struct si_pm4_state *si_pm4_create_sized(struct si_screen *sscreen, unsigned max
    struct si_pm4_state *pm4;
    unsigned size = sizeof(*pm4) + 4 * (max_dw - ARRAY_SIZE(pm4->base.pm4));
 
-   pm4 = (struct si_pm4_state *)calloc(1, size);
+   pm4 = (struct si_pm4_state *)align_calloc(size, MESA_CACHE_LINE_SIZE);
    if (pm4) {
       pm4->base.max_dw = max_dw;
       si_pm4_clear_state(pm4, sscreen, is_compute_queue);

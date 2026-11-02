@@ -334,7 +334,7 @@ static void *si_create_blend_state_mode(struct pipe_context *ctx,
                                         const struct pipe_blend_state *state, unsigned mode)
 {
    struct si_context *sctx = (struct si_context *)ctx;
-   struct si_state_blend *blend = CALLOC_STRUCT(si_state_blend);
+   struct si_state_blend *blend = CALLOC_STRUCT_CL(si_state_blend);
    struct si_pm4_state *pm4 = &blend->pm4;
    uint32_t sx_mrt_blend_opt[8] = {0};
    uint32_t color_control = 0;
@@ -864,7 +864,7 @@ static uint32_t si_translate_fill(uint32_t func)
 static void *si_create_rs_state(struct pipe_context *ctx, const struct pipe_rasterizer_state *state)
 {
    struct si_screen *sscreen = ((struct si_context *)ctx)->screen;
-   struct si_state_rasterizer *rs = CALLOC_STRUCT(si_state_rasterizer);
+   struct si_state_rasterizer *rs = CALLOC_STRUCT_CL(si_state_rasterizer);
 
    if (!rs) {
       return NULL;
@@ -1405,7 +1405,7 @@ static void *si_create_dsa_state(struct pipe_context *ctx,
                                  const struct pipe_depth_stencil_alpha_state *state)
 {
    struct si_context *sctx = (struct si_context *)ctx;
-   struct si_state_dsa *dsa = CALLOC_STRUCT(si_state_dsa);
+   struct si_state_dsa *dsa = CALLOC_STRUCT_CL(si_state_dsa);
    if (!dsa) {
       return NULL;
    }
