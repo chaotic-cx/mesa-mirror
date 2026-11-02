@@ -1903,6 +1903,21 @@ init_max_scratch_ids(struct intel_device_info *devinfo)
     * scratch space ids.
     */
    unsigned subslices = intel_device_info_dual_subslice_id_bound(devinfo);
+
+   /* For Gfx9, devinfo->subslice_total is the TOTAL number of subslices and
+    * we wish to view that there are 4 subslices per slice instead of the
+    * actual number of subslices per slice. The documentation for 3DSTATE_PS
+    * "Scratch Space Base Pointer" says:
+    *
+    *    "Scratch Space per slice is computed based on 4 sub-slices.  SW
+    *     must allocate scratch space enough so that each slice has 4
+    *     slices allowed."
+    *
+    * According to the other driver team, this applies to compute shaders
+    * as well.  This is not currently documented at all.
+    */
+   if (devinfo->ver >= 9 && devinfo->ver < 11)
+      subslices = MAX2(subslices, 4 * devinfo->num_slices);
    assert(subslices >= devinfo->subslice_total);
 
    unsigned scratch_ids_per_subslice;
