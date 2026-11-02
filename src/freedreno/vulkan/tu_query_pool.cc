@@ -119,6 +119,8 @@ struct alignas(8) accel_struct_slot {
 
 #define occlusion_query_iova(pool, query, field)                           \
    query_iova(struct occlusion_query_slot, pool, query, field)
+#define occlusion_query_slot_iova(pool, query)                             \
+   (pool->bo->iova + pool->query_stride * (query))
 #define occlusion_query_addr(pool, query, field)                           \
    query_addr(struct occlusion_query_slot, pool, query, field)
 
@@ -1095,30 +1097,17 @@ tu_ResetQueryPool(VkDevice device,
 }
 TU_GENX(tu_ResetQueryPool);
 
+/* Resume counting samples into the occlusion query slot at slot_iova: the
+ * begin half of a ZPASS_DONE event pair, which emit_occlusion_query_pause()
+ * closes and adds to the slot's result.
+ */
 template <chip CHIP>
 static void
-emit_begin_occlusion_query(struct tu_cmd_buffer *cmdbuf,
-                           struct tu_query_pool *pool,
-                           uint32_t query)
+emit_occlusion_query_resume(struct tu_cmd_buffer *cmdbuf,
+                            struct tu_cs *cs,
+                            uint64_t slot_iova)
 {
-   /* From the Vulkan 1.1.130 spec:
-    *
-    *    A query must begin and end inside the same subpass of a render pass
-    *    instance, or must both begin and end outside of a render pass
-    *    instance.
-    *
-    * Unlike on an immediate-mode renderer, Turnip renders all tiles on
-    * vkCmdEndRenderPass, not individually on each vkCmdDraw*. As such, if a
-    * query begins/ends inside the same subpass of a render pass, we need to
-    * record the packets on the secondary draw command stream. cmdbuf->draw_cs
-    * is then run on every tile during render, so we just need to accumulate
-    * sample counts in slot->result to compute the query result.
-    */
-   struct tu_cs *cs = cmdbuf->state.pass ? &cmdbuf->draw_cs : &cmdbuf->cs;
-   cmdbuf->state.occlusion_query_may_be_running = true;
-   cmdbuf->state.dirty |= TU_CMD_DIRTY_DISABLE_FS | TU_CMD_DIRTY_LRZ;
-
-   uint64_t begin_iova = occlusion_query_iova(pool, query, begin);
+   uint64_t begin_iova = slot_iova + offsetof(struct occlusion_query_slot, begin);
 
    tu_cs_emit_regs(cs,
                    A6XX_RB_SAMPLE_COUNTER_CNTL(.copy = true));
@@ -1143,11 +1132,11 @@ emit_begin_occlusion_query(struct tu_cmd_buffer *cmdbuf,
        * occlusion query outside of a renderpass, we emit a fake end event that
        * closes the previous one since the autotuner's ZPASS_DONE use could end
        * up causing problems. This events writes into the end field of the query
-       * slot, but it will be overwritten by events in emit_end_occlusion_query
-       * with the proper value.
+       * slot, but it will be overwritten by events in
+       * emit_occlusion_query_pause() with the proper value.
        * When inside a renderpass, the corresponding ZPASS_DONE event will be
-       * emitted in emit_end_occlusion_query. We note the use of ZPASS_DONE on
-       * the state object, enabling autotuner to optimize its own events.
+       * emitted in emit_occlusion_query_pause(). We note the use of ZPASS_DONE
+       * on the state object, enabling autotuner to optimize its own events.
        */
       if (!cmdbuf->state.pass) {
          tu_cs_emit_pkt7(cs, CP_EVENT_WRITE7, 3);
@@ -1160,6 +1149,33 @@ emit_begin_occlusion_query(struct tu_cmd_buffer *cmdbuf,
          cmdbuf->state.rp.has_zpass_done_sample_count_write_in_rp = true;
       }
    }
+}
+
+template <chip CHIP>
+static void
+emit_begin_occlusion_query(struct tu_cmd_buffer *cmdbuf,
+                           struct tu_query_pool *pool,
+                           uint32_t query)
+{
+   /* From the Vulkan 1.1.130 spec:
+    *
+    *    A query must begin and end inside the same subpass of a render pass
+    *    instance, or must both begin and end outside of a render pass
+    *    instance.
+    *
+    * Unlike on an immediate-mode renderer, Turnip renders all tiles on
+    * vkCmdEndRenderPass, not individually on each vkCmdDraw*. As such, if a
+    * query begins/ends inside the same subpass of a render pass, we need to
+    * record the packets on the secondary draw command stream. cmdbuf->draw_cs
+    * is then run on every tile during render, so we just need to accumulate
+    * sample counts in slot->result to compute the query result.
+    */
+   struct tu_cs *cs = cmdbuf->state.pass ? &cmdbuf->draw_cs : &cmdbuf->cs;
+   cmdbuf->state.occlusion_query_may_be_running = true;
+   cmdbuf->state.dirty |= TU_CMD_DIRTY_DISABLE_FS | TU_CMD_DIRTY_LRZ;
+
+   emit_occlusion_query_resume<CHIP>(cmdbuf, cs,
+                                     occlusion_query_slot_iova(pool, query));
 }
 
 template <chip CHIP>
@@ -1495,13 +1511,17 @@ tu_CmdBeginQueryIndexedEXT(VkCommandBuffer commandBuffer,
 }
 TU_GENX(tu_CmdBeginQueryIndexedEXT);
 
+/* Pause counting samples into the occlusion query slot at slot_iova, closing
+ * the pair that emit_occlusion_query_resume() began, and add the samples
+ * counted between them to the slot's result.
+ */
 template <chip CHIP>
 static void
-emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
-                         struct tu_query_pool *pool,
-                         uint32_t query)
+emit_occlusion_query_pause(struct tu_cmd_buffer *cmdbuf,
+                           struct tu_cs *cs,
+                           uint64_t slot_iova)
 {
-   /* Ending an occlusion query happens in a few steps:
+   /* Pausing happens in a few steps:
     *    1) Set the slot->end to UINT64_MAX.
     *    2) Set up the SAMPLE_COUNT registers and trigger a CP_EVENT_WRITE to
     *       write the current sample count value into slot->end.
@@ -1509,19 +1529,10 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
     *       UINT64_MAX before continuing via CP_WAIT_REG_MEM.
     *    4) Accumulate the results of the query (slot->end - slot->begin) into
     *       slot->result.
-    *    5) If vkCmdEndQuery is *not* called from within the scope of a render
-    *       pass, set the slot's available bit since the query is now done.
-    *    6) If vkCmdEndQuery *is* called from within the scope of a render
-    *       pass, we cannot mark as available yet since the commands in
-    *       draw_cs are not run until vkCmdEndRenderPass.
     */
-   const struct tu_render_pass *pass = cmdbuf->state.pass;
-   struct tu_cs *cs = pass ? &cmdbuf->draw_cs : &cmdbuf->cs;
-
-   uint64_t available_iova = query_available_iova(pool, query);
-   uint64_t begin_iova = occlusion_query_iova(pool, query, begin);
-   uint64_t result_iova = occlusion_query_iova(pool, query, result);
-   uint64_t end_iova = occlusion_query_iova(pool, query, end);
+   uint64_t begin_iova = slot_iova + offsetof(struct occlusion_query_slot, begin);
+   uint64_t result_iova = slot_iova + offsetof(struct occlusion_query_slot, result);
+   uint64_t end_iova = slot_iova + offsetof(struct occlusion_query_slot, end);
 
    if (!cmdbuf->device->physical_device->info->props.has_event_write_sample_count) {
       tu_cs_emit_pkt7(cs, CP_MEM_WRITE, 4);
@@ -1586,6 +1597,25 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
 
       emit_counter_barrier<CHIP>(cs);
    }
+}
+
+template <chip CHIP>
+static void
+emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
+                         struct tu_query_pool *pool,
+                         uint32_t query)
+{
+   /* If vkCmdEndQuery is *not* called from within the scope of a render pass,
+    * the slot's available bit can be set since the query is now done. If it
+    * *is* called from within the scope of a render pass, we cannot mark it as
+    * available yet since the commands in draw_cs are not run until
+    * vkCmdEndRenderPass.
+    */
+   const struct tu_render_pass *pass = cmdbuf->state.pass;
+   struct tu_cs *cs = pass ? &cmdbuf->draw_cs : &cmdbuf->cs;
+
+   emit_occlusion_query_pause<CHIP>(cmdbuf, cs,
+                                    occlusion_query_slot_iova(pool, query));
 
    if (pass)
       /* Technically, queries should be tracked per-subpass, but here we track
@@ -1606,11 +1636,11 @@ emit_end_occlusion_query(struct tu_cmd_buffer *cmdbuf,
                                        .write_src = EV_WRITE_USER_32B,
                                        .write_dst = EV_DST_RAM,
                                        .write_enabled = true).value);
-      tu_cs_emit_qw(cs, available_iova);
+      tu_cs_emit_qw(cs, query_available_iova(pool, query));
       tu_cs_emit(cs, 0x1);
    } else {
       tu_cs_emit_pkt7(cs, CP_MEM_WRITE, 4);
-      tu_cs_emit_qw(cs, available_iova);
+      tu_cs_emit_qw(cs, query_available_iova(pool, query));
       tu_cs_emit_qw(cs, 0x1);
    }
 
