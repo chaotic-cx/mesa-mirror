@@ -1923,6 +1923,17 @@ fd_free_vm(struct pipe_screen *pscreen, struct pipe_vm_allocation *alloc)
    FREE(alloc);
 }
 
+static bool
+fd_resource_assign_vma(struct pipe_screen *pscreen,
+                       struct pipe_resource *prsc, uint64_t address)
+{
+   struct fd_resource *rsc = fd_resource(prsc);
+
+   assert(prsc->flags & PIPE_RESOURCE_FLAG_FRONTEND_VM);
+
+   return !fd_bo_set_iova(rsc->bo, address);
+}
+
 void
 fd_resource_screen_init(struct pipe_screen *pscreen)
 {
@@ -1942,6 +1953,7 @@ fd_resource_screen_init(struct pipe_screen *pscreen)
    if (fd_device_get_va_range(screen->dev, &va_start, &va_end)) {
       pscreen->alloc_vm = fd_alloc_vm;
       pscreen->free_vm = fd_free_vm;
+      pscreen->resource_assign_vma = fd_resource_assign_vma;
    }
 
    pscreen->transfer_helper =
