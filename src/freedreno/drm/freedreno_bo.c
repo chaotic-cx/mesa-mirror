@@ -331,6 +331,24 @@ out_unlock:
    return bo;
 }
 
+int
+fd_bo_set_iova(struct fd_bo *bo, uint64_t iova)
+{
+   if (!bo->funcs->set_iova)
+      return -ENOSYS;
+
+   /* The GPU may still be accessing the bo through its current iova, so
+    * wait for the bo to be idle before the iova is changed:
+    */
+   if (!iova) {
+      int ret = fd_bo_cpu_prep(bo, NULL, FD_BO_PREP_READ | FD_BO_PREP_WRITE);
+      if (ret)
+         return ret;
+   }
+
+   return bo->funcs->set_iova(bo, iova);
+}
+
 void
 fd_bo_mark_for_dump(struct fd_bo *bo)
 {

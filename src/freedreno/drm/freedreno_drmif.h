@@ -294,6 +294,7 @@ struct fd_bo *fd_bo_from_handle(struct fd_device *dev, uint32_t handle,
 struct fd_bo *fd_bo_from_name(struct fd_device *dev, uint32_t name);
 struct fd_bo *fd_bo_from_dmabuf(struct fd_device *dev, int fd);
 void fd_bo_mark_for_dump(struct fd_bo *bo);
+int fd_bo_set_iova(struct fd_bo *bo, uint64_t iova);
 
 static inline uint64_t
 fd_bo_get_iova(struct fd_bo *bo)

@@ -153,6 +153,55 @@ msm_bo_madvise(struct fd_bo *bo, int willneed)
    return req.retained;
 }
 
+static int
+msm_bo_assign_iova(struct fd_bo *bo, uint64_t iova)
+{
+   struct fd_device *dev = bo->dev;
+   uint64_t size = bo->size;
+   int ret;
+
+   if (!dev->has_userspace_iova || !(bo->alloc_flags & FD_BO_NO_VMA))
+      return -EINVAL;
+
+   if (!iova) {
+      if (!bo->iova)
+         return 0;
+
+      ret = msm_bo_cpu_prep(bo, NULL, FD_BO_PREP_READ | FD_BO_PREP_WRITE);
+      if (ret)
+         return ret;
+
+      ret = msm_bo_set_iova(dev, bo->handle, 0);
+      if (ret)
+         return ret;
+
+      fd_dev_frontend_vm_unbind(dev, bo->iova);
+      bo->iova = 0;
+      return 0;
+   }
+
+   if (bo->iova || !util_is_aligned(iova, os_page_size))
+      return -EINVAL;
+
+   if (!fd_dev_frontend_vm_bind(dev, iova, size))
+      return -EINVAL;
+
+   ret = msm_bo_set_iova(dev, bo->handle, iova);
+   if (ret) {
+      simple_mtx_lock(&table_lock);
+      msm_device_reap_iovas(dev, true);
+      simple_mtx_unlock(&table_lock);
+      ret = msm_bo_set_iova(dev, bo->handle, iova);
+   }
+   if (ret) {
+      fd_dev_frontend_vm_unbind(dev, iova);
+      return ret;
+   }
+
+   bo->iova = iova;
+   return 0;
+}
+
 static uint64_t
 msm_bo_iova(struct fd_bo *bo)
 {
@@ -202,6 +251,7 @@ static const struct fd_bo_funcs funcs = {
    .cpu_prep = msm_bo_cpu_prep,
    .madvise = msm_bo_madvise,
    .iova = msm_bo_iova,
+   .set_iova = msm_bo_assign_iova,
    .set_name = msm_bo_set_name,
    .set_metadata = msm_bo_set_metadata,
    .get_metadata = msm_bo_get_metadata,
