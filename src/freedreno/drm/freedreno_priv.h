@@ -28,6 +28,7 @@
 #include "util/slab.h"
 #include "util/u_atomic.h"
 #include "util/u_debug.h"
+#include "util/u_dynarray.h"
 #include "util/u_math.h"
 #include "util/vma.h"
 
@@ -255,6 +256,7 @@ struct fd_device {
    bool has_userspace_iova;
 
    uint64_t va_start, va_end;
+   struct util_dynarray frontend_vms;
 
    bool closefd; /* call close(fd) upon destruction */
 
@@ -324,6 +326,11 @@ fd_dev_alloc_iova(struct fd_device *dev, uint32_t size, uint32_t flags)
 
    return iova;
 }
+
+struct fd_frontend_vm {
+   uint64_t start;
+   uint64_t size;
+};
 
 #define foreach_submit(name, list) \
    list_for_each_entry(struct fd_submit, name, list, node)

@@ -11,6 +11,7 @@
 #include <sys/types.h>
 
 #include "util/os_file.h"
+#include "util/u_overflow.h"
 #include "util/u_process.h"
 
 #include "freedreno_rd_output.h"
@@ -102,6 +103,7 @@ out:
    simple_mtx_init(&dev->submit_lock, mtx_plain);
    simple_mtx_init(&dev->suballoc_lock, mtx_plain);
    simple_mtx_init(&dev->address_space_lock, mtx_plain);
+   util_dynarray_init(&dev->frontend_vms, NULL);
 
    if (!use_heap) {
       struct fd_pipe *pipe = fd_pipe_new(dev, FD_PIPE_3D);
@@ -221,6 +223,7 @@ fd_device_del(struct fd_device *dev)
     */
    dev->funcs->destroy(dev);
    simple_mtx_destroy(&dev->address_space_lock);
+   util_dynarray_fini(&dev->frontend_vms);
 
    _mesa_hash_table_destroy(dev->handle_table, NULL);
    _mesa_hash_table_destroy(dev->name_table, NULL);
@@ -256,6 +259,62 @@ fd_device_get_va_range(struct fd_device *dev, uint64_t *start, uint64_t *end)
    *end = dev->va_end;
 
    return true;
+}
+
+bool
+fd_device_reserve_iova(struct fd_device *dev, uint64_t start, uint64_t size)
+{
+   if (!dev->has_userspace_iova || !start || !size ||
+       !util_is_aligned(start, os_page_size) ||
+       !util_is_aligned(size, os_page_size) ||
+       util_add_check_overflow(uint64_t, start, size))
+      return false;
+
+   simple_mtx_lock(&dev->address_space_lock);
+
+   struct fd_frontend_vm *vm =
+      util_dynarray_grow(&dev->frontend_vms, struct fd_frontend_vm, 1);
+   if (!vm) {
+      simple_mtx_unlock(&dev->address_space_lock);
+      return false;
+   }
+
+   if (!util_vma_heap_alloc_addr(&dev->address_space, start, size)) {
+      (void)util_dynarray_pop_ptr(&dev->frontend_vms, struct fd_frontend_vm);
+      simple_mtx_unlock(&dev->address_space_lock);
+      return false;
+   }
+
+   *vm = (struct fd_frontend_vm){
+      .start = start,
+      .size = size,
+   };
+
+   simple_mtx_unlock(&dev->address_space_lock);
+
+   return true;
+}
+
+void
+fd_device_release_iova(struct fd_device *dev, uint64_t start, uint64_t size)
+{
+   simple_mtx_lock(&dev->address_space_lock);
+   util_dynarray_foreach (&dev->frontend_vms, struct fd_frontend_vm, vm) {
+      if (vm->start != start || vm->size != size)
+         continue;
+
+      util_vma_heap_free(&dev->address_space, vm->start, vm->size);
+
+      /* Remove the entry by moving the last entry into its slot, the
+       * order of frontend_vms does not matter:
+       */
+      struct fd_frontend_vm last =
+         util_dynarray_pop(&dev->frontend_vms, struct fd_frontend_vm);
+      if (vm != util_dynarray_end(&dev->frontend_vms))
+         *vm = last;
+      break;
+   }
+   simple_mtx_unlock(&dev->address_space_lock);
 }
 
 void
