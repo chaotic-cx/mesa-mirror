@@ -182,6 +182,8 @@ enum fd_version {
    FD_VERSION_VA_SIZE = 9,
 };
 enum fd_version fd_device_version(struct fd_device *dev);
+bool fd_device_get_va_range(struct fd_device *dev, uint64_t *start,
+                            uint64_t *end);
 void fd_device_disable_explicit_sync_heuristic(struct fd_device *dev);
 
 bool fd_has_syncobj(struct fd_device *dev);

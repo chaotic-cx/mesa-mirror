@@ -254,6 +254,8 @@ struct fd_device {
    simple_mtx_t address_space_lock;
    bool has_userspace_iova;
 
+   uint64_t va_start, va_end;
+
    bool closefd; /* call close(fd) upon destruction */
 
    bool disable_explicit_sync_heuristic;

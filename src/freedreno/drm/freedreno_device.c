@@ -246,6 +246,18 @@ fd_device_version(struct fd_device *dev)
    return dev->version;
 }
 
+bool
+fd_device_get_va_range(struct fd_device *dev, uint64_t *start, uint64_t *end)
+{
+   if (!dev->has_userspace_iova)
+      return false;
+
+   *start = dev->va_start;
+   *end = dev->va_end;
+
+   return true;
+}
+
 void
 fd_device_disable_explicit_sync_heuristic(struct fd_device *dev)
 {

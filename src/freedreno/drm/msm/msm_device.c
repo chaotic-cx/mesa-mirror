@@ -72,6 +72,8 @@ msm_device_init_iova(struct fd_pipe *pipe)
 
    util_vma_heap_init(&dev->address_space, va_start, va_end - va_start);
    dev->address_space.alloc_high = false;
+   dev->va_start = va_start;
+   dev->va_end = va_end;
    dev->has_userspace_iova = true;
 
    return true;
