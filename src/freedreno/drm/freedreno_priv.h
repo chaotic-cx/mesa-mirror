@@ -256,6 +256,16 @@ struct fd_device {
    bool has_userspace_iova;
 
    uint64_t va_start, va_end;
+
+   /*
+    * Ranges reserved with fd_device_reserve_iova() for frontend-managed
+    * VMs.  They are taken out of address_space when reserved, and
+    * FD_BO_NO_VMA bo's get their iova inside one of them rather than
+    * from address_space.  Each range counts the bo's bound in it, and
+    * reaping an msm zombie of such a bo drops that count instead of
+    * freeing heap space.  A released range only goes back to
+    * address_space once nothing is bound in it anymore.
+    */
    struct util_dynarray frontend_vms;
 
    bool closefd; /* call close(fd) upon destruction */

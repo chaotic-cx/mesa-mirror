@@ -38,12 +38,17 @@ msm_device_reap_iovas(struct fd_device *dev, bool wait)
       if (drmCommandWrite(dev->fd, DRM_MSM_GEM_CPU_PREP, &req, sizeof(req)))
          continue;
 
-      if (msm_bo_set_iova(dev, bo->handle, 0))
+      if (bo->iova && msm_bo_set_iova(dev, bo->handle, 0))
          continue;
 
       msm_common_gem_close(dev->fd, bo->handle);
 
-      fd_dev_free_iova(dev, bo->iova, bo->size);
+      if (bo->alloc_flags & FD_BO_NO_VMA) {
+         if (bo->iova)
+            fd_dev_frontend_vm_unbind(dev, bo->iova);
+      } else {
+         fd_dev_free_iova(dev, bo->iova, bo->size);
+      }
       list_del(&bo->node);
       free(bo);
    }
@@ -75,7 +80,7 @@ msm_bo_destroy(struct fd_bo *bo)
       _mesa_hash_table_remove_key(dev->name_table, &bo->name);
 
    bo->name = 0;
-   bo->alloc_flags = 0;
+   bo->alloc_flags &= FD_BO_NO_VMA;
    bo->bo_reuse = NO_CACHE;
    list_del(&bo->node);
    list_addtail(&bo->node, &to_msm_device(dev)->zombie_vmas);
@@ -234,6 +239,9 @@ msm_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags)
    uint32_t handle;
    int ret;
 
+   if ((flags & FD_BO_NO_VMA) && !dev->has_userspace_iova)
+      return NULL;
+
    ret = new_handle(dev, size, flags, &handle);
    if (ret && dev->has_userspace_iova) {
       simple_mtx_lock(&table_lock);
@@ -266,7 +274,8 @@ bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle,
       simple_mtx_assert_locked(&table_lock);
 
       foreach_bo (zombie, &to_msm_device(dev)->zombie_vmas) {
-         if (zombie->handle != handle)
+         if (zombie->handle != handle ||
+             (zombie->alloc_flags & FD_BO_NO_VMA))
             continue;
 
          list_delinit(&zombie->node);
@@ -283,8 +292,9 @@ bo_from_handle(struct fd_device *dev, uint32_t size, uint32_t handle,
    bo->size = size;
    bo->handle = handle;
    bo->funcs = &funcs;
+   bo->alloc_flags = flags & FD_BO_NO_VMA;
 
-   if (dev->has_userspace_iova) {
+   if (dev->has_userspace_iova && !(flags & FD_BO_NO_VMA)) {
       assert(size && util_is_aligned(size, os_page_size));
 
       msm_device_reap_iovas(dev, false);

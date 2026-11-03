@@ -123,6 +123,7 @@ int fd_fence_wait(struct fd_fence *f);
 #define FD_BO_CACHED_COHERENT     BITSET_BIT(0) /* Default caching is WRITECOMBINE */
 #define FD_BO_GPUREADONLY         BITSET_BIT(1)
 #define FD_BO_NOMAP               BITSET_BIT(2) /* Hint that the bo will not be mmap'd */
+#define FD_BO_NO_VMA              BITSET_BIT(3)
 
 /* Hint that the bo will be exported/shared: */
 #define FD_BO_SHARED              BITSET_BIT(4)
