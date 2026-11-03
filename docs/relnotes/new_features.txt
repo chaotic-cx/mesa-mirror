@@ -72,3 +72,4 @@ depthClamp on pvr
 VK_EXT_depth_clamp_control on pvr
 SPV_KHR_float_controls2 on rusticl
 SPV_INTEL_fp_fast_math_mode on rusticl
+Completed OpenCL 2.0 coarse grain buffer SVM support for freedreno
