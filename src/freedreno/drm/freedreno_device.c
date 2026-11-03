@@ -295,23 +295,71 @@ fd_device_reserve_iova(struct fd_device *dev, uint64_t start, uint64_t size)
    return true;
 }
 
+static void
+frontend_vm_put_locked(struct fd_device *dev, struct fd_frontend_vm *vm)
+{
+   simple_mtx_assert_locked(&dev->address_space_lock);
+
+   if (!vm->released || vm->bound)
+      return;
+
+   util_vma_heap_free(&dev->address_space, vm->start, vm->size);
+
+   /* Remove the entry by moving the last entry into its slot, the
+    * order of frontend_vms does not matter:
+    */
+   struct fd_frontend_vm last =
+      util_dynarray_pop(&dev->frontend_vms, struct fd_frontend_vm);
+   if (vm != util_dynarray_end(&dev->frontend_vms))
+      *vm = last;
+}
+
 void
 fd_device_release_iova(struct fd_device *dev, uint64_t start, uint64_t size)
 {
    simple_mtx_lock(&dev->address_space_lock);
    util_dynarray_foreach (&dev->frontend_vms, struct fd_frontend_vm, vm) {
-      if (vm->start != start || vm->size != size)
+      if (vm->start != start || vm->size != size || vm->released)
          continue;
 
-      util_vma_heap_free(&dev->address_space, vm->start, vm->size);
+      vm->released = true;
+      frontend_vm_put_locked(dev, vm);
+      break;
+   }
+   simple_mtx_unlock(&dev->address_space_lock);
+}
 
-      /* Remove the entry by moving the last entry into its slot, the
-       * order of frontend_vms does not matter:
-       */
-      struct fd_frontend_vm last =
-         util_dynarray_pop(&dev->frontend_vms, struct fd_frontend_vm);
-      if (vm != util_dynarray_end(&dev->frontend_vms))
-         *vm = last;
+bool
+fd_dev_frontend_vm_bind(struct fd_device *dev, uint64_t iova, uint64_t size)
+{
+   bool ret = false;
+
+   simple_mtx_lock(&dev->address_space_lock);
+   util_dynarray_foreach (&dev->frontend_vms, struct fd_frontend_vm, vm) {
+      if (vm->released || iova < vm->start || size > vm->size ||
+          iova - vm->start > vm->size - size)
+         continue;
+
+      vm->bound++;
+      ret = true;
+      break;
+   }
+   simple_mtx_unlock(&dev->address_space_lock);
+
+   return ret;
+}
+
+void
+fd_dev_frontend_vm_unbind(struct fd_device *dev, uint64_t iova)
+{
+   simple_mtx_lock(&dev->address_space_lock);
+   util_dynarray_foreach (&dev->frontend_vms, struct fd_frontend_vm, vm) {
+      if (iova < vm->start || iova - vm->start >= vm->size)
+         continue;
+
+      assert(vm->bound);
+      vm->bound--;
+      frontend_vm_put_locked(dev, vm);
       break;
    }
    simple_mtx_unlock(&dev->address_space_lock);

@@ -330,7 +330,13 @@ fd_dev_alloc_iova(struct fd_device *dev, uint32_t size, uint32_t flags)
 struct fd_frontend_vm {
    uint64_t start;
    uint64_t size;
+   uint32_t bound;
+   bool released;
 };
+
+bool fd_dev_frontend_vm_bind(struct fd_device *dev, uint64_t iova,
+                             uint64_t size);
+void fd_dev_frontend_vm_unbind(struct fd_device *dev, uint64_t iova);
 
 #define foreach_submit(name, list) \
    list_for_each_entry(struct fd_submit, name, list, node)
