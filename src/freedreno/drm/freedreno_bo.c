@@ -142,9 +142,13 @@ bo_new(struct fd_device *dev, uint32_t size, uint32_t flags,
    if ((flags & FD_BO_CACHED_COHERENT) && !dev->has_cached_coherent)
       flags &= ~FD_BO_CACHED_COHERENT;
 
-   bo = fd_bo_cache_alloc(cache, &size, flags);
-   if (bo)
-      return bo;
+   size = align(size, os_page_size);
+
+   if (!(flags & FD_BO_NO_VMA)) {
+      bo = fd_bo_cache_alloc(cache, &size, flags);
+      if (bo)
+         return bo;
+   }
 
    bo = dev->funcs->bo_new(dev, size, flags);
    if (!bo)
@@ -167,7 +171,7 @@ _fd_bo_new(struct fd_device *dev, uint32_t size, uint32_t flags)
 {
    struct fd_bo *bo = bo_new(dev, size, flags, &dev->bo_cache);
    if (bo)
-      bo->bo_reuse = BO_CACHE;
+      bo->bo_reuse = (flags & FD_BO_NO_VMA) ? NO_CACHE : BO_CACHE;
    return bo;
 }
 
