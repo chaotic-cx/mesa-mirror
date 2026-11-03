@@ -717,6 +717,13 @@ fd_init_screen_caps(struct fd_screen *screen)
    caps->query_memory_info = get_memory_size(screen) != 0;
 
    caps->uma = true;
+
+   uint64_t va_start, va_end;
+   if (fd_device_get_va_range(screen->dev, &va_start, &va_end)) {
+      caps->min_vma = va_start;
+      caps->max_vma = va_end;
+   }
+
    caps->memobj = fd_device_version(screen->dev) >= FD_VERSION_MEMORY_FD;
    caps->native_fence_fd = fd_device_version(screen->dev) >= FD_VERSION_FENCE_FD;
    caps->fence_signal = screen->has_syncobj;
