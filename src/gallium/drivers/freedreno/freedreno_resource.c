@@ -1894,6 +1894,35 @@ fd_memobj_destroy(struct pipe_screen *pscreen,
    free(pmemobj);
 }
 
+static struct pipe_vm_allocation *
+fd_alloc_vm(struct pipe_screen *pscreen, uint64_t start, uint64_t size)
+{
+   struct fd_screen *screen = fd_screen(pscreen);
+
+   if (!fd_device_reserve_iova(screen->dev, start, size))
+      return NULL;
+
+   struct pipe_vm_allocation *alloc = CALLOC_STRUCT(pipe_vm_allocation);
+   if (!alloc) {
+      fd_device_release_iova(screen->dev, start, size);
+      return NULL;
+   }
+
+   alloc->start = start;
+   alloc->size = size;
+
+   return alloc;
+}
+
+static void
+fd_free_vm(struct pipe_screen *pscreen, struct pipe_vm_allocation *alloc)
+{
+   struct fd_screen *screen = fd_screen(pscreen);
+
+   fd_device_release_iova(screen->dev, alloc->start, alloc->size);
+   FREE(alloc);
+}
+
 void
 fd_resource_screen_init(struct pipe_screen *pscreen)
 {
@@ -1908,6 +1937,12 @@ fd_resource_screen_init(struct pipe_screen *pscreen)
    pscreen->resource_get_handle = fd_resource_get_handle;
    pscreen->resource_get_param = fd_resource_get_param;
    pscreen->resource_destroy = u_transfer_helper_resource_destroy;
+
+   uint64_t va_start, va_end;
+   if (fd_device_get_va_range(screen->dev, &va_start, &va_end)) {
+      pscreen->alloc_vm = fd_alloc_vm;
+      pscreen->free_vm = fd_free_vm;
+   }
 
    pscreen->transfer_helper =
       u_transfer_helper_create(&transfer_vtbl,
