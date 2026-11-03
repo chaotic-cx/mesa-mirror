@@ -189,7 +189,9 @@ is_global_buffer(const struct fd_resource *rsc)
 {
    const struct pipe_resource *prsc = &rsc->b.b;
 
-   return prsc->target == PIPE_BUFFER && (prsc->bind & PIPE_BIND_GLOBAL);
+   return prsc->target == PIPE_BUFFER &&
+          ((prsc->bind & PIPE_BIND_GLOBAL) ||
+           (prsc->flags & PIPE_RESOURCE_FLAG_FRONTEND_VM));
 }
 
 static void
@@ -204,7 +206,8 @@ realloc_bo(struct fd_resource *rsc, uint32_t size)
            (prsc->flags & PIPE_RESOURCE_FLAG_MAP_COHERENT),
            FD_BO_CACHED_COHERENT) |
       COND(prsc->bind & PIPE_BIND_SHARED, FD_BO_SHARED) |
-      COND(prsc->bind & PIPE_BIND_SCANOUT, FD_BO_SCANOUT);
+      COND(prsc->bind & PIPE_BIND_SCANOUT, FD_BO_SCANOUT) |
+      COND(prsc->flags & PIPE_RESOURCE_FLAG_FRONTEND_VM, FD_BO_NO_VMA);
 
    if (rsc->bo)
       fd_bo_del(rsc->bo);
@@ -1414,6 +1417,13 @@ fd_resource_allocate_and_resolve(struct pipe_screen *pscreen,
 
    if (tmpl->bind & PIPE_BIND_SHARED)
       rsc->b.is_shared = true;
+
+   if (tmpl->flags & PIPE_RESOURCE_FLAG_FRONTEND_VM) {
+      if (tmpl->target != PIPE_BUFFER || !pscreen->resource_assign_vma) {
+         fd_resource_destroy(pscreen, prsc);
+         return NULL;
+      }
+   }
 
    enum fd_layout_type layout =
       get_best_layout(screen, prsc, modifiers, count);
