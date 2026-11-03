@@ -1066,9 +1066,13 @@ static const struct {
    { "dpas.8x8 (16) r0:d r1:d r2:b r3:b", VALID, { .ge = 200 } },
 
 
+   { "srnd (8) r0<2>:hf r1:f r2<2>:uw",
+     "Unsupported SRND type combination", { .ge = 200 }
+   },
+
    { "srnd (8) r0<2>:hf r1:f 0x0:f", VALID, { .ge = 200 } },
    { "srnd (8) r0<2>:hf r1:f r2:uw",
-     "SRND requires dst=HF and src0/src1=F.", { .ge = 200 }
+     "Unsupported SRND type combination", { .ge = 200 }
    },
 
 

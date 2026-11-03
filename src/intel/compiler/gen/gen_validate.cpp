@@ -914,11 +914,30 @@ private:
       }
 
       if (devinfo->ver >= 20 && inst->opcode == GEN_OP_SRND) {
-         const bool valid =
-            inst->dst.type == GEN_TYPE_HF &&
-            inst->src[0].type == GEN_TYPE_F &&
-            inst->src[1].type == GEN_TYPE_F;
-         ERROR_IF(!valid, "SRND requires dst=HF and src0/src1=F.");
+         /* BSpec 67102 (r63368).  max_verx10 == 0 means no limit. */
+         static const struct {
+            int min_verx10, max_verx10;
+            uint32_t dst, src0, src1;
+         } type_combinations[] = {
+            { 200,   0, HF,        F,       F  },
+         };
+
+         bool valid_types = false;
+         for (const auto &types : type_combinations) {
+            if (devinfo->verx10 >= types.min_verx10 &&
+                (!types.max_verx10 || devinfo->verx10 <= types.max_verx10) &&
+                (types.dst & BITFIELD_BIT(inst->dst.type)) &&
+                (types.src0 & BITFIELD_BIT(inst->src[0].type)) &&
+                (types.src1 & BITFIELD_BIT(inst->src[1].type))) {
+               valid_types = true;
+               break;
+            }
+         }
+         ERROR_IF(!valid_types,
+                  "Unsupported SRND type combination: dst=%s, src0=%s, src1=%s.",
+                  gen_reg_type_to_string(inst->dst.type),
+                  gen_reg_type_to_string(inst->src[0].type),
+                  gen_reg_type_to_string(inst->src[1].type));
       }
 
       if (!gen_inst_has_dst(inst->opcode))
