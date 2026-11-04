@@ -648,7 +648,6 @@ impl ClperInactiveResult {
         }
     }
 
-    #[allow(dead_code)]
     pub fn from_bits(bits: u32) -> Self {
         match bits {
             Self::ALL_ZERO => ClperInactiveResult::Zero,

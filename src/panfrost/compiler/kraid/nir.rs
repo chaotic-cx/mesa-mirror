@@ -2300,6 +2300,45 @@ impl<'a> ShaderFromNir<'a> {
                     lane,
                 });
             }
+            nir_intrinsic_clper_pan
+            | nir_intrinsic_clper_xor_pan
+            | nir_intrinsic_clper_accum_pan
+            | nir_intrinsic_clper_shift_pan
+            | nir_intrinsic_clper_rotate_pan => {
+                let data = self.get_src(&srcs[0]);
+                let lane = self.get_src(&srcs[1]).byte(0);
+                let dst = self.alloc_ssa(b, &intrin.def).into();
+                let cluster_size = u8::try_from(intrin.cluster_size()).unwrap();
+                let subgroup = if cluster_size > 0 {
+                    cluster_size.try_into().unwrap()
+                } else {
+                    self.model.subgroup_size().try_into().unwrap()
+                };
+                let lane_op = match intrin.intrinsic {
+                    nir_intrinsic_clper_pan => ClperLaneOp::None,
+                    nir_intrinsic_clper_xor_pan => ClperLaneOp::Xor,
+                    nir_intrinsic_clper_accum_pan => ClperLaneOp::Accumulate,
+                    nir_intrinsic_clper_shift_pan => ClperLaneOp::Shift,
+                    nir_intrinsic_clper_rotate_pan => ClperLaneOp::Rotate,
+                    _ => panic!("Invalid lane op"),
+                };
+                let inactive = if let Some(val) = srcs[2].comp_as_uint(0) {
+                    ClperInactiveResult::from_bits(val.try_into().unwrap())
+                } else {
+                    srcs[2]
+                        .as_undef()
+                        .expect("Source must be a const or an undef");
+                    ClperInactiveResult::Zero
+                };
+                b.push_op(OpClper {
+                    dst,
+                    subgroup,
+                    lane_op,
+                    inactive,
+                    data,
+                    lane,
+                });
+            }
             nir_intrinsic_shader_clock => {
                 assert_eq!(intrin.def.bit_size * intrin.def.num_components, 64);
                 let dst = self.alloc_ssa(b, &intrin.def).into();
