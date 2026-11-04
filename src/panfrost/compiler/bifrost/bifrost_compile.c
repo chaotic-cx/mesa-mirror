@@ -2064,19 +2064,6 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
       break;
    }
 
-   case nir_intrinsic_read_invocation: {
-      assert(instr->src[0].ssa->bit_size <= 32);
-      enum bi_inactive_result inactive_result = BI_INACTIVE_RESULT_ZERO;
-      enum bi_lane_op lane_op = BI_LANE_OP_NONE;
-      enum bi_subgroup subgroup = bi_subgroup_from_cluster_size(
-         b->shader->arch, pan_subgroup_size(b->shader->arch));
-      bi_clper_i32_to(b, dst,
-                      bi_src_index(&instr->src[0]),
-                      bi_byte(bi_src_index(&instr->src[1]), 0),
-                      inactive_result, lane_op, subgroup);
-      break;
-   }
-
    case nir_intrinsic_clper_pan:
    case nir_intrinsic_clper_xor_pan:
    case nir_intrinsic_clper_accum_pan:
