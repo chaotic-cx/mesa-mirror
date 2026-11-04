@@ -1476,6 +1476,63 @@ bi_subgroup_from_cluster_size(unsigned arch, unsigned cluster_size)
    }
 }
 
+static enum bi_inactive_result
+bi_inactive_result_from_src(nir_src src)
+{
+   if (nir_src_is_undef(src))
+      return BI_INACTIVE_RESULT_ZERO;
+
+   assert(nir_src_is_const(src));
+   switch (nir_src_as_uint(src)) {
+   case 0x00000000: return BI_INACTIVE_RESULT_ZERO;
+   case 0x80808080: return BI_INACTIVE_RESULT_V4SMIN;
+   case 0x7F7F7F7F: return BI_INACTIVE_RESULT_V4SMAX;
+   case 0x00010001: return BI_INACTIVE_RESULT_V2I1;
+   case 0x80008000: return BI_INACTIVE_RESULT_V2SMIN;
+   case 0x7FFF7FFF: return BI_INACTIVE_RESULT_V2SMAX;
+   case 0x3C003C00: return BI_INACTIVE_RESULT_V2F1;
+   case 0xFC00FC00: return BI_INACTIVE_RESULT_V2INFN;
+   case 0x7C007C00: return BI_INACTIVE_RESULT_V2INF;
+   case 0x00000001: return BI_INACTIVE_RESULT_I1;
+   case 0x80000000: return BI_INACTIVE_RESULT_SMIN;
+   case 0x7FFFFFFF: return BI_INACTIVE_RESULT_SMAX;
+   case 0xFFFFFFFF: return BI_INACTIVE_RESULT_UMAX;
+   case 0x3F800000: return BI_INACTIVE_RESULT_F1;
+   case 0xFF800000: return BI_INACTIVE_RESULT_INFN;
+   case 0x7F800000: return BI_INACTIVE_RESULT_INF;
+   default:
+      UNREACHABLE("Invalid inactive value for CLPER");
+   }
+}
+
+/* Introduced in Valhall, and we don't have a proper enum
+ * auto-generated for it. This should go away once we've
+ * ripped off Valhall support from the bifrost code base. */
+#define BI_LANE_OP_ROTATE 4
+
+static enum bi_lane_op
+bi_lane_op_from_intrinsic(unsigned arch, nir_intrinsic_op op)
+{
+   switch (op) {
+   case nir_intrinsic_clper_pan:
+      return BI_LANE_OP_NONE;
+   case nir_intrinsic_clper_xor_pan:
+      assert(arch >= 7);
+      return BI_LANE_OP_XOR;
+   case nir_intrinsic_clper_accum_pan:
+      assert(arch >= 7);
+      return BI_LANE_OP_ACCUMULATE;
+   case nir_intrinsic_clper_shift_pan:
+      assert(arch >= 7);
+      return BI_LANE_OP_SHIFT;
+   case nir_intrinsic_clper_rotate_pan:
+      assert(arch >= 9);
+      return BI_LANE_OP_ROTATE;
+   default:
+      UNREACHABLE("Invalid lane op");
+   }
+}
+
 static enum va_memory_access
 va_memory_access_from_nir(const nir_intrinsic_instr *intr)
 {
@@ -2017,6 +2074,41 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
                       bi_src_index(&instr->src[0]),
                       bi_byte(bi_src_index(&instr->src[1]), 0),
                       inactive_result, lane_op, subgroup);
+      break;
+   }
+
+   case nir_intrinsic_clper_pan:
+   case nir_intrinsic_clper_xor_pan:
+   case nir_intrinsic_clper_accum_pan:
+   case nir_intrinsic_clper_shift_pan:
+   case nir_intrinsic_clper_rotate_pan: {
+      assert(instr->def.bit_size == 32 && instr->def.num_components == 1);
+      assert(instr->src[0].ssa->bit_size == 32 &&
+             instr->src[0].ssa->num_components == 1);
+      assert(instr->src[1].ssa->bit_size == 8 &&
+             instr->src[1].ssa->num_components == 1);
+      assert(instr->src[2].ssa->bit_size == 32 &&
+             instr->src[2].ssa->num_components == 1);
+
+      enum bi_inactive_result inactive_result =
+         bi_inactive_result_from_src(instr->src[2]);
+      enum bi_lane_op lane_op =
+         bi_lane_op_from_intrinsic(b->shader->arch, instr->intrinsic);
+      unsigned cluster_size = nir_intrinsic_cluster_size(instr)
+                                 ?: pan_subgroup_size(b->shader->arch);
+      enum bi_subgroup subgroup =
+         bi_subgroup_from_cluster_size(b->shader->arch, cluster_size);
+      bi_index val = bi_src_index(&instr->src[0]);
+
+      if (b->shader->quirks & BIFROST_LIMITED_CLPER) {
+         assert(subgroup == BI_SUBGROUP_SUBGROUP4);
+         assert(lane_op == BI_LANE_OP_NONE);
+         bi_clper_old_i32_to(b, dst, val,
+                             bi_byte(bi_src_index(&instr->src[1]), 0));
+      } else {
+         bi_clper_i32_to(b, dst, val, bi_byte(bi_src_index(&instr->src[1]), 0),
+                         inactive_result, lane_op, subgroup);
+      }
       break;
    }
 
