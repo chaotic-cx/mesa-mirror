@@ -624,7 +624,7 @@
         "description": "agx: Ensure dest_end is in range in try_kill_early_sources",
         "nominated": true,
         "nomination_type": 4,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
