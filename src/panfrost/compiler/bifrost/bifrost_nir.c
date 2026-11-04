@@ -434,80 +434,6 @@ bifrost_preprocess_nir(nir_shader *nir, unsigned arch)
    NIR_PASS(_, nir, nir_lower_var_copies);
 }
 
-static bool
-bi_lower_subgroups(nir_builder *b, nir_intrinsic_instr *intr, void *data)
-{
-   unsigned int arch = *(unsigned *)data;
-
-   b->cursor = nir_before_instr(&intr->instr);
-
-   nir_def *val = NULL;
-   switch (intr->intrinsic) {
-   case nir_intrinsic_vote_any:
-      val = nir_ine_imm(b, nir_ballot(b, 1, 32, intr->src[0].ssa), 0);
-      break;
-
-   case nir_intrinsic_vote_all:
-      val = nir_ieq_imm(b, nir_ballot(b, 1, 32, nir_inot(b, intr->src[0].ssa)), 0);
-      break;
-
-   case nir_intrinsic_load_subgroup_id: {
-      nir_def *local_id = nir_load_local_invocation_id(b);
-      nir_def *local_size = nir_load_workgroup_size(b);
-      /* local_id.x + local_size.x * (local_id.y + local_size.y * local_id.z) */
-      nir_def *flat_local_id =
-         nir_iadd(b,
-            nir_channel(b, local_id, 0),
-            nir_imul(b,
-               nir_channel(b, local_size, 0),
-               nir_iadd(b,
-                  nir_channel(b, local_id, 1),
-                  nir_imul(b,
-                     nir_channel(b, local_size, 1),
-                     nir_channel(b, local_id, 2)))));
-      /*
-       * nir_udiv_imm with a power of two divisor, which pan_subgroup_size is,
-       * will construct a right shift instead of an udiv.
-       */
-      val = nir_udiv_imm(b, flat_local_id, pan_subgroup_size(arch));
-      break;
-   }
-
-   case nir_intrinsic_load_subgroup_size:
-      val = nir_imm_int(b, pan_subgroup_size(arch));
-      break;
-
-   case nir_intrinsic_load_num_subgroups: {
-      unsigned subgroup_size = pan_subgroup_size(arch);
-      nir_def *local_size = nir_load_workgroup_size(b);
-      /* workgroup_size.x * workgroup_size.y * workgroup_size.z */
-      nir_def *workgroup_size =
-         nir_imul(b,
-            nir_imul(b,
-               nir_channel(b, local_size, 0),
-               nir_channel(b, local_size, 1)),
-            nir_channel(b, local_size, 2));
-      /*
-       * DIV_ROUND_UP(workgroup_size, subgroup_size). subgroup_size is a power
-       * of two, so nir_udiv_imm lowers the division to a right shift. Using the
-       * runtime workgroup size (like load_subgroup_id above) keeps this correct
-       * for kernels with a variable local size.
-       */
-      nir_def *num_subgroups =
-         nir_udiv_imm(b, nir_iadd_imm(b, workgroup_size, subgroup_size - 1),
-                      subgroup_size);
-      val = num_subgroups;
-      break;
-   }
-
-   default:
-      return false;
-   }
-
-   nir_def_rewrite_uses(&intr->def, val);
-   return true;
-}
-
 /* Workgroups may be merged if the structure of the workgroup is not software
  * visible. This is true if neither shared memory nor BARRIER instructions nor
  * subgroups are used. The hardware may be able to optimize compute shaders
@@ -1016,48 +942,21 @@ bifrost_postprocess_nir(nir_shader *nir,
    };
    NIR_PASS(_, nir, nir_lower_ssbo, &ssbo_opts);
 
+   /* pan_compile leaves the model to NULL, so use a fake one in that case. */
+   unsigned gpu_prod_id = inputs->model ? inputs->model->gpu_prod_id
+                                        : PAN_PROD_ID(inputs->arch, 0, 0);
+
    /*
     * Lower subgroups ops before lowering int64: nir_lower_int64 doesn't know
     * how to lower imul reductions and scans.
-    *
-    * TODO: we can implement certain operations (notably reductions, scans,
-    * certain shuffles, etc) more efficiently than nir_lower_subgroups. Moreover
-    * we can implement reductions and scans on f16vec2 values without splitting
-    * to scalar first.
     */
-   const nir_lower_subgroups_options lower_subgroup_opts = {
-      .subgroup_size = pan_subgroup_size(gpu_arch),
-      .ballot_bit_size = 32,
-      .ballot_components = 1,
-      .lower_to_scalar = true,
-      .lower_vote_feq = true,
-      .lower_vote_ieq = true,
-      .lower_vote_bool_eq = true,
-      .lower_first_invocation_to_ballot = true,
-      .lower_read_first_invocation = true,
-      .lower_subgroup_masks = true,
-      .lower_relative_shuffle = true,
-      .lower_shuffle = true,
-      .lower_quad = true,
-      .lower_quad_broadcast_dynamic = true,
-      .lower_quad_vote = true,
-      .lower_elect = true,
-      .lower_rotate_to_shuffle = true,
-      .lower_rotate_clustered_to_shuffle = true,
-      .lower_inverse_ballot = true,
-      .lower_reduce = true,
-      .lower_boolean_reduce = true,
-      .lower_boolean_shuffle = true,
-   };
    bool lower_subgroups_progress = false;
-   NIR_PASS(lower_subgroups_progress, nir, nir_lower_subgroups,
-            &lower_subgroup_opts);
+   NIR_PASS(lower_subgroups_progress, nir, pan_nir_lower_subgroups,
+            gpu_prod_id);
+
    /* lower_subgroups creates vars, clean them up before lower_64bit_phis */
    if (lower_subgroups_progress)
       NIR_PASS(_, nir, nir_lower_vars_to_ssa);
-
-   NIR_PASS(_, nir, nir_shader_intrinsics_pass, bi_lower_subgroups,
-            nir_metadata_control_flow, (void *) &gpu_arch);
 
    /* Lower constant idiv before we lower 64-bit integers */
    NIR_PASS(_, nir, nir_opt_idiv_const, 8);
