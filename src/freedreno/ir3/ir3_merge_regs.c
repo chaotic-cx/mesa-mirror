@@ -241,9 +241,10 @@ merge_sets_interfere(struct ir3_liveness *live, struct ir3_merge_set *a,
    if (b_offset < 0)
       return merge_sets_interfere(live, b, a, -b_offset);
 
-   struct merge_def dom[a->regs_count + b->regs_count];
+   struct merge_def a_dom[a->regs_count];
+   struct merge_def b_dom[b->regs_count];
    unsigned a_index = 0, b_index = 0;
-   int dom_index = -1;
+   int a_dom_index = -1, b_dom_index = -1;
 
    /* Reject trying to merge the sets if the alignment doesn't work out */
    if ((a->alignment + b_offset) % b->alignment != 0)
@@ -251,58 +252,72 @@ merge_sets_interfere(struct ir3_liveness *live, struct ir3_merge_set *a,
 
    while (a_index < a->regs_count || b_index < b->regs_count) {
       struct merge_def current;
+      bool current_in_b;
       if (a_index == a->regs_count) {
          current.reg = b->regs[b_index];
          current.offset = current.reg->merge_set_offset + b_offset;
+         current_in_b = true;
          b_index++;
       } else if (b_index == b->regs_count) {
          current.reg = a->regs[a_index];
          current.offset = current.reg->merge_set_offset;
+         current_in_b = false;
          a_index++;
       } else {
          if (def_after(b->regs[b_index], a->regs[a_index])) {
             current.reg = a->regs[a_index];
             current.offset = current.reg->merge_set_offset;
+            current_in_b = false;
             a_index++;
          } else {
             current.reg = b->regs[b_index];
             current.offset = current.reg->merge_set_offset + b_offset;
+            current_in_b = true;
             b_index++;
          }
       }
 
-      while (dom_index >= 0 &&
-             !def_dominates(dom[dom_index].reg, current.reg)) {
-         dom_index--;
+      while (a_dom_index >= 0 &&
+             !def_dominates(a_dom[a_dom_index].reg, current.reg)) {
+         a_dom_index--;
+      }
+      while (b_dom_index >= 0 &&
+             !def_dominates(b_dom[b_dom_index].reg, current.reg)) {
+         b_dom_index--;
       }
 
-      /* TODO: in the original paper, just dom[dom_index] needs to be
+      /* TODO: in the original paper, just other_dom[other_dom_index] needs to be
        * checked for interference. We implement the value-chasing extension
        * as well as support for sub-registers, which complicates this
        * significantly because it's no longer the case that if a dominates b
        * dominates c and a and b don't interfere then we only need to check
        * interference between b and c to be sure a and c don't interfere --
        * this means we may have to check for interference against values
-       * higher in the stack then dom[dom_index]. In the paper there's a
+       * higher in the stack then other_dom[other_dom_index]. In the paper there's a
        * description of a way to do less interference tests with the
        * value-chasing extension, but we'd have to come up with something
        * ourselves for handling the similar problems that come up with
        * allowing values to contain subregisters. For now we just test
-       * everything in the stack.
+       * everything in the other merge set's stack.
        */
-      for (int i = 0; i <= dom_index; i++) {
-         if (can_skip_interference(&current, &dom[i]))
+      struct merge_def *other_dom = current_in_b ? a_dom : b_dom;
+      int other_dom_index = current_in_b ? a_dom_index : b_dom_index;
+      for (int i = 0; i <= other_dom_index; i++) {
+         if (can_skip_interference(&current, &other_dom[i]))
             continue;
 
          /* Ok, now we actually have to check interference. Since we know
-          * that dom[i] dominates current, this boils down to checking
-          * whether dom[i] is live after current.
+          * that other_dom[i] dominates current, this boils down to checking
+          * whether other_dom[i] is live after current.
           */
-         if (ir3_def_live_after(live, dom[i].reg, current.reg->instr))
+         if (ir3_def_live_after(live, other_dom[i].reg, current.reg->instr))
             return true;
       }
 
-      dom[++dom_index] = current;
+      if (current_in_b)
+         b_dom[++b_dom_index] = current;
+      else
+         a_dom[++a_dom_index] = current;
    }
 
    return false;
