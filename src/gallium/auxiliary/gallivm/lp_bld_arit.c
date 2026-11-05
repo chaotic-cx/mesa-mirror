@@ -1696,6 +1696,9 @@ arch_rounding_available(const struct lp_type type)
       return true;
    else if (DETECT_ARCH_S390 == true)
       return true;
+   else if (LLVM_VERSION_MAJOR >= 22 && util_get_cpu_caps()->has_lsx &&
+            type.width * type.length <= util_get_cpu_caps()->max_vector_bits)
+      return true;
 
    return false;
 }
@@ -1819,7 +1822,8 @@ lp_build_round_arch(struct lp_build_context *bld,
 {
    /* VMX vrfi* honor VSCR[NJ]; VSX follows IEEE for denormals. */
    if (util_get_cpu_caps()->has_sse4_1 || util_get_cpu_caps()->has_neon ||
-       util_get_cpu_caps()->has_vsx || DETECT_ARCH_S390 == true) {
+       util_get_cpu_caps()->has_vsx || DETECT_ARCH_S390 == true ||
+       util_get_cpu_caps()->has_lsx) {
       LLVMBuilderRef builder = bld->gallivm->builder;
       const struct lp_type type = bld->type;
       const char *intrinsic_root;
@@ -1831,7 +1835,23 @@ lp_build_round_arch(struct lp_build_context *bld,
 
       switch (mode) {
       case LP_BUILD_ROUND_NEAREST:
-         intrinsic_root = "llvm.nearbyint";
+         /*
+          * As we assume the default floating-point environment (the
+          * rounding mode is FE_TO_NEAREST), we may use "nearbyint"
+          * (rounding with the current mode) or "roundeven" (rounding to
+          * the nearest integer, halfway cases to even, regardless of the
+          * current rounding mode).  Since the LLVM targets vary on the
+          * support of those intrinsics, we may select one based on the
+          * platform.
+          *
+          * For now we use nearbyint for most targets because roundeven
+          * is only available since LLVM 11, but for LSX we use roundeven
+          * because LSX lacks an instruction for nearbyint and it already
+          * requires LLVM 22 or later for vector rounding anyway (see
+          * arch_rounding_available).
+          */
+         intrinsic_root = util_get_cpu_caps()->has_lsx ? "llvm.roundeven"
+                                                       : "llvm.nearbyint";
          break;
       case LP_BUILD_ROUND_FLOOR:
          intrinsic_root = "llvm.floor";

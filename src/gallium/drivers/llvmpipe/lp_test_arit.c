@@ -510,6 +510,8 @@ test_unary(unsigned verbose, FILE *fp, const struct unary_test_t *test, unsigned
              !(util_get_cpu_caps()->has_sse2 &&
                (length == 1 || length == 4
                 || (util_get_cpu_caps()->has_avx && length == 8))) &&
+             !(LLVM_VERSION_MAJOR >= 22 && util_get_cpu_caps()->has_lsx &&
+               32 * length <= util_get_cpu_caps()->max_vector_bits) &&
              ref != roundf(testval)) {
             /* FIXME: The generic (non SSE) path in lp_build_iround does
              * not round to even. */
