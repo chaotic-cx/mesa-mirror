@@ -1058,12 +1058,8 @@ vec_find_msb(nir_builder *b, nir_def *value)
 }
 
 static nir_def *
-lower_dynamic_quad_broadcast(nir_builder *b, nir_intrinsic_instr *intrin,
-                             const nir_lower_subgroups_options *options)
+lower_dynamic_quad_broadcast(nir_builder *b, nir_intrinsic_instr *intrin)
 {
-   if (!options->lower_quad_broadcast_dynamic_to_const)
-      return lower_to_shuffle(b, intrin, options);
-
    nir_def *dst = NULL;
 
    for (unsigned i = 0; i < 4; ++i) {
@@ -1367,15 +1363,27 @@ lower_subgroups_instr(nir_builder *b, nir_instr *instr, void *_options)
    case nir_intrinsic_shuffle_down_intel:
       return lower_intel_shuffle(b, intrin);
 
-   case nir_intrinsic_quad_broadcast:
+   case nir_intrinsic_quad_broadcast: {
+      bool is_dynamic = !nir_src_is_const(intrin->src[1]);
+
+      /* If we have native support for quad_broadcast which only works
+       * with a constant index, use it. Otherwise lower the quad_broadcast
+       * to a shuffle. */
+      if (is_dynamic && options->lower_quad_broadcast_dynamic_to_const)
+         return lower_dynamic_quad_broadcast(b, intrin);
+      else if (options->lower_quad ||
+               (is_dynamic && options->lower_quad_broadcast_dynamic))
+         return lower_to_shuffle(b, intrin, options);
+      else if (options->lower_to_scalar && intrin->num_components > 1)
+         return lower_subgroup_op_to_scalar(b, intrin, true);
+      break;
+   }
+
    case nir_intrinsic_quad_swap_horizontal:
    case nir_intrinsic_quad_swap_vertical:
    case nir_intrinsic_quad_swap_diagonal:
-      if (options->lower_quad ||
-          (options->lower_quad_broadcast_dynamic &&
-           intrin->intrinsic == nir_intrinsic_quad_broadcast &&
-           !nir_src_is_const(intrin->src[1])))
-         return lower_dynamic_quad_broadcast(b, intrin, options);
+      if (options->lower_quad)
+         return lower_to_shuffle(b, intrin, options);
       else if (options->lower_to_scalar && intrin->num_components > 1)
          return lower_subgroup_op_to_scalar(b, intrin, true);
       break;
