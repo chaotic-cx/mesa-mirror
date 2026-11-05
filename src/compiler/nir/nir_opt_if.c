@@ -1455,6 +1455,77 @@ opt_if_merge(nir_if *nif)
    return true;
 }
 
+/**
+ * This optimization simplifies jumps in control flow which then allows other
+ * passes such as opt_if_simplification() and loop unrolling to progress
+ * further. Some backends also rely on this to fix convergent defs that escape
+ * half of a divergent if without a phi, which may break SSA invariants on
+ * the backend's physical control flow graph.
+ *
+ * from:
+ *
+ *     if (cond) {
+ *        ... then block instructions ...
+ *     } else {
+ *        ...
+ *        break;
+ *     }
+ *
+ * into:
+ *
+ *     if (cond) {
+ *     } else {
+ *        ...
+ *        break;
+ *     }
+ *     ... then block instructions ...
+ */
+static bool
+opt_if_fuse_successor(nir_if *nif, nir_opt_if_options options)
+{
+   if (options & nir_opt_if_avoid_fusing_successors)
+      return false;
+
+   nir_block *fuse_with =
+      nir_cf_node_as_block(nir_cf_node_next(&nif->cf_node));
+
+   nir_block *fuse_from, *fuse_to;
+
+   nir_block *then_last = nir_if_last_then_block(nif);
+   nir_block *else_last = nir_if_last_else_block(nif);
+
+   /* Choose the branch to fuse, skip any empty branches to avoid reporting
+    * progress infinitely.
+    */
+   if (nir_block_ends_in_jump(then_last) &&
+       (!exec_list_is_empty(&else_last->instr_list) ||
+        !exec_list_is_singular(&nif->else_list))) {
+      fuse_from = nir_if_first_else_block(nif);
+      fuse_to = else_last;
+   } else if (nir_block_ends_in_jump(else_last) &&
+              (!exec_list_is_empty(&then_last->instr_list) ||
+               !exec_list_is_singular(&nif->then_list))) {
+      fuse_from = nir_if_first_then_block(nif);
+      fuse_to = then_last;
+   } else {
+      return false;
+   }
+
+   /* Remove any phis in the successor. We can get single source phis from
+    * loop unrolling, dead control-flow passes, or if the optimization runs
+    * recursively on several nested branches that all end in a jump.
+    */
+   nir_remove_single_src_phis_block(fuse_with);
+
+   nir_cf_list list;
+   nir_cf_extract(&list, nir_before_block(fuse_from),
+                  nir_after_block(fuse_to));
+   assert(!exec_list_is_empty(&list.list));
+
+   nir_cf_reinsert(&list, nir_before_block(fuse_with));
+   return true;
+}
+
 static bool
 opt_if_cf_list(nir_builder *b, struct exec_list *cf_list,
                nir_opt_if_options options)
@@ -1472,6 +1543,7 @@ opt_if_cf_list(nir_builder *b, struct exec_list *cf_list,
          progress |= opt_if_cf_list(b, &nif->else_list,
                                     options);
          progress |= opt_if_merge(nif);
+         progress |= opt_if_fuse_successor(nif, options);
          progress |= opt_if_simplification(b, nif);
          if (options & nir_opt_if_optimize_phi_true_false)
             progress |= opt_if_phi_is_condition(b, nif);

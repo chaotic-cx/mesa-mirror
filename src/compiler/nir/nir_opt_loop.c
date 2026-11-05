@@ -98,82 +98,6 @@ opt_loop_merge_break_continue(nir_if *nif)
 }
 
 /**
- * This optimization simplifies potential loop terminators which then allows
- * other passes such as opt_if_simplification() and loop unrolling to progress
- * further:
- *
- *     if (cond) {
- *        ... then block instructions ...
- *     } else {
- *         ...
- *        break;
- *     }
- *
- * into:
- *
- *     if (cond) {
- *     } else {
- *         ...
- *        break;
- *     }
- *     ... then block instructions ...
- */
-static bool
-opt_loop_terminator(nir_if *nif)
-{
-   nir_block *break_blk = NULL;
-   nir_block *continue_from_blk = NULL;
-   nir_block *first_continue_from_blk = NULL;
-
-   nir_block *last_then = nir_if_last_then_block(nif);
-   nir_block *last_else = nir_if_last_else_block(nif);
-
-   if (nir_block_ends_in_break(last_then)) {
-      break_blk = last_then;
-      continue_from_blk = last_else;
-      first_continue_from_blk = nir_if_first_else_block(nif);
-   } else if (nir_block_ends_in_break(last_else)) {
-      break_blk = last_else;
-      continue_from_blk = last_then;
-      first_continue_from_blk = nir_if_first_then_block(nif);
-   }
-
-   /* Continue if the if-statement contained no jumps at all */
-   if (!break_blk)
-      return false;
-
-   /* If the continue from block is empty then return as there is nothing to
-    * move.
-    */
-   if (is_block_empty(first_continue_from_blk))
-      return false;
-
-   if (nir_block_ends_in_jump(continue_from_blk)) {
-      /* Let nir_opt_dead_cf() clean up any dead code. */
-      if (!is_block_empty(nir_cf_node_cf_tree_next(&nif->cf_node)))
-         return false;
-
-      /* We are about to move the predecessor. */
-      nir_lower_phis_to_regs_block(continue_from_blk->successors[0], false);
-   }
-
-   /* Even though this if statement has a jump on one side, we may still have
-    * phis afterwards.  Single-source phis can be produced by loop unrolling
-    * or dead control-flow passes and are perfectly legal.  Run a quick phi
-    * removal on the block after the if to clean up any such phis.
-    */
-   nir_remove_single_src_phis_block(nir_cf_node_as_block(nir_cf_node_next(&nif->cf_node)));
-
-   /* Finally, move the continue from branch after the if-statement. */
-   nir_cf_list tmp;
-   nir_cf_extract(&tmp, nir_before_block(first_continue_from_blk),
-                  nir_after_block(continue_from_blk));
-   nir_cf_reinsert(&tmp, nir_after_cf_node(&nif->cf_node));
-
-   return true;
-}
-
-/**
  * This optimization tries to merge the jump instruction (break or continue)
  * of a block with an equal one from a previous IF.
  *
@@ -730,7 +654,6 @@ opt_loop_cf_list(nir_builder *b, struct exec_list *cf_list,
          progress |= opt_loop_cf_list(b, &nif->then_list, current_loop);
          progress |= opt_loop_cf_list(b, &nif->else_list, current_loop);
          progress |= opt_loop_merge_break_continue(nif);
-         progress |= opt_loop_terminator(nif);
          progress |= opt_loop_merge_terminators(b, nif, current_loop);
          break;
       }
