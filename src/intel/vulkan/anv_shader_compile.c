@@ -272,6 +272,9 @@ anv_shader_init_uuid(struct anv_physical_device *device)
    const bool rwfe = device->drirc.debug.read_without_format_emu;
    _mesa_blake3_update(&ctx, &rwfe, sizeof(rwfe));
 
+   const bool abort_by_timeout = device->drirc.debug.spv_abort_by_timeout;
+   _mesa_blake3_update(&ctx, &abort_by_timeout, sizeof(abort_by_timeout));
+
    const bool lttd = device->drirc.debug.lower_terminate_to_discard;
    _mesa_blake3_update(&ctx, &lttd, sizeof(lttd));
 
@@ -394,8 +397,10 @@ anv_shader_preprocess_nir(struct vk_physical_device *device,
    };
    NIR_PASS(_, nir, nir_opt_access, &opt_access_options);
 
-   if (nir->info.uses_abort)
-      NIR_PASS(_, nir, intel_nir_lower_abort, anv_shader_abort_buffer_size());
+   if (nir->info.uses_abort) {
+      NIR_PASS(_, nir, intel_nir_lower_abort, anv_shader_abort_buffer_size(),
+               pdevice->drirc.debug.spv_abort_by_timeout);
+   }
 
    struct brw_nir_compiler_opts opts = {
       .robust_image_access = rs->images == VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_ROBUST_IMAGE_ACCESS ||

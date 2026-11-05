@@ -42,6 +42,9 @@ def declare_options(android_version):
           c_name="large_workgroup_non_coherent_image_workaround"),
 
         # Workaround various compiler related
+        B("anv_spv_abort_by_timeout", False,
+          "Trigger shader abort with a queue timeout instead of an invalid store",
+          c_name="spv_abort_by_timeout"),
         B("anv_emulate_read_without_format", android_version >= 35,
           "Emulate shaderStorageImageReadWithoutFormat with shader conversions",
           c_name="read_without_format_emu"),

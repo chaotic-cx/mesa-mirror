@@ -1068,6 +1068,12 @@ Anvil(ANV) driver environment variables
 
    Specifies the size of the printf buffer.
 
+.. envvar:: anv_spv_abort_by_timeout
+
+   If set to ``true``, trigger shader abort with an infinite loop and queue
+   timeout instead of an invalid memory store.  This requires working GPU
+   timeout recovery.  Defaults to ``false``.
+
 .. envvar:: anv_queue_override
 
    Override exposed queue families & counts. The variable is a comma

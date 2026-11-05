@@ -78,16 +78,33 @@ abort_uint_deref(nir_builder *b, nir_deref_instr *buffer, nir_def *offset)
    return deref;
 }
 
+struct lower_abort_options {
+   unsigned buffer_size;
+   bool by_timeout;
+};
+
 static void
-emit_abort_fault(nir_builder *b)
+emit_abort_fault(nir_builder *b, bool by_timeout)
 {
-   nir_store_global(b, nir_imm_int(b, 1), nir_imm_int64(b, 0),
-                    .access = ACCESS_VOLATILE);
+   if (by_timeout) {
+      /* Keep the loop side-effecting so NIR does not remove it. */
+      nir_push_loop(b);
+      nir_barrier(b,
+                  .execution_scope = SCOPE_SUBGROUP,
+                  .memory_scope = SCOPE_DEVICE,
+                  .memory_semantics = NIR_MEMORY_ACQ_REL,
+                  .memory_modes = nir_var_mem_global);
+      nir_pop_loop(b, NULL);
+   } else {
+      nir_store_global(b, nir_imm_int(b, 1), nir_imm_int64(b, 0),
+                       .access = ACCESS_VOLATILE);
+   }
 }
 
 static void
 lower_abort_record(nir_builder *b, nir_deref_instr *buffer,
-                   nir_deref_instr *message, unsigned buffer_size)
+                   nir_deref_instr *message, unsigned buffer_size,
+                   bool by_timeout)
 {
    const unsigned first_offset = sizeof(struct intel_shader_abort_header);
    const unsigned message_size = glsl_get_explicit_size(message->type, true);
@@ -148,7 +165,7 @@ lower_abort_record(nir_builder *b, nir_deref_instr *buffer,
     */
    nir_push_if(b, nir_ieq_imm(b, offset32, first_offset));
    {
-      emit_abort_fault(b);
+      emit_abort_fault(b, by_timeout);
       emit_abort_exit(b);
    }
    nir_pop_if(b, NULL);
@@ -164,17 +181,19 @@ abort_buffer_address(nir_builder *b)
 }
 
 static bool
-lower_abort_intrinsic(nir_builder *b, nir_intrinsic_instr *intrin, void *_size)
+lower_abort_intrinsic(nir_builder *b, nir_intrinsic_instr *intrin,
+                      void *_options)
 {
    if (intrin->intrinsic != nir_intrinsic_abort)
       return false;
 
+   const struct lower_abort_options *options = _options;
    b->cursor = nir_before_instr(&intrin->instr);
    nir_deref_instr *buffer =
       nir_build_deref_cast(b, abort_buffer_address(b), nir_var_mem_global,
                            glsl_array_type(glsl_uint8_t_type(), 0, 1), 0);
    lower_abort_record(b, buffer, nir_src_as_deref(intrin->src[0]),
-                      *(const unsigned *)_size);
+                      options->buffer_size, options->by_timeout);
    nir_push_if(b, nir_imm_true(b));
    {
       emit_abort_exit(b);
@@ -185,8 +204,9 @@ lower_abort_intrinsic(nir_builder *b, nir_intrinsic_instr *intrin, void *_size)
 }
 
 bool
-intel_nir_lower_abort(nir_shader *nir, unsigned buffer_size)
+intel_nir_lower_abort(nir_shader *nir, unsigned buffer_size, bool by_timeout)
 {
+   struct lower_abort_options options = { buffer_size, by_timeout };
    return nir_shader_intrinsics_pass(nir, lower_abort_intrinsic,
-                                     nir_metadata_none, &buffer_size);
+                                     nir_metadata_none, &options);
 }

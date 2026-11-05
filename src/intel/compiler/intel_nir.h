@@ -103,7 +103,7 @@ struct intel_shader_abort_record {
    uint64_t message_size;
 };
 
-bool intel_nir_lower_abort(nir_shader *nir, unsigned buffer_size);
+bool intel_nir_lower_abort(nir_shader *nir, unsigned buffer_size, bool by_timeout);
 
 #ifdef __cplusplus
 }
