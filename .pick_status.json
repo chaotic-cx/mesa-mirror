@@ -5024,7 +5024,7 @@
         "description": "glsl/lower_precision: visit array indices before moving lowered dereferences",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6aea39641a6c32f780c40e3344096d3e0eccb590",
         "notes": null

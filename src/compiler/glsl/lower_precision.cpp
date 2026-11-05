@@ -1076,6 +1076,12 @@ lower_variables_visitor::fix_types_in_deref_chain(ir_dereference *ir)
       assert(glsl_type_is_32bit(glsl_without_array(deref_array->array->type)));
       deref_array->array->type = lower_glsl_type(deref_array->array->type);
    }
+
+   /* Callers may move this dereference into a new assignment that the
+    * visitor won't visit. Lower its array indices before moving or cloning
+    * it, so conversions of lowered index variables are fixed as well.
+    */
+   ir->accept(this);
 }
 
 void
@@ -1136,6 +1142,8 @@ lower_variables_visitor::visit_enter(ir_assignment *ir)
       /* Fix array assignments from lowered to non-lowered. */
       if (rhs_var && _mesa_set_search(lower_vars, rhs_var)) {
          fix_types_in_deref_chain(rhs_deref);
+         /* The split assignments also clone the unchanged LHS. */
+         lhs->accept(this);
          /* Convert to 32 bits for LHS. */
          convert_split_assignment(lhs, rhs_deref, true);
          ir->remove();
@@ -1147,6 +1155,8 @@ lower_variables_visitor::visit_enter(ir_assignment *ir)
           _mesa_set_search(lower_vars, var) &&
           glsl_type_is_32bit(glsl_without_array(ir->rhs->type))) {
          fix_types_in_deref_chain(lhs);
+         /* The split assignments also clone the unchanged RHS. */
+         ir->rhs->accept(this);
          /* Convert to 16 bits for LHS. */
          convert_split_assignment(lhs, ir->rhs, true);
          ir->remove();
