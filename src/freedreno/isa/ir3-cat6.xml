@@ -1128,9 +1128,87 @@ TODO rename UAV src to "UAV" so disasm_field_cb can find it easily?
 	<pattern low="54" high="58">11010</pattern>  <!-- OPC -->
 </bitset>
 
+<bitset name="#instruction-cat6-a3xx-atomic-g" extends="#instruction-cat6-a3xx-atomic">
+	<doc>
+		Raw-iova atomic. a5xx names the same word atomic.s with a
+		register UAV. isaspec allows one gen range per bitset, so
+		a3xx and a6xx+ each carry their own copy, rather than
+		widening the a6xx gen min to cover a3xx.
+	</doc>
+
+	<gen min="300" max="399"/>
+
+	<display>
+		{SY}{JP}{NAME}.{TYPED}.{D}d.{TYPE}.{TYPE_SIZE}.g {DST}, {SRC1}, {SRC2}
+	</display>
+
+	<pattern pos="0"            >1</pattern>
+	<pattern low="1"  high="8"  >00000000</pattern> <!-- SRC3 -->
+	<pattern low="41" high="48" >00000000</pattern> <!-- SSBO/image binding point -->
+	<field   low="49" high="51" name="TYPE" type="#type-atomic"/>
+	<pattern pos="52"           >1</pattern> <!-- "G" -->
+	<pattern pos="53"           >0</pattern> <!-- UAV_IM -->
+</bitset>
+
+<bitset name="atomic.g.add" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10000</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.sub" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10001</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.xchg" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10010</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.inc" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10011</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.dec" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10100</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.cmpxchg" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10101</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.min" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10110</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.max" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">10111</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.and" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">11000</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.or" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">11001</pattern>  <!-- OPC -->
+</bitset>
+
+<bitset name="atomic.g.xor" extends="#instruction-cat6-a3xx-atomic-g">
+	<gen min="300" max="399"/>
+	<pattern low="54" high="58">11010</pattern>  <!-- OPC -->
+</bitset>
+
 <bitset name="#instruction-cat6-a6xx-atomic-global" extends="#instruction-cat6-a3xx-atomic">
 	<doc>
-		a6xx+ global atomics which take iova in SRC1
+		Global atomics which take an iova in SRC1. Same encoding as
+		a3xx; kept separate so it does not overlap a5xx atomic.s.
 	</doc>
 
 	<gen min="600"/>
@@ -1148,46 +1226,57 @@ TODO rename UAV src to "UAV" so disasm_field_cb can find it easily?
 </bitset>
 
 <bitset name="atomic.g.add" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10000</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.sub" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10001</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.xchg" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10010</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.inc" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10011</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.dec" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10100</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.cmpxchg" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10101</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.min" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10110</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.max" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">10111</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.and" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">11000</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.or" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">11001</pattern>  <!-- OPC -->
 </bitset>
 
 <bitset name="atomic.g.xor" extends="#instruction-cat6-a6xx-atomic-global">
+	<gen min="600"/>
 	<pattern low="54" high="58">11010</pattern>  <!-- OPC -->
 </bitset>
 
