@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 computerator_files = [
+  'a3xx.cc',
   'a4xx.cc',
   'a5xx.cc',
   'a6xx.cc',
