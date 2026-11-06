@@ -326,7 +326,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inplace)(struct anv_cmd_buffer *cm
 
    if (vs_prog_data->uses_drawid) {
       /* Mark the whole draw id buffer as used. */
-      genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(cmd_buffer, ANV_SVGS_VB_INDEX,
+      genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(cmd_buffer, ANV_DRAWID_VB_INDEX,
                                                      draw_id_addr,
                                                      sizeof(uint32_t) * max_draw_count);
    }
@@ -509,7 +509,7 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
 
    if (vs_prog_data->uses_drawid) {
       /* Mark the whole draw id buffer as used. */
-      genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(cmd_buffer, ANV_SVGS_VB_INDEX,
+      genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(cmd_buffer, ANV_DRAWID_VB_INDEX,
                                                      draw_id_addr,
                                                      sizeof(uint32_t) * max_draw_count);
    }
