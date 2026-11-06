@@ -12,9 +12,8 @@ from typing import Final, NamedTuple, cast
 
 import torch
 import executorch
-from executorch.backends.transforms.utils import get_param_tensor, is_buffer, is_get_attr_node, is_lifted_tensor_constant, is_param
+from executorch.backends.transforms.utils import get_param_tensor, is_param_node
 from executorch.exir.pass_base import ExportPass, PassResult
-from executorch.exir.backend.backend_details import ExportedProgram
 
 qd = executorch.exir.dialects._ops.ops.edge.quantized_decomposed
 
@@ -116,14 +115,6 @@ class QuantArgs(NamedTuple):
                 f"type {type(self.zp)}"
             )
         return self.zp
-
-def is_param_node(exp_prog: ExportedProgram, node: torch.fx.Node) -> bool:
-    return (
-        is_get_attr_node(node)
-        or is_param(exp_prog, node)
-        or is_buffer(exp_prog, node)
-        or is_lifted_tensor_constant(exp_prog, node)
-    )
 
 class FoldAndAnnotateQParamsPass(ExportPass):
     """
