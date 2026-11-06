@@ -927,6 +927,31 @@
     <field name="Argument Buffer Start Address" dword="4" bits="63:2" type="address" />
     <field name="body" dword="6" bits="2015:0" type="COMPUTE_WALKER_BODY_2" />
   </instruction>
+  <instruction name="MI_SEMAPHORE_WAIT_64" bias="2" length="7">
+    <field name="DWord Length" dword="0" bits="7:0" type="uint" default="5" />
+    <field name="Compare Operation" dword="0" bits="14:12" type="uint" prefix="COMPARE">
+      <value name="SAD_GREATER_THAN_SDD" value="0" />
+      <value name="SAD_GREATER_THAN_OR_EQUAL_SDD" value="1" />
+      <value name="SAD_LESS_THAN_SDD" value="2" />
+      <value name="SAD_LESS_THAN_OR_EQUAL_SDD" value="3" />
+      <value name="SAD_EQUAL_SDD" value="4" />
+      <value name="SAD_NOT_EQUAL_SDD" value="5" />
+    </field>
+    <field name="Command Controlled Inhibit Context Switch" dword="0" bits="15:15" type="bool" />
+    <field name="Register Poll Mode" dword="0" bits="16:16" type="bool" default="1" />
+    <field name="Indirect Semaphore Data Dword" dword="0" bits="17:17" type="bool" />
+    <field name="Workload Partition ID Offset Enable" dword="0" bits="18:18" type="bool" />
+    <field name="_64b Compare Disable" dword="0" bits="19:19" type="bool" />
+    <field name="Memory Type" dword="0" bits="22:22" type="uint">
+      <value name="Per Process Graphics Address" value="0" />
+      <value name="Global Graphics Address" value="1" />
+    </field>
+    <field name="MI Command Opcode" dword="0" bits="28:23" type="uint" default="59" />
+    <field name="Command Type" dword="0" bits="31:29" type="uint" default="0" />
+    <field name="Semaphore Data Dword" dword="1" bits="63:0" type="uint" />
+    <field name="Semaphore Address" dword="3" bits="63:2" type="address" />
+    <field name="Wait Token Number" dword="5" bits="63:0" type="uint" />
+  </instruction>
   <instruction name="STATE_BASE_ADDRESS" bias="2" length="22" engine="render|compute">
     <field name="DWord Length" dword="0" bits="7:0" type="uint" default="20" />
     <field name="3D Command Sub Opcode" dword="0" bits="23:16" type="uint" default="1" />
