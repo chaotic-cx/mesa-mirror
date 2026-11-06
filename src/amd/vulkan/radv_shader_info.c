@@ -916,7 +916,7 @@ gather_shader_info_fs(const struct radv_compiler_info *compiler_info, const nir_
       info->ps.min_sample_shading = gfx_state->ms.min_sample_shading;
    }
 
-   info->ps.spi_ps_input_ena = radv_compute_spi_ps_input(gfx_level, gfx_state, info);
+   info->ps.spi_ps_input_ena = radv_compute_spi_ps_input(compiler_info, gfx_state, info);
    info->ps.spi_ps_input_addr = info->ps.spi_ps_input_ena;
    if (gfx_level >= GFX12) {
       /* Only SPI_PS_INPUT_ENA has this bit on GFX12. */

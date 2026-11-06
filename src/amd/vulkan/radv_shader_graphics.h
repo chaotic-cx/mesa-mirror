@@ -182,7 +182,8 @@ struct radv_vgt_shader_key radv_get_vgt_shader_key(const struct radv_device *dev
 bool radv_needs_null_export_workaround(const struct radv_device *device, const struct radv_shader *ps,
                                        const struct radv_shader_part *ps_epilog, unsigned custom_blend_mode);
 
-unsigned radv_compute_spi_ps_input(enum amd_gfx_level gfx_level, const struct radv_graphics_state_key *gfx_state,
+unsigned radv_compute_spi_ps_input(const struct radv_compiler_info *compiler_info,
+                                   const struct radv_graphics_state_key *gfx_state,
                                    const struct radv_shader_info *info);
 
 void radv_get_tess_wg_info(const struct radv_compiler_info *compiler_info, const ac_nir_tess_io_info *io_info,

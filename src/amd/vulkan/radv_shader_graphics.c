@@ -800,9 +800,10 @@ radv_shader_combine_cfg_tes_gs(const struct radv_device *device, const struct ra
 }
 
 unsigned
-radv_compute_spi_ps_input(enum amd_gfx_level gfx_level, const struct radv_graphics_state_key *gfx_state,
-                          const struct radv_shader_info *info)
+radv_compute_spi_ps_input(const struct radv_compiler_info *compiler_info,
+                          const struct radv_graphics_state_key *gfx_state, const struct radv_shader_info *info)
 {
+   enum amd_gfx_level gfx_level = compiler_info->ac->gfx_level;
    unsigned spi_ps_input;
 
    spi_ps_input = S_0286CC_PERSP_CENTER_ENA(info->ps.reads_persp_center) |
@@ -828,7 +829,8 @@ radv_compute_spi_ps_input(enum amd_gfx_level gfx_level, const struct radv_graphi
       }
    }
 
-   if (info->ps.reads_sample_id || info->ps.reads_frag_shading_rate || info->ps.reads_layer) {
+   if (info->ps.reads_sample_id || info->ps.reads_frag_shading_rate || info->ps.reads_layer ||
+       (!gfx_state->has_vrs_ds_export_bug && info->ps.reads_fully_covered)) {
       spi_ps_input |= S_0286CC_ANCILLARY_ENA(1);
    }
 

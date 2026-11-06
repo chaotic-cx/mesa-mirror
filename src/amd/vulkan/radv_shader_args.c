@@ -409,9 +409,14 @@ radv_tes_needs_state_sgpr(const struct radv_shader_info *info)
 }
 
 static bool
-radv_ps_needs_state_sgpr(const struct radv_shader_info *info, const struct radv_graphics_state_key *gfx_state)
+radv_ps_needs_state_sgpr(const struct radv_compiler_info *compiler_info, const struct radv_shader_info *info,
+                         const struct radv_graphics_state_key *gfx_state)
 {
    if (info->ps.needs_sample_positions && gfx_state->dynamic_rasterization_samples)
+      return true;
+
+   if (!gfx_state->has_vrs_ds_export_bug && info->ps.reads_fully_covered &&
+       gfx_state->dynamic_rasterization_samples)
       return true;
 
    if (info->ps.needs_poly_line_smooth)
@@ -917,7 +922,7 @@ declare_shader_args(const struct radv_compiler_info *compiler_info, struct radv_
          RADV_ADD_UD_ARG(state, 1, AC_ARG_VALUE, epilog_pc, AC_UD_EPILOG_PC);
       }
 
-      if (radv_ps_needs_state_sgpr(info, gfx_state))
+      if (radv_ps_needs_state_sgpr(compiler_info, info, gfx_state))
          RADV_ADD_UD_ARG(state, 1, AC_ARG_VALUE, ps_state, AC_UD_PS_STATE);
 
       if (info->ps.reads_msrtss_inputs)

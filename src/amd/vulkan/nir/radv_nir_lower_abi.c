@@ -426,7 +426,29 @@ lower_abi_instr(nir_builder *b, nir_intrinsic_instr *intrin, void *state)
       break;
    case nir_intrinsic_load_fully_covered: {
       nir_def *sample_coverage = ac_nir_load_arg(b, &s->args->ac, s->args->ac.sample_coverage);
-      replacement = nir_ine_imm(b, sample_coverage, 0);
+      if (s->gfx_level >= GFX10_3 && !s->gfx_state->has_vrs_ds_export_bug) {
+         nir_def *sample_count = NULL;
+         if (s->gfx_state->dynamic_rasterization_samples) {
+            sample_count = GET_SGPR_FIELD_NIR(s->args->ps_state, PS_STATE_NUM_SAMPLES);
+         } else {
+            sample_count = nir_imm_int(b, s->gfx_state->ms.rasterization_samples);
+         }
+         sample_count = nir_imax_imm(b, sample_count, 1);
+
+         nir_def *ancillary = ac_nir_load_arg(b, &s->args->ac, s->args->ac.ancillary);
+         nir_def *x_rate = nir_ishl(b, nir_imm_int(b, 1), nir_ubfe_imm(b, ancillary, 2, 2));
+         nir_def *y_rate = nir_ishl(b, nir_imm_int(b, 1), nir_ubfe_imm(b, ancillary, 4, 2));
+
+         /* sample_count * x_rate * y_rate */
+         nir_def *coarse_sample_count = nir_imul(b, sample_count, nir_imul(b, x_rate, y_rate));
+
+         nir_def *sample_coverage_count = nir_bit_count(b, sample_coverage);
+
+         /* fragment is fully covered if all samples of all pixels are covered */
+         replacement = nir_ieq(b, sample_coverage_count, coarse_sample_count);
+      } else {
+         replacement = nir_ine_imm(b, sample_coverage, 0);
+      }
       break;
    }
    case nir_intrinsic_load_poly_line_smooth_enabled:
