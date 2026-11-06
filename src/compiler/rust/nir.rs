@@ -198,6 +198,10 @@ pub trait AsDef {
     fn is_zero(&self) -> bool {
         self.num_components() == 1 && self.as_uint() == Some(0)
     }
+
+    fn as_undef(&self) -> Option<&nir_undef_instr> {
+        self.as_def().parent_instr().as_undef()
+    }
 }
 
 impl AsDef for nir_def {
