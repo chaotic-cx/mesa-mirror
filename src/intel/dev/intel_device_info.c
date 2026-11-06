@@ -1318,7 +1318,8 @@ static const struct intel_device_info intel_device_info_nvl_u_h = {
    XE3_FEATURES,                                                \
    .ver = 35,                                                   \
    .verx10 = 350,                                               \
-   .has_integer_dword_mul = true
+   .has_integer_dword_mul = true,                               \
+   .has_64bit_semaphore_token = true
 
 #define XE3P_PAT_ENTRIES                                        \
    /* BSpec 71582 (r60903) */                                   \
@@ -1878,6 +1879,12 @@ intel_device_info_apply_workarounds(struct intel_device_info *devinfo)
       devinfo->urb.max_entries[MESA_SHADER_TASK] = 1408;
       devinfo->urb.max_entries[MESA_SHADER_MESH] = 1792;
       devinfo->urb.max_entries[MESA_SHADER_GEOMETRY] = 1792;
+   }
+
+   /* On NVLP only release stepping supports 64bit semaphore token. */
+   if (devinfo->platform == INTEL_PLATFORM_NVL_P &&
+       intel_device_info_wa_stepping(devinfo) != INTEL_STEPPING_RELEASE) {
+      devinfo->has_64bit_semaphore_token = false;
    }
 
    /* Fixes issues with:
