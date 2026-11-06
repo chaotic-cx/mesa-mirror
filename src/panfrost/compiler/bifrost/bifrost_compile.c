@@ -1457,14 +1457,22 @@ bi_emit_derivative(bi_builder *b, bi_index dst, nir_intrinsic_instr *instr,
 }
 
 static enum bi_subgroup
-bi_subgroup_from_cluster_size(unsigned cluster_size)
+bi_subgroup_from_cluster_size(unsigned arch, unsigned cluster_size)
 {
    switch (cluster_size) {
-   case 2: return BI_SUBGROUP_SUBGROUP2;
-   case 4: return BI_SUBGROUP_SUBGROUP4;
-   case 8: return BI_SUBGROUP_SUBGROUP8;
-   case 16: return BI_SUBGROUP_SUBGROUP16;
-   default: UNREACHABLE("Unsupported cluster size");
+   case 2:
+      assert(arch >= 7);
+      return BI_SUBGROUP_SUBGROUP2;
+   case 4:
+      return BI_SUBGROUP_SUBGROUP4;
+   case 8:
+      assert(arch >= 7);
+      return BI_SUBGROUP_SUBGROUP8;
+   case 16:
+      assert(arch >= 9);
+      return BI_SUBGROUP_SUBGROUP16;
+   default:
+      UNREACHABLE("Unsupported cluster size");
    }
 }
 
@@ -1993,8 +2001,8 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
    case nir_intrinsic_ballot:
    case nir_intrinsic_ballot_relaxed: {
       assert(instr->src[0].ssa->bit_size == 32);
-      enum bi_subgroup subgroup =
-         bi_subgroup_from_cluster_size(pan_subgroup_size(b->shader->arch));
+      enum bi_subgroup subgroup = bi_subgroup_from_cluster_size(
+         b->shader->arch, pan_subgroup_size(b->shader->arch));
       bi_wmask_to(b, dst, bi_src_index(&instr->src[0]), subgroup, 0);
       break;
    }
@@ -2003,8 +2011,8 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
       assert(instr->src[0].ssa->bit_size <= 32);
       enum bi_inactive_result inactive_result = BI_INACTIVE_RESULT_ZERO;
       enum bi_lane_op lane_op = BI_LANE_OP_NONE;
-      enum bi_subgroup subgroup =
-         bi_subgroup_from_cluster_size(pan_subgroup_size(b->shader->arch));
+      enum bi_subgroup subgroup = bi_subgroup_from_cluster_size(
+         b->shader->arch, pan_subgroup_size(b->shader->arch));
       bi_clper_i32_to(b, dst,
                       bi_src_index(&instr->src[0]),
                       bi_byte(bi_src_index(&instr->src[1]), 0),
