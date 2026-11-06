@@ -841,9 +841,10 @@ radv_force_disable_vrs(enum amd_gfx_level gfx_level, const struct nir_shader *ni
 }
 
 static void
-gather_shader_info_fs(enum amd_gfx_level gfx_level, const nir_shader *nir,
+gather_shader_info_fs(const struct radv_compiler_info *compiler_info, const nir_shader *nir,
                       const struct radv_graphics_state_key *gfx_state, struct radv_shader_info *info)
 {
+   enum amd_gfx_level gfx_level = compiler_info->ac->gfx_level;
    info->ps.num_inputs = util_bitcount64(nir->info.inputs_read);
    info->ps.can_discard = nir->info.fs.uses_discard;
    info->ps.early_fragment_test =
@@ -877,7 +878,7 @@ gather_shader_info_fs(enum amd_gfx_level gfx_level, const nir_shader *nir,
    info->ps.allow_flat_shading =
       !(uses_persp_or_linear_interp || info->ps.needs_sample_positions || info->ps.reads_frag_shading_rate ||
         info->ps.writes_memory || nir->info.fs.needs_coarse_quad_helper_invocations ||
-        info->ps.needs_poly_line_smooth_coverage ||
+        info->ps.needs_poly_line_smooth_coverage || info->ps.reads_fully_covered ||
         BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_XY) ||
         BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_Z) ||
         BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_W_RCP) ||
@@ -960,7 +961,8 @@ gather_shader_info_fs(enum amd_gfx_level gfx_level, const nir_shader *nir,
          (info->ps.can_discard || BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_XY) ||
           BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_Z) ||
           BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_W_RCP) ||
-          BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_PIXEL_COORD));
+          BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_PIXEL_COORD) ||
+          BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FULLY_COVERED));
    }
 }
 
@@ -1181,7 +1183,7 @@ radv_nir_shader_info_pass(const struct radv_compiler_info *compiler_info, const 
       gather_shader_info_task(compiler_info, nir, stage_key, info);
       break;
    case MESA_SHADER_FRAGMENT:
-      gather_shader_info_fs(compiler_info->ac->gfx_level, nir, gfx_state, info);
+      gather_shader_info_fs(compiler_info, nir, gfx_state, info);
       /* Input attachment reads only need to be redirected if MSRTSS is enabled. */
       info->ps.reads_msrtss_inputs &= compiler_info->key.msrtss;
       break;
