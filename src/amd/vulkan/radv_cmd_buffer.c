@@ -4854,6 +4854,16 @@ radv_emit_fsr_state(struct radv_cmd_buffer *cmd_buffer)
     */
    pa_cl_vrs_cntl |= S_028848_HTILE_RATE_COMBINER_MODE(htile_comb_mode);
 
+   if (!api_vrs_disabled && !device->compiler_info.ac->has_vrs_ds_export_bug) {
+      /* EXPOSE_VRS_PIXELS_MASK applies the VRS rate to the SAMPLE COVERAGE mask if enabled */
+      pa_cl_vrs_cntl |= S_028848_EXPOSE_VRS_PIXELS_MASK(1);
+   }
+
+   if (pdev->info.gfx_level >= GFX12) {
+      /* encodes in the way Vulkan expects */
+      pa_cl_vrs_cntl |= S_028848_SAMPLE_COVERAGE_ENCODING(1);
+   }
+
    radeon_begin(cs);
 
    /* Emit per-draw VRS rate which is the first combiner. */
@@ -14010,6 +14020,10 @@ radv_emit_msaa_state(struct radv_cmd_buffer *cmd_buffer)
 
    db_eqaa = S_028804_HIGH_QUALITY_INTERSECTIONS(1) | S_028804_INCOHERENT_EQAA_READS(pdev->info.gfx_level < GFX12) |
              S_028804_STATIC_ANCHOR_ASSOCIATIONS(1);
+
+   if (!pdev->info.compiler_info.has_vrs_ds_export_bug && pdev->info.gfx_level >= GFX10_3 && pdev->info.gfx_level <= GFX11_7) {
+      pa_sc_aa_config |= S_028BE0_SAMPLE_COVERAGE_ENCODING(1);
+   }
 
    if (pdev->info.gfx_level >= GFX9) {
       if (d->vk.rs.conservative_mode != VK_CONSERVATIVE_RASTERIZATION_MODE_DISABLED_EXT) {
