@@ -1145,16 +1145,28 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 		<reg32 offset="0" name="SIZE" type="uint"/>
 		<reg32 offset="1" name="OFFSET" type="uint"/>
 	</array>
-	<reg32 offset="0x2211" name="HLSQ_CL_CONTROL_0_REG"/>
-	<reg32 offset="0x2212" name="HLSQ_CL_CONTROL_1_REG"/>
-	<reg32 offset="0x2214" name="HLSQ_CL_KERNEL_CONST_REG"/>
+	<reg32 offset="0x2211" name="HLSQ_CL_CONTROL_0_REG">
+		<bitfield name="WGIDCONSTID" low="0" high="11" type="uint"/>
+		<bitfield name="KERNELDIMCONSTID" low="12" high="23" type="uint"/>
+		<bitfield name="LOCALIDREGID" low="24" high="31" type="a3xx_regid"/>
+	</reg32>
+	<reg32 offset="0x2212" name="HLSQ_CL_CONTROL_1_REG">
+		<bitfield name="BASEIDCONSTID" low="0" high="11" type="uint"/>
+		<bitfield name="WORKGROUPSIZECONSTID" low="12" high="23" type="uint"/>
+	</reg32>
+	<reg32 offset="0x2214" name="HLSQ_CL_KERNEL_CONST_REG">
+		<bitfield name="BASEIDCONSTID" low="0" high="11" type="uint"/>
+		<bitfield name="NUMWGCONSTID" low="12" high="23" type="uint"/>
+	</reg32>
 	<array offset="0x2215" name="HLSQ_CL_KERNEL_GROUP" stride="1" length="3">
 		<doc>indexed by dimension, global_size / local_size</doc>
 		<reg32 offset="0" name="RATIO" type="uint"/>
 	</array>
 	<reg32 offset="0x2216" name="HLSQ_CL_KERNEL_GROUP_Y_REG" type="uint"/>
 	<reg32 offset="0x2217" name="HLSQ_CL_KERNEL_GROUP_Z_REG" type="uint"/>
-	<reg32 offset="0x221a" name="HLSQ_CL_WG_OFFSET_REG"/>
+	<reg32 offset="0x221a" name="HLSQ_CL_WG_OFFSET_REG">
+		<bitfield name="BASEIDCONSTID" low="0" high="11" type="uint"/>
+	</reg32>
 
 	<!-- VFD registers -->
 	<reg32 offset="0x2240" name="VFD_CONTROL_0">
