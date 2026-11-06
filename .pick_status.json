@@ -194,7 +194,7 @@
         "description": "ir3: fix is_{ss,sy}_producer for local atomics",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ce5c0c21c4416e99103be538afd400eff5b44c17",
         "notes": null
