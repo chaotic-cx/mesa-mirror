@@ -681,6 +681,10 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
       params->gen_addr = anv_address_physical(inc_addr);
       params->end_addr = anv_address_physical(end_addr);
    }
+
+#if GFX_VER == 9
+   update_dirty_vbs_for_gfx8_vb_flush(cmd_buffer, indexed ? RANDOM : SEQUENTIAL);
+#endif
 }
 
 static void
