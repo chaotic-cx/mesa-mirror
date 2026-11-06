@@ -92,13 +92,11 @@ spec@arb_shading_language_packing@execution@built-in-functions@fs-unpacksnorm4x8
 spec@arb_shading_language_packing@execution@built-in-functions@fs-unpackunorm2x16,Fail
 spec@arb_shading_language_packing@execution@built-in-functions@vs-unpacksnorm4x8,Fail
 spec@arb_shading_language_packing@execution@built-in-functions@vs-unpackunorm2x16,Fail
-spec@ext_gpu_shader4@execution@open-coded-bitfieldreverse,Fail
 spec@glsl-1.30@execution@fs-large-local-array,Fail
 spec@glsl-1.30@execution@fs-large-local-array-vec2,Fail
 spec@glsl-1.30@execution@fs-large-local-array-vec3,Fail
 spec@glsl-1.30@execution@fs-large-local-array-vec4,Fail
 spec@glsl-1.30@execution@fs-texturegrad-miplevels,Fail
-spec@glsl-1.30@execution@open-coded-bitfieldreverse,Fail
 spec@glsl-1.30@execution@varying-packing-mixed-types,Fail
 spec@glsl-es-3.00@execution@built-in-functions@fs-unpackunorm2x16,Fail
 spec@glsl-es-3.00@execution@built-in-functions@vs-unpackunorm2x16,Fail
@@ -362,11 +360,6 @@ spec@khr_texture_compression_astc@sliced-3d-miptree-gl srgb-fp,Fail
 spec@khr_texture_compression_astc@sliced-3d-miptree-gl srgb-fp@sRGB decode full precision,Fail
 spec@khr_texture_compression_astc@sliced-3d-miptree-gles srgb-fp,Fail
 spec@khr_texture_compression_astc@sliced-3d-miptree-gles srgb-fp@sRGB decode full precision,Fail
-
-spec@mesa_shader_integer_functions@execution@built-in-functions@fs-bitcount,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@fs-bitfieldreverse,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@vs-bitcount,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@vs-bitfieldreverse,Fail
 
 spec@nv_conditional_render@copytexsubimage,Fail
 spec@nv_copy_image@nv_copy_image-formats,Fail
