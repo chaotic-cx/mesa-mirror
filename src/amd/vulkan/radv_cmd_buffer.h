@@ -499,6 +499,7 @@ struct radv_cmd_buffer_queue_state {
    bool gds_oa_needed; /* NGG streamout on GFX11-GFX11.5 */
    bool sample_positions_needed;
    bool uses_perf_counters;
+   bool dgc_eiv2_needed;
 };
 
 struct radv_cmd_buffer {

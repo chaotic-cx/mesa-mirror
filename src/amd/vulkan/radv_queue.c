@@ -489,6 +489,29 @@ radv_emit_task_rings(struct radv_device *device, struct radv_cmd_stream *cs, str
    radeon_end();
 }
 
+/* EXECUTE_INDIRECT_V2 builds the per-sequence spill tables in this buffer. Always allocate it when
+ * the packet is used because the firmware also uses the end of it for a HW workaround.
+ */
+#define RADV_DGC_EIV2_BO_SIZE ((1024 + 32) * 1024)
+
+static void
+radv_emit_dgc_eiv2_base(struct radv_device *device, struct radv_cmd_stream *cs, struct radeon_winsys_bo *dgc_eiv2_bo)
+{
+   if (!dgc_eiv2_bo)
+      return;
+
+   const uint64_t va = radv_buffer_get_va(dgc_eiv2_bo);
+   assert(util_is_aligned(va, 256));
+   radv_cs_add_buffer(device->ws, cs->b, dgc_eiv2_bo);
+
+   radeon_begin(cs);
+   radeon_emit(PKT3(PKT3_SET_BASE, 2, 0));
+   radeon_emit(S_111_BASE_INDEX(V_111_EXECUTE_INDIRECT_V2));
+   radeon_emit(va);
+   radeon_emit(va >> 32);
+   radeon_end();
+}
+
 static void
 radv_emit_graphics_scratch(struct radv_device *device, struct radv_cmd_stream *cs, uint32_t size_per_wave,
                            uint32_t waves, struct radeon_winsys_bo *scratch_bo)
@@ -896,6 +919,7 @@ radv_update_preamble_cs(struct radv_queue_state *queue, struct radv_device *devi
    struct radeon_winsys_bo *ge_rings_bo = queue->ge_rings_bo;
    struct radeon_winsys_bo *gds_bo = queue->gds_bo;
    struct radeon_winsys_bo *gds_oa_bo = queue->gds_oa_bo;
+   struct radeon_winsys_bo *dgc_eiv2_bo = queue->dgc_eiv2_bo;
    struct radv_cmd_stream *dest_cs[3] = {0};
    const uint32_t ring_bo_flags = RADEON_FLAG_NO_CPU_ACCESS | RADEON_FLAG_NO_INTERPROCESS_SHARING;
    const uint32_t ring_bo_flags_tmz = ring_bo_flags | (secure ? RADEON_FLAG_ENCRYPTED : 0);
@@ -1033,6 +1057,17 @@ radv_update_preamble_cs(struct radv_queue_state *queue, struct radv_device *devi
          goto fail;
    }
 
+   if (!queue->ring_info.dgc_eiv2 && needs->dgc_eiv2) {
+      assert(queue->qf == RADV_QUEUE_GENERAL);
+
+      /* The CP writes the low 32 bits of the spill table addresses to user SGPRs. */
+      result = radv_bo_create(device, NULL, RADV_DGC_EIV2_BO_SIZE, 256, RADEON_DOMAIN_VRAM,
+                              ring_bo_flags | RADEON_FLAG_32BIT, RADV_BO_PRIORITY_SCRATCH, 0, true, &dgc_eiv2_bo);
+      if (result != VK_SUCCESS)
+         goto fail;
+      radv_rmv_log_command_buffer_bo_create(device, dgc_eiv2_bo, 0, 0, RADV_DGC_EIV2_BO_SIZE);
+   }
+
    /* Re-initialize the descriptor BO when any ring BOs changed.
     *
     * Additionally, make sure to create the descriptor BO for the compute queue
@@ -1088,6 +1123,7 @@ radv_update_preamble_cs(struct radv_queue_state *queue, struct radv_device *devi
          if (queue->uses_shadow_regs)
             radv_emit_shadow_regs_preamble(cs, device, queue);
          radv_init_graphics_state(cs, device);
+         radv_emit_dgc_eiv2_base(device, cs, dgc_eiv2_bo);
 
          if (esgs_ring_bo || gsvs_ring_bo || tess_rings_bo || task_rings_bo) {
             radeon_begin(cs);
@@ -1209,6 +1245,7 @@ radv_update_preamble_cs(struct radv_queue_state *queue, struct radv_device *devi
    queue->ge_rings_bo = ge_rings_bo;
    queue->gds_bo = gds_bo;
    queue->gds_oa_bo = gds_oa_bo;
+   queue->dgc_eiv2_bo = dgc_eiv2_bo;
    queue->ring_info = *needs;
    return VK_SUCCESS;
 fail:
@@ -1241,6 +1278,8 @@ fail:
       ws->buffer_make_resident(ws, gds_oa_bo, false);
       radv_bo_destroy(device, NULL, gds_oa_bo);
    }
+   if (dgc_eiv2_bo && dgc_eiv2_bo != queue->dgc_eiv2_bo)
+      radv_bo_destroy(device, NULL, dgc_eiv2_bo);
 
    return vk_error(device, result);
 }
@@ -1293,6 +1332,7 @@ radv_update_preambles(struct radv_queue_state *queue, struct radv_device *device
       needs.gds |= cmd_buffer->queue_state.gds_needed;
       needs.gds_oa |= cmd_buffer->queue_state.gds_oa_needed;
       needs.sample_positions |= cmd_buffer->queue_state.sample_positions_needed;
+      needs.dgc_eiv2 |= cmd_buffer->queue_state.dgc_eiv2_needed;
       *use_perf_counters |= cmd_buffer->queue_state.uses_perf_counters;
       *has_follower |= !!cmd_buffer->gang.cs;
    }
@@ -1334,7 +1374,7 @@ radv_update_preambles(struct radv_queue_state *queue, struct radv_device *device
        queue->ring_info.task_payload_entry_size == needs.task_payload_entry_size &&
        queue->ring_info.mesh_scratch_ring == needs.mesh_scratch_ring && queue->ring_info.ge_rings == needs.ge_rings &&
        queue->ring_info.gds == needs.gds && queue->ring_info.gds_oa == needs.gds_oa &&
-       queue->ring_info.sample_positions == needs.sample_positions)
+       queue->ring_info.sample_positions == needs.sample_positions && queue->ring_info.dgc_eiv2 == needs.dgc_eiv2)
       return VK_SUCCESS;
 
    return radv_update_preamble_cs(queue, device, &needs, secure);
@@ -2192,6 +2232,10 @@ radv_queue_state_finish(struct radv_queue_state *queue, struct radv_device *devi
    if (queue->compute_scratch_bo) {
       radv_rmv_log_command_buffer_bo_destroy(device, queue->compute_scratch_bo);
       radv_bo_destroy(device, NULL, queue->compute_scratch_bo);
+   }
+   if (queue->dgc_eiv2_bo) {
+      radv_rmv_log_command_buffer_bo_destroy(device, queue->dgc_eiv2_bo);
+      radv_bo_destroy(device, NULL, queue->dgc_eiv2_bo);
    }
 }
 
