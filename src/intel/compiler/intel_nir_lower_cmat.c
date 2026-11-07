@@ -59,6 +59,7 @@
 #include "intel/dev/intel_device_info.h"
 #include "nir_deref.h"
 #include "util/set.h"
+#include "util/sparse_bitset.h"
 
 
 /* Number of 32-bit components in a per-invocation slice for a cmat or
@@ -1358,21 +1359,96 @@ static const struct cmat_matmul_split_params cmat_matmul_stream_params = {
    .k_loop = true,
 };
 
+struct cmat_pressure {
+   unsigned *sizes;
+   struct u_sparse_bitset live;
+   uint64_t bytes;
+   nir_instr *cursor;
+};
+
+static unsigned *
+cmat_def_sizes(struct lower_cmat_state *state, nir_function_impl *impl)
+{
+   nir_metadata_require(impl, nir_metadata_block_index |
+                              nir_metadata_live_defs | nir_metadata_divergence);
+
+   unsigned *sizes = rzalloc_array(state->temp_ctx, unsigned, impl->ssa_alloc);
+   nir_foreach_block(block, impl) {
+      nir_foreach_instr(instr, block) {
+         nir_def *def = nir_instr_def(instr);
+         if (!def || instr->type == nir_instr_type_deref ||
+             instr->type == nir_instr_type_load_const)
+            continue;
+
+         unsigned bits = def->num_components * def->bit_size;
+         unsigned lanes = def->divergent ? state->subgroup_size : 1;
+         sizes[def->index] = 4 * DIV_ROUND_UP(bits, 32) * lanes;
+      }
+   }
+   return sizes;
+}
+
+static bool
+cmat_set_src_live(nir_src *src, void *data)
+{
+   struct cmat_pressure *pressure = data;
+   unsigned i = src->ssa->index;
+   if (!nir_src_is_undef(*src) && !u_sparse_bitset_test(&pressure->live, i)) {
+      u_sparse_bitset_set(&pressure->live, i);
+      pressure->bytes += pressure->sizes[i];
+   }
+   return true;
+}
+
+/* Visit muladds in reverse order so we only walk each block once. */
+static uint64_t
+cmat_live_bytes_after(struct lower_cmat_state *state,
+                      struct cmat_pressure *pressure, nir_instr *instr)
+{
+   if (!pressure->cursor) {
+      nir_block *block = instr->block;
+      pressure->cursor = nir_block_last_instr(block);
+      u_sparse_bitset_dup_with_ctx(&pressure->live, &block->live_out,
+                                   state->temp_ctx);
+      pressure->bytes = 0;
+      U_SPARSE_BITSET_FOREACH_SET(&pressure->live, i)
+         pressure->bytes += pressure->sizes[i];
+
+      nir_if *following_if = nir_block_get_following_if(block);
+      if (following_if)
+         cmat_set_src_live(&following_if->condition, pressure);
+   }
+
+   while (pressure->cursor != instr) {
+      nir_def *def = nir_instr_def(pressure->cursor);
+      if (def && u_sparse_bitset_test(&pressure->live, def->index)) {
+         u_sparse_bitset_clear(&pressure->live, def->index);
+         pressure->bytes -= pressure->sizes[def->index];
+      }
+      nir_foreach_src(pressure->cursor, cmat_set_src_live, pressure);
+      pressure->cursor = nir_instr_prev(pressure->cursor);
+   }
+
+   return pressure->bytes;
+}
+
 static struct cmat_matmul_split_params
 choose_cmat_matmul_split_params(struct lower_cmat_state *state,
                                 const slice_info *a, const slice_info *b,
-                                const slice_info *dst)
+                                const slice_info *dst, uint64_t extra)
 {
    const unsigned num_m = dst->num_row_tiles;
    const unsigned num_n = dst->num_col_tiles;
    const uint64_t temporary_bytes = 24 * state->devinfo->grf_size;
+   const uint64_t reserve = temporary_bytes + extra;
    const uint64_t budget = 128 * state->devinfo->grf_size;
    const uint64_t full_a_bytes = cmat_storage_bytes(a->full);
    const uint64_t full_b_bytes = cmat_storage_bytes(b->full);
 
    /* With one M tile, small B operands benefit from straight-line loads. */
-   if ((num_m == 1 && full_b_bytes <= 2 * budget) ||
-       full_a_bytes + full_b_bytes + temporary_bytes <= budget) {
+   if ((num_m == 1 && full_b_bytes <= 2 * budget &&
+        extra <= budget / 4) ||
+       full_a_bytes + full_b_bytes + reserve <= budget) {
       return cmat_matmul_eager_params;
    }
 
@@ -1384,7 +1460,10 @@ choose_cmat_matmul_split_params(struct lower_cmat_state *state,
    params.k_loop = a->num_col_tiles > 1;
    uint64_t best_cost = UINT64_MAX;
 
-   /* Keep the current block's accumulators and A/B tiles resident. */
+   /* Keep the current block's accumulators and A/B tiles resident.  Other
+    * live SSA values are not used inside the K loop, so charge for one
+    * spill/reload instead of reserving registers for them across the loop.
+    */
    for (unsigned tiles = 1; tiles <= 16; tiles *= 2) {
    for (unsigned m = 1; m <= tiles; m *= 2) {
       const unsigned bm = MIN2(m, num_m);
@@ -1392,10 +1471,13 @@ choose_cmat_matmul_split_params(struct lower_cmat_state *state,
       const uint64_t working = c_bytes * bm * bn + a_bytes * bm + b_bytes * bn;
       if (working + temporary_bytes > budget)
          continue;
+      const uint64_t spilled = working + reserve > budget ?
+         working + reserve - budget : 0;
       /* B's sub-dword loads expand to dwords; A is loaded packed. */
       const uint64_t cost = full_a_bytes * DIV_ROUND_UP(num_n, bn) +
                             full_b_bytes * b->packing_factor *
-                               DIV_ROUND_UP(num_m, bm);
+                               DIV_ROUND_UP(num_m, bm) +
+                            2 * spilled;
       if (cost < best_cost) {
          best_cost = cost;
          params.block_m = bm;
@@ -1411,8 +1493,10 @@ static void
 prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
 {
    nir_foreach_function_impl(impl, shader) {
+      struct cmat_pressure pressure = {0};
       nir_foreach_block(block, impl) {
-         nir_foreach_instr(instr, block) {
+         pressure.cursor = NULL;
+         nir_foreach_instr_reverse(instr, block) {
             if (instr->type != nir_instr_type_intrinsic)
                continue;
 
@@ -1473,8 +1557,12 @@ prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
             struct cmat_matmul_split_params params = cmat_matmul_eager_params;
             if (dst_info->num_row_tiles * dst_info->num_col_tiles > 1 ||
                 a_info->num_col_tiles > 1) {
+               if (!pressure.sizes)
+                  pressure.sizes = cmat_def_sizes(state, impl);
+               const uint64_t extra =
+                  cmat_live_bytes_after(state, &pressure, instr);
                params = choose_cmat_matmul_split_params(
-                  state, a_info, b_info, dst_info);
+                  state, a_info, b_info, dst_info, extra);
             }
 
             /* The blocked path stores each completed output tile before
@@ -1525,7 +1613,10 @@ prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
 
             _mesa_hash_table_insert(state->matmul_fusions, intrin, fusion);
          }
+         if (pressure.cursor)
+            u_sparse_bitset_free(&pressure.live);
       }
+      ralloc_free(pressure.sizes);
    }
 }
 
