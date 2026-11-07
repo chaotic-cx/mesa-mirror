@@ -4,7 +4,7 @@
  */
 
 /**
- * \file brw_nir_lower_cooperative_matrix.c
+ * \file intel_nir_lower_cmat.c
  * Lower cooperative matrix to subgroup operations.
  *
  * All supported matrix types are assumed to have either 8 rows or 8
@@ -48,7 +48,9 @@
  * result matrices are column major while B is row major.
  */
 
-#include "brw_nir.h"
+#include "intel_nir.h"
+#include "compiler/nir/nir_builder.h"
+#include "intel/dev/intel_device_info.h"
 
 typedef struct {
    /* Vector type that holds the elements packed. */
@@ -68,7 +70,7 @@ typedef struct {
    nir_variable *var;
 } slice_info;
 
-#define BRW_MAX_PACKING_FACTOR 4
+#define INTEL_CMAT_MAX_PACKING_FACTOR 4
 
 struct lower_cmat_state {
    void *temp_ctx;
@@ -82,7 +84,7 @@ struct lower_cmat_state {
    unsigned subgroup_size;
 
    struct {
-      nir_def *tmp[NIR_MAX_VEC_COMPONENTS * BRW_MAX_PACKING_FACTOR];
+      nir_def *tmp[NIR_MAX_VEC_COMPONENTS * INTEL_CMAT_MAX_PACKING_FACTOR];
    } scratch;
 };
 
@@ -180,7 +182,7 @@ init_slice_info(struct lower_cmat_state *state,
     * matrix of uint8_t data must pack 4 values in each entry.
     */
    const unsigned packing_factor = element_bits / bits;
-   assert(packing_factor <= BRW_MAX_PACKING_FACTOR);
+   assert(packing_factor <= INTEL_CMAT_MAX_PACKING_FACTOR);
 
    assert(elements_per_invocation >= packing_factor);
 
@@ -425,7 +427,7 @@ emit_packed_alu1(nir_builder *b,
    /* Store each packed element in destination, to be combined
     * into results.
     */
-   nir_def *partial[BRW_MAX_PACKING_FACTOR];
+   nir_def *partial[INTEL_CMAT_MAX_PACKING_FACTOR];
 
    for (unsigned i = 0; i < dst_components; i++) {
       for (unsigned j = 0; j < dst_info->packing_factor; j++) {
@@ -683,7 +685,7 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
 
       nir_def *packed = nir_vector_extract(b, src, iter);
       nir_def *unpacked = packing_factor > 1 ? nir_unpack_bits(b, packed, bits) : packed;
-      nir_def *vals[BRW_MAX_PACKING_FACTOR] = {0};
+      nir_def *vals[INTEL_CMAT_MAX_PACKING_FACTOR] = {0};
 
       for (unsigned j = 0; j < packing_factor; j++) {
          nir_def *row_val = nir_iadd(b, row_base, row_offset);
@@ -1019,7 +1021,7 @@ create_slice_var(struct lower_cmat_state *state, nir_variable *var,
 }
 
 bool
-brw_nir_lower_cmat(nir_shader *shader, unsigned subgroup_size)
+intel_nir_lower_cmat(nir_shader *shader, unsigned subgroup_size)
 {
    void *temp_ctx = ralloc_context(NULL);
 
