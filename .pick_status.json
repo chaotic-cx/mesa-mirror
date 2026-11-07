@@ -3374,7 +3374,7 @@
         "description": "anv: fix VB0 tracking with generated draws ring_bo mode",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
