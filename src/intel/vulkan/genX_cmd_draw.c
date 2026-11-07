@@ -866,6 +866,15 @@ cmd_buffer_flush_gfx_state(struct anv_cmd_buffer *cmd_buffer)
       cmd_buffer->state.gfx.vb_dirty &= ~vb_emit;
    }
 
+#if GFX_VER == 9
+   if (cmd_buffer->state.gfx.dirty & ANV_CMD_DIRTY_INDEX_BUFFER) {
+      genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(
+         cmd_buffer, -1,
+         anv_address_from_u64(cmd_buffer->state.gfx.index_addr),
+         cmd_buffer->state.gfx.index_size);
+   }
+#endif
+
    /* Apply any pending pipeline flushes we may have.  We want to apply them
     * now because, if any of those flushes are for things like push constants,
     * the GPU will read the state at weird times.
