@@ -16,8 +16,9 @@ extern "C" {
 #define AMDGPU_USERQ_RING_SIZE_DW (AMDGPU_USERQ_RING_SIZE >> 2)
 #define AMDGPU_USERQ_RING_SIZE_DW_MASK (AMDGPU_USERQ_RING_SIZE_DW - 1)
 
-/* An offset into doorbell page. Any number will work. */
-#define AMDGPU_USERQ_DOORBELL_INDEX 4
+#define AMDGPU_USERQ_DOORBELL_INDEX_GFX     0x08D
+#define AMDGPU_USERQ_DOORBELL_INDEX_COMPUTE 4
+#define AMDGPU_USERQ_DOORBELL_INDEX_SDMA    0x100
 
 #define amdgpu_pkt_begin() uint32_t *__ring_ptr = userq->ring_ptr; \
    uint64_t __next_wptr = userq->next_wptr;
@@ -78,6 +79,9 @@ struct amdgpu_userq {
 
    struct pb_buffer_lean *doorbell_bo;
    uint64_t *doorbell_bo_map;
+   /* Per-engine doorbell index must be used consistently at both
+    * queue-creation time and whenever the doorbell is rung. */
+   uint32_t doorbell_index;
 
    /* For debugging where the ring is stuck, WRITE_DATA packet with unique number is
     * inserted in the ring. The number will indicate the packets that are parsed by CP.
