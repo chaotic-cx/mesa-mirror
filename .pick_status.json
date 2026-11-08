@@ -144,7 +144,7 @@
         "description": "v3d: enable sample rate shading on V3D 7.1.10",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "332b313547f454034a10a92bd03f71a1cc46625c",
         "notes": null
