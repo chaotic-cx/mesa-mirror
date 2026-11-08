@@ -489,6 +489,9 @@ emit_shader_state_record(struct v3d_context *v3d,
                                  v3d->rasterizer->base.point_size_per_vertex);
                         shader.fragment_shader_does_z_writes =
                                 v3d->prog.fs->prog_data.fs->writes_z;
+                        shader.enable_sample_rate_shading =
+                                job->msaa &&
+                                v3d->prog.fs->prog_data.fs->force_per_sample_msaa;
                         shader.turn_off_early_z_test =
                                 v3d->prog.fs->prog_data.fs->disable_ez;
                         shader.fragment_shader_uses_real_pixel_centre_w_in_addition_to_centroid_w2 =
