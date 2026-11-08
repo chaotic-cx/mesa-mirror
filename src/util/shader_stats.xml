@@ -222,5 +222,9 @@
       <stat name="Temps" type="u16">Number of temporary registers used</stat>
       <stat name="Uniforms used" type="u16">Number of uniform registers used</stat>
       <stat name="Code size">Binary size in bytes</stat>
+      <stat name="Loops">Number of not unrolled loops in the shader</stat>
+      <stat name="Spills">Number of spill (scratch store) instructions</stat>
+      <stat name="Fills">Number of fill (scratch load) instructions</stat>
+      <stat name="Max live">Peak number of live 32-bit values before register allocation</stat>
    </isa>
 </shaderdb>
