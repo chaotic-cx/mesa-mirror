@@ -624,6 +624,7 @@ anv_device_init_rt_shaders(struct anv_device *device)
             .key = &null_return_key.key.base,
             .prog_data = (struct brw_stage_prog_data *)&return_prog_data,
             .log_data = device,
+            .archiver = debug_archiver,
          };
          return_data = brw_compile(device->physical->compiler, &params);
       }

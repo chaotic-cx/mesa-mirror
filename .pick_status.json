@@ -394,7 +394,7 @@
         "description": "anv: Pass the debug archiver when compiling the null any-hit shader",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "97108842afd4a56885e51e596024514a880928a2",
         "notes": null
