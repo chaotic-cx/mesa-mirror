@@ -64,11 +64,12 @@ struct affinity {
    unsigned nr:8;
 
    /**
-    * If align is nonzero, this SSA def should be assigned to a register of the
-    * form (k * align) + align_offs for some integer k. In other words, align is
-    * the alignment of the whole vector and align_offs is this def's channel.
+    * This SSA def should be assigned to a register of the form
+    * (k * (1 << align_log2)) + align_offs for some integer k. In other words,
+    * align_log2 is the log2 alignment of the whole vector and align_offs is
+    * this def's channel.
     */
-   unsigned align     :8;
+   unsigned align_log2:4;
    unsigned align_offs:8;
 
    /** If the representative: offset in registers from the base.
@@ -777,6 +778,7 @@ pick_regs_from_block(jay_ra_state *ra,
       }
    }
 
+   const unsigned affinity_alignment = 1u << affinity.align_log2;
    first = align(first, alignment);
    for (unsigned i = first; i + size <= block.len_gpr; i += alignment) {
       unsigned r = block.start_gpr + i;
@@ -815,9 +817,8 @@ pick_regs_from_block(jay_ra_state *ra,
       /* If there are stricter alignment requirements later, model the cost of
        * inserting copies for that.
        */
-      if (affinity.align &&
-          (i < affinity.align_offs ||
-           !util_is_aligned(i - affinity.align_offs, affinity.align)))
+      if (i < affinity.align_offs ||
+          !util_is_aligned(i - affinity.align_offs, affinity_alignment))
          cost += size;
 
       if (affinity.repr == jay_channel(var, 0)) {
@@ -825,7 +826,7 @@ pick_regs_from_block(jay_ra_state *ra,
           * actually be usable, the whole vector will need to be copied.
           */
          if (i < affinity.offset ||
-             !util_is_aligned(i - affinity.offset, MAX2(affinity.align, 1)) ||
+             !util_is_aligned(i - affinity.offset, affinity_alignment) ||
              (i - affinity.offset) + affinity.nr > block.len_gpr) {
             cost += affinity.nr;
          }
@@ -1688,8 +1689,10 @@ jay_register_allocate_function(jay_function *f)
                unsigned al = jay_src_alignment(shader, I, s);
                al = MAX2(al, util_next_power_of_two(jay_num_values(I->src[s])));
 
-               if (al >= ra.affinities[index].align) {
-                  ra.affinities[index].align = al;
+               assert(util_is_power_of_two_nonzero(al));
+               unsigned al_log2 = util_logbase2(al);
+               if (al_log2 >= ra.affinities[index].align_log2) {
+                  ra.affinities[index].align_log2 = al_log2;
                   ra.affinities[index].align_offs = j;
                }
 
