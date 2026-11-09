@@ -479,6 +479,26 @@ v3d_tlb_blit_fast(struct pipe_context *pctx, struct pipe_blit_info *info)
         if (!(job->store & (PIPE_CLEAR_COLOR0 << idx)))
                 return;
 
+        /* The jobs that use the blit destination have to be submitted before
+         * the blit, and that includes this job if it uses it too:
+         *
+         * - If it samples the destination, the draws that sampled it before
+         *   the blit would then see the results of the blit.
+         *
+         * - If the destination is another of its attachments, the job would
+         *   store two of its tile buffers to it: the one of that attachment
+         *   and the one of the blit source.
+         *
+         * The attachments are in write_jobs since the job was created, but
+         * their BOs are only added to job->bos by the first draw that writes
+         * to them, so both checks are needed.
+         */
+        struct hash_entry *dst_entry =
+                _mesa_hash_table_search(v3d->write_jobs, info->dst.resource);
+        if ((dst_entry && dst_entry->data == job) ||
+            _mesa_set_search(job->bos, v3d_resource(info->dst.resource)->bo))
+                return;
+
         struct pipe_surface dbuf;
         v3d_set_blit_surface(&dbuf, pctx, info->dst.resource,
                              info->dst.format, info->dst.level,
@@ -499,13 +519,14 @@ v3d_tlb_blit_fast(struct pipe_context *pctx, struct pipe_blit_info *info)
 
         MESA_TRACE_FUNC();
 
-        /* If we had any other jobs writing to the blit dst we should submit
-         * them now before we blit.
+        /* If we had any other jobs writing to the blit dst, or reading it,
+         * we should submit them now before we blit. Flushing the jobs that
+         * read it flushes the ones writing it too.
          *
-         * FIXME: We could just drop these jobs completely if they are
-         * rendering a subset of the resource being blit here.
+         * FIXME: We could just drop the jobs writing it completely if they
+         * are rendering a subset of the resource being blit here.
          */
-        v3d_flush_jobs_writing_resource(v3d, info->dst.resource,
+        v3d_flush_jobs_reading_resource(v3d, info->dst.resource,
                                         V3D_FLUSH_DEFAULT, false);
 
         /* Program the job to blit from the TLB into the destination buffer */
