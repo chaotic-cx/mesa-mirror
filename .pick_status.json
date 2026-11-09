@@ -5094,7 +5094,7 @@
         "description": "llvmpipe: don't drop 9-vertex triangle lists ending in a zero-area tri",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "5a1d3bcf26df5b303fbfdc34584c982efb020ade",
         "notes": null
