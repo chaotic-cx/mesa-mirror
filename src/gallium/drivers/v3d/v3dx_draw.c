@@ -1869,7 +1869,7 @@ v3d_clear_depth_stencil(struct pipe_context *pctx, struct pipe_surface *ps,
                 return;
 
         v3d_blitter_clear_save(pctx, render_condition_enabled ?
-                               V3D_CLEAR_SURFACE_COND : V3D_CLEAR_SURFACE);
+                               V3D_CLEAR_ZS_SURFACE_COND : V3D_CLEAR_ZS_SURFACE);
         util_blitter_clear_depth_stencil(v3d->blitter, ps, buffers, depth,
                                          stencil, x, y, w, h);
         util_blitter_restore_textures(v3d->blitter);
