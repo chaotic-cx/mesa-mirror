@@ -280,15 +280,19 @@ struct fdl_lrz_fdm_extra_size {
 };
 
 /* Get maximum size of the extra tile for VK_QCOM_fragment_density_map_offset,
- * that keeps LRZ fast-clear enabled, if possible.
+ * that keeps LRZ fast-clear enabled, if possible. No tile is larger than
+ * max_tile_size, so neither is the extra size.
  */
 template <chip CHIP>
 static struct fdl_lrz_fdm_extra_size
 fdl6_lrz_get_max_fdm_extra_size(const struct fd_dev_info *dev_info,
                                 uint32_t width, uint32_t height,
-                                uint32_t nr_samples, uint32_t array_layers)
+                                uint32_t nr_samples, uint32_t array_layers,
+                                uint32_t max_tile_size)
 {
    constexpr uint32_t MIN_TILE_SIZE_FOR_FDM_OFFSET = 192;
+   const uint32_t max_tile_w = MIN2(dev_info->tile_max_w, max_tile_size);
+   const uint32_t max_tile_h = MIN2(dev_info->tile_max_h, max_tile_size);
 
    struct fdl_layout layout = {
       .width0 = width,
@@ -299,10 +303,10 @@ fdl6_lrz_get_max_fdm_extra_size(const struct fd_dev_info *dev_info,
    fdl6_lrz_layout_init<CHIP>(&lrz_layout, &layout, 0, 0, dev_info, 0,
                               array_layers);
    if (!fdl6_lrz_fc_fully_covered(&lrz_layout)) {
-      return {dev_info->tile_max_w, dev_info->tile_max_h};
+      return {max_tile_w, max_tile_h};
    }
 
-   uint32_t max_extra_size = MIN2(dev_info->tile_max_w, dev_info->tile_max_h);
+   uint32_t max_extra_size = MIN2(max_tile_w, max_tile_h);
    uint32_t step = MIN2(dev_info->gmem_align_w, dev_info->gmem_align_h);
    uint32_t min_extra_size = MAX2(step, MIN_TILE_SIZE_FOR_FDM_OFFSET);
 
@@ -317,7 +321,7 @@ fdl6_lrz_get_max_fdm_extra_size(const struct fd_dev_info *dev_info,
       max_extra_size -= step;
    }
 
-   return {dev_info->tile_max_w, dev_info->tile_max_h};
+   return {max_tile_w, max_tile_h};
 }
 #endif
 

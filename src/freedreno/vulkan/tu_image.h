@@ -70,6 +70,9 @@ enum tu_image_id_mode {
 
 #define TU_IMAGE_ID_INTERNAL_ID UINT64_MAX
 
+uint32_t
+tu_fdm_offset_max_tile_size(const struct tu_physical_device *phys_dev, uint32_t cpp);
+
 template <chip CHIP>
 VkResult
 tu_image_init(struct tu_device *device, struct tu_image *image,
