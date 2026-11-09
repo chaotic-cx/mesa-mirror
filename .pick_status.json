@@ -3354,7 +3354,7 @@
         "description": "anv: emit an empty 3DPRIMITIVE in generated draws if indirect draw count = 0",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
