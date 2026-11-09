@@ -8374,7 +8374,7 @@
         "description": "v3d: don't drop the last row in the sand8 luma blit",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "95c4f0f91098a0da5a8e8ec76cb38f2c95bafe1c",
         "notes": null
