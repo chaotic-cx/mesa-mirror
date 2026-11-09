@@ -1630,6 +1630,22 @@ v3d_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
         v3d_bo_unreference(&v3d->compute_shared_memory);
 }
 
+/* The quads the blitter draws for a clear don't sample from any textures, but
+ * leaving the textures bound makes v3d_predraw_check_stage_inputs() refresh
+ * their shadow textures from inside the blitter. As u_blitter is not
+ * re-entrant, unbind the textures for the duration of the clear.
+ */
+static void
+v3d_blitter_clear_save(struct pipe_context *pctx, enum v3d_blitter_op op)
+{
+        struct v3d_context *v3d = v3d_context(pctx);
+
+        v3d_blitter_save(v3d, op | V3D_SAVE_TEXTURES);
+
+        pctx->set_sampler_views(pctx, MESA_SHADER_FRAGMENT, 0, 0, 0, NULL);
+        pctx->bind_sampler_states(pctx, MESA_SHADER_FRAGMENT, 0, 0, NULL);
+}
+
 /**
  * Implements gallium's clear() hook (glClear()) by drawing a pair of triangles.
  */
@@ -1647,13 +1663,14 @@ v3d_draw_clear(struct v3d_context *v3d,
          */
         job->clear_draw |= buffers;
 
-        v3d_blitter_save(v3d, V3D_CLEAR_COND);
+        v3d_blitter_clear_save(&v3d->base, V3D_CLEAR_COND);
         util_blitter_clear(v3d->blitter,
                            v3d->framebuffer.width,
                            v3d->framebuffer.height,
                            util_framebuffer_get_num_layers(&v3d->framebuffer),
                            buffers, color, depth, stencil,
                            util_framebuffer_get_num_samples(&v3d->framebuffer) > 1);
+        util_blitter_restore_textures(v3d->blitter);
 }
 
 /**
@@ -1834,9 +1851,10 @@ v3d_clear_render_target(struct pipe_context *pctx, struct pipe_surface *ps,
         if (render_condition_enabled && !v3d_render_condition_check(v3d))
                 return;
 
-        v3d_blitter_save(v3d, render_condition_enabled ?
-                         V3D_CLEAR_SURFACE_COND : V3D_CLEAR_SURFACE);
+        v3d_blitter_clear_save(pctx, render_condition_enabled ?
+                               V3D_CLEAR_SURFACE_COND : V3D_CLEAR_SURFACE);
         util_blitter_clear_render_target(v3d->blitter, ps, color, x, y, w, h);
+        util_blitter_restore_textures(v3d->blitter);
 }
 
 static void
@@ -1850,10 +1868,11 @@ v3d_clear_depth_stencil(struct pipe_context *pctx, struct pipe_surface *ps,
         if (render_condition_enabled && !v3d_render_condition_check(v3d))
                 return;
 
-        v3d_blitter_save(v3d, render_condition_enabled ?
-                         V3D_CLEAR_SURFACE_COND : V3D_CLEAR_SURFACE);
+        v3d_blitter_clear_save(pctx, render_condition_enabled ?
+                               V3D_CLEAR_SURFACE_COND : V3D_CLEAR_SURFACE);
         util_blitter_clear_depth_stencil(v3d->blitter, ps, buffers, depth,
                                          stencil, x, y, w, h);
+        util_blitter_restore_textures(v3d->blitter);
 }
 
 static void
