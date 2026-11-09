@@ -337,6 +337,11 @@ try_match_deref(nir_deref_path *base_path, int *path_array_idx,
             return false;
          continue;
 
+      case nir_deref_type_cast:
+         if (b != d)
+            return false;
+         continue;
+
       case nir_deref_type_array: {
          const bool const_b_idx = nir_src_is_const(b->arr.index);
          const bool const_d_idx = nir_src_is_const(d->arr.index);
@@ -403,13 +408,50 @@ deref_has_unsized_array(nir_deref_instr *deref)
    return false;
 }
 
+static bool
+deref_is_ubo_or_constant(nir_deref_instr *deref)
+{
+   return nir_deref_mode_must_be(deref, nir_var_mem_ubo | nir_var_mem_constant);
+}
+
+static bool
+can_match_root_cast_source(nir_deref_instr *deref)
+{
+   for (; deref; deref = nir_deref_instr_parent(deref)) {
+      switch (deref->deref_type) {
+      case nir_deref_type_cast:
+         /* Only allow a root cast (e.g. Vulkan UBO or shader-record
+          * descriptor).  Mid-path casts can carry alignment or stride that
+          * deref-path reconstruction would drop.
+          */
+         return nir_deref_instr_parent(deref) == NULL;
+
+      case nir_deref_type_struct:
+      case nir_deref_type_array_wildcard:
+         break;
+
+      case nir_deref_type_array:
+         if (glsl_type_is_vector(nir_deref_instr_parent(deref)->type) ||
+             !nir_src_is_const(deref->arr.index))
+            return false;
+         break;
+
+      default:
+         return false;
+      }
+   }
+
+   return false;
+}
+
 static void
 handle_read(nir_deref_instr *src, struct match_state *state)
 {
    /* We only need to create an entry for sources that might be used to form
     * an array copy. Hence no indirects or indexing into a vector.
     */
-   if (nir_deref_instr_has_indirect(src) ||
+   if (deref_is_ubo_or_constant(src) ||
+       nir_deref_instr_has_indirect(src) ||
        deref_has_unsized_array(src) ||
        nir_deref_instr_is_known_out_of_bounds(src) ||
        (src->deref_type == nir_deref_type_array &&
@@ -503,12 +545,16 @@ handle_write(nir_deref_instr *dst, nir_deref_instr *src,
       if (dst_node->next_array_idx > 1 &&
           dst_node->next_array_idx == glsl_get_length((*(instr - 1))->type)) {
          /* Make sure that nothing was overwritten. */
-         struct match_node *src_node =
-            node_for_path_with_wildcard(&dst_node->first_src_path,
-                                        dst_node->src_wildcard_idx,
-                                        state);
+         bool src_unchanged = deref_is_ubo_or_constant(src);
+         if (!src_unchanged) {
+            struct match_node *src_node =
+               node_for_path_with_wildcard(&dst_node->first_src_path,
+                                           dst_node->src_wildcard_idx,
+                                           state);
+            src_unchanged = src_node->last_overwritten <= dst_node->first_src_read;
+         }
 
-         if (src_node->last_overwritten <= dst_node->first_src_read) {
+         if (src_unchanged) {
             nir_copy_deref(b, build_wildcard_deref(b, &dst_path, idx),
                            build_wildcard_deref(b, &dst_node->first_src_path,
                                                 dst_node->src_wildcard_idx));
@@ -595,9 +641,12 @@ opt_find_array_copies_block(nir_builder *b, nir_block *block,
 
       nir_deref_instr *src_deref;
       unsigned load_index = 0;
+      enum gl_access_qualifier access = 0;
       if (intrin->intrinsic == nir_intrinsic_copy_deref) {
          src_deref = nir_src_as_deref(intrin->src[1]);
          load_index = intrin->instr.index;
+         access = nir_intrinsic_src_access(intrin) |
+                  nir_intrinsic_dst_access(intrin);
       } else {
          assert(intrin->intrinsic == nir_intrinsic_store_deref);
          nir_intrinsic_instr *load = nir_src_as_intrinsic(intrin->src[1]);
@@ -607,6 +656,8 @@ opt_find_array_copies_block(nir_builder *b, nir_block *block,
          } else {
             src_deref = nir_src_as_deref(load->src[0]);
             load_index = load->instr.index;
+            access = nir_intrinsic_access(load) |
+                     nir_intrinsic_access(intrin);
          }
 
          if (nir_intrinsic_write_mask(intrin) !=
@@ -628,10 +679,13 @@ opt_find_array_copies_block(nir_builder *b, nir_block *block,
        * out-of-bounds accesses in the source, and the copy must be fully
        * qualified, or else we can't build up the array copy. We handled
        * out-of-bounds accesses to the dest above. The types must match, since
-       * copy_deref currently can't bitcast mismatched deref types.
+       * copy_deref currently can't bitcast mismatched deref types. Unqualified
+       * UBO and constant memory sources may start from a root cast.
        */
       if (src_deref &&
-          (nir_deref_instr_has_indirect(src_deref) ||
+          ((nir_deref_instr_has_indirect(src_deref) &&
+            !(deref_is_ubo_or_constant(src_deref) && access == 0 &&
+              can_match_root_cast_source(src_deref))) ||
            deref_has_unsized_array(src_deref) ||
            nir_deref_instr_is_known_out_of_bounds(src_deref) ||
            nir_deref_instr_has_indirect(dst_deref) ||
