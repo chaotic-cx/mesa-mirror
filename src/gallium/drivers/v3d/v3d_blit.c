@@ -899,7 +899,7 @@ v3d_sand8_blit(struct pipe_context *pctx, struct pipe_blit_info *info)
         pipe_surface_size(&dst_surf, &width, &height);
         width = align(width, 8) / 2;
         if (src->cpp == 1)
-                height /= 2;
+                height = DIV_ROUND_UP(height, 2);
 
         /* Set the constant buffer. */
         struct pipe_constant_buffer cb_uniforms = {
