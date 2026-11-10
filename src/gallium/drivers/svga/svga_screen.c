@@ -802,7 +802,7 @@ svga_screen_create(struct svga_winsys_screen *sws)
    svgascreen->debug.no_cache_index_buffers =
       debug_get_bool_option("SVGA_NO_CACHE_INDEX_BUFFERS", false);
    svgascreen->debug.nir =
-      debug_get_bool_option("SVGA_NIR", false);
+      debug_get_bool_option("SVGA_NIR", true);
 
    screen = &svgascreen->screen;
 
