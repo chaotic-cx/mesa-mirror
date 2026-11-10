@@ -1656,6 +1656,9 @@ RADV driver environment variables
       between devices
    ``noheap``
       disable VK_EXT_descriptor_heap
+   ``nodgceiv2``
+      always use the compute shader path for device generated commands instead
+      of the EXECUTE_INDIRECT_V2 packet (GFX12)
 
 .. envvar:: RADV_QUEUE_DISABLE
 

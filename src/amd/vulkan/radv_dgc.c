@@ -3150,8 +3150,13 @@ radv_CmdPreprocessGeneratedCommandsEXT(VkCommandBuffer commandBuffer,
    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
    VK_FROM_HANDLE(radv_indirect_command_layout, layout, pGeneratedCommandsInfo->indirectCommandsLayout);
    const bool execution_is_predicating = state_cmd_buffer->state.cond_render.enabled;
+   struct radv_dgc_eiv2_info eiv2;
 
    assert(layout->vk.usage & VK_INDIRECT_COMMANDS_LAYOUT_USAGE_EXPLICIT_PREPROCESS_BIT_EXT);
+
+   /* The CP reads the sequences itself when executing them. */
+   if (radv_dgc_get_eiv2_info(state_cmd_buffer, pGeneratedCommandsInfo, &eiv2))
+      return;
 
    radv_suspend_conditional_rendering(cmd_buffer);
 
@@ -3430,6 +3435,364 @@ radv_prepare_dgc(struct radv_cmd_buffer *cmd_buffer, const VkGeneratedCommandsIn
    radv_CmdDispatchBase(radv_cmd_buffer_to_handle(cmd_buffer), 0, 0, 0, block_count, 1, 1);
 
    radv_meta_end(cmd_buffer);
+}
+
+/**
+ * EXECUTE_INDIRECT_V2
+ *
+ * With this packet, the CP walks the DGC stream itself and executes one draw or dispatch per
+ * sequence, so there is no prepare dispatch, no preprocess buffer and no barrier in between. For
+ * each sequence, the CP can also copy dwords of the sequence to user SGPRs (inline push constants),
+ * write the sequence index to user SGPRs, update a copy of the push constants in memory (built in a
+ * per-queue buffer) and fetch the index buffer from the sequence.
+ *
+ * Layouts that need anything else (execution sets, vertex buffers, draw counts, mesh and task
+ * shaders, ray tracing, tessellation, compute shaders that read the number of workgroups) keep
+ * using the compute shader path.
+ */
+
+/* Must only depend on the state that is identical when preprocessing and executing, so both
+ * agree on whether the preprocess buffer is used.
+ */
+bool
+radv_dgc_get_eiv2_info(const struct radv_cmd_buffer *cmd_buffer,
+                       const VkGeneratedCommandsInfoEXT *pGeneratedCommandsInfo, struct radv_dgc_eiv2_info *eiv2)
+{
+   VK_FROM_HANDLE(radv_indirect_command_layout, layout, pGeneratedCommandsInfo->indirectCommandsLayout);
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+   const VkGeneratedCommandsPipelineInfoEXT *pipeline_info =
+      vk_find_struct_const(pGeneratedCommandsInfo->pNext, GENERATED_COMMANDS_PIPELINE_INFO_EXT);
+   const VkGeneratedCommandsShaderInfoEXT *eso_info =
+      vk_find_struct_const(pGeneratedCommandsInfo->pNext, GENERATED_COMMANDS_SHADER_INFO_EXT);
+   struct radv_shader *shaders[RADV_DGC_EIV2_STAGE_COUNT] = {0};
+
+   if (!pdev->use_dgc_eiv2)
+      return false;
+
+   memset(eiv2, 0, sizeof(*eiv2));
+
+   /* The packet is executed by the PFP and the ME. */
+   if (cmd_buffer->qf != RADV_QUEUE_GENERAL)
+      return false;
+
+   const uint32_t unsupported = BITFIELD_BIT(MESA_VK_DGC_IES) | BITFIELD_BIT(MESA_VK_DGC_VB) |
+                                BITFIELD_BIT(MESA_VK_DGC_DRAW_MESH) | BITFIELD_BIT(MESA_VK_DGC_RT);
+   if ((layout->vk.dgc_info & unsupported) || layout->vk.draw_count)
+      return false;
+
+   eiv2->compute = !!(layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_DISPATCH));
+
+   if (eiv2->compute) {
+      struct radv_shader *cs = radv_dgc_get_shader(pipeline_info, eso_info, MESA_SHADER_COMPUTE);
+
+      if (!cs || cs->info.user_data_0 != R_00B900_COMPUTE_USER_DATA_0)
+         return false;
+
+      /* The packet doesn't write the number of workgroups the way radv shaders read it. */
+      if (radv_get_user_sgpr(cs, AC_UD_CS_GRID_SIZE))
+         return false;
+
+      eiv2->operation = V_B41_DISPATCH;
+      eiv2->args_offset = layout->vk.dispatch_src_offset_B;
+      eiv2->wave32 = cs->info.wave_size == 32;
+
+      shaders[RADV_DGC_EIV2_STAGE_GS_OR_CS] = cs;
+   } else {
+      struct radv_shader *vs = radv_dgc_get_shader(pipeline_info, eso_info, MESA_SHADER_VERTEX);
+      struct radv_shader *gs = radv_dgc_get_shader(pipeline_info, eso_info, MESA_SHADER_GEOMETRY);
+      struct radv_shader *ps = radv_dgc_get_shader(pipeline_info, eso_info, MESA_SHADER_FRAGMENT);
+
+      /* User SGPRs of the HS stage can't be addressed with the 8-bit register offsets of the packet. */
+      if (radv_dgc_get_shader(pipeline_info, eso_info, MESA_SHADER_TESS_CTRL))
+         return false;
+
+      /* Separately compiled merged shaders are two binaries sharing the user SGPRs of one HW stage. */
+      if (!vs || vs->info.merged_shader_compiled_separately || (gs && gs->info.merged_shader_compiled_separately))
+         return false;
+
+      struct radv_shader *last_vgt = gs ? gs : vs;
+      if (last_vgt->info.user_data_0 != R_00B230_SPI_SHADER_USER_DATA_GS_0 ||
+          (ps && ps->info.user_data_0 != R_00B030_SPI_SHADER_USER_DATA_PS_0))
+         return false;
+
+      const uint32_t vtx_base_sgpr = radv_get_user_sgpr(vs, AC_UD_VS_BASE_VERTEX_START_INSTANCE);
+      if (!vtx_base_sgpr)
+         return false;
+
+      eiv2->operation = (layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_DRAW_INDEXED)) ? V_B41_DRAW_INDEX : V_B41_DRAW;
+      eiv2->args_offset = layout->vk.draw_src_offset_B;
+
+      /* Same order as declare_vs_specific_input_sgprs(). */
+      eiv2->start_vertex_reg = vtx_base_sgpr;
+      if (vs->info.vs.needs_base_instance)
+         eiv2->start_instance_reg = vtx_base_sgpr + 1;
+      if (vs->info.needs_draw_id)
+         eiv2->draw_id_reg = vtx_base_sgpr + (vs->info.vs.needs_base_instance ? 2 : 1);
+
+      if (layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_IB)) {
+         /* The firmware mishandles VK_INDEX_TYPE_UINT8. D3D12 index buffers are 16-bit or 32-bit only. */
+         if (!layout->vk.index_mode_is_dx && device->vk.enabled_features.indexTypeUint8)
+            return false;
+
+         eiv2->fetch_index_attributes = true;
+         eiv2->index_attributes_offset = layout->vk.index_src_offset_B;
+      }
+
+      shaders[RADV_DGC_EIV2_STAGE_GS_OR_CS] = last_vgt;
+      shaders[RADV_DGC_EIV2_STAGE_PS] = ps;
+   }
+
+   if (layout->push_constant_mask) {
+      const uint64_t si_mask = layout->sequence_index_mask;
+      const uint64_t token_mask = layout->push_constant_mask & ~si_mask;
+      uint32_t first_dw = UINT32_MAX, last_dw = 0;
+      bool pc_in_memory = false;
+      uint32_t pc_size = 0;
+
+      for (unsigned s = 0; s < RADV_DGC_EIV2_STAGE_COUNT; s++) {
+         const struct radv_shader *shader = shaders[s];
+
+         if (!shader)
+            continue;
+
+         const uint32_t upload_sgpr = radv_get_user_sgpr(shader, AC_UD_PUSH_CONSTANTS);
+         const uint32_t inline_sgpr = radv_get_user_sgpr(shader, AC_UD_INLINE_PUSH_CONSTANTS);
+         const uint64_t inline_mask = inline_sgpr ? shader->info.inline_push_constant_mask : 0;
+
+         pc_size = MAX2(pc_size, shader->info.push_constant_size);
+
+         if (upload_sgpr) {
+            /* The sequence index can only be written to SGPRs, and dynamic indexing loads any dword from memory. */
+            if ((si_mask & ~inline_mask) || (si_mask && !shader->info.can_inline_all_push_constants))
+               return false;
+
+            pc_in_memory = true;
+            eiv2->spill_regs[eiv2->num_spill_regs++] = upload_sgpr;
+         }
+
+         if (si_mask & inline_mask) {
+            const unsigned i = ffsll(si_mask) - 1;
+
+            eiv2->command_index_stage_mask |= BITFIELD_BIT(s);
+            eiv2->command_index_regs[s] = inline_sgpr + util_bitcount64(inline_mask & BITFIELD64_MASK(i));
+         }
+
+         u_foreach_bit64 (i, token_mask & inline_mask) {
+            first_dw = MIN2(first_dw, layout->push_constant_offsets[i] / 4);
+            last_dw = MAX2(last_dw, layout->push_constant_offsets[i] / 4);
+         }
+      }
+
+      if (first_dw <= last_dw) {
+         /* userdata_dw_count is a 5-bit field. */
+         if (last_dw - first_dw >= 31)
+            return false;
+
+         eiv2->userdata_offset = first_dw * 4;
+         eiv2->userdata_dw_count = last_dw - first_dw + 1;
+
+         for (unsigned s = 0; s < RADV_DGC_EIV2_STAGE_COUNT; s++) {
+            const struct radv_shader *shader = shaders[s];
+
+            if (!shader)
+               continue;
+
+            const uint32_t inline_sgpr = radv_get_user_sgpr(shader, AC_UD_INLINE_PUSH_CONSTANTS);
+            const uint64_t inline_mask = inline_sgpr ? shader->info.inline_push_constant_mask : 0;
+
+            u_foreach_bit64 (i, token_mask & inline_mask) {
+               const uint32_t idx = layout->push_constant_offsets[i] / 4 - first_dw;
+
+               /* Each dword of the sequence can only be written to one SGPR per stage. */
+               if (eiv2->userdata_regs[s][idx])
+                  return false;
+
+               eiv2->userdata_regs[s][idx] = inline_sgpr + util_bitcount64(inline_mask & BITFIELD64_MASK(i));
+               eiv2->userdata_stage_mask |= BITFIELD_BIT(s);
+            }
+         }
+      }
+
+      pc_size = align(pc_size, 4);
+      const uint64_t mem_mask = token_mask & BITFIELD64_MASK(pc_size / 4);
+
+      if (pc_in_memory && mem_mask) {
+         eiv2->pc_size = pc_size;
+
+         /* Copies from the sequence, merged when contiguous on both sides. */
+         u_foreach_bit64 (i, mem_mask) {
+            struct radv_dgc_eiv2_memcpy *prev = eiv2->update_count ? &eiv2->update[eiv2->update_count - 1] : NULL;
+            const uint32_t src_offset = layout->push_constant_offsets[i];
+
+            if (prev && prev->dst_offset + prev->size * 4 == i * 4 && prev->src_offset + prev->size * 4 == src_offset) {
+               prev->size++;
+               continue;
+            }
+
+            if (eiv2->update_count == RADV_DGC_EIV2_MAX_MEMCPY)
+               return false;
+
+            eiv2->update[eiv2->update_count++] = (struct radv_dgc_eiv2_memcpy){
+               .src_offset = src_offset,
+               .dst_offset = i * 4,
+               .size = 1,
+            };
+         }
+
+         /* The other push constants are copied from their current values. */
+         uint64_t init_mask = BITFIELD64_MASK(pc_size / 4) & ~mem_mask;
+         while (init_mask) {
+            int start, count;
+
+            u_bit_scan_consecutive_range64(&init_mask, &start, &count);
+
+            if (eiv2->init_count == RADV_DGC_EIV2_MAX_MEMCPY)
+               return false;
+
+            eiv2->init[eiv2->init_count++] = (struct radv_dgc_eiv2_memcpy){
+               .src_offset = start * 4,
+               .dst_offset = start * 4,
+               .size = count,
+            };
+         }
+      } else {
+         /* The push constants in memory don't change, keep the pointer emitted by the driver. */
+         eiv2->num_spill_regs = 0;
+      }
+   }
+
+   return true;
+}
+
+static unsigned
+radv_dgc_eiv2_pack_memcpy(uint32_t *dw, const struct radv_dgc_eiv2_memcpy *copies, unsigned count)
+{
+   unsigned n = 0;
+
+   for (unsigned i = 0; i < count; i += 2) {
+      const struct radv_dgc_eiv2_memcpy a = copies[i];
+      const struct radv_dgc_eiv2_memcpy b = i + 1 < count ? copies[i + 1] : (struct radv_dgc_eiv2_memcpy){0};
+
+      dw[n++] = a.src_offset | ((uint32_t)b.src_offset << 16);
+      dw[n++] = a.dst_offset | ((uint32_t)b.dst_offset << 16);
+      dw[n++] = a.size | ((uint32_t)b.size << 16);
+   }
+
+   return n;
+}
+
+/* The firmware takes dword addresses of 48-bit VAs. */
+#define RADV_DGC_EIV2_VA_BITS 48
+
+void
+radv_dgc_emit_eiv2(struct radv_cmd_buffer *cmd_buffer, const VkGeneratedCommandsInfoEXT *pGeneratedCommandsInfo,
+                   const struct radv_dgc_eiv2_info *eiv2, uint64_t pc_va, bool bop_after_draw)
+{
+   VK_FROM_HANDLE(radv_indirect_command_layout, layout, pGeneratedCommandsInfo->indirectCommandsLayout);
+   struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const uint64_t count_va = pGeneratedCommandsInfo->sequenceCountAddress;
+   const uint64_t count_addr = (count_va & BITFIELD64_MASK(RADV_DGC_EIV2_VA_BITS)) >> 2;
+   const uint64_t data_addr = (pGeneratedCommandsInfo->indirectAddress & BITFIELD64_MASK(RADV_DGC_EIV2_VA_BITS)) >> 2;
+   const uint64_t pc_addr = (pc_va & BITFIELD64_MASK(RADV_DGC_EIV2_VA_BITS)) >> 2;
+   const uint32_t num_spill_regs = eiv2->pc_size ? eiv2->num_spill_regs : 0;
+   /* The user data goes to the SGPRs of one HW stage (CS, GS or PS) or of both PS and GS. */
+   const uint32_t scatter_mode = util_bitcount(eiv2->userdata_stage_mask) > 1 ? V_B41_PS_GS : V_B41_GS_ONLY;
+   const uint32_t cmd_index_mask = eiv2->command_index_stage_mask;
+   const bool sqtt_en = !!device->sqtt.bo;
+   struct radv_cmd_stream *cs = cmd_buffer->cs;
+   uint32_t dw[64];
+   unsigned n = 0;
+
+   assert(!(pGeneratedCommandsInfo->indirectAddress & 3) && !(count_va & 3));
+   assert(!eiv2->pc_size || (pc_va && util_is_aligned(pc_va, 256)));
+
+   dw[n++] =
+      S_B41_COUNT_INDIRECT_ENABLE(!!count_va) | S_B41_USERDATA_DW_COUNT(eiv2->userdata_dw_count) |
+      S_B41_COMMAND_INDEX_ENABLE_STAGE0_GS_OR_CS(!!(cmd_index_mask & BITFIELD_BIT(RADV_DGC_EIV2_STAGE_GS_OR_CS))) |
+      S_B41_COMMAND_INDEX_ENABLE_STAGE1_PS(!!(cmd_index_mask & BITFIELD_BIT(RADV_DGC_EIV2_STAGE_PS))) |
+      S_B41_NUM_SPILL_REGS_GFX12(num_spill_regs) | S_B41_INIT_MEM_COPY_COUNT_GFX12(eiv2->init_count) |
+      S_B41_UPDATE_MEM_COPY_COUNT_GFX12(eiv2->update_count) | S_B41_OPERATION_GFX12(eiv2->operation) |
+      S_B41_FETCH_INDEX_ATTRIBUTES_GFX12(eiv2->fetch_index_attributes) |
+      S_B41_USERDATA_SCATTER_MODE_GFX12(scatter_mode) | S_B41_BOTTOM_OF_PIPE_TS_AFTER_DRAW(bop_after_draw) |
+      S_B41_THREAD_TRACE_ENABLE(sqtt_en);
+   dw[n++] = count_addr;
+   dw[n++] = S_B43_COUNT_ADDR_HI(count_addr >> 32);
+   dw[n++] = pGeneratedCommandsInfo->maxSequenceCount;
+   dw[n++] = layout->vk.stride;
+   dw[n++] = data_addr;
+   dw[n++] = S_B47_DATA_ADDR_HI(data_addr >> 32) | S_B47_INDEX_ATTRIBUTES_OFFSET(eiv2->index_attributes_offset);
+   dw[n++] = S_B48_USERDATA_OFFSET(eiv2->userdata_offset); /* no vertex buffer table */
+   dw[n++] = pc_addr;
+   dw[n++] = S_B410_SPILL_TABLE_ADDR_HI(pc_addr >> 32);
+   dw[n++] = S_B411_VB_TABLE_SIZE(0) | S_B411_SPILL_TABLE_STRIDE(eiv2->pc_size ? align(eiv2->pc_size, 256) : 0);
+
+   /* The SGPRs that point to the per-sequence copy of the push constants. */
+   uint32_t spill_regs = 0;
+   if (num_spill_regs && eiv2->compute)
+      spill_regs = S_B412B_SPILL_COMPUTE_REG0(eiv2->spill_regs[0]);
+   else if (num_spill_regs)
+      spill_regs = S_B412A_SPILL_GRAPHICS_REG0(eiv2->spill_regs[0]) | S_B412A_SPILL_GRAPHICS_REG1(eiv2->spill_regs[1]);
+   dw[n++] = spill_regs;
+
+   n += radv_dgc_eiv2_pack_memcpy(&dw[n], eiv2->init, eiv2->init_count);
+   n += radv_dgc_eiv2_pack_memcpy(&dw[n], eiv2->update, eiv2->update_count);
+
+   /* Destination SGPRs of the sequence dwords: 8-bit offsets for graphics, 16-bit for compute,
+    * interleaved per group of dwords for each HW stage.
+    */
+   const unsigned regs_per_dw = eiv2->compute ? 2 : 4;
+   const uint32_t reg_mask = eiv2->compute ? 0xffff : 0xff;
+   for (unsigned i = 0; i < eiv2->userdata_dw_count; i += regs_per_dw) {
+      u_foreach_bit (s, eiv2->userdata_stage_mask) {
+         uint32_t value = 0;
+
+         for (unsigned j = 0; j < regs_per_dw && i + j < eiv2->userdata_dw_count; j++)
+            value |= (eiv2->userdata_regs[s][i + j] & reg_mask) << (j * (32 / regs_per_dw));
+
+         dw[n++] = value;
+      }
+   }
+
+   dw[n++] = eiv2->args_offset;
+   if (eiv2->compute) {
+      uint32_t loc = 0;
+
+      if (cmd_index_mask)
+         loc |= (uint32_t)eiv2->command_index_regs[RADV_DGC_EIV2_STAGE_GS_OR_CS] << 16;
+
+      dw[n++] = loc;
+      dw[n++] = device->dispatch_initiator | S_00B800_FORCE_START_AT_000(1) | S_00B800_CS_W32_EN(eiv2->wave32);
+   } else {
+      const uint32_t gs_user_data_0 = (R_00B230_SPI_SHADER_USER_DATA_GS_0 - SI_SH_REG_OFFSET) >> 2;
+      const uint32_t ps_user_data_0 = (R_00B030_SPI_SHADER_USER_DATA_PS_0 - SI_SH_REG_OFFSET) >> 2;
+      uint32_t loc = (eiv2->start_vertex_reg & 0xff) | ((eiv2->start_instance_reg & 0xff) << 8);
+
+      /* The sequence index registers are relative to the first user SGPR of each HW stage. */
+      if (cmd_index_mask & BITFIELD_BIT(RADV_DGC_EIV2_STAGE_GS_OR_CS))
+         loc |= ((eiv2->command_index_regs[RADV_DGC_EIV2_STAGE_GS_OR_CS] - gs_user_data_0) & 0x1f) << 16;
+      if (cmd_index_mask & BITFIELD_BIT(RADV_DGC_EIV2_STAGE_PS))
+         loc |= ((eiv2->command_index_regs[RADV_DGC_EIV2_STAGE_PS] - ps_user_data_0) & 0x1f) << 21;
+
+      dw[n++] = loc;
+      dw[n++] = eiv2->operation == V_B41_DRAW_INDEX ? V_0287F0_DI_SRC_SEL_DMA : V_0287F0_DI_SRC_SEL_AUTO_INDEX;
+   }
+
+   assert(n <= ARRAY_SIZE(dw));
+
+   radeon_check_space(device->ws, cs->b, 4 + n);
+
+   radeon_begin(cs);
+   /* The packet doesn't write the draw ID. A DGC sequence is a single draw, so it's always 0. */
+   if (eiv2->draw_id_reg)
+      radeon_set_sh_reg(SI_SH_REG_OFFSET + eiv2->draw_id_reg * 4, 0);
+   /* The firmware requires RESET_FILTER_CAM for this packet. */
+   radeon_emit(PKT3(PKT3_EXECUTE_INDIRECT_V2, n - 1, cmd_buffer->state.cond_render.enabled) |
+               PKT3_SHADER_TYPE_S(eiv2->compute) | PKT3_RESET_FILTER_CAM_S(1));
+   radeon_emit_array(dw, n);
+   radeon_end();
+
+   cmd_buffer->queue_state.dgc_eiv2_needed = true;
 }
 
 static void

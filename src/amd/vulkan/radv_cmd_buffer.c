@@ -12054,8 +12054,8 @@ radv_cs_end_compute_predication(struct radv_cmd_stream *cs, uint32_t *count)
    *count = end - count - 1;
 }
 
-ALWAYS_INLINE static void
-radv_gfx12_emit_wa(const struct radv_device *device, const struct radv_cmd_state *cmd_state, struct radv_cmd_stream *cs)
+ALWAYS_INLINE static bool
+radv_gfx12_needs_wa_after_draw(const struct radv_device *device, const struct radv_cmd_state *cmd_state)
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
    const struct radv_rendering_state *render = &cmd_state->render;
@@ -12063,8 +12063,16 @@ radv_gfx12_emit_wa(const struct radv_device *device, const struct radv_cmd_state
    const bool vrs_export_wa_enabled = pdev->info.has_vrs_export_bug && cmd_state->last_vgt_shader &&
                                       cmd_state->last_vgt_shader->info.outinfo.writes_primitive_shading_rate;
 
+   return hiz_partial_wa_enabled || vrs_export_wa_enabled;
+}
+
+ALWAYS_INLINE static void
+radv_gfx12_emit_wa(const struct radv_device *device, const struct radv_cmd_state *cmd_state, struct radv_cmd_stream *cs)
+{
+   ASSERTED const struct radv_physical_device *pdev = radv_device_physical(device);
+
    /* Emit BOP events to mitigate some hardware bugs on GFX12. */
-   if (hiz_partial_wa_enabled || vrs_export_wa_enabled) {
+   if (radv_gfx12_needs_wa_after_draw(device, cmd_state)) {
       assert(pdev->info.gfx_level == GFX12);
       radeon_begin(cs);
       radeon_emit(PKT3(PKT3_RELEASE_MEM, 6, 0));
@@ -15625,6 +15633,22 @@ radv_dgc_execute_ib(struct radv_cmd_buffer *cmd_buffer, const VkGeneratedCommand
    }
 }
 
+static void
+radv_dgc_execute(struct radv_cmd_buffer *cmd_buffer, const VkGeneratedCommandsInfoEXT *pGeneratedCommandsInfo,
+                 const struct radv_dgc_eiv2_info *eiv2, uint64_t eiv2_pc_va)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   if (!eiv2) {
+      radv_dgc_execute_ib(cmd_buffer, pGeneratedCommandsInfo);
+      return;
+   }
+
+   const bool wa_after_draw = !eiv2->compute && radv_gfx12_needs_wa_after_draw(device, &cmd_buffer->state);
+
+   radv_dgc_emit_eiv2(cmd_buffer, pGeneratedCommandsInfo, eiv2, eiv2_pc_va, wa_after_draw);
+}
+
 VKAPI_ATTR void VKAPI_CALL
 radv_CmdExecuteGeneratedCommandsEXT(VkCommandBuffer commandBuffer, VkBool32 isPreprocessed,
                                     const VkGeneratedCommandsInfoEXT *pGeneratedCommandsInfo)
@@ -15634,7 +15658,9 @@ radv_CmdExecuteGeneratedCommandsEXT(VkCommandBuffer commandBuffer, VkBool32 isPr
    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   const bool use_predication = radv_use_dgc_predication(cmd_buffer, pGeneratedCommandsInfo);
+   struct radv_dgc_eiv2_info eiv2;
+   const bool use_eiv2 = radv_dgc_get_eiv2_info(cmd_buffer, pGeneratedCommandsInfo, &eiv2);
+   const bool use_predication = !use_eiv2 && radv_use_dgc_predication(cmd_buffer, pGeneratedCommandsInfo);
    const bool compute = !!(layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_DISPATCH));
    const bool rt = !!(layout->vk.dgc_info & BITFIELD_BIT(MESA_VK_DGC_RT));
    const VkGeneratedCommandsPipelineInfoEXT *pipeline_info =
@@ -15660,7 +15686,13 @@ radv_CmdExecuteGeneratedCommandsEXT(VkCommandBuffer commandBuffer, VkBool32 isPr
       radv_begin_conditional_rendering(cmd_buffer, va, true);
    }
 
-   if (!(layout->vk.usage & VK_INDIRECT_COMMANDS_LAYOUT_USAGE_EXPLICIT_PREPROCESS_BIT_EXT)) {
+   /* The CP copies these push constants for every sequence and updates the copy. */
+   uint64_t eiv2_pc_va = 0;
+   if (use_eiv2 && eiv2.pc_size &&
+       !radv_cmd_buffer_upload_data(cmd_buffer, eiv2.pc_size, 256, cmd_buffer->push_constants, &eiv2_pc_va))
+      return;
+
+   if (!use_eiv2 && !(layout->vk.usage & VK_INDIRECT_COMMANDS_LAYOUT_USAGE_EXPLICIT_PREPROCESS_BIT_EXT)) {
       /* Suspend conditional rendering when the DGC execute is called on the compute queue to
        * generate a cmdbuf which will skips dispatches when necessary. This is because the compute
        * queue is missing IB2 which means it's not possible to skip the cmdbuf entirely. This
@@ -15729,21 +15761,26 @@ radv_CmdExecuteGeneratedCommandsEXT(VkCommandBuffer commandBuffer, VkBool32 isPr
       }
    }
 
-   if (!cmd_buffer->is_mec) {
+   if (!cmd_buffer->is_mec && !use_eiv2) {
       radeon_check_space(device->ws, cs->b, 2);
 
       ac_emit_cp_pfp_sync_me(cs->b, cmd_buffer->state.cond_render.enabled);
    }
 
+   const struct radv_dgc_eiv2_info *eiv2_info = use_eiv2 ? &eiv2 : NULL;
    const uint32_t view_mask = cmd_buffer->state.render.view_mask;
    if (rt || compute || !view_mask) {
-      radv_dgc_execute_ib(cmd_buffer, pGeneratedCommandsInfo);
+      radv_dgc_execute(cmd_buffer, pGeneratedCommandsInfo, eiv2_info, eiv2_pc_va);
    } else {
       u_foreach_bit (view, view_mask) {
          radv_emit_view_index(pdev, &cmd_buffer->state, cmd_buffer->cs, view);
-         radv_dgc_execute_ib(cmd_buffer, pGeneratedCommandsInfo);
+         radv_dgc_execute(cmd_buffer, pGeneratedCommandsInfo, eiv2_info, eiv2_pc_va);
       }
    }
+
+   /* The push constant SGPRs point to the per-queue buffer of EXECUTE_INDIRECT_V2, which is reused. */
+   if (use_eiv2 && eiv2.num_spill_regs)
+      cmd_buffer->push_constant_stages |= compute ? VK_SHADER_STAGE_COMPUTE_BIT : RADV_GRAPHICS_STAGE_BITS;
 
    if (rt) {
       radv_after_trace_rays(cmd_buffer);

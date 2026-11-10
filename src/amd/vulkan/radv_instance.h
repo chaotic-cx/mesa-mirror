@@ -92,6 +92,7 @@ enum radv_debug_flag {
    RADV_DEBUG_NO_TMZ,
    RADV_DEBUG_NO_HEAP,
    RADV_DEBUG_BLIT,
+   RADV_DEBUG_NO_DGC_EIV2,
 
    RADV_DEBUG_COUNT,
 };
