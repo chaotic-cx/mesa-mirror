@@ -53,7 +53,7 @@ lower(jay_builder *b, jay_inst *I)
       if (jay_regs_equal(I->dst, I->src[0]) && !I->predication)
          return true;
 
-      /* Do moves on the float point to promote accumulator usage */
+      /* Do moves on the float pipe to promote accumulator usage */
       if (I->type == JAY_TYPE_U32 && !I->conditional_mod &&
           I->dst.file == GPR &&
           jay_def_stride(b->shader, I->dst) == JAY_STRIDE_4 &&
