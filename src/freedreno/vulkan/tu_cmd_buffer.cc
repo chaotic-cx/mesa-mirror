@@ -1474,6 +1474,25 @@ use_hw_binning(struct tu_cmd_buffer *cmd)
    return vsc->binning_possible && vsc->binning_useful;
 }
 
+/* An imageless framebuffer bounds its tiles by the layers of its attachment
+ * views, which can let them outgrow the LRZ padding of an image with more
+ * layers.
+ */
+static bool
+fdm_offset_tiles_exceed_lrz_padding(const struct tu_cmd_buffer *cmd)
+{
+   const VkExtent2D tile0 = cmd->state.tiling->tile0;
+
+   for (unsigned i = 0; i < cmd->state.pass->attachment_count; i++) {
+      const struct tu_image_view *iview = cmd->state.attachments[i];
+      if (iview && (tile0.width > iview->image->max_tile_w_constraint_fdm ||
+                    tile0.height > iview->image->max_tile_h_constraint_fdm))
+         return true;
+   }
+
+   return false;
+}
+
 static bool
 use_sysmem_rendering(struct tu_cmd_buffer *cmd,
                      tu_autotune::rp_ctx_t *rp_ctx,
@@ -1487,6 +1506,11 @@ use_sysmem_rendering(struct tu_cmd_buffer *cmd,
    /* can't fit attachments into gmem */
    if (!cmd->state.tiling->possible) {
       cmd->state.rp.force_render_mode_reason = "Can't fit attachments into gmem";
+      return true;
+   }
+
+   if (cmd->state.pass->has_fdm && fdm_offset_tiles_exceed_lrz_padding(cmd)) {
+      cmd->state.rp.force_render_mode_reason = "Tiles exceed the FDM offset LRZ padding";
       return true;
    }
 

@@ -522,17 +522,18 @@ format_list_ubwc_possible(struct tu_device *dev,
    return true;
 }
 
-/* GMEM can't hold a tile of more than usable_gmem_size_gmem / cpp pixels of
- * an attachment with this cpp, the FDM aspect guard keeps tiles within 2:1,
- * and tile sides are multiples of the tile alignment, so no side of a tile
- * exceeds the longest side of a tile that meets all three.
+/* GMEM can't hold a tile of more than usable_gmem_size_gmem / (cpp * layers)
+ * pixels of an attachment with this cpp rendered with this many layers, the
+ * FDM aspect guard keeps tiles within 2:1, and tile sides are multiples of
+ * the tile alignment, so no side of a tile exceeds the longest side of a tile
+ * that meets all three.
  */
 uint32_t
-tu_fdm_offset_max_tile_size(const struct tu_physical_device *phys_dev, uint32_t cpp)
+tu_fdm_offset_max_tile_size(const struct tu_physical_device *phys_dev, uint32_t cpp, uint32_t layers)
 {
    const uint32_t align_w = phys_dev->info->tile_align_w;
    const uint32_t align_h = phys_dev->info->tile_align_h;
-   const uint32_t max_pixels = phys_dev->usable_gmem_size_gmem / cpp;
+   const uint32_t max_pixels = phys_dev->usable_gmem_size_gmem / (cpp * layers);
    uint32_t max_size = 0;
 
    for (uint32_t w = align_w; w * align(DIV_ROUND_UP(w, 2), align_h) <= max_pixels; w += align_w)
@@ -863,15 +864,16 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
        * used with will be. Try to calculate a maximum size of tile that would
        * still let us do LRZ fast clears that we'll use to inform tiling setup
        * later once we know the rest of the images.  We'll fall back to
-       * allocating for the largest tile GMEM can hold with this image if we
-       * can't ensure LRZ fast clears.
+       * allocating for the largest tile GMEM can hold with all layers of this
+       * image if we can't ensure LRZ fast clears.
        */
       struct fdl_lrz_fdm_extra_size extra_size = { 0, 0 };
       if (image->vk.create_flags &
           VK_IMAGE_CREATE_FRAGMENT_DENSITY_MAP_OFFSET_BIT_EXT) {
          extra_size = fdl6_lrz_get_max_fdm_extra_size<CHIP>(
             device->physical_device->info, image->layout[0].width0, image->layout[0].height0, image->vk.samples,
-            image->vk.array_layers, tu_fdm_offset_max_tile_size(device->physical_device, image->layout[0].cpp));
+            image->vk.array_layers,
+            tu_fdm_offset_max_tile_size(device->physical_device, image->layout[0].cpp, image->vk.array_layers));
 
          image->max_tile_w_constraint_fdm = extra_size.extra_width;
          image->max_tile_h_constraint_fdm = extra_size.extra_height;

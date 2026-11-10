@@ -4328,7 +4328,8 @@ tu_CreateFramebuffer(VkDevice _device,
                const struct tu_render_pass_attachment *att = &pass->attachments[i];
                struct fdl_lrz_fdm_extra_size extra_size = TU_CALLX(device, fdl6_lrz_get_max_fdm_extra_size)(
                   device->physical_device->info, image_info->width, image_info->height, att->samples,
-                  image_info->layerCount, tu_fdm_offset_max_tile_size(device->physical_device, att->cpp));
+                  image_info->layerCount,
+                  tu_fdm_offset_max_tile_size(device->physical_device, att->cpp, image_info->layerCount));
                framebuffer->max_tile_w_constraint = extra_size.extra_width;
                framebuffer->max_tile_h_constraint = extra_size.extra_height;
                break;
