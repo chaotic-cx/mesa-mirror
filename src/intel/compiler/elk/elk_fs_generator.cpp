@@ -1501,12 +1501,16 @@ elk_fs_generator::generate_code(const elk_cfg_t *cfg, int dispatch_width,
                             const elk::performance &perf,
                             struct elk_compile_stats *stats)
 {
+   /* A program emits its control flow in balanced pairs. */
+   assert(p->if_stack_depth == 0 && p->loop_stack_depth == 0);
+
    /* align to 64 byte boundary. */
    elk_realign(p, 64);
 
    this->dispatch_width = dispatch_width;
 
    int start_offset = p->next_insn_offset;
+   const int start_num_relocs = p->num_relocs;
 
    int loop_count = 0, send_count = 0, nop_count = 0;
    bool is_accum_used = false;
@@ -1515,6 +1519,10 @@ elk_fs_generator::generate_code(const elk_cfg_t *cfg, int dispatch_width,
 
    foreach_block_and_inst (block, elk_fs_inst, inst, cfg) {
       if (inst->opcode == ELK_SHADER_OPCODE_UNDEF)
+         continue;
+
+      /* Emit nothing more once a jump might not fit. */
+      if (!elk_program_jumps_fit(p, start_offset))
          continue;
 
       struct elk_reg src[4], dst;
@@ -2157,6 +2165,36 @@ elk_fs_generator::generate_code(const elk_cfg_t *cfg, int dispatch_width,
          elk_inst_set_no_dd_clear(p->devinfo, last, inst->no_dd_clear);
          elk_inst_set_no_dd_check(p->devinfo, last, inst->no_dd_check);
       }
+   }
+
+   if (!elk_program_jumps_fit(p, start_offset)) {
+      elk_shader_perf_log(compiler, params->log_data,
+                          "SIMD%d shader too large to encode its jumps\n",
+                          dispatch_width);
+      ralloc_free(elk_disasm_info);
+
+      /* Drop the partial program, the caller may still use narrower ones. */
+      this->discard_halt_patches.make_empty();
+
+      /* Emission stopped before the ENDIF and WHILE instructions that pop the
+       * control flow stacks, so they are left raised.  Both stacks are LIFO and
+       * a following program pops only what it pushed, so it still resolves its
+       * own jumps, but the stale entries grow the stacks without bound and trip
+       * the assert at the top of this function.  Of if_depth_in_loop only the
+       * outermost entry can be stale, every loop resets its own entry.
+       */
+      p->if_stack_depth = 0;
+      p->loop_stack_depth = 0;
+      p->if_depth_in_loop[0] = 0;
+
+      /* elk_write_shader_relocs() patches every offset it is given, so the
+       * relocations of the dropped instructions have to go as well.
+       */
+      p->num_relocs = start_num_relocs;
+
+      p->next_insn_offset = start_offset;
+      p->nr_insn = start_offset / sizeof(elk_inst);
+      return -1;
    }
 
    elk_set_uip_jip(p, start_offset);

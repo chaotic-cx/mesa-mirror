@@ -24,7 +24,7 @@ extern "C" {
 
 const unsigned *
 elk_vec4_generate_assembly(const struct elk_compiler *compiler,
-                           const struct elk_compile_params *params,
+                           struct elk_compile_params *params,
                            const nir_shader *nir,
                            struct elk_vue_prog_data *prog_data,
                            const struct elk_cfg_t *cfg,

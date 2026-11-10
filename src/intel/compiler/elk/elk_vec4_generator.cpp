@@ -1499,10 +1499,10 @@ generate_zero_oob_push_regs(struct elk_codegen *p,
    elk_pop_insn_state(p);
 }
 
-static void
+static bool
 generate_code(struct elk_codegen *p,
               const struct elk_compiler *compiler,
-              const struct elk_compile_params *params,
+              struct elk_compile_params *params,
               const nir_shader *nir,
               struct elk_vue_prog_data *prog_data,
               const struct elk_cfg_t *cfg,
@@ -1525,6 +1525,10 @@ generate_code(struct elk_codegen *p,
 
    foreach_block_and_inst (block, vec4_instruction, inst, cfg) {
       struct elk_reg src[3], dst;
+
+      /* Emit nothing more once a jump might not fit. */
+      if (!elk_program_jumps_fit(p, 0))
+         continue;
 
       if (unlikely(debug_enabled))
          elk_disasm_annotate(elk_disasm_info, inst, p->next_insn_offset);
@@ -2202,6 +2206,14 @@ generate_code(struct elk_codegen *p,
       }
    }
 
+   if (!elk_program_jumps_fit(p, 0)) {
+      ralloc_free(elk_disasm_info);
+      params->error_str = ralloc_strdup(params->mem_ctx,
+                                        "Shader too large to encode its "
+                                        "jumps");
+      return false;
+   }
+
    elk_set_uip_jip(p, 0);
 
    /* end of program sentinel */
@@ -2272,11 +2284,13 @@ generate_code(struct elk_codegen *p,
       stats->spills = spill_count;
       stats->fills = fill_count;
    }
+
+   return true;
 }
 
 extern "C" const unsigned *
 elk_vec4_generate_assembly(const struct elk_compiler *compiler,
-                           const struct elk_compile_params *params,
+                           struct elk_compile_params *params,
                            const nir_shader *nir,
                            struct elk_vue_prog_data *prog_data,
                            const struct elk_cfg_t *cfg,
@@ -2287,9 +2301,10 @@ elk_vec4_generate_assembly(const struct elk_compiler *compiler,
    elk_init_codegen(&compiler->isa, p, params->mem_ctx);
    elk_set_default_access_mode(p, ELK_ALIGN_16);
 
-   generate_code(p, compiler, params,
-                 nir, prog_data, cfg, perf,
-                 params->stats, debug_enabled);
+   if (!generate_code(p, compiler, params,
+                      nir, prog_data, cfg, perf,
+                      params->stats, debug_enabled))
+      return NULL;
 
    assert(prog_data->base.const_data_size == 0);
    if (nir->constant_data_size > 0) {
