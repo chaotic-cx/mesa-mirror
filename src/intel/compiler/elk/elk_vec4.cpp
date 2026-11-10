@@ -2660,8 +2660,15 @@ elk_compile_vs(const struct elk_compiler *compiler,
 
          g.enable_debug(debug_name);
       }
-      g.generate_code(v.cfg, dispatch_width, v.shader_stats,
-                      v.performance_analysis.require(), params->base.stats);
+      if (g.generate_code(v.cfg, dispatch_width, v.shader_stats,
+                          v.performance_analysis.require(),
+                          params->base.stats) < 0) {
+         params->base.error_str =
+            ralloc_strdup(params->base.mem_ctx,
+                          "Shader too large to encode its jumps");
+         return NULL;
+      }
+
       g.add_const_data(nir->constant_data, nir->constant_data_size);
       assembly = g.get_assembly();
    }

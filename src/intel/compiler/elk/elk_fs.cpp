@@ -6741,9 +6741,12 @@ elk_compile_fs(const struct elk_compiler *compiler,
     * Instead, we just give them exactly one shader and we pick the widest one
     * available.
     */
+   elk_cfg_t *dropped_simd8_cfg = NULL;
    if (compiler->devinfo->ver < 5) {
-      if (simd32_cfg || simd16_cfg)
+      if (simd32_cfg || simd16_cfg) {
+         dropped_simd8_cfg = simd8_cfg;
          simd8_cfg = NULL;
+      }
       if (simd32_cfg)
          simd16_cfg = NULL;
    }
@@ -6780,30 +6783,67 @@ elk_compile_fs(const struct elk_compiler *compiler,
    struct elk_compile_stats *stats = params->base.stats;
    uint32_t max_dispatch_width = 0;
 
+   /* A program too large to encode its jumps is dropped.  Wider programs
+    * are generally larger, so they are skipped as well.
+    */
    if (simd8_cfg) {
-      prog_data->dispatch_8 = true;
-      g.generate_code(simd8_cfg, 8, v8->shader_stats,
-                      v8->performance_analysis.require(), stats);
-      stats = stats ? stats + 1 : NULL;
-      max_dispatch_width = 8;
+      if (g.generate_code(simd8_cfg, 8, v8->shader_stats,
+                          v8->performance_analysis.require(), stats) < 0) {
+         simd16_cfg = NULL;
+         simd32_cfg = NULL;
+      } else {
+         prog_data->dispatch_8 = true;
+         stats = stats ? stats + 1 : NULL;
+         max_dispatch_width = 8;
+      }
    }
 
    if (simd16_cfg) {
-      prog_data->dispatch_16 = true;
-      prog_data->prog_offset_16 = g.generate_code(
+      const int offset = g.generate_code(
          simd16_cfg, 16, v16->shader_stats,
          v16->performance_analysis.require(), stats);
-      stats = stats ? stats + 1 : NULL;
-      max_dispatch_width = 16;
+      if (offset < 0) {
+         simd32_cfg = NULL;
+      } else {
+         prog_data->dispatch_16 = true;
+         prog_data->prog_offset_16 = offset;
+         stats = stats ? stats + 1 : NULL;
+         max_dispatch_width = 16;
+      }
    }
 
    if (simd32_cfg) {
-      prog_data->dispatch_32 = true;
-      prog_data->prog_offset_32 = g.generate_code(
+      const int offset = g.generate_code(
          simd32_cfg, 32, v32->shader_stats,
          v32->performance_analysis.require(), stats);
-      stats = stats ? stats + 1 : NULL;
-      max_dispatch_width = 32;
+      if (offset >= 0) {
+         prog_data->dispatch_32 = true;
+         prog_data->prog_offset_32 = offset;
+         stats = stats ? stats + 1 : NULL;
+         max_dispatch_width = 32;
+      }
+   }
+
+   /* Prior to Iron Lake only one program is kept, so the SIMD8 one was
+    * dropped above in favor of a wider one.  Use it after all if the wider
+    * program did not fit.
+    */
+   if (max_dispatch_width == 0 && dropped_simd8_cfg) {
+      if (g.generate_code(dropped_simd8_cfg, 8, v8->shader_stats,
+                          v8->performance_analysis.require(), stats) >= 0) {
+         prog_data->dispatch_8 = true;
+         prog_data->base.dispatch_grf_start_reg =
+            v8->payload().num_regs / reg_unit(devinfo);
+         stats = stats ? stats + 1 : NULL;
+         max_dispatch_width = 8;
+      }
+   }
+
+   if (max_dispatch_width == 0) {
+      params->base.error_str = ralloc_strdup(params->base.mem_ctx,
+                                             "Shader too large to encode "
+                                             "its jumps");
+      return NULL;
    }
 
    for (struct elk_compile_stats *s = params->base.stats; s != NULL && s != stats; s++)
@@ -7005,9 +7045,6 @@ elk_compile_cs(const struct elk_compiler *compiler,
    assert(selected_simd < 3);
    elk_fs_visitor *selected = v[selected_simd].get();
 
-   if (!nir->info.workgroup_size_variable)
-      prog_data->prog_mask = 1 << selected_simd;
-
    elk_fs_generator g(compiler, &params->base, &prog_data->base,
                   selected->runtime_check_aads_emit, MESA_SHADER_COMPUTE);
    if (unlikely(debug_enabled)) {
@@ -7019,20 +7056,68 @@ elk_compile_cs(const struct elk_compiler *compiler,
       g.enable_debug(name);
    }
 
-   uint32_t max_dispatch_width = 8u << (util_last_bit(prog_data->prog_mask) - 1);
-
    struct elk_compile_stats *stats = params->base.stats;
-   for (unsigned simd = 0; simd < 3; simd++) {
-      if (prog_data->prog_mask & (1u << simd)) {
+   uint32_t max_dispatch_width = 0;
+
+   if (nir->info.workgroup_size_variable) {
+      /* The dispatch width is picked from the workgroup size at dispatch
+       * time, so every program that compiled has to be emitted.  Dropping one
+       * would leave the workgroup sizes that need it without a program.
+       */
+      max_dispatch_width = 8u << (util_last_bit(prog_data->prog_mask) - 1);
+
+      for (unsigned simd = 0; simd < 3; simd++) {
+         if (!(prog_data->prog_mask & (1u << simd)))
+            continue;
+
          assert(v[simd]);
-         prog_data->prog_offset[simd] =
+         const int offset =
             g.generate_code(v[simd]->cfg, 8u << simd, v[simd]->shader_stats,
                             v[simd]->performance_analysis.require(), stats);
+         if (offset < 0) {
+            params->base.error_str =
+               ralloc_strdup(params->base.mem_ctx,
+                             "Shader too large to encode its jumps");
+            return NULL;
+         }
+
+         prog_data->prog_offset[simd] = offset;
          if (stats)
             stats->max_dispatch_width = max_dispatch_width;
          stats = stats ? stats + 1 : NULL;
          max_dispatch_width = 8u << simd;
       }
+   } else {
+      /* Only the selected program is emitted.  If it is too large to encode
+       * its jumps, emit the next narrower program that compiled instead.
+       * elk_simd_should_compile() compiles no width other than a required
+       * one, so a shader that requires a width has nothing to fall back to.
+       */
+      for (int simd = selected_simd; simd >= 0; simd--) {
+         if (!simd_state.compiled[simd])
+            continue;
+
+         const int offset =
+            g.generate_code(v[simd]->cfg, 8u << simd, v[simd]->shader_stats,
+                            v[simd]->performance_analysis.require(), stats);
+         if (offset < 0)
+            continue;
+
+         prog_data->prog_mask = 1u << simd;
+         prog_data->prog_offset[simd] = offset;
+         if (stats)
+            stats->max_dispatch_width = 8u << simd;
+         stats = stats ? stats + 1 : NULL;
+         max_dispatch_width = 8u << simd;
+         break;
+      }
+   }
+
+   if (max_dispatch_width == 0) {
+      params->base.error_str = ralloc_strdup(params->base.mem_ctx,
+                                             "Shader too large to encode "
+                                             "its jumps");
+      return NULL;
    }
 
    g.add_const_data(nir->constant_data, nir->constant_data_size);

@@ -425,6 +425,7 @@ public:
    ~elk_fs_generator();
 
    void enable_debug(const char *shader_name);
+   /** Returns the program offset, or -1 if its jumps cannot be encoded. */
    int generate_code(const elk_cfg_t *cfg, int dispatch_width,
                      struct elk_shader_stats shader_stats,
                      const elk::performance &perf,

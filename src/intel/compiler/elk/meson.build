@@ -159,6 +159,7 @@ if with_tests
         'elk_test_fs_combine_constants.cpp',
         'elk_test_fs_copy_propagation.cpp',
         'elk_test_fs_saturate_propagation.cpp',
+        'elk_test_jump_range.cpp',
         'elk_test_simd_selection.cpp',
         'elk_test_vec4_cmod_propagation.cpp',
         'elk_test_vec4_copy_propagation.cpp',
