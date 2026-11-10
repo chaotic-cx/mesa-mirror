@@ -133,13 +133,21 @@ v3d_start_draw(struct v3d_context *v3d)
 
 static void
 v3d_predraw_check_stage_inputs(struct pipe_context *pctx,
-                               mesa_shader_stage s)
+                               struct v3d_uncompiled_shader *shader)
 {
+        if (!shader)
+                return;
+
         struct v3d_context *v3d = v3d_context(pctx);
+        const struct shader_info *info = &shader->base.ir.nir->info;
+        mesa_shader_stage s = info->stage;
         unsigned i;
 
-        /* Flush writes to textures we're sampling. */
-        for (i = 0; i < v3d->tex[s].num_textures; i++) {
+        /* Only check textures used by the current shader. In particular, the
+         * blitter replaces the vertex shader but leaves its sampler views
+         * bound. Updating their shadows here could re-enter the blitter.
+         */
+        BITSET_FOREACH_SET(i, info->textures_used, v3d->tex[s].num_textures) {
                 struct pipe_sampler_view *pview = v3d->tex[s].textures[i];
                 if (!pview)
                         continue;
@@ -1148,8 +1156,9 @@ v3d_draw_vbo(struct pipe_context *pctx, const struct pipe_draw_info *info,
         /* Before setting up the draw, flush anything writing to the resources
          * that we read from or reading from resources we write to.
          */
-        for (int s = 0; s < MESA_SHADER_COMPUTE; s++)
-                v3d_predraw_check_stage_inputs(pctx, s);
+        v3d_predraw_check_stage_inputs(pctx, v3d->prog.bind_vs);
+        v3d_predraw_check_stage_inputs(pctx, v3d->prog.bind_gs);
+        v3d_predraw_check_stage_inputs(pctx, v3d->prog.bind_fs);
 
         if (indirect && indirect->buffer) {
                 v3d_flush_jobs_writing_resource(v3d, indirect->buffer,
@@ -1432,7 +1441,7 @@ v3d_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
 
         MESA_TRACE_FUNC();
 
-        v3d_predraw_check_stage_inputs(pctx, MESA_SHADER_COMPUTE);
+        v3d_predraw_check_stage_inputs(pctx, v3d->prog.bind_compute);
 
         v3d_update_compiled_compute(v3d);
 
