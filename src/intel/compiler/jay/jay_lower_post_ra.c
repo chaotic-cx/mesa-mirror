@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-#include "util/macros.h"
 #include "jay_builder.h"
 #include "jay_builder_opcodes.h"
 #include "jay_ir.h"
