@@ -5034,7 +5034,7 @@
         "description": "nak: Fix mask for SuStGa",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ac3fd5768bd40740ad74055411de0737f8df1310",
         "notes": null
