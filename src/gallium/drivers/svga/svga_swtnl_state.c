@@ -374,7 +374,8 @@ svga_swtnl_update_vdecl(struct svga_context *svga)
          vdecl[nr_decls].identity.usage = SVGA3D_DECLUSAGE_TEXCOORD;
          vdecl[nr_decls].identity.type = SVGA3D_DECLTYPE_FLOAT4;
          vdecl[nr_decls].identity.usageIndex =
-            svga_remap_generic_index(fs->generic_remap_table, sem_index + fs->base.info.num_generic_inputs);
+            svga_remap_generic_index(fs->generic_remap_table,
+                                     svga_texcoord_generic_index(sem_index));
          offset += 16;
          nr_decls++;
          break;

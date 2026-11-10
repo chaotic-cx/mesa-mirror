@@ -596,6 +596,47 @@ svga_nir_add_vertex_position(nir_shader *nir)
 
 
 /**
+ * Without the prescale, VGPU9 still needs the vertex position's z moved
+ * from GL's [-w,w] to the device's [0,w], as emit_vs_postamble() does on
+ * the TGSI path:
+ *
+ *    z = dot({0, 0, .5, .5}, p)
+ */
+static bool
+svga_nir_lower_vgpu9_depth_instr(nir_builder *b, nir_intrinsic_instr *intr,
+                                 void *data)
+{
+   if (intr->intrinsic != nir_intrinsic_store_output)
+      return false;
+
+   nir_io_semantics sem = nir_intrinsic_io_semantics(intr);
+   if (sem.location != VARYING_SLOT_POS)
+      return false;
+
+   /* The position is written as a whole, as for the prescale. */
+   nir_def *pos = intr->src[0].ssa;
+   assert(nir_intrinsic_component(intr) == 0 && pos->num_components == 4);
+
+   b->cursor = nir_before_instr(&intr->instr);
+
+   nir_def *z = nir_fmul_imm(b, nir_fadd(b, nir_channel(b, pos, 2),
+                                         nir_channel(b, pos, 3)), 0.5);
+
+   nir_src_rewrite(&intr->src[0], nir_vector_insert_imm(b, pos, z, 2));
+
+   return true;
+}
+
+
+bool
+svga_nir_lower_vgpu9_depth(nir_shader *nir)
+{
+   return nir_shader_intrinsics_pass(nir, svga_nir_lower_vgpu9_depth_instr,
+                                     nir_metadata_control_flow, NULL);
+}
+
+
+/**
  * VGPU10's VERTEX_ID system value does not include the base vertex of an
  * indexed draw, nor the first vertex of a non-indexed one, so gl_VertexID
  * becomes vertex_id_zero_base plus a bias the driver puts in constant
@@ -737,6 +778,177 @@ svga_nir_lower_alpha_test(nir_shader *nir, unsigned func, float ref)
       nir->info.fs.uses_discard = true;
 
    return progress;
+}
+
+
+/**
+ * XOR and invert logic ops: emulate_logicop() does them with blending,
+ * which needs every color the fragment shader writes to be white.
+ */
+static bool
+svga_nir_lower_white_fragments_instr(nir_builder *b,
+                                     nir_intrinsic_instr *intr, void *data)
+{
+   if (intr->intrinsic != nir_intrinsic_store_deref)
+      return false;
+
+   nir_variable *var = nir_intrinsic_get_var(intr, 0);
+   if (var->data.mode != nir_var_shader_out ||
+       (var->data.location != FRAG_RESULT_COLOR &&
+        var->data.location < FRAG_RESULT_DATA0))
+      return false;
+
+   nir_def *value = intr->src[1].ssa;
+
+   b->cursor = nir_before_instr(&intr->instr);
+   nir_def *one = nir_imm_floatN_t(b, 1.0, value->bit_size);
+   nir_src_rewrite(&intr->src[1],
+                   nir_replicate(b, one, value->num_components));
+
+   return true;
+}
+
+
+bool
+svga_nir_lower_white_fragments(nir_shader *nir)
+{
+   assert(nir->info.stage == MESA_SHADER_FRAGMENT);
+
+   return nir_shader_intrinsics_pass(nir,
+                                     svga_nir_lower_white_fragments_instr,
+                                     nir_metadata_control_flow, NULL);
+}
+
+
+/**
+ * The device generates point coordinates with an upper left origin, so
+ * with a lower left one (sprite_coord_mode) flip t: t' = 1 - t. That is
+ * gl_PointCoord, and the texcoords the point sprites replace, which
+ * sprite_coord_enable has, as the TGSI path's ps30_input() does.
+ */
+static bool
+svga_nir_flip_point_coord_instr(nir_builder *b, nir_intrinsic_instr *intr,
+                                void *data)
+{
+   const unsigned sprite_coord_enable = *(const unsigned *)data;
+
+   if (intr->intrinsic != nir_intrinsic_load_deref)
+      return false;
+
+   nir_variable *var = nir_intrinsic_get_var(intr, 0);
+   const int location = var->data.location;
+
+   if (var->data.mode != nir_var_shader_in ||
+       intr->def.num_components < 2)
+      return false;
+
+   if (location != VARYING_SLOT_PNTC &&
+       !(location >= VARYING_SLOT_TEX0 && location <= VARYING_SLOT_TEX7 &&
+         (sprite_coord_enable & BITFIELD_BIT(location - VARYING_SLOT_TEX0))))
+      return false;
+
+   b->cursor = nir_after_instr(&intr->instr);
+
+   nir_def *t = nir_fsub_imm(b, 1.0, nir_channel(b, &intr->def, 1));
+   nir_def *coord = nir_vector_insert_imm(b, &intr->def, t, 1);
+
+   nir_def_rewrite_uses_after(&intr->def, coord);
+
+   return true;
+}
+
+
+bool
+svga_nir_flip_point_coord(nir_shader *nir, unsigned sprite_coord_enable)
+{
+   assert(nir->info.stage == MESA_SHADER_FRAGMENT);
+
+   return nir_shader_intrinsics_pass(nir, svga_nir_flip_point_coord_instr,
+                                     nir_metadata_control_flow,
+                                     &sprite_coord_enable);
+}
+
+
+/**
+ * Vertex attributes VGPU9 can't fetch as they are: a signed attribute
+ * fetched as unsigned, so in [0,1] rather than [-1,1] (see
+ * attrib_needs_range_adjustment()), and the w the fetch doesn't fill
+ * with 1. The bits are vertex element, and so input, indices.
+ */
+struct svga_nir_vertex_attrib_state {
+   unsigned range_mask;
+   unsigned w_1_mask;
+};
+
+static bool
+svga_nir_adjust_vertex_attribs_instr(nir_builder *b,
+                                     nir_intrinsic_instr *intr, void *data)
+{
+   const struct svga_nir_vertex_attrib_state *state = data;
+
+   if (intr->intrinsic != nir_intrinsic_load_deref)
+      return false;
+
+   nir_deref_instr *deref = nir_src_as_deref(intr->src[0]);
+   nir_variable *var = nir_deref_instr_get_variable(deref);
+   unsigned slot = 0;
+
+   if (!var || var->data.mode != nir_var_shader_in)
+      return false;
+
+   /* A matrix attribute takes a slot per column. */
+   if (deref->deref_type == nir_deref_type_array) {
+      if (!nir_src_is_const(deref->arr.index))
+         return false;
+      slot = nir_src_as_uint(deref->arr.index);
+   } else if (deref->deref_type != nir_deref_type_var) {
+      return false;
+   }
+
+   const unsigned bit = BITFIELD_BIT(var->data.driver_location + slot);
+   const bool range = state->range_mask & bit;
+   const bool w_1 = (state->w_1_mask & bit) && intr->def.num_components == 4;
+
+   if (!range && !w_1)
+      return false;
+
+   b->cursor = nir_after_instr(&intr->instr);
+
+   nir_def *attrib = &intr->def;
+   nir_def *value = attrib;
+
+   /* As emit_adjusted_vertex_attribs() does, which is off by a bit:
+    *    v = 2 * attrib; if (attrib >= 0.5) v = v - 2;
+    */
+   if (range) {
+      nir_def *twice = nir_fmul_imm(b, attrib, 2.0);
+      value = nir_bcsel(b, nir_fge_imm(b, attrib, 0.5),
+                        nir_fadd_imm(b, twice, -2.0), twice);
+   }
+
+   if (w_1)
+      value = nir_vector_insert_imm(b, value, nir_imm_float(b, 1.0), 3);
+
+   nir_def_rewrite_uses_after(attrib, value);
+
+   return true;
+}
+
+
+bool
+svga_nir_adjust_vertex_attribs(nir_shader *nir, unsigned range_mask,
+                               unsigned w_1_mask)
+{
+   struct svga_nir_vertex_attrib_state state = { range_mask, w_1_mask };
+
+   assert(nir->info.stage == MESA_SHADER_VERTEX);
+
+   if (!range_mask && !w_1_mask)
+      return false;
+
+   return nir_shader_intrinsics_pass(nir,
+                                     svga_nir_adjust_vertex_attribs_instr,
+                                     nir_metadata_control_flow, &state);
 }
 
 
@@ -1388,6 +1600,30 @@ lower_tex_swizzle_result(nir_builder *b, nir_tex_instr *tex, nir_def *src,
 }
 
 
+/**
+ * Get the sampler view swizzle a texture instruction's result needs.
+ * Returns false if there is none to apply. Gather picks its component
+ * instead, so it is left alone.
+ */
+static bool
+get_tex_swizzle(const nir_tex_instr *tex, const struct svga_compile_key *key,
+                enum pipe_swizzle swizzle[4])
+{
+   unsigned unit = tex->texture_index;
+
+   if (unit >= key->num_textures || tex->op == nir_texop_tg4)
+      return false;
+
+   swizzle[0] = key->tex[unit].swizzle_r;
+   swizzle[1] = key->tex[unit].swizzle_g;
+   swizzle[2] = key->tex[unit].swizzle_b;
+   swizzle[3] = key->tex[unit].swizzle_a;
+
+   return swizzle[0] != PIPE_SWIZZLE_X || swizzle[1] != PIPE_SWIZZLE_Y ||
+          swizzle[2] != PIPE_SWIZZLE_Z || swizzle[3] != PIPE_SWIZZLE_W;
+}
+
+
 struct svga_lower_tex {
    const struct svga_compile_key *key;
    struct svga_nir_lower_tex_state *state;
@@ -1422,26 +1658,29 @@ svga_nir_lower_tex_instr(nir_builder *b, nir_tex_instr *tex, void *data)
       progress = true;
    }
 
-   /* Swizzle last, so it applies to the shadow comparison result too.
-    * Gather picks its component instead, so it is left alone.
-    */
-   if (unit < key->num_textures && tex->op != nir_texop_tg4 &&
-       (key->tex[unit].swizzle_r != PIPE_SWIZZLE_X ||
-        key->tex[unit].swizzle_g != PIPE_SWIZZLE_Y ||
-        key->tex[unit].swizzle_b != PIPE_SWIZZLE_Z ||
-        key->tex[unit].swizzle_a != PIPE_SWIZZLE_W)) {
-      const enum pipe_swizzle swizzle[4] = {
-         key->tex[unit].swizzle_r,
-         key->tex[unit].swizzle_g,
-         key->tex[unit].swizzle_b,
-         key->tex[unit].swizzle_a,
-      };
-
+   /* Swizzle last, so it applies to the shadow comparison result too. */
+   enum pipe_swizzle swizzle[4];
+   if (get_tex_swizzle(tex, key, swizzle)) {
       lower_tex_swizzle_result(b, tex, result, swizzle);
       progress = true;
    }
 
    return progress;
+}
+
+
+static bool
+svga_nir_lower_tex_swizzle_instr(nir_builder *b, nir_tex_instr *tex,
+                                 void *data)
+{
+   const struct svga_compile_key *key = data;
+   enum pipe_swizzle swizzle[4];
+
+   if (tex->op == nir_texop_txs || !get_tex_swizzle(tex, key, swizzle))
+      return false;
+
+   lower_tex_swizzle_result(b, tex, &tex->def, swizzle);
+   return true;
 }
 
 
@@ -2292,6 +2531,75 @@ svga_nir_lower_tex(nir_shader *nir, const struct svga_compile_key *key,
 
    return nir_shader_tex_pass(nir, svga_nir_lower_tex_instr,
                               nir_metadata_control_flow, &ctx);
+}
+
+
+struct svga_nir_rect_coord_state {
+   const struct svga_compile_key *key;
+   unsigned const_index;
+};
+
+static bool
+svga_nir_normalize_rect_coords_instr(nir_builder *b, nir_tex_instr *tex,
+                                     void *data)
+{
+   const struct svga_nir_rect_coord_state *state = data;
+   const struct svga_compile_key *key = state->key;
+   unsigned unit = tex->texture_index;
+
+   if (unit >= key->num_textures || !key->tex[unit].unnormalized)
+      return false;
+
+   /* As emit_tex2() on the TGSI path, which leaves TXD alone. */
+   if (tex->op != nir_texop_tex && tex->op != nir_texop_txb &&
+       tex->op != nir_texop_txl)
+      return false;
+
+   int coord_index = nir_tex_instr_src_index(tex, nir_tex_src_coord);
+   assert(coord_index >= 0);
+
+   b->cursor = nir_before_instr(&tex->instr);
+
+   unsigned index = state->const_index + key->tex[unit].width_height_idx;
+   nir_def *coord = tex->src[coord_index].src.ssa;
+   nir_def *size = nir_load_ubo_vec4(b, 4, 32, nir_imm_int(b, 0),
+                                     nir_imm_int(b, index));
+   nir_def *scale = nir_trim_vector(b, size, coord->num_components);
+
+   nir_src_rewrite(&tex->src[coord_index].src, nir_fmul(b, coord, scale));
+
+   return true;
+}
+
+
+/**
+ * Scale the coordinates of the unnormalized (rectangle) textures by the
+ * (1/width, 1/height, 1, 1) svga_get_extra_constants_common() puts at
+ * const_index plus the unit's width_height_idx in constant buffer 0,
+ * for VGPU9, which has no way to query the size in the shader.
+ */
+bool
+svga_nir_normalize_rect_coords(nir_shader *nir,
+                               const struct svga_compile_key *key,
+                               unsigned const_index)
+{
+   struct svga_nir_rect_coord_state state = { key, const_index };
+
+   return nir_shader_tex_pass(nir, svga_nir_normalize_rect_coords_instr,
+                              nir_metadata_control_flow, &state);
+}
+
+
+/**
+ * Apply the sampler view swizzle alone, the part of svga_nir_lower_tex()
+ * VGPU9 takes.
+ */
+bool
+svga_nir_lower_tex_swizzle(nir_shader *nir,
+                           const struct svga_compile_key *key)
+{
+   return nir_shader_tex_pass(nir, svga_nir_lower_tex_swizzle_instr,
+                              nir_metadata_control_flow, (void *)key);
 }
 
 

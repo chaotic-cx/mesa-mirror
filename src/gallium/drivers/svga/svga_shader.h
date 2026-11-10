@@ -21,6 +21,22 @@
  */
 #define MAX_GENERIC_VARYING 64
 
+/**
+ * VGPU9 has GENERIC and TEXCOORD varyings both in texcoord registers,
+ * through the same generic remap table. TEXCOORD[i] takes generic index
+ * SVGA_TEXCOORD_GENERIC_BASE + i there, past every GENERIC index
+ * (VARYING_SLOT_VAR0..31), so the two never share an entry, and every
+ * stage puts a texcoord at the same index.
+ */
+#define SVGA_TEXCOORD_GENERIC_BASE 32
+
+static inline unsigned
+svga_texcoord_generic_index(unsigned texcoord_index)
+{
+   assert(texcoord_index < 8);
+   return SVGA_TEXCOORD_GENERIC_BASE + texcoord_index;
+}
+
 
 struct svga_context;
 
@@ -301,8 +317,6 @@ struct svga_shader_info
    uint64_t generic_inputs_mask;
    uint64_t generic_outputs_mask;
 
-   uint8_t num_generic_inputs;
-   uint8_t num_generic_outputs;
    bool writes_edgeflag;
    bool writes_layer;
    bool writes_position;
@@ -663,6 +677,28 @@ static inline bool
 svga_shader_use_samplers(struct svga_shader *shader)
 {
    return shader ? (shader->info.uses_samplers != 0) : false;
+}
+
+/* Neither TGSI nor NIR provide us with VS input semantics (they're
+ * actually pretty meaningless), so we just generate some plausible ones
+ * here. This is called both from within the VGPU9 translators and when
+ * building vdecls to ensure they match up.
+ *
+ * The real use of this information is matching vertex elements to
+ * fragment shader inputs in the case where vertex shader is disabled.
+ */
+static inline void
+svga_generate_vdecl_semantics(unsigned idx,
+                              unsigned *usage,
+                              unsigned *usage_index)
+{
+   if (idx == 0) {
+      *usage = SVGA3D_DECLUSAGE_POSITION;
+      *usage_index = 0;
+   } else {
+      *usage = SVGA3D_DECLUSAGE_TEXCOORD;
+      *usage_index = idx - 1;
+   }
 }
 
 #endif /* SVGA_SHADER_H */

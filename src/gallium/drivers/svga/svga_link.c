@@ -63,18 +63,9 @@ svga_link_shaders(struct svga_shader_info *out_info,
 
          /* search output shader outputs for same item */
          for (unsigned j = 0; j < out_info->num_outputs; j++) {
-            enum tgsi_semantic out_sem_name = out_info->output_semantic_name[j];
-            enum tgsi_semantic in_sem_name = sem_name;
             assert(j < ARRAY_SIZE(out_info->output_semantic_name));
-            /* On VGPU9, TGSI_SEMANTIC_TEXCOORD and GSI_SEMANTIC_GENERIC both
-             * map to SVGA3D_DECLUSAGE_TEXCOORD hardware registers and share
-             * the same remap table */
-            if (out_sem_name == TGSI_SEMANTIC_TEXCOORD)
-               out_sem_name = TGSI_SEMANTIC_GENERIC;
-            if (in_sem_name == TGSI_SEMANTIC_TEXCOORD)
-               in_sem_name = TGSI_SEMANTIC_GENERIC;
-            if (out_sem_name == in_sem_name &&
-               out_info->output_semantic_index[j] == sem_index) {
+            if (out_info->output_semantic_name[j] == sem_name &&
+                out_info->output_semantic_index[j] == sem_index) {
                linkage->input_map[i] = j;
                linkage->prevShader.output_map[j] = i;
                break;

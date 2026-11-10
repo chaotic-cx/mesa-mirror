@@ -119,6 +119,19 @@ bool
 svga_nir_lower_tex(nir_shader *nir, const struct svga_compile_key *key,
                    struct svga_nir_lower_tex_state *state);
 
+/* Only the sampler view swizzle of svga_nir_lower_tex(). */
+bool
+svga_nir_lower_tex_swizzle(nir_shader *nir,
+                           const struct svga_compile_key *key);
+
+/* Scales unnormalized texture coordinates with the texture size
+ * constants at const_index, for VGPU9.
+ */
+bool
+svga_nir_normalize_rect_coords(nir_shader *nir,
+                               const struct svga_compile_key *key,
+                               unsigned const_index);
+
 /* Splits 64-bit values into pairs of 32-bit components. */
 bool
 svga_nir_lower_64bit_to_vec2(nir_shader *nir);
@@ -148,6 +161,26 @@ svga_nir_lower_two_sided_color(nir_shader *nir);
  */
 bool
 svga_nir_lower_alpha_test(nir_shader *nir, unsigned func, float ref);
+
+/* Writes white to every color output, for the logic op emulation.
+ * Works on the output variables.
+ */
+bool
+svga_nir_lower_white_fragments(nir_shader *nir);
+
+/* Flips the t of gl_PointCoord, and of the texcoords in
+ * sprite_coord_enable, for a lower left sprite origin. Works on the
+ * input variables.
+ */
+bool
+svga_nir_flip_point_coord(nir_shader *nir, unsigned sprite_coord_enable);
+
+/* Maps the vertex attributes in range_mask from [0,1] to [-1,1], and
+ * sets the w of those in w_1_mask to 1. Works on the input variables.
+ */
+bool
+svga_nir_adjust_vertex_attribs(nir_shader *nir, unsigned range_mask,
+                               unsigned w_1_mask);
 
 /* Stores a copy of the position to output register so_index, as the
  * shader wrote it, for stream out.
@@ -179,6 +212,12 @@ svga_nir_lower_undo_viewport(nir_shader *nir, unsigned viewport_index);
 /* Gives a vertex shader with no outputs a position of (0, 0, 0, 1). */
 bool
 svga_nir_add_vertex_position(nir_shader *nir);
+
+/* Maps the vertex position's z to VGPU9's depth range, where there is
+ * no prescale to do it.
+ */
+bool
+svga_nir_lower_vgpu9_depth(nir_shader *nir);
 
 /* The two halves of a hull shader. VGPU10 runs a control point phase and a
  * fork (patch constant) phase, so a TCS is compiled once for each, with

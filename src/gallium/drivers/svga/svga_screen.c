@@ -801,8 +801,7 @@ svga_screen_create(struct svga_winsys_screen *sws)
       debug_get_bool_option("SVGA_NO_SAMPLER_VIEW", false);
    svgascreen->debug.no_cache_index_buffers =
       debug_get_bool_option("SVGA_NO_CACHE_INDEX_BUFFERS", false);
-   /* The NIR backend only translates to VGPU10 for now. */
-   svgascreen->debug.nir = sws->have_vgpu10 &&
+   svgascreen->debug.nir =
       debug_get_bool_option("SVGA_NIR", false);
 
    screen = &svgascreen->screen;

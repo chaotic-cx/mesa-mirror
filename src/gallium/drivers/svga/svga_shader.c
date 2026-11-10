@@ -45,14 +45,17 @@ svga_get_generic_inputs_mask(mesa_shader_stage stage,
                            VERT_ATTRIB_GENERIC0 : VARYING_SLOT_VAR0;
 
    for (i = 0; i < info->num_inputs; i++) {
-      /* Include both GENERIC and TEXCOORD: both map to SVGA3D_DECLUSAGE_TEXCOORD
-       * hardware registers and need slots reserved in the remap table.
-       * TEXCOORD inputs are placed after GENERIC slots */
-      if (info->input_semantic_name[i] == generic_enum ||
-          info->input_semantic_name[i] == VARYING_SLOT_TEX0) {
-         unsigned j = info->input_semantic_index[i];
-         assert(j < sizeof(mask) * 8);
+      unsigned j = info->input_semantic_index[i];
+
+      if (info->input_semantic_name[i] == generic_enum) {
+         assert(j < SVGA_TEXCOORD_GENERIC_BASE);
          mask |= ((uint64_t) 1) << j;
+      } else if (stage != MESA_SHADER_VERTEX &&
+                 info->input_semantic_name[i] == VARYING_SLOT_TEX0) {
+         /* Texcoords take remap table entries too, past the generics, see
+          * SVGA_TEXCOORD_GENERIC_BASE.
+          */
+         mask |= ((uint64_t) 1) << svga_texcoord_generic_index(j);
       }
    }
 
@@ -75,9 +78,13 @@ svga_get_generic_outputs_mask(mesa_shader_stage stage,
       case VARYING_SLOT_VAR0:
          {
             unsigned j = info->output_semantic_index[i];
-            assert(j < sizeof(mask) * 8);
+            assert(j < SVGA_TEXCOORD_GENERIC_BASE);
             mask |= ((uint64_t) 1) << j;
          }
+         break;
+      case VARYING_SLOT_TEX0:
+         mask |= ((uint64_t) 1) <<
+                 svga_texcoord_generic_index(info->output_semantic_index[i]);
          break;
       case VARYING_SLOT_FOGC:
          mask |= FOG_GENERIC_BIT;
@@ -917,6 +924,33 @@ svga_rebind_shaders(struct svga_context *svga)
 
 
 /**
+ * glDrawTex's vertex shader writes its texture coordinate as VAR0 when the
+ * screen has no TGSI texcoord semantic, which is the case on VGPU9, while
+ * the fragment shader it feeds reads it as TEX0. VAR0 and TEX0 are
+ * different varyings, which svga_get_generic_inputs_mask() gives separate
+ * texcoord registers, so rename the output to what the fragment shader
+ * reads. r300 works around the same inconsistency of the state tracker, see
+ * ntr_fixup_varying_slots() and https://gitlab.freedesktop.org/mesa/mesa/-/issues/12749
+ */
+static void
+svga_nir_fixup_drawtex_texcoord(struct pipe_screen *screen, nir_shader *nir)
+{
+   if (screen->caps.tgsi_texcoord ||
+       nir->info.stage != MESA_SHADER_VERTEX ||
+       !nir->info.name || strcmp(nir->info.name, "st/drawtex VS") != 0)
+      return;
+
+   nir_foreach_shader_out_variable(var, nir) {
+      if (var->data.location == VARYING_SLOT_VAR0) {
+         var->data.location = VARYING_SLOT_TEX0;
+         nir->info.outputs_written &= ~VARYING_BIT_VAR(0);
+         nir->info.outputs_written |= VARYING_BIT_TEX0;
+      }
+   }
+}
+
+
+/**
  * Helper function to create a shader object.
  */
 struct svga_shader *
@@ -943,6 +977,8 @@ svga_create_shader(struct pipe_context *pipe,
       const struct nir_to_tgsi_options ntt_options = {
          .keep_double_immediates = true,
       };
+
+      svga_nir_fixup_drawtex_texcoord(pipe->screen, nir);
       /* nir_to_tgsi requires lowered images */
       NIR_PASS(_, nir, gl_nir_lower_images, NULL, false);
       NIR_PASS(_, nir, nir_opt_undef);

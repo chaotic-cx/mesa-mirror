@@ -19,6 +19,7 @@
 #include "svga_shader.h"
 #include "svga_nir.h"
 #include "svga_nir_passes.h"
+#include "svgadump/svga_shader_dump.h"
 
 #include "compiler/nir/nir.h"
 #include "compiler/nir/nir_builder.h"
@@ -451,25 +452,6 @@ svga_nir_scan_shader(struct svga_shader *shader,
                                var->data.driver_location + var_len);
    }
 
-   /* Count the generic varyings. svga_remap_generics() uses the count as
-    * the offset at which TEXCOORD slots start, so that the two do not
-    * collide in the hardware remap table when a shader has both.
-    */
-   const uint8_t generic_in = shader->stage == MESA_SHADER_VERTEX ?
-                              VERT_ATTRIB_GENERIC0 : VARYING_SLOT_VAR0;
-
-   info->num_generic_inputs = 0;
-   for (unsigned i = 0; i < info->num_inputs; i++) {
-      if (info->input_semantic_name[i] == generic_in)
-         info->num_generic_inputs++;
-   }
-
-   info->num_generic_outputs = 0;
-   for (unsigned i = 0; i < info->num_outputs; i++) {
-      if (info->output_semantic_name[i] == VARYING_SLOT_VAR0)
-         info->num_generic_outputs++;
-   }
-
    info->generic_inputs_mask =
       svga_get_generic_inputs_mask(shader->stage, info);
    info->generic_outputs_mask =
@@ -549,6 +531,7 @@ svga_nir_compile_shader(struct svga_context *svga,
    nir_shader *nir;
 
    bool debug_nir = (SVGA_DEBUG & DEBUG_NIR) != 0;
+   const bool vgpu10 = svga_have_vgpu10(svga);
 
    assert(shader->nir);
 
@@ -595,6 +578,51 @@ svga_nir_compile_shader(struct svga_context *svga,
    if (nir->info.stage == MESA_SHADER_FRAGMENT && key->fs.aa_point)
       NIR_PASS(_, nir, svga_nir_lower_aapoint);
 
+   /* VGPU9 fetches some vertex formats in a form the shader adjusts. As
+    * the TGSI path's emit_adjusted_vertex_attribs(), only when one needs
+    * its range adjusted, setting w to 1 then where that is needed too.
+    */
+   if (!vgpu10 && nir->info.stage == MESA_SHADER_VERTEX &&
+       key->vs.adjust_attrib_range)
+      NIR_PASS(_, nir, svga_nir_adjust_vertex_attribs,
+               key->vs.adjust_attrib_range, key->vs.adjust_attrib_w_1);
+
+   /* Without per-vertex point size VGPU9 uses the rasterizer's, so the
+    * shader's gl_PointSize must not reach the device. Make it a plain
+    * variable, local to the function so that nir_lower_vars_to_ssa()
+    * takes it, which the optimizations then remove.
+    */
+   if (!vgpu10 && nir->info.stage == MESA_SHADER_VERTEX &&
+       !key->vs.allow_psiz) {
+      nir_variable *psiz =
+         nir_find_variable_with_location(nir, nir_var_shader_out,
+                                         VARYING_SLOT_PSIZ);
+      if (psiz) {
+         psiz->data.mode = nir_var_shader_temp;
+         nir->info.outputs_written &= ~VARYING_BIT_PSIZ;
+         NIR_PASS(_, nir, nir_fixup_deref_modes);
+         NIR_PASS(_, nir, nir_lower_global_vars_to_local);
+      }
+   }
+
+   /* VGPU9's point sprites have an upper left origin. */
+   if (!vgpu10 && nir->info.stage == MESA_SHADER_FRAGMENT &&
+       key->sprite_origin_lower_left)
+      NIR_PASS(_, nir, svga_nir_flip_point_coord, key->sprite_coord_enable);
+
+   /* svga_nir_to_dxbc() replicates color 0 (gl_FragColor) to all the
+    * color buffers, and writes white for the logic op emulation, itself.
+    * For VGPU9 do it here, white after the replication as it applies to
+    * every color.
+    */
+   if (!vgpu10 && nir->info.stage == MESA_SHADER_FRAGMENT) {
+      if (key->fs.write_color0_to_n_cbufs > 1)
+         NIR_PASS(_, nir, nir_lower_fragcolor,
+                  key->fs.write_color0_to_n_cbufs);
+      if (key->fs.white_fragments)
+         NIR_PASS(_, nir, svga_nir_lower_white_fragments);
+   }
+
    /* Wide points become quads. Runs before nir_lower_io because it works
     * on the output variables, which it needs in order to find the
     * texture coordinates a point sprite has to fill in. Transform
@@ -617,14 +645,16 @@ svga_nir_compile_shader(struct svga_context *svga,
    }
 
    /* At least a position, as write_vpos() gives the TGSI path. */
-   if (nir->info.stage == MESA_SHADER_VERTEX)
+   if (vgpu10 && nir->info.stage == MESA_SHADER_VERTEX)
       NIR_PASS(_, nir, svga_nir_add_vertex_position);
 
    NIR_PASS(_, nir, nir_lower_io, nir_var_shader_in | nir_var_shader_out,
               type_size, nir_lower_io_use_interpolated_input_intrinsics);
 
-   /* Before the prescale, which rewrites the position store this reads. */
-   if (key->last_vertex_stage &&
+   /* Before the prescale, which rewrites the position store this reads.
+    * VGPU9 has the device clip against the legacy clip planes.
+    */
+   if (vgpu10 && key->last_vertex_stage &&
        nir->info.stage != MESA_SHADER_FRAGMENT &&
        nir->info.stage != MESA_SHADER_COMPUTE) {
       /* The clip distances go after the shader's own outputs and the
@@ -665,13 +695,18 @@ svga_nir_compile_shader(struct svga_context *svga,
               key->vs.undo_viewport) {
       NIR_PASS(_, nir, svga_nir_lower_undo_viewport,
                shader->info.constbuf0_num_uniforms + const_offsets.viewport);
+   } else if (!vgpu10 && nir->info.stage == MESA_SHADER_VERTEX) {
+      NIR_PASS(_, nir, svga_nir_lower_vgpu9_depth);
    }
 
-   if (nir->info.stage == MESA_SHADER_FRAGMENT)
+   /* VGPU9 does the alpha test in the render state, and leaves
+    * key.fs.alpha_func unset.
+    */
+   if (vgpu10 && nir->info.stage == MESA_SHADER_FRAGMENT)
       NIR_PASS(_, nir, svga_nir_lower_alpha_test, key->fs.alpha_func,
                key->fs.alpha_ref);
 
-   if (nir->info.stage == MESA_SHADER_VERTEX &&
+   if (vgpu10 && nir->info.stage == MESA_SHADER_VERTEX &&
        BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_VERTEX_ID)) {
       int bias_index = key->vs.need_vertex_id_bias ?
          (int) (shader->info.constbuf0_num_uniforms +
@@ -682,8 +717,21 @@ svga_nir_compile_shader(struct svga_context *svga,
 
    NIR_PASS(_, nir, svga_nir_lower_txp);
 
+   /* svga_nir_lower_tex() unnormalizes with the texture size, which
+    * VGPU9 cannot query in the shader, and compares the way VGPU10's
+    * samplers need.
+    */
    struct svga_nir_lower_tex_state lower_tex_state = {0};
-   NIR_PASS(_, nir, svga_nir_lower_tex, key, &lower_tex_state);
+   if (vgpu10)
+      NIR_PASS(_, nir, svga_nir_lower_tex, key, &lower_tex_state);
+   else {
+      /* VGPU9 has the size of a rectangle texture in a constant. */
+      if (key->num_unnormalized_coords)
+         NIR_PASS(_, nir, svga_nir_normalize_rect_coords, key,
+                  shader->info.constbuf0_num_uniforms +
+                  const_offsets.texture);
+      NIR_PASS(_, nir, svga_nir_lower_tex_swizzle, key);
+   }
    NIR_PASS(_, nir, svga_nir_lower_indexed_samplers);
 
    /* glsl-to-tgsi represented a GS's PrimitiveID as an input rather than a
@@ -755,7 +803,17 @@ svga_nir_compile_shader(struct svga_context *svga,
 
    NIR_PASS(_, nir, nir_opt_combine_barriers, NULL, NULL);
 
-   NIR_PASS(_, nir, nir_lower_bool_to_int32);
+   if (screen->shader_caps[nir->info.stage].integers) {
+      NIR_PASS(_, nir, nir_lower_bool_to_int32);
+   } else {
+      /* VGPU9 has no integers: everything becomes float, and booleans
+       * 0.0 or 1.0.
+       */
+      NIR_PASS(_, nir, nir_lower_int_to_float);
+      NIR_PASS(_, nir, nir_lower_bool_to_float, true);
+      NIR_PASS(_, nir, nir_opt_copy_prop);
+      NIR_PASS(_, nir, nir_opt_dce);
+   }
 
    nir_move_options move_all =
       nir_move_const_undef | nir_move_load_ubo | nir_move_load_input |
@@ -782,8 +840,17 @@ svga_nir_compile_shader(struct svga_context *svga,
    struct svga_shader_info shader_info = {0};
    svga_nir_scan_shader(shader, nir, &shader_info);
 
-   variant = svga_nir_to_dxbc(svga, nir, shader, &shader_info, key,
-                              &const_offsets, NULL);
+   if (svga_have_vgpu10(svga)) {
+      variant = svga_nir_to_dxbc(svga, nir, shader, &shader_info, key,
+                                 &const_offsets, NULL);
+   } else {
+      variant = svga_nir_to_vgpu9(svga, nir, shader, &shader_info, key,
+                                  &const_offsets);
+      if (variant && debug_nir) {
+         debug_printf("### VGPU9 shader %u\n", shader->id);
+         svga_shader_dump(variant->tokens, variant->nr_tokens, false);
+      }
+   }
 
    /* The sampler state code needs to know which units the shader
     * compares itself, so it can bind those without a comparison.

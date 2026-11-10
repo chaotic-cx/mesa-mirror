@@ -168,16 +168,6 @@ svga_tgsi_vgpu9_translate(struct svga_context *svga,
    emit.ptr = emit.buf;
    emit.unit = unit;
    emit.key = *key;
-   /* num_generic is the count of TGSI_SEMANTIC_GENERIC varyings in this
-    * shader stage.  It is used as an offset in translate_vs_ps_semantic so
-    * that TGSI_SEMANTIC_TEXCOORD inputs/outputs are placed in remap table
-    * slots after all GENERIC slots, avoiding hardware TC register collisions
-    * when both semantics coexist (e.g. gl_TexCoord[0] + user varyings). */
-   if(unit == MESA_SHADER_FRAGMENT) {
-      emit.num_generic = shader->info.num_generic_inputs;
-   } else {
-      emit.num_generic = shader->info.num_generic_outputs;
-   }
 
    tgsi_scan_shader(shader->tokens, &emit.info);
 
@@ -464,20 +454,6 @@ svga_tgsi_scan_shader(struct svga_shader *shader)
                tgsi_info->output_semantic_index[i]);
          info->output_semantic_index[i] = tgsi_info->output_semantic_index[i];
       }
-   }
-
-   /* Count GENERIC varyings.  This count is used as the TEXCOORD offset in
-    * translate_vs_ps_semantic so that TEXCOORD and GENERIC do not collide
-    * in the hardware TC remap table when both are present in the same shader */
-   info->num_generic_inputs = 0;
-   info->num_generic_outputs = 0;
-   for (unsigned i = 0; i < info->num_inputs; i++) {
-      if (tgsi_info->input_semantic_name[i] == TGSI_SEMANTIC_GENERIC)
-         info->num_generic_inputs++;
-   }
-   for (unsigned i = 0; i < info->num_outputs; i++) {
-      if (tgsi_info->output_semantic_name[i] == TGSI_SEMANTIC_GENERIC)
-         info->num_generic_outputs++;
    }
 
    info->generic_inputs_mask = svga_get_generic_inputs_mask(shader->stage, info);

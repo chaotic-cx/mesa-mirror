@@ -14,6 +14,7 @@ files_svga = files(
   'svga_link.c',
   'svga_nir_passes.c',
   'svga_nir_to_dxbc.c',
+  'svga_nir_to_vgpu9.c',
   'svga_pipe_blend.c',
   'svga_pipe_blit.c',
   'svga_pipe_clear.c',

@@ -53,7 +53,7 @@ translate_vs_ps_semantic(struct svga_shader_emitter *emit,
       break;
    case TGSI_SEMANTIC_TEXCOORD:
       *idx = svga_remap_generic_index(emit->key.generic_remap_table,
-                                      semantic.Index + emit->num_generic);
+                                      svga_texcoord_generic_index(semantic.Index));
       *usage = SVGA3D_DECLUSAGE_TEXCOORD;
       break;
    case TGSI_SEMANTIC_GENERIC:
