@@ -18,6 +18,7 @@
 #include "svga_cmd.h"
 #include "svga_debug.h"
 #include "svga_shader.h"
+#include "svga_shader_nir.h"
 #include "svga_streamout.h"
 #include "svga_resource_buffer.h"
 #include "svga_tgsi.h"
@@ -34,8 +35,12 @@ svga_create_compute_state(struct pipe_context *pipe,
    struct svga_compute_shader *cs = CALLOC_STRUCT(svga_compute_shader);
    nir_shader *nir = (nir_shader *)templ->prog;
 
-   if (!cs)
+   if (!cs) {
+      /* The driver owns the NIR, even when it fails to create the shader */
+      if (templ->ir_type == PIPE_SHADER_IR_NIR)
+         ralloc_free(nir);
       return NULL;
+   }
 
    SVGA_STATS_TIME_PUSH(svga_sws(svga), SVGA_STATS_TIME_CREATECS);
 
@@ -43,15 +48,26 @@ svga_create_compute_state(struct pipe_context *pipe,
    /* nir_to_tgsi requires lowered images */
    NIR_PASS(_, nir, gl_nir_lower_images, NULL, false);
 
-   cs->base.tokens = nir_to_tgsi((void *)nir, pipe->screen);
-
    struct svga_shader *shader = &cs->base;
+
    shader->id = svga->debug.shader_id++;
-   shader->type = PIPE_SHADER_IR_TGSI;
    shader->stage = MESA_SHADER_COMPUTE;
 
-   /* Collect shader basic info */
-   svga_tgsi_scan_shader(&cs->base);
+   if (svga_screen(pipe->screen)->debug.nir) {
+      /* Keep the NIR, which svga_compile_shader() compiles from. Nothing
+       * reads a TGSI form of a compute shader then, so there is none,
+       * and the basic info comes from the NIR.
+       */
+      shader->nir = nir;
+      shader->type = PIPE_SHADER_IR_NIR;
+      svga_nir_scan_shader(shader, nir, &shader->info);
+   } else {
+      shader->tokens = nir_to_tgsi((void *)nir, pipe->screen);
+      shader->type = PIPE_SHADER_IR_TGSI;
+
+      /* Collect shader basic info */
+      svga_tgsi_scan_shader(&cs->base);
+   }
 
    cs->shared_mem_size = templ->static_shared_mem;
 

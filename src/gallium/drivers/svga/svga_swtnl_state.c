@@ -19,6 +19,7 @@
 #include "svga_tgsi.h"
 #include "svga_swtnl_private.h"
 #include "compiler/nir/nir.h"
+#include "nir/nir_to_tgsi_info.h"
 
 #define SVGA_POINT_ADJ_X -0.375f
 #define SVGA_POINT_ADJ_Y -0.5f
@@ -79,6 +80,65 @@ set_draw_viewport(struct svga_context *svga)
    draw_set_viewport_states(svga->swtnl.draw, 0, 1, &vp);
 }
 
+/**
+ * Whether the draw module is given a shader's NIR rather than the TGSI
+ * nir_to_tgsi made of it. Draw describes a NIR shader with
+ * nir_tgsi_scan_shader(), which does nothing without LLVM, so without it
+ * draw gets the TGSI.
+ */
+static bool
+draw_takes_nir(const struct svga_shader *shader)
+{
+#if DRAW_LLVM_AVAILABLE
+   return shader->type == PIPE_SHADER_IR_NIR && shader->nir != NULL;
+#else
+   return false;
+#endif
+}
+
+
+/**
+ * The fragment shader's inputs as the draw module names them, which is
+ * how svga_swtnl_update_vdecl() and the passthrough vertex shader find
+ * them. From NIR they are worked out the first time they are needed: the
+ * passthrough vertex shader is compiled with the hardware state, before
+ * update_swtnl_draw() creates the draw shader.
+ */
+const struct tgsi_shader_info *
+svga_swtnl_fs_inputs(struct svga_fragment_shader *fs)
+{
+   if (!draw_takes_nir(&fs->base))
+      return &fs->base.tgsi_info;
+
+   if (!fs->draw_info_valid) {
+      nir_tgsi_scan_shader(fs->base.nir, &fs->draw_info, true);
+      fs->draw_info_valid = true;
+   }
+   return &fs->draw_info;
+}
+
+
+/**
+ * Whether svga_swtnl_update_vdecl() gives a fragment shader input a
+ * vertex element of its own. The elements follow the position in the
+ * order of the inputs, which the passthrough vertex shader reads them in.
+ */
+bool
+svga_swtnl_fs_input_has_element(unsigned semantic_name)
+{
+   switch (semantic_name) {
+   case TGSI_SEMANTIC_COLOR:
+   case TGSI_SEMANTIC_PCOORD:
+   case TGSI_SEMANTIC_TEXCOORD:
+   case TGSI_SEMANTIC_GENERIC:
+   case TGSI_SEMANTIC_FOG:
+      return true;
+   default:
+      return false;
+   }
+}
+
+
 static enum pipe_error
 update_swtnl_draw(struct svga_context *svga, uint64_t dirty)
 {
@@ -90,15 +150,28 @@ update_swtnl_draw(struct svga_context *svga, uint64_t dirty)
       struct svga_vertex_shader *vs = svga->curr.vs;
       /* create the draw shader if it is not already created */
       if (vs->draw_shader == NULL) {
-         struct pipe_shader_state templ;
-         templ.type = vs->base.type;
-         if (templ.type == PIPE_SHADER_IR_TGSI)
-            templ.tokens = vs->base.tokens;
-         else
+         struct pipe_shader_state templ = {0};
+
+         if (draw_takes_nir(&vs->base)) {
+            /* Draw lowers the NIR for itself and frees it, or turns it
+             * into TGSI without LLVM, so it gets a copy:
+             * svga_compile_shader() still works from vs->base.nir.
+             */
+            templ.type = PIPE_SHADER_IR_NIR;
             templ.ir.nir = nir_shader_clone(NULL, vs->base.nir);
+         } else {
+            templ.type = PIPE_SHADER_IR_TGSI;
+            templ.tokens = vs->base.tokens;
+         }
          vs->draw_shader = draw_create_vertex_shader(svga->swtnl.draw, &templ);
       }
       assert(vs->draw_shader);
+      /* Draw indexes the constants of a NIR shader in floats, and those
+       * of a TGSI shader in vec4s.
+       */
+      draw_set_constant_buffer_stride(svga->swtnl.draw,
+                                      draw_takes_nir(&vs->base) ?
+                                      sizeof(float) : 4 * sizeof(float));
       draw_bind_vertex_shader(svga->swtnl.draw, vs->draw_shader);
    }
 
@@ -106,12 +179,18 @@ update_swtnl_draw(struct svga_context *svga, uint64_t dirty)
       struct svga_fragment_shader *fs = svga->curr.fs;
       /* create the draw shader if it is not already created */
       if (fs->draw_shader == NULL) {
-         struct pipe_shader_state templ;
-         templ.type = fs->base.type;
-         if (templ.type == PIPE_SHADER_IR_TGSI)
+         struct pipe_shader_state templ = {0};
+
+         /* Draw only reads the fragment shader's inputs, and keeps the
+          * NIR without freeing it, so it gets fs->base.nir itself.
+          */
+         if (draw_takes_nir(&fs->base)) {
+            templ.type = PIPE_SHADER_IR_NIR;
+            templ.ir.nir = fs->base.nir;
+         } else {
+            templ.type = PIPE_SHADER_IR_TGSI;
             templ.tokens = fs->base.tokens;
-         else
-            templ.ir.nir = nir_shader_clone(NULL, fs->base.nir);
+         }
          fs->draw_shader = draw_create_fragment_shader(svga->swtnl.draw, &templ);
       }
       assert(fs->draw_shader);
@@ -253,9 +332,21 @@ svga_swtnl_update_vdecl(struct svga_context *svga)
    offset += 16;
    nr_decls++;
 
-   for (i = 0; i < fs->base.info.num_inputs; i++) {
-      const enum tgsi_semantic sem_name = fs->base.tgsi_info.input_semantic_name[i];
-      const unsigned sem_index = fs->base.tgsi_info.input_semantic_index[i];
+   /* The inputs as draw names them, so that draw_find_shader_output()
+    * finds the vertex shader outputs that feed them. Draw names the
+    * inputs of a NIR shader TEXCOORD n, PCOORD and GENERIC n for VARn
+    * even on VGPU9, which are the indices the generic remap table and the
+    * VGPU9 NIR backend use. The TGSI nir_to_tgsi makes there has no
+    * TEXCOORD, and names them GENERIC n, 8 and 9 + n.
+    *
+    * The cases that add an element are those of
+    * svga_swtnl_fs_input_has_element().
+    */
+   const struct tgsi_shader_info *fs_inputs = svga_swtnl_fs_inputs(fs);
+
+   for (i = 0; i < fs_inputs->num_inputs; i++) {
+      const enum tgsi_semantic sem_name = fs_inputs->input_semantic_name[i];
+      const unsigned sem_index = fs_inputs->input_semantic_index[i];
 
       src = draw_find_shader_output(draw, sem_name, sem_index);
 

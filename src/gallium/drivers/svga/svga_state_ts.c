@@ -8,6 +8,8 @@
 #include "util/u_inlines.h"
 #include "util/u_memory.h"
 #include "util/u_simple_shaders.h"
+#include "compiler/nir/nir.h"
+#include "compiler/nir/nir_builder.h"
 
 #include "svga_context.h"
 #include "svga_cmd.h"
@@ -170,6 +172,130 @@ make_tes_key(struct svga_context *svga, struct svga_compile_key *key)
 }
 
 
+/**
+ * Create a per control point input or output of the passthrough TCS.
+ * nir_create_variable_with_location() takes only scalars, vectors and
+ * unsized arrays, so it asserts on the array of control points. The
+ * driver location is not set here, as nir_assign_io_var_locations()
+ * does it once all the variables exist.
+ */
+static nir_variable *
+create_tcs_io_variable(nir_shader *nir, nir_variable_mode mode,
+                       unsigned slot, const struct glsl_type *type)
+{
+   nir_variable *var =
+      nir_variable_create(nir, mode, type,
+                          gl_varying_slot_name_for_stage(slot,
+                                                         nir->info.stage));
+
+   var->data.location = slot;
+   return var;
+}
+
+
+/**
+ * The NIR counterpart of util_make_tess_ctrl_passthrough_shader(), for a
+ * vertex and evaluation shader compiled from NIR: the TES is linked with
+ * the TCS by their NIR varying slots, see svga_link_shaders(), which a
+ * TGSI TCS does not have.
+ *
+ * Each control point gets the vertex shader outputs the TES reads, and
+ * the tess levels are the default ones, the first two vec4s of constant
+ * buffer 0, see get_passthrough_tcs().
+ */
+static struct svga_tcs_shader *
+create_nir_passthrough_tcs(struct svga_context *svga)
+{
+   const nir_shader *vs_nir = svga->curr.vs->base.nir;
+   const nir_shader *tes_nir = svga->curr.tes->base.nir;
+   const unsigned vertices = svga->curr.vertices_per_patch;
+   nir_builder b =
+      nir_builder_init_simple_shader(MESA_SHADER_TESS_CTRL,
+                                     svga->pipe.screen->nir_options[
+                                        MESA_SHADER_TESS_CTRL],
+                                     "svga passthrough tcs");
+   nir_shader *nir = b.shader;
+   nir_variable *var;
+
+   /* As the state tracker leaves a uniform read, see
+    * nir_lower_uniforms_to_ubo().
+    */
+   nir_def *buffer = nir_imm_int(&b, 0);
+   nir_def *outer = nir_load_ubo(&b, 4, 32, buffer, nir_imm_int(&b, 0),
+                                 .align_mul = 16, .align_offset = 0,
+                                 .range_base = 0, .range = 32);
+   nir_def *inner = nir_load_ubo(&b, 2, 32, buffer, nir_imm_int(&b, 16),
+                                 .align_mul = 16, .align_offset = 0,
+                                 .range_base = 0, .range = 32);
+   nir->num_uniforms = 2;
+
+   var = nir_create_variable_with_location(nir, nir_var_shader_out,
+                                           VARYING_SLOT_TESS_LEVEL_OUTER,
+                                           glsl_vec4_type());
+   var->data.patch = true;
+   nir_store_var(&b, var, outer, 0xf);
+
+   var = nir_create_variable_with_location(nir, nir_var_shader_out,
+                                           VARYING_SLOT_TESS_LEVEL_INNER,
+                                           glsl_vec_type(2));
+   var->data.patch = true;
+   nir_store_var(&b, var, inner, 0x3);
+
+   const struct glsl_type *type =
+      glsl_array_type(glsl_vec4_type(), vertices, 0);
+   nir_def *id = nir_load_invocation_id(&b);
+   uint64_t slots = vs_nir->info.outputs_written &
+                    tes_nir->info.inputs_read;
+
+   u_foreach_bit64(slot, slots) {
+      switch (slot) {
+      case VARYING_SLOT_POS:
+      case VARYING_SLOT_PSIZ:
+      case VARYING_SLOT_COL0:
+      case VARYING_SLOT_COL1:
+      case VARYING_SLOT_BFC0:
+      case VARYING_SLOT_BFC1:
+      case VARYING_SLOT_CLIP_DIST0:
+      case VARYING_SLOT_CLIP_DIST1:
+      case VARYING_SLOT_CLIP_VERTEX:
+      case VARYING_SLOT_FOGC:
+         break;
+      default:
+         /* As util_make_tess_ctrl_passthrough_shader(): the texcoords
+          * and generic varyings, and nothing else a TCS cannot take.
+          */
+         if (!(slot >= VARYING_SLOT_TEX0 && slot <= VARYING_SLOT_TEX7) &&
+             !(slot >= VARYING_SLOT_VAR0 && slot < VARYING_SLOT_PATCH0))
+            continue;
+         break;
+      }
+
+      nir_variable *in =
+         create_tcs_io_variable(nir, nir_var_shader_in, slot, type);
+      nir_variable *out =
+         create_tcs_io_variable(nir, nir_var_shader_out, slot, type);
+
+      nir_store_array_var(&b, out, id, nir_load_array_var(&b, in, id), 0xf);
+   }
+
+   nir->info.tess.tcs_vertices_out = vertices;
+
+   /* In order of location, as nir_recompute_io_bases() leaves the
+    * state tracker's shaders.
+    */
+   nir_assign_io_var_locations(nir, nir_var_shader_in);
+   nir_assign_io_var_locations(nir, nir_var_shader_out);
+   nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
+
+   struct pipe_shader_state templ = {0};
+
+   templ.type = PIPE_SHADER_IR_NIR;
+   templ.ir.nir = nir;
+   return (struct svga_tcs_shader *)
+      svga->pipe.create_tcs_state(&svga->pipe, &templ);
+}
+
+
 static void
 get_passthrough_tcs(struct svga_context *svga)
 {
@@ -189,15 +315,21 @@ get_passthrough_tcs(struct svga_context *svga)
                                      svga->tcs.passthrough_tcs);
       }
 
-      new_tcs = (struct svga_tcs_shader *)
-         util_make_tess_ctrl_passthrough_shader(&svga->pipe,
-            svga->curr.vs->base.tgsi_info.num_outputs,
-            svga->curr.tes->base.tgsi_info.num_inputs,
-            svga->curr.vs->base.tgsi_info.output_semantic_name,
-            svga->curr.vs->base.tgsi_info.output_semantic_index,
-            svga->curr.tes->base.tgsi_info.input_semantic_name,
-            svga->curr.tes->base.tgsi_info.input_semantic_index,
-            svga->curr.vertices_per_patch);
+      if (svga->curr.vs->base.type == PIPE_SHADER_IR_NIR &&
+          svga->curr.vs->base.nir &&
+          svga->curr.tes->base.type == PIPE_SHADER_IR_NIR &&
+          svga->curr.tes->base.nir)
+         new_tcs = create_nir_passthrough_tcs(svga);
+      else
+         new_tcs = (struct svga_tcs_shader *)
+            util_make_tess_ctrl_passthrough_shader(&svga->pipe,
+               svga->curr.vs->base.tgsi_info.num_outputs,
+               svga->curr.tes->base.tgsi_info.num_inputs,
+               svga->curr.vs->base.tgsi_info.output_semantic_name,
+               svga->curr.vs->base.tgsi_info.output_semantic_index,
+               svga->curr.tes->base.tgsi_info.input_semantic_name,
+               svga->curr.tes->base.tgsi_info.input_semantic_index,
+               svga->curr.vertices_per_patch);
       svga->pipe.bind_tcs_state(&svga->pipe, new_tcs);
       svga->tcs.passthrough_tcs = new_tcs;
       svga->tcs.vs = svga->curr.vs;

@@ -20,6 +20,7 @@
 #include "svga_resource_texture.h"
 #include "svga_tgsi.h"
 #include "svga_format.h"
+#include "svga_shader_nir.h"
 
 #include "svga_hw_reg.h"
 
@@ -72,9 +73,13 @@ svga_get_compiled_dummy_fragment_shader(struct svga_context *svga,
                                         const struct svga_compile_key *key)
 {
    struct svga_fragment_shader *fs = (struct svga_fragment_shader *)shader;
-   const struct tgsi_token *dummy = get_dummy_fragment_shader();
+   const struct tgsi_token *dummy;
    struct svga_shader_variant *variant;
 
+   if (shader->type == PIPE_SHADER_IR_NIR)
+      return svga_nir_compile_dummy_shader(svga, shader, key);
+
+   dummy = get_dummy_fragment_shader();
    if (!dummy) {
       return NULL;
    }

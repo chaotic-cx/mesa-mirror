@@ -11,7 +11,9 @@
 #include "util/compiler.h"
 
 struct svga_context;
+struct svga_fragment_shader;
 struct pipe_context;
+struct tgsi_shader_info;
 struct vbuf_render;
 
 
@@ -20,6 +22,12 @@ svga_init_swtnl(struct svga_context *svga);
 
 void
 svga_destroy_swtnl(struct svga_context *svga);
+
+const struct tgsi_shader_info *
+svga_swtnl_fs_inputs(struct svga_fragment_shader *fs);
+
+bool
+svga_swtnl_fs_input_has_element(unsigned semantic_name);
 
 enum pipe_error
 svga_swtnl_draw_vbo(struct svga_context *svga,

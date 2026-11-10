@@ -71,6 +71,7 @@ make_gs_key(struct svga_context *svga, struct svga_compile_key *key)
 
    key->gs.writes_psize = gs->base.info.writes_psize;
    key->gs.wide_point = gs->wide_point;
+   key->gs.aa_point = svga->curr.rast->templ.point_smooth;
    key->gs.writes_viewport_index = gs->base.info.writes_viewport_index;
    if (key->gs.writes_viewport_index) {
       key->gs.num_prescale = svga->state.hw_clear.num_prescale;
@@ -78,7 +79,8 @@ make_gs_key(struct svga_context *svga, struct svga_compile_key *key)
       key->gs.num_prescale = 1;
    }
    key->sprite_coord_enable = svga->curr.rast->templ.sprite_coord_enable;
-   if (svga->curr.fs && svga->curr.fs->base.info.uses_pcoord)
+   if ((svga->curr.fs && svga->curr.fs->base.info.uses_pcoord) ||
+       key->gs.aa_point)
       key->sprite_coord_enable |= 0x1;
 
    key->sprite_origin_lower_left = (svga->curr.rast->templ.sprite_coord_mode

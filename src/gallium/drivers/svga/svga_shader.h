@@ -50,6 +50,10 @@ struct svga_compile_key
       uint64_t passthrough_generic_outputs;
       int8_t passthrough_color_index;
       int8_t passthrough_fog_index;
+      /* The varying slots of the fragment shader's inputs, for the
+       * passthrough VS made from NIR, see compile_nir_passthrough_vs().
+       */
+      uint64_t passthrough_fs_inputs;
    } vs;
 
    /* geometry shader only */
@@ -58,6 +62,7 @@ struct svga_compile_key
       unsigned need_prescale:1;
       unsigned writes_psize:1;
       unsigned wide_point:1;
+      unsigned aa_point:1;
       unsigned writes_viewport_index:1;
       unsigned num_prescale:5;
    } gs;
@@ -377,6 +382,10 @@ struct svga_fragment_shader
    struct svga_shader base;
 
    struct draw_fragment_shader *draw_shader;
+
+   /** The inputs as the draw module names them, see svga_swtnl_fs_inputs() */
+   struct tgsi_shader_info draw_info;
+   bool draw_info_valid;
 
    /** Mask of which generic varying variables are read by this shader */
    uint64_t generic_inputs;

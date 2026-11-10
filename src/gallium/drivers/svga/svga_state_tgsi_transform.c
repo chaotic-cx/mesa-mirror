@@ -14,6 +14,7 @@
 #include "tgsi/tgsi_vpos.h"
 #include "tgsi/tgsi_dump.h"
 
+#include "compiler/nir/nir.h"
 #include "svga_context.h"
 #include "svga_shader.h"
 #include "svga_tgsi.h"
@@ -403,6 +404,75 @@ add_point_sprite_shader(struct svga_context *svga)
 }
 
 
+/**
+ * The NIR counterpart of add_point_sprite_shader(): with no geometry
+ * shader bound, wide points need one to turn each point into a quad.
+ * Create a passthrough geometry shader from the vertex shader's outputs,
+ * flagged as drawing wide points so that svga_nir_lower_psize() expands
+ * it when it is compiled. It is kept on the vertex shader, like the
+ * TGSI one, and freed with it.
+ */
+static struct svga_geometry_shader *
+add_nir_point_sprite_shader(struct svga_context *svga)
+{
+   struct svga_vertex_shader *vs = svga->curr.vs;
+
+   if (vs->gs == NULL) {
+      const nir_shader *vs_nir = vs->base.nir;
+      struct pipe_shader_state templ = {0};
+
+      templ.type = PIPE_SHADER_IR_NIR;
+      templ.ir.nir = nir_create_passthrough_gs(vs_nir->options, vs_nir,
+                                               MESA_PRIM_POINTS,
+                                               MESA_PRIM_POINTS,
+                                               false, false, false);
+      if (templ.ir.nir == NULL)
+         return NULL;
+
+      /* svga_nir_lower_psize() fills in point coordinates only in the
+       * texcoord outputs the geometry shader already has, and the
+       * fragment shader reads gl_PointCoord as texcoord 0. As with
+       * add_point_sprite_shader(), always have one: the shader info the
+       * linkage with the fragment shader is built from comes from here.
+       */
+      nir_shader *gs_nir = templ.ir.nir;
+      bool has_tex0 = false;
+
+      nir_foreach_shader_out_variable(var, gs_nir) {
+         if (var->data.location == VARYING_SLOT_TEX0)
+            has_tex0 = true;
+      }
+
+      if (!has_tex0) {
+         unsigned slot = 0;
+
+         nir_foreach_shader_out_variable(var, gs_nir) {
+            slot = MAX2(slot, var->data.driver_location +
+                              glsl_count_attribute_slots(var->type, false));
+         }
+
+         nir_variable *var =
+            nir_variable_create(gs_nir, nir_var_shader_out,
+                                glsl_vec4_type(), "point_coord");
+         var->data.location = VARYING_SLOT_TEX0;
+         var->data.driver_location = slot;
+         gs_nir->num_outputs = MAX2(gs_nir->num_outputs, slot + 1);
+         gs_nir->info.outputs_written |= VARYING_BIT_TEX0;
+      }
+
+      vs->gs = (struct svga_geometry_shader *)
+         svga->pipe.create_gs_state(&svga->pipe, &templ);
+      if (vs->gs == NULL)
+         return NULL;
+
+      vs->gs->wide_point = true;
+      vs->gs->aa_point_coord_index = 0;   /* texcoord 0, like TGSI */
+   }
+
+   return vs->gs;
+}
+
+
 static bool
 has_dynamic_indexing(const struct tgsi_shader_info *info)
 {
@@ -425,6 +495,41 @@ update_tgsi_transform(struct svga_context *svga, uint64_t dirty)
    struct svga_shader *new_gs;                        /* new gs */
 
    assert(svga_have_vgpu10(svga));
+
+   if (svga_screen(svga->pipe.screen)->debug.nir) {
+      /* Every transform below rewrites TGSI tokens, which a shader
+       * compiled from NIR does not carry. The geometry shader still has
+       * to be bound, though: bind_gs_state() is the only thing that ever
+       * writes svga->curr.gs, so skipping it outright leaves the derived
+       * shader null and emit_hw_gs() asserts as soon as an application
+       * binds one.
+       *
+       * The user's own shader is the right one to bind here. Wide points
+       * in an existing geometry shader are handled by
+       * svga_nir_lower_psize() during compilation instead of by
+       * emulate_point_sprite() here; the case with no geometry shader at
+       * all is covered by a NIR passthrough geometry shader, see
+       * add_nir_point_sprite_shader().
+       */
+      struct svga_geometry_shader *bind = svga->curr.user_gs;
+
+      if (svga->curr.reduced_prim == MESA_PRIM_POINTS && gs == NULL &&
+          vs && vs->base.nir && !vs->base.stream_output &&
+          (svga->curr.rast->pointsize > 1.0 ||
+           vs->base.info.writes_psize ||
+           (fs && fs->base.info.uses_pcoord))) {
+         struct svga_geometry_shader *point_gs =
+            add_nir_point_sprite_shader(svga);
+
+         if (point_gs)
+            bind = point_gs;
+      }
+
+      if (svga->curr.gs != bind)
+         bind_gs_state(svga, bind);
+
+      return PIPE_OK;
+   }
 
    if (vs->base.tgsi_info.num_outputs == 0) {
       write_vpos(svga, &vs->base);

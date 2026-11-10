@@ -12,11 +12,16 @@
 #include "util/u_bitmask.h"
 #include "translate/translate.h"
 #include "tgsi/tgsi_ureg.h"
+#include "compiler/nir/nir.h"
+#include "compiler/nir/nir_builder.h"
 
 #include "svga_context.h"
 #include "svga_state.h"
 #include "svga_cmd.h"
+#include "svga_link.h"
 #include "svga_shader.h"
+#include "svga_shader_nir.h"
+#include "svga_swtnl.h"
 #include "svga_tgsi.h"
 
 #include "svga_hw_reg.h"
@@ -62,9 +67,13 @@ svga_get_compiled_dummy_vertex_shader(struct svga_context *svga,
                                       const struct svga_compile_key *key)
 {
    struct svga_vertex_shader *vs = (struct svga_vertex_shader *)shader;
-   const struct tgsi_token *dummy = get_dummy_vertex_shader();
+   const struct tgsi_token *dummy;
    struct svga_shader_variant *variant;
 
+   if (shader->type == PIPE_SHADER_IR_NIR)
+      return svga_nir_compile_dummy_shader(svga, shader, key);
+
+   dummy = get_dummy_vertex_shader();
    if (!dummy) {
       return NULL;
    }
@@ -285,6 +294,170 @@ compile_passthrough_vs(struct svga_context *svga,
 }
 
 
+/**
+ * The varying slots of a fragment shader's inputs, one bit each.
+ */
+static uint64_t
+fs_input_slots(const nir_shader *fs_nir)
+{
+   uint64_t slots = 0;
+
+   nir_foreach_shader_in_variable(var, fs_nir) {
+      unsigned len = svga_nir_get_var_len(fs_nir, var);
+
+      for (unsigned j = 0; j < len; j++) {
+         if (var->data.location + j < 64)
+            slots |= BITFIELD64_BIT(var->data.location + j);
+      }
+   }
+   return slots;
+}
+
+
+/**
+ * The varying slot of the fragment shader input at a driver location, or
+ * -1 if there is none.
+ */
+static int
+fs_input_slot(const nir_shader *fs_nir, unsigned driver_location)
+{
+   nir_foreach_shader_in_variable(var, fs_nir) {
+      unsigned base = var->data.driver_location;
+      unsigned len = svga_nir_get_var_len(fs_nir, var);
+
+      if (driver_location >= base && driver_location < base + len)
+         return var->data.location + (driver_location - base);
+   }
+   return -1;
+}
+
+
+/**
+ * Copy vertex element `element` to the output in register `reg`, of the
+ * varying slot `slot`.
+ */
+static void
+passthrough_attrib(nir_builder *b, unsigned element, unsigned slot,
+                   unsigned reg)
+{
+   nir_variable *in = nir_variable_create(b->shader, nir_var_shader_in,
+                                          glsl_vec4_type(), NULL);
+   nir_variable *out = nir_variable_create(b->shader, nir_var_shader_out,
+                                           glsl_vec4_type(), NULL);
+
+   in->data.location = VERT_ATTRIB_GENERIC0 + element;
+   in->data.driver_location = element;
+   out->data.location = slot;
+   out->data.driver_location = reg;
+
+   b->shader->num_inputs = MAX2(b->shader->num_inputs, element + 1);
+   b->shader->num_outputs = MAX2(b->shader->num_outputs, reg + 1);
+
+   nir_store_var(b, out, nir_load_var(b, in), 0xf);
+}
+
+
+/**
+ * The NIR counterpart of compile_passthrough_vs(), for a fragment shader
+ * compiled from NIR.
+ *
+ * The shader reads the vertex elements svga_swtnl_update_vdecl() lays
+ * out, the position and then the fragment shader inputs that have one,
+ * in the order of the inputs. It writes each to the register the
+ * fragment shader reads it from: the fragment shader is linked with the
+ * vertex shader the application bound, see emit_inputs() in
+ * svga_nir_to_dxbc.c, not with this one, so the registers are those
+ * svga_link_shaders() gives the same two shaders.
+ *
+ * The key names the fragment shader inputs, which together with the
+ * vertex shader's outputs decide the registers.
+ */
+static enum pipe_error
+compile_nir_passthrough_vs(struct svga_context *svga,
+                           struct svga_vertex_shader *vs,
+                           struct svga_fragment_shader *fs,
+                           struct svga_shader_variant **out_variant)
+{
+   const nir_shader *fs_nir = fs->base.nir;
+   struct svga_shader_variant *variant;
+   struct svga_compile_key key;
+   enum pipe_error ret;
+
+   assert(svga_have_vgpu10(svga));
+
+   memset(&key, 0, sizeof(key));
+   key.vs.passthrough = 1;
+   key.vs.undo_viewport = 1;
+   key.vs.passthrough_fs_inputs = fs_input_slots(fs_nir);
+
+   variant = svga_search_shader_key(&vs->base, &key);
+   if (variant) {
+      *out_variant = variant;
+      return PIPE_OK;
+   }
+
+   struct svga_shader *prev =
+      svga_get_previous_stage_shader(svga, MESA_SHADER_FRAGMENT);
+   struct shader_linkage linkage;
+
+   svga_link_shaders(prev ? &prev->info : NULL, &fs->base.info, &linkage);
+
+   const struct tgsi_shader_info *fs_inputs = svga_swtnl_fs_inputs(fs);
+   nir_builder b =
+      nir_builder_init_simple_shader(MESA_SHADER_VERTEX,
+                                     svga->pipe.screen->nir_options[
+                                        MESA_SHADER_VERTEX],
+                                     "svga passthrough vs");
+   unsigned element = 0;
+
+   /* Draw always adds the position, first. */
+   passthrough_attrib(&b, element++, VARYING_SLOT_POS,
+                      linkage.position_index);
+
+   for (unsigned i = 0; i < fs_inputs->num_inputs; i++) {
+      if (!svga_swtnl_fs_input_has_element(
+             fs_inputs->input_semantic_name[i]))
+         continue;
+
+      int slot = fs_input_slot(fs_nir, i);
+
+      if (slot >= 0)
+         passthrough_attrib(&b, element, slot, linkage.input_map[i]);
+
+      /* The element is there either way. */
+      element++;
+   }
+
+   nir_shader_gather_info(b.shader, nir_shader_get_entrypoint(b.shader));
+
+   struct svga_vertex_shader new_vs;
+
+   memset(&new_vs, 0, sizeof(new_vs));
+   new_vs.base.type = PIPE_SHADER_IR_NIR;
+   new_vs.base.stage = MESA_SHADER_VERTEX;
+   new_vs.base.id = vs->base.id;
+   new_vs.base.nir = b.shader;
+   svga_nir_scan_shader(&new_vs.base, b.shader, &new_vs.base.info);
+
+   ret = svga_compile_shader(svga, &new_vs.base, &key, &variant);
+   ralloc_free(b.shader);
+   if (ret != PIPE_OK)
+      return ret;
+
+   /* new_vs is gone once this returns, and the variant is kept with vs. */
+   variant->shader = &vs->base;
+   memcpy(&variant->key, &key, sizeof(variant->key));
+
+   /* insert variant at head of linked list */
+   variant->next = vs->base.variants;
+   vs->base.variants = variant;
+
+   *out_variant = variant;
+
+   return PIPE_OK;
+}
+
+
 static enum pipe_error
 emit_hw_vs(struct svga_context *svga, uint64_t dirty)
 {
@@ -327,7 +500,11 @@ emit_hw_vs(struct svga_context *svga, uint64_t dirty)
 
       if (!variant) {
          /* Create VS variant now */
-         if (key.vs.passthrough) {
+         if (key.vs.passthrough && fs->base.type == PIPE_SHADER_IR_NIR &&
+             fs->base.nir) {
+            ret = compile_nir_passthrough_vs(svga, vs, fs, &variant);
+         }
+         else if (key.vs.passthrough) {
             ret = compile_passthrough_vs(svga, vs, fs, &variant);
          }
          else {

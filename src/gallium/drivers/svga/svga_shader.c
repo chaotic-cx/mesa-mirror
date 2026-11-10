@@ -12,6 +12,7 @@
 #include "svga_cmd.h"
 #include "svga_format.h"
 #include "svga_shader.h"
+#include "svga_shader_nir.h"
 #include "svga_tgsi.h"
 #include "svga_resource_texture.h"
 #include "VGPU10ShaderTokens.h"
@@ -928,8 +929,12 @@ svga_create_shader(struct pipe_context *pipe,
    struct svga_shader *shader = CALLOC(1, shader_structlen);
    nir_shader *nir = (nir_shader *)templ->ir.nir;
 
-   if (shader == NULL)
+   if (shader == NULL) {
+      /* The driver owns the NIR, even when it fails to create the shader */
+      if (templ->type == PIPE_SHADER_IR_NIR)
+         ralloc_free(nir);
       return NULL;
+   }
 
    shader->id = svga->debug.shader_id++;
    shader->stage = stage;
@@ -942,14 +947,38 @@ svga_create_shader(struct pipe_context *pipe,
       NIR_PASS(_, nir, gl_nir_lower_images, NULL, false);
       NIR_PASS(_, nir, nir_opt_undef);
       NIR_PASS(_, nir, nir_lower_undef_to_zero, NULL);
-      shader->tokens = nir_to_tgsi_options(nir, pipe->screen, &ntt_options);
+
+      if (svga_screen(pipe->screen)->debug.nir) {
+         /* Keep the original NIR around so svga_compile_shader() can
+          * (re)compile straight from it. A throwaway clone is still run
+          * through nir_to_tgsi here so shader->tokens/info are populated
+          * immediately, same as the non-debug path below.
+          */
+
+         debug_printf("NIR Shader created\n");
+         shader->nir = nir;
+         shader->type = PIPE_SHADER_IR_NIR;
+         nir_shader *tmp = nir_shader_clone(NULL, nir);
+         shader->tokens = nir_to_tgsi_options(tmp, pipe->screen, &ntt_options);
+         svga_nir_scan_shader(shader, shader->nir, &shader->info);
+
+         /* The passthrough shaders and the geometry shader transforms
+          * still work from the TGSI form of the shader, as does the
+          * software pipeline without LLVM, so keep its info up to date
+          * as well.
+          */
+         tgsi_scan_shader(shader->tokens, &shader->tgsi_info);
+      } else {
+         shader->tokens = nir_to_tgsi_options(nir, pipe->screen, &ntt_options);
+         shader->type = PIPE_SHADER_IR_TGSI;
+         svga_tgsi_scan_shader(shader);
+      }
    } else {
       shader->tokens = pipe_shader_state_to_tgsi_tokens(pipe->screen, templ);
+      shader->type = PIPE_SHADER_IR_TGSI;
+      svga_tgsi_scan_shader(shader);
    }
-   shader->type = PIPE_SHADER_IR_TGSI;
 
-   /* Collect basic info of the shader */
-   svga_tgsi_scan_shader(shader);
 
    /* check for any stream output declarations */
    if (templ->stream_output.num_outputs) {
@@ -968,9 +997,13 @@ void
 svga_destroy_shader(struct svga_context *svga,
                     struct svga_shader *shader)
 {
-    if (shader->type == PIPE_SHADER_IR_TGSI)
+    /* shader->tokens and shader->nir may both be set at once (SVGA_DEBUG=nir
+     * retains the NIR while still keeping create-time tokens for info scans),
+     * so free whichever of the two are actually present.
+     */
+    if (shader->tokens)
        FREE((void*)shader->tokens);
-    else
+    if (shader->nir)
        ralloc_free(shader->nir);
 
     FREE(shader);
@@ -991,7 +1024,9 @@ svga_compile_shader(struct svga_context *svga,
    struct svga_shader_variant *variant = NULL;
    enum pipe_error ret = PIPE_ERROR;
 
-   if (shader->type == PIPE_SHADER_IR_TGSI) {
+   if (shader->type == PIPE_SHADER_IR_NIR) {
+      variant = svga_nir_compile_shader(svga, shader, key);
+   } else {
       variant = svga_tgsi_compile_shader(svga, shader, key);
    }
 
