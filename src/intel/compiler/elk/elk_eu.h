@@ -1702,6 +1702,24 @@ elk_jump_scale(const struct intel_device_info *devinfo)
    return 1;
 }
 
+/**
+ * Return whether every jump in the program starting at start_offset can be
+ * encoded.
+ *
+ * Before Broadwell, jump distances are stored in 16-bit fields.  No jump
+ * spans more than the program it belongs to, so this holds as long as the
+ * program is shorter than the longest encodable jump.
+ */
+static inline bool
+elk_program_jumps_fit(const struct elk_codegen *p, unsigned start_offset)
+{
+   if (p->devinfo->ver >= 8)
+      return true;
+
+   const unsigned max_insn = INT16_MAX / elk_jump_scale(p->devinfo);
+   return (p->next_insn_offset - start_offset) / sizeof(elk_inst) < max_insn;
+}
+
 void elk_barrier(struct elk_codegen *p, struct elk_reg src);
 
 /* If/else/endif.  Works by manipulating the execution flags on each
