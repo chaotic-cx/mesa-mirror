@@ -7,6 +7,7 @@
 
 
 #include "svga_context.h"
+#include "svga_shader.h"
 #include "svga_link.h"
 #include "svga_debug.h"
 
@@ -24,8 +25,8 @@
  * based on semantic name/index of the outputs from the output shader.
  */
 void
-svga_link_shaders(const struct tgsi_shader_info *outshader_info,
-                  const struct tgsi_shader_info *inshader_info,
+svga_link_shaders(struct svga_shader_info *out_info,
+                  struct svga_shader_info *in_info,
                   struct shader_linkage *linkage)
 {
    unsigned i, free_slot;
@@ -43,62 +44,73 @@ svga_link_shaders(const struct tgsi_shader_info *outshader_info,
     * and the input shader's inputs that should be linked together.
     * We'll modify the input shader's inputs to match the output shader.
     */
-   assert(inshader_info->num_inputs <=
-          ARRAY_SIZE(inshader_info->input_semantic_name));
+   assert(in_info->num_inputs <=
+          ARRAY_SIZE(in_info->input_semantic_name));
 
-   /* free register index that can be used for built-in varyings */
-   free_slot = outshader_info->num_outputs + 1;
-
-   for (i = 0; i < inshader_info->num_inputs; i++) {
-      enum tgsi_semantic sem_name = inshader_info->input_semantic_name[i];
-      unsigned sem_index = inshader_info->input_semantic_index[i];
-      unsigned j;
-      unsigned out_index;
-
-      if (sem_name == TGSI_SEMANTIC_PCOORD) {
-         sem_name = TGSI_SEMANTIC_TEXCOORD;
-         sem_index = 0;
+   if (out_info == NULL) {
+      for (i = 0; i < in_info->num_inputs; i++) {
+         linkage->input_map[i] = i;
       }
+      free_slot = in_info->num_inputs + 1;
+   }
+   else {
+      /* free register index that can be used for built-in varyings */
+      free_slot = out_info->num_outputs + 1;
 
-      /* search output shader outputs for same item */
-      for (j = 0; j < outshader_info->num_outputs; j++) {
-         assert(j < ARRAY_SIZE(outshader_info->output_semantic_name));
-         if (outshader_info->output_semantic_name[j] == sem_name &&
-             outshader_info->output_semantic_index[j] == sem_index) {
-            linkage->input_map[i] = j;
-            linkage->prevShader.output_map[j] = i;
-            break;
+      for (i = 0; i < in_info->num_inputs; i++) {
+         uint8_t sem_name = in_info->input_semantic_name[i];
+         uint8_t sem_index = in_info->input_semantic_index[i];
+
+         /* search output shader outputs for same item */
+         for (unsigned j = 0; j < out_info->num_outputs; j++) {
+            enum tgsi_semantic out_sem_name = out_info->output_semantic_name[j];
+            enum tgsi_semantic in_sem_name = sem_name;
+            assert(j < ARRAY_SIZE(out_info->output_semantic_name));
+            /* On VGPU9, TGSI_SEMANTIC_TEXCOORD and GSI_SEMANTIC_GENERIC both
+             * map to SVGA3D_DECLUSAGE_TEXCOORD hardware registers and share
+             * the same remap table */
+            if (out_sem_name == TGSI_SEMANTIC_TEXCOORD)
+               out_sem_name = TGSI_SEMANTIC_GENERIC;
+            if (in_sem_name == TGSI_SEMANTIC_TEXCOORD)
+               in_sem_name = TGSI_SEMANTIC_GENERIC;
+            if (out_sem_name == in_sem_name &&
+               out_info->output_semantic_index[j] == sem_index) {
+               linkage->input_map[i] = j;
+               linkage->prevShader.output_map[j] = i;
+               break;
+            }
+         }
+
+        /**
+          * The clip distance inputs come from the output shader's
+          * clip distance shadow copy, so mark the input index to match
+          * the index of the shadow copy.
+          */
+         if (sem_name == VARYING_SLOT_CLIP_DIST0) {
+            unsigned out_index = out_info->num_outputs + 1 + sem_index;
+            linkage->input_map[i] = out_index;
+            linkage->prevShader.output_map[out_index] = i;
+            /* make sure free_slot includes this extra output */
+            free_slot = MAX2(free_slot, linkage->input_map[i] + 1);
          }
       }
 
-      /**
-       * The clip distance inputs come from the output shader's
-       * clip distance shadow copy, so mark the input index to match
-       * the index of the shadow copy.
-       */
-      if (sem_name == TGSI_SEMANTIC_CLIPDIST) {
-         out_index = outshader_info->num_outputs + 1 + sem_index;
-         linkage->input_map[i] = out_index;
-         linkage->prevShader.output_map[out_index] = i;
-         /* make sure free_slot includes this extra output */
-         free_slot = MAX2(free_slot, linkage->input_map[i] + 1);
+      /* Find the index for position */
+      linkage->position_index = 0;
+      for (i = 0; i < out_info->num_outputs; i++) {
+         if (out_info->output_semantic_name[i] == VARYING_SLOT_POS) {
+            linkage->position_index = i;
+            break;
+         }
       }
+      linkage->prevShader.num_outputs = out_info->num_outputs;
    }
 
-   /* Find the index for position */
-   linkage->position_index = 0;
-   for (i = 0; i < outshader_info->num_outputs; i++) {
-      if (outshader_info->output_semantic_name[i] == TGSI_SEMANTIC_POSITION) {
-         linkage->position_index = i;
-         break;
-      }
-   }
-
-   linkage->num_inputs = inshader_info->num_inputs;
-   linkage->prevShader.num_outputs = outshader_info->num_outputs;
+   linkage->num_inputs = in_info->num_inputs;
 
    /* Things like the front-face register are handled here */
-   for (i = 0; i < inshader_info->num_inputs; i++) {
+   /* TODO nir */
+   for (i = 0; i < in_info->num_inputs; i++) {
       if (linkage->input_map[i] == INVALID_INDEX) {
          unsigned j = free_slot++;
          linkage->input_map[i] = j;
@@ -121,12 +133,11 @@ svga_link_shaders(const struct tgsi_shader_info *outshader_info,
 
          assert(linkage->input_map[i] != INVALID_INDEX);
 
-         debug_printf("   input[%d] slot %u  %s %u %s\n",
+         debug_printf("   input[%d] slot %u  sem_name %d  sem_index %d\n",
                       i,
                       linkage->input_map[i],
-                      tgsi_semantic_names[inshader_info->input_semantic_name[i]],
-                      inshader_info->input_semantic_index[i],
-                      tgsi_interpolate_names[inshader_info->input_interpolate[i]]);
+                      in_info->input_semantic_name[i],
+                      in_info->input_semantic_index[i]);
 
          /* make sure no repeating register index */
          assert((reg & (one << linkage->input_map[i])) == 0);

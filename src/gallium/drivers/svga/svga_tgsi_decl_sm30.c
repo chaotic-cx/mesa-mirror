@@ -45,6 +45,17 @@ translate_vs_ps_semantic(struct svga_shader_emitter *emit,
       *idx = semantic.Index;
       *usage = SVGA3D_DECLUSAGE_PSIZE;
       break;
+   case TGSI_SEMANTIC_PCOORD:
+      /* On VGPU9 the GS point sprite transform outputs sprite coords as
+      * GENERIC[0]. Map through the remap table to match that output slot. */
+      *idx = 0;
+      *usage = SVGA3D_DECLUSAGE_TEXCOORD;
+      break;
+   case TGSI_SEMANTIC_TEXCOORD:
+      *idx = svga_remap_generic_index(emit->key.generic_remap_table,
+                                      semantic.Index + emit->num_generic);
+      *usage = SVGA3D_DECLUSAGE_TEXCOORD;
+      break;
    case TGSI_SEMANTIC_GENERIC:
       *idx = svga_remap_generic_index(emit->key.generic_remap_table,
                                       semantic.Index);
@@ -268,7 +279,20 @@ ps30_input(struct svga_shader_emitter *emit,
       if (!emit_decl(emit, reg, usage, index))
          return false;
 
-      if (semantic.Name == TGSI_SEMANTIC_GENERIC &&
+      if (semantic.Name == TGSI_SEMANTIC_PCOORD &&
+         emit->key.sprite_origin_lower_left) {
+         unsigned unit = index;
+         emit->inverted_texcoords |= (1 << unit);
+         emit->ps_true_texcoord[unit] = emit->input_map[idx];
+         emit->ps_inverted_texcoord[unit] =
+            src_register(SVGA3DREG_TEMP, emit->nr_hw_temp);
+         emit->nr_hw_temp++;
+
+         emit->ps_inverted_texcoord_input[unit] = idx;
+         emit->input_map[idx] = emit->ps_inverted_texcoord[unit];
+      }
+
+      if (semantic.Name == TGSI_SEMANTIC_TEXCOORD &&
           emit->key.sprite_origin_lower_left &&
           index >= 1 &&
           emit->key.sprite_coord_enable & (1 << semantic.Index)) {
@@ -276,7 +300,7 @@ ps30_input(struct svga_shader_emitter *emit,
           * We need to invert the texture T coordinate since the SVGA3D
           * device only supports an upper-left origin.
           */
-         unsigned unit = index - 1;
+         unsigned unit = index;
 
          emit->inverted_texcoords |= (1 << unit);
 

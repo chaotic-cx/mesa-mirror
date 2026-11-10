@@ -25,6 +25,7 @@ svga_create_fs_state(struct pipe_context *pipe,
 {
    struct svga_context *svga = svga_context(pipe);
    struct svga_fragment_shader *fs;
+   (void) svga;
 
    SVGA_STATS_TIME_PUSH(svga_sws(svga), SVGA_STATS_TIME_CREATEFS);
 
@@ -34,22 +35,12 @@ svga_create_fs_state(struct pipe_context *pipe,
    if (!fs)
       goto done;
 
-   /* Original shader IR could have been deleted if it is converted from
-    * NIR to TGSI. So need to explicitly set the shader state type to TGSI
-    * before passing it to draw.
-    */
-   struct pipe_shader_state tmp = *templ;
-   tmp.type = PIPE_SHADER_IR_TGSI;
-   tmp.tokens = fs->base.tokens;
-
-   fs->generic_inputs = svga_get_generic_inputs_mask(&fs->base.tgsi_info);
+   fs->generic_inputs = fs->base.info.generic_inputs_mask;
 
    fs->base.get_dummy_shader = svga_get_compiled_dummy_fragment_shader;
 
    svga_remap_generics(fs->base.info.generic_inputs_mask,
                        fs->generic_remap_table);
-
-   fs->draw_shader = draw_create_fragment_shader(svga->swtnl.draw, &tmp);
 
 done:
    SVGA_STATS_TIME_POP(svga_sws(svga));
@@ -87,7 +78,8 @@ svga_delete_fs_state(struct pipe_context *pipe, void *shader)
    while (fs) {
       next_fs = (struct svga_fragment_shader *) fs->base.next;
 
-      draw_delete_fragment_shader(svga->swtnl.draw, fs->draw_shader);
+      if (fs->draw_shader)
+         draw_delete_fragment_shader(svga->swtnl.draw, fs->draw_shader);
 
       for (variant = fs->base.variants; variant; variant = tmp) {
          tmp = variant->next;
@@ -101,8 +93,7 @@ svga_delete_fs_state(struct pipe_context *pipe, void *shader)
          svga_destroy_shader_variant(svga, variant);
       }
 
-      FREE((void *)fs->base.tokens);
-      FREE(fs);
+      svga_destroy_shader(svga, &fs->base);
       fs = next_fs;
    }
 }

@@ -20,7 +20,6 @@
 #include "compiler/glsl/gl_nir.h"
 #include "nir/nir_to_tgsi.h"
 
-
 /**
  * This bit isn't really used anywhere.  It only serves to help
  * generate a unique "signature" for the vertex shader output bitmask.
@@ -36,13 +35,20 @@
  * is used.
  */
 uint64_t
-svga_get_generic_inputs_mask(const struct tgsi_shader_info *info)
+svga_get_generic_inputs_mask(mesa_shader_stage stage,
+                             const struct svga_shader_info *info)
 {
    unsigned i;
    uint64_t mask = 0x0;
+   unsigned generic_enum = (stage == MESA_SHADER_VERTEX) ?
+                           VERT_ATTRIB_GENERIC0 : VARYING_SLOT_VAR0;
 
    for (i = 0; i < info->num_inputs; i++) {
-      if (info->input_semantic_name[i] == TGSI_SEMANTIC_GENERIC) {
+      /* Include both GENERIC and TEXCOORD: both map to SVGA3D_DECLUSAGE_TEXCOORD
+       * hardware registers and need slots reserved in the remap table.
+       * TEXCOORD inputs are placed after GENERIC slots */
+      if (info->input_semantic_name[i] == generic_enum ||
+          info->input_semantic_name[i] == VARYING_SLOT_TEX0) {
          unsigned j = info->input_semantic_index[i];
          assert(j < sizeof(mask) * 8);
          mask |= ((uint64_t) 1) << j;
@@ -57,21 +63,22 @@ svga_get_generic_inputs_mask(const struct tgsi_shader_info *info)
  * Scan shader info to return a bitmask of written outputs.
  */
 uint64_t
-svga_get_generic_outputs_mask(const struct tgsi_shader_info *info)
+svga_get_generic_outputs_mask(mesa_shader_stage stage,
+                              const struct svga_shader_info *info)
 {
    unsigned i;
    uint64_t mask = 0x0;
 
    for (i = 0; i < info->num_outputs; i++) {
       switch (info->output_semantic_name[i]) {
-      case TGSI_SEMANTIC_GENERIC:
+      case VARYING_SLOT_VAR0:
          {
             unsigned j = info->output_semantic_index[i];
             assert(j < sizeof(mask) * 8);
             mask |= ((uint64_t) 1) << j;
          }
          break;
-      case TGSI_SEMANTIC_FOG:
+      case VARYING_SLOT_FOGC:
          mask |= FOG_GENERIC_BIT;
          break;
       }
@@ -933,6 +940,8 @@ svga_create_shader(struct pipe_context *pipe,
       };
       /* nir_to_tgsi requires lowered images */
       NIR_PASS(_, nir, gl_nir_lower_images, NULL, false);
+      NIR_PASS(_, nir, nir_opt_undef);
+      NIR_PASS(_, nir, nir_lower_undef_to_zero, NULL);
       shader->tokens = nir_to_tgsi_options(nir, pipe->screen, &ntt_options);
    } else {
       shader->tokens = pipe_shader_state_to_tgsi_tokens(pipe->screen, templ);
@@ -953,6 +962,22 @@ svga_create_shader(struct pipe_context *pipe,
 
 
 /**
+ * Helper function to destroy a shader object.
+ */
+void
+svga_destroy_shader(struct svga_context *svga,
+                    struct svga_shader *shader)
+{
+    if (shader->type == PIPE_SHADER_IR_TGSI)
+       FREE((void*)shader->tokens);
+    else
+       ralloc_free(shader->nir);
+
+    FREE(shader);
+}
+
+
+/**
  * Helper function to compile a shader.
  * Depending on the shader IR type, it calls the corresponding
  * compile shader function.
@@ -968,9 +993,6 @@ svga_compile_shader(struct svga_context *svga,
 
    if (shader->type == PIPE_SHADER_IR_TGSI) {
       variant = svga_tgsi_compile_shader(svga, shader, key);
-   } else {
-      debug_printf("Unexpected nir shader\n");
-      assert(0);
    }
 
    if (variant == NULL) {
@@ -1013,4 +1035,32 @@ svga_compile_shader(struct svga_context *svga,
    }
 
    return PIPE_OK;
+}
+
+
+/**
+ * A helper function to return the shader variant bound to the previous
+ * shader stage.
+ */
+struct svga_shader *
+svga_get_previous_stage_shader(struct svga_context *svga,
+                               mesa_shader_stage unit)
+{
+   struct svga_shader *prevShader = NULL;
+
+   if (unit == MESA_SHADER_FRAGMENT) {
+      prevShader = svga->curr.gs ?
+         &svga->curr.gs->base : (svga->curr.tes ?
+         &svga->curr.tes->base : &svga->curr.vs->base);
+   } else if (unit == MESA_SHADER_GEOMETRY) {
+      prevShader = svga->curr.tes ? &svga->curr.tes->base : &svga->curr.vs->base;
+   } else if (unit == MESA_SHADER_TESS_EVAL) {
+      assert(svga->curr.tcs);
+      prevShader = &svga->curr.tcs->base;
+   } else if (unit == MESA_SHADER_TESS_CTRL) {
+      assert(svga->curr.vs);
+      prevShader = &svga->curr.vs->base;
+   }
+
+   return prevShader;
 }

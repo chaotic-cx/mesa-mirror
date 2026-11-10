@@ -23,6 +23,7 @@ svga_create_gs_state(struct pipe_context *pipe,
 {
    struct svga_context *svga = svga_context(pipe);
    struct svga_geometry_shader *gs;
+   (void) svga;
 
    SVGA_STATS_TIME_PUSH(svga_sws(svga), SVGA_STATS_TIME_CREATEGS);
 
@@ -33,16 +34,7 @@ svga_create_gs_state(struct pipe_context *pipe,
    if (!gs)
       goto done;
 
-   /* Original shader IR could have been deleted if it is converted from
-    * NIR to TGSI. So need to explicitly set the shader state type to TGSI
-    * before passing it to draw.
-    */
-   struct pipe_shader_state tmp = *templ;
-   tmp.type = PIPE_SHADER_IR_TGSI;
-   tmp.tokens = gs->base.tokens;
-
    gs->base.get_dummy_shader = svga_get_compiled_dummy_geometry_shader;
-   gs->draw_shader = draw_create_geometry_shader(svga->swtnl.draw, &tmp);
 
 done:
    SVGA_STATS_TIME_POP(svga_sws(svga));
@@ -58,6 +50,9 @@ svga_bind_gs_state(struct pipe_context *pipe, void *shader)
 
    svga->curr.user_gs = gs;
    svga->dirty |= SVGA_NEW_GS;
+
+   if (gs && gs->base.info.writes_psize)
+      gs->wide_point = true;
 
    /* Check if the shader uses samplers */
    svga_set_curr_shader_use_samplers_flag(svga, MESA_SHADER_GEOMETRY,
@@ -86,7 +81,8 @@ svga_delete_gs_state(struct pipe_context *pipe, void *shader)
       if (gs->base.stream_output != NULL)
          svga_delete_stream_output(svga, gs->base.stream_output);
 
-      draw_delete_geometry_shader(svga->swtnl.draw, gs->draw_shader);
+      if (gs->draw_shader)
+         draw_delete_geometry_shader(svga->swtnl.draw, gs->draw_shader);
 
       for (variant = gs->base.variants; variant; variant = tmp) {
          tmp = variant->next;
@@ -100,8 +96,7 @@ svga_delete_gs_state(struct pipe_context *pipe, void *shader)
          svga_destroy_shader_variant(svga, variant);
       }
 
-      FREE((void *)gs->base.tokens);
-      FREE(gs);
+      svga_destroy_shader(svga, &gs->base);
       gs = next_gs;
    }
 }

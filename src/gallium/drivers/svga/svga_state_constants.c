@@ -24,43 +24,6 @@
 #include "svga_hw_reg.h"
 
 
-static unsigned
-svga_get_image_size_constant(const struct svga_context *svga, float **dest,
-                             mesa_shader_stage shader,
-                             unsigned num_image_views,
-                             const struct svga_image_view images[MESA_SHADER_STAGES][SVGA_MAX_IMAGES])
-{
-   uint32_t *dest_u = (uint32_t *) *dest;
-
-   for (int i = 0; i < num_image_views; i++) {
-      if (images[shader][i].desc.resource) {
-         if (images[shader][i].desc.resource->target == PIPE_BUFFER) {
-            unsigned bytes_per_element = util_format_get_blocksize(images[shader][i].desc.format);
-            *dest_u++ = images[shader][i].desc.resource->width0 / bytes_per_element;
-         } else {
-            *dest_u++ = images[shader][i].desc.resource->width0;
-         }
-
-         if (images[shader][i].desc.resource->target == PIPE_TEXTURE_1D_ARRAY)
-            *dest_u++ = images[shader][i].desc.resource->array_size;
-         else
-            *dest_u++ = images[shader][i].desc.resource->height0;
-
-         if (images[shader][i].desc.resource->target == PIPE_TEXTURE_2D_ARRAY)
-            *dest_u++ = images[shader][i].desc.resource->array_size;
-         else if (images[shader][i].desc.resource->target == PIPE_TEXTURE_CUBE_ARRAY)
-            *dest_u++ = images[shader][i].desc.resource->array_size / 6;
-         else
-            *dest_u++ = images[shader][i].desc.resource->depth0;
-         *dest_u++ = 1; // Later this can be used for sample counts
-      } else {
-         *dest_u += 4;
-      }
-   }
-   return num_image_views;
-}
-
-
 /*
  * Don't try to send more than 4kb of successive constants.
  */
@@ -77,34 +40,80 @@ svga_get_image_size_constant(const struct svga_context *svga, float **dest,
 
 
 /**
+ * Emit extra constants for image size.
+ */
+static unsigned
+svga_get_image_size_constant(const struct svga_context *svga, float **dest,
+                             mesa_shader_stage shader,
+                             unsigned num_image_views,
+                             const struct svga_image_view images[MESA_SHADER_STAGES][SVGA_MAX_IMAGES])
+{
+   uint32_t *dest_u = (uint32_t *) *dest;
+
+   if (*dest) {
+      for (int i = 0; i < num_image_views; i++) {
+         if (images[shader][i].desc.resource) {
+            if (images[shader][i].desc.resource->target == PIPE_BUFFER) {
+               unsigned bytes_per_element = util_format_get_blocksize(images[shader][i].desc.format);
+               *dest_u++ = images[shader][i].desc.resource->width0 / bytes_per_element;
+            }
+            else
+               *dest_u++ = images[shader][i].desc.resource->width0;
+
+            if (images[shader][i].desc.resource->target == PIPE_TEXTURE_1D_ARRAY)
+               *dest_u++ = images[shader][i].desc.resource->array_size;
+            else
+               *dest_u++ = images[shader][i].desc.resource->height0;
+
+            if (images[shader][i].desc.resource->target == PIPE_TEXTURE_2D_ARRAY)
+               *dest_u++ = images[shader][i].desc.resource->array_size;
+            else if (images[shader][i].desc.resource->target == PIPE_TEXTURE_CUBE_ARRAY)
+               *dest_u++ = images[shader][i].desc.resource->array_size / 6;
+            else
+               *dest_u++ = images[shader][i].desc.resource->depth0;
+            *dest_u++ = 1; // Later this can be used for sample counts
+         } else {
+            *dest_u += 4;
+         }
+      }
+   }
+   return num_image_views;
+}
+
+
+/**
  * Emit any extra shader-type-independent shader constants into the buffer
- * pointed to by 'dest'.
+ * pointed to by 'dest' if specified.
  * \return number of float[4] constants put into the 'dest' buffer
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
 svga_get_extra_constants_common(const struct svga_context *svga,
-                                const struct svga_shader_variant *variant,
-                                mesa_shader_stage shader, float *dest)
+                                const struct svga_compile_key *key,
+                                mesa_shader_stage shader,
+                                struct svga_shader_const_offset *offset,
+                                float *dest)
 {
    uint32_t *dest_u = (uint32_t *) dest;  // uint version of dest
    unsigned count = 0;
 
-   for (unsigned i = 0; i < variant->key.num_textures; i++) {
+   for (unsigned i = 0; i < key->num_textures; i++) {
       const struct pipe_sampler_view *sv = svga->curr.sampler_views[shader][i];
       if (sv) {
          const struct pipe_resource *tex = sv->texture;
          /* Scaling factors needed for handling unnormalized texture coordinates
           * for texture rectangles.
           */
-         if (variant->key.tex[i].unnormalized) {
+         if (key->tex[i].unnormalized) {
             /* debug/sanity check */
-            assert(variant->key.tex[i].width_height_idx == count);
+            assert(key->tex[i].width_height_idx == count);
 
-            *dest++ = 1.0f / (float) tex->width0;
-            *dest++ = 1.0f / (float) tex->height0;
-            *dest++ = 1.0f;
-            *dest++ = 1.0f;
-
+            if (dest) {
+               *dest++ = 1.0f / (float) tex->width0;
+               *dest++ = 1.0f / (float) tex->height0;
+               *dest++ = 1.0f;
+               *dest++ = 1.0f;
+            }
             count++;
          }
 
@@ -112,18 +121,21 @@ svga_get_extra_constants_common(const struct svga_context *svga,
          */
          if (tex->target == PIPE_BUFFER) {
             unsigned bytes_per_element = util_format_get_blocksize(sv->format);
-            *dest_u++ = tex->width0 / bytes_per_element;
-            *dest_u++ = 1;
-            *dest_u++ = 1;
-            *dest_u++ = 1;
 
+            if (dest_u) {
+               *dest_u++ = tex->width0 / bytes_per_element;
+               *dest_u++ = 1;
+               *dest_u++ = 1;
+               *dest_u++ = 1;
+            }
             count++;
          }
       }
    }
 
    /* image_size */
-   if (variant->key.image_size_used) {
+   if (key->image_size_used) {
+      offset->image_size = offset->texture + count;
       count += svga_get_image_size_constant(svga, &dest, shader,
                   svga->state.hw_draw.num_image_views[shader],
                   svga->state.hw_draw.image_views);
@@ -138,15 +150,19 @@ svga_get_extra_constants_common(const struct svga_context *svga,
  * Emit any extra fragment shader constants into the buffer pointed
  * to by 'dest'.
  * \return number of float[4] constants put into the dest buffer
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
-svga_get_extra_fs_constants(const struct svga_context *svga, float *dest)
+svga_get_extra_fs_constants(const struct svga_context *svga,
+                            const struct svga_compile_key *key,
+                            struct svga_shader_const_offset *offset,
+                            float *dest)
 {
-   const struct svga_shader_variant *variant = svga->state.hw_draw.fs;
    unsigned count = 0;
 
-   count += svga_get_extra_constants_common(svga, variant,
-                                            MESA_SHADER_FRAGMENT, dest);
+   offset->texture = count;
+   count += svga_get_extra_constants_common(svga, key, MESA_SHADER_FRAGMENT,
+                                            offset, dest);
 
    assert(count <= MAX_EXTRA_CONSTS);
 
@@ -158,35 +174,41 @@ svga_get_extra_fs_constants(const struct svga_context *svga, float *dest)
  * Emit extra constants needed for prescale computation into the
  * the buffer pointed to by '*dest'. The updated buffer pointer
  * will be returned in 'dest'.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
 svga_get_prescale_constants(const struct svga_context *svga, float **dest,
                             const struct svga_prescale *prescale)
 {
-   memcpy(*dest, prescale->scale, 4 * sizeof(float));
-   *dest += 4;
+   if (*dest) {
+      memcpy(*dest, prescale->scale, 4 * sizeof(float));
+      *dest += 4;
 
-   memcpy(*dest, prescale->translate, 4 * sizeof(float));
-   *dest += 4;
-
+      memcpy(*dest, prescale->translate, 4 * sizeof(float));
+      *dest += 4;
+   }
    return 2;
 }
 
 
 /**
  * Emit extra constants needed for point sprite emulation.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
 svga_get_pt_sprite_constants(const struct svga_context *svga, float **dest)
 {
    const struct svga_screen *screen = svga_screen(svga->pipe.screen);
-   float *dst = *dest;
 
-   dst[0] = 1.0 / (svga->curr.viewport[0].scale[0] * 2);
-   dst[1] = 1.0 / (svga->curr.viewport[0].scale[1] * 2);
-   dst[2] = svga->curr.rast->pointsize;
-   dst[3] = screen->maxPointSize;
-   *dest = *dest + 4;
+   if (*dest) {
+      float *dst = *dest;
+
+      dst[0] = 1.0 / (svga->curr.viewport[0].scale[0] * 2);
+      dst[1] = 1.0 / (svga->curr.viewport[0].scale[1] * 2);
+      dst[2] = svga->curr.rast->pointsize;
+      dst[3] = screen->maxPointSize;
+      *dest = *dest + 4;
+   }
    return 1;
 }
 
@@ -194,10 +216,11 @@ svga_get_pt_sprite_constants(const struct svga_context *svga, float **dest)
 /**
  * Emit user-defined clip plane coefficients into the buffer pointed to
  * by '*dest'. The updated buffer pointer will be returned in 'dest'.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
 svga_get_clip_plane_constants(const struct svga_context *svga,
-                              const struct svga_shader_variant *variant,
+                              const struct svga_compile_key *key,
                               float **dest)
 {
    unsigned count = 0;
@@ -205,11 +228,13 @@ svga_get_clip_plane_constants(const struct svga_context *svga,
    /* SVGA_NEW_CLIP */
    if (svga_have_vgpu10(svga)) {
       /* append user-defined clip plane coefficients onto constant buffer */
-      unsigned clip_planes = variant->key.clip_plane_enable;
+      unsigned clip_planes = key->clip_plane_enable;
       while (clip_planes) {
          int i = u_bit_scan(&clip_planes);
-         COPY_4V(*dest, svga->curr.clip.ucp[i]);
-         *dest += 4;
+         if (*dest) {
+            COPY_4V(*dest, svga->curr.clip.ucp[i]);
+            *dest += 4;
+         }
          count += 1;
       }
    }
@@ -224,21 +249,25 @@ svga_get_clip_plane_constants(const struct svga_context *svga,
  * from the framebuffer size which are used to copy with differences in
  * GL vs D3D coordinate spaces.  See svga_tgsi_insn.c for more info.
  * \return number of float[4] constants put into the dest buffer
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
-svga_get_extra_vs_constants(const struct svga_context *svga, float *dest)
+svga_get_extra_vs_constants(const struct svga_context *svga,
+                            const struct svga_compile_key *key,
+                            struct svga_shader_const_offset *offset,
+                            float *dest)
 {
-   const struct svga_shader_variant *variant = svga->state.hw_draw.vs;
    unsigned count = 0;
 
    /* SVGA_NEW_VS_VARIANT
     */
-   if (variant->key.vs.need_prescale) {
+   if (key->vs.need_prescale) {
+      offset->prescale = count;
       count += svga_get_prescale_constants(svga, &dest,
                                            &svga->state.hw_clear.prescale[0]);
    }
 
-   if (variant->key.vs.undo_viewport) {
+   if (key->vs.undo_viewport) {
       /* Used to convert window coords back to NDC coords */
       if (dest) {
          float flip = svga->curr.viewport[0].scale[1] > 0.0f ? -1.0 : 1.0;
@@ -248,26 +277,32 @@ svga_get_extra_vs_constants(const struct svga_context *svga, float *dest)
          dest[3] = -svga->curr.viewport[0].translate[1];
          dest += 4;
       }
+      offset->viewport = count;
       count += 1;
    }
 
    /* Bias to be added to VertexID */
-   if (variant->key.vs.need_vertex_id_bias) {
+   if (key->vs.need_vertex_id_bias) {
       uint32_t *dest_u = (uint32_t *) dest;  // uint version of dest
-      dest_u[0] = svga->curr.vertex_id_bias;
-      dest_u[1] = 1;
-      dest_u[2] = 1;
-      dest_u[3] = 1;
-      dest+=4;
+      if (dest_u) {
+         dest_u[0] = svga->curr.vertex_id_bias;
+         dest_u[1] = 1;
+         dest_u[2] = 1;
+         dest_u[3] = 1;
+         dest+=4;
+      }
+      offset->vertex_id_bias = count;
       count++;
    }
 
    /* SVGA_NEW_CLIP */
-   count += svga_get_clip_plane_constants(svga, variant, &dest);
+   offset->clip_plane = count;
+   count += svga_get_clip_plane_constants(svga, key, &dest);
 
    /* common constants */
-   count += svga_get_extra_constants_common(svga, variant,
-                                            MESA_SHADER_VERTEX, dest);
+   offset->texture = count;
+   count += svga_get_extra_constants_common(svga, key, MESA_SHADER_VERTEX,
+                                            offset, dest);
 
    assert(count <= MAX_EXTRA_CONSTS);
 
@@ -278,11 +313,14 @@ svga_get_extra_vs_constants(const struct svga_context *svga, float *dest)
 /**
  * Emit any extra geometry shader constants into the buffer pointed
  * to by 'dest'.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
-svga_get_extra_gs_constants(const struct svga_context *svga, float *dest)
+svga_get_extra_gs_constants(const struct svga_context *svga,
+                            const struct svga_compile_key *key,
+                            struct svga_shader_const_offset *offset,
+                            float *dest)
 {
-   const struct svga_shader_variant *variant = svga->state.hw_draw.gs;
    unsigned count = 0;
 
    /* SVGA_NEW_GS_VARIANT
@@ -292,20 +330,22 @@ svga_get_extra_gs_constants(const struct svga_context *svga, float *dest)
     * These are used in the transformed gs that supports point sprite.
     * They need to be added before the prescale constants.
     */
-   if (variant->key.gs.wide_point) {
+   if (key->gs.wide_point) {
+      offset->wide_point = count;
       count += svga_get_pt_sprite_constants(svga, &dest);
    }
 
-   if (variant->key.gs.need_prescale) {
+   if (key->gs.need_prescale) {
       unsigned num_prescale = 1;
 
       /* If prescale is needed and the geometry shader writes to viewport
        * index, then prescale for all viewports will be added to the
        * constant buffer.
        */
-      if (variant->key.gs.writes_viewport_index)
+      if (key->gs.writes_viewport_index)
          num_prescale = svga->state.hw_clear.num_prescale;
 
+      offset->prescale = count;
       for (unsigned i = 0; i < num_prescale; i++) {
          count +=
             svga_get_prescale_constants(svga, &dest,
@@ -314,11 +354,13 @@ svga_get_extra_gs_constants(const struct svga_context *svga, float *dest)
    }
 
    /* SVGA_NEW_CLIP */
-   count += svga_get_clip_plane_constants(svga, variant, &dest);
+   offset->clip_plane = count;
+   count += svga_get_clip_plane_constants(svga, key, &dest);
 
    /* common constants */
-   count += svga_get_extra_constants_common(svga, variant,
-                                            MESA_SHADER_GEOMETRY, dest);
+   offset->texture = count;
+   count += svga_get_extra_constants_common(svga, key, MESA_SHADER_GEOMETRY,
+                                            offset, dest);
 
    assert(count <= MAX_EXTRA_CONSTS);
    return count;
@@ -328,20 +370,24 @@ svga_get_extra_gs_constants(const struct svga_context *svga, float *dest)
 /**
  * Emit any extra tessellation control shader constants into the
  * buffer pointed to by 'dest'.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
-svga_get_extra_tcs_constants(struct svga_context *svga, float *dest)
+svga_get_extra_tcs_constants(struct svga_context *svga,
+                             const struct svga_compile_key *key,
+                             struct svga_shader_const_offset *offset,
+                             float *dest)
 {
-   const struct svga_shader_variant *variant = svga->state.hw_draw.tcs;
    unsigned count = 0;
 
    /* SVGA_NEW_CLIP */
-   count += svga_get_clip_plane_constants(svga, variant, &dest);
+   offset->clip_plane = count;
+   count += svga_get_clip_plane_constants(svga, key, &dest);
 
    /* common constants */
-   count += svga_get_extra_constants_common(svga, variant,
-                                            MESA_SHADER_TESS_CTRL,
-                                            dest);
+   offset->texture = count;
+   count += svga_get_extra_constants_common(svga, key, MESA_SHADER_TESS_CTRL,
+                                            offset, dest);
 
    assert(count <= MAX_EXTRA_CONSTS);
    return count;
@@ -351,25 +397,30 @@ svga_get_extra_tcs_constants(struct svga_context *svga, float *dest)
 /**
  * Emit any extra tessellation evaluation shader constants into
  * the buffer pointed to by 'dest'.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
-svga_get_extra_tes_constants(struct svga_context *svga, float *dest)
+svga_get_extra_tes_constants(struct svga_context *svga,
+                             const struct svga_compile_key *key,
+                             struct svga_shader_const_offset *offset,
+                             float *dest)
 {
-   const struct svga_shader_variant *variant = svga->state.hw_draw.tes;
    unsigned count = 0;
 
-   if (variant->key.tes.need_prescale) {
+   if (key->tes.need_prescale) {
+      offset->prescale = count;
       count += svga_get_prescale_constants(svga, &dest,
                                            &svga->state.hw_clear.prescale[0]);
    }
 
    /* SVGA_NEW_CLIP */
-   count += svga_get_clip_plane_constants(svga, variant, &dest);
+   offset->clip_plane = count;
+   count += svga_get_clip_plane_constants(svga, key, &dest);
 
    /* common constants */
-   count += svga_get_extra_constants_common(svga, variant,
-                                            MESA_SHADER_TESS_EVAL,
-                                            dest);
+   offset->texture = count;
+   count += svga_get_extra_constants_common(svga, key, MESA_SHADER_TESS_EVAL,
+                                            offset, dest);
 
    assert(count <= MAX_EXTRA_CONSTS);
    return count;
@@ -379,20 +430,59 @@ svga_get_extra_tes_constants(struct svga_context *svga, float *dest)
 /**
  * Emit any extra compute shader constants into
  * the buffer pointed to by 'dest'.
+ * If no dest is specified, only return the constants count.
  */
 static unsigned
-svga_get_extra_cs_constants(struct svga_context *svga, float *dest)
+svga_get_extra_cs_constants(struct svga_context *svga,
+                            const struct svga_compile_key *key,
+                            struct svga_shader_const_offset *offset,
+                            float *dest)
 {
-   const struct svga_shader_variant *variant = svga->state.hw_draw.cs;
    unsigned count = 0;
 
    /* common constants */
-   count += svga_get_extra_constants_common(svga, variant,
-                                            MESA_SHADER_COMPUTE,
-                                            dest);
+   offset->texture = count;
+   count += svga_get_extra_constants_common(svga, key, MESA_SHADER_COMPUTE,
+                                            offset, dest);
 
    assert(count <= MAX_EXTRA_CONSTS);
    return count;
+}
+
+
+/**
+ * A helper function to return extra constants offsets.
+ */
+void
+svga_get_extra_const_offsets(struct svga_context *svga,
+                             mesa_shader_stage shader_stage,
+                             const struct svga_compile_key *key,
+                             struct svga_shader_const_offset *offset)
+{
+   unsigned count = 0;
+   switch (shader_stage) {
+   case MESA_SHADER_VERTEX:
+      count = svga_get_extra_vs_constants(svga, key, offset, NULL);
+      break;
+   case MESA_SHADER_FRAGMENT:
+      count = svga_get_extra_fs_constants(svga, key, offset, NULL);
+      break;
+   case MESA_SHADER_GEOMETRY:
+      count = svga_get_extra_gs_constants(svga, key, offset, NULL);
+      break;
+   case MESA_SHADER_TESS_CTRL:
+      count = svga_get_extra_tcs_constants(svga, key, offset, NULL);
+      break;
+   case MESA_SHADER_TESS_EVAL:
+      count = svga_get_extra_tes_constants(svga, key, offset, NULL);
+      break;
+   case MESA_SHADER_COMPUTE:
+      count = svga_get_extra_cs_constants(svga, key, offset, NULL);
+      break;
+   default:
+      assert(!"Unexpected shader type");
+   }
+   offset->const_count = count;
 }
 
 
@@ -573,15 +663,20 @@ emit_consts_vgpu9(struct svga_context *svga, mesa_shader_stage shader)
       const struct svga_shader_variant *variant = NULL;
       float extras[MAX_EXTRA_CONSTS][4];
       unsigned count;
+      struct svga_shader_const_offset const_offset = {0};
 
       switch (shader) {
       case MESA_SHADER_VERTEX:
          variant = svga->state.hw_draw.vs;
-         count = svga_get_extra_vs_constants(svga, (float *) extras);
+         count = svga_get_extra_vs_constants(svga, &variant->key,
+                                             &const_offset,
+                                             (float *) extras);
          break;
       case MESA_SHADER_FRAGMENT:
          variant = svga->state.hw_draw.fs;
-         count = svga_get_extra_fs_constants(svga, (float *) extras);
+         count = svga_get_extra_fs_constants(svga, &variant->key,
+                                             &const_offset,
+                                             (float *) extras);
          break;
       default:
          assert(!"Unexpected shader type");
@@ -885,6 +980,7 @@ emit_consts_vgpu10(struct svga_context *svga, mesa_shader_stage shader)
    float extras[MAX_EXTRA_CONSTS][4];
    unsigned extra_count, extra_size, extra_offset;
    const struct svga_shader_variant *variant;
+   struct svga_shader_const_offset offsets = {0};
 
    assert(shader == MESA_SHADER_VERTEX ||
           shader == MESA_SHADER_GEOMETRY ||
@@ -898,27 +994,39 @@ emit_consts_vgpu10(struct svga_context *svga, mesa_shader_stage shader)
    switch (shader) {
    case MESA_SHADER_VERTEX:
       variant = svga->state.hw_draw.vs;
-      extra_count = svga_get_extra_vs_constants(svga, (float *) extras);
+      extra_count = svga_get_extra_vs_constants(svga, &variant->key,
+                                                &offsets,
+                                                (float *) extras);
       break;
    case MESA_SHADER_FRAGMENT:
       variant = svga->state.hw_draw.fs;
-      extra_count = svga_get_extra_fs_constants(svga, (float *) extras);
+      extra_count = svga_get_extra_fs_constants(svga, &variant->key,
+                                                &offsets,
+                                                (float *) extras);
       break;
    case MESA_SHADER_GEOMETRY:
       variant = svga->state.hw_draw.gs;
-      extra_count = svga_get_extra_gs_constants(svga, (float *) extras);
+      extra_count = svga_get_extra_gs_constants(svga, &variant->key,
+                                                &offsets,
+                                                (float *) extras);
       break;
    case MESA_SHADER_TESS_CTRL:
       variant = svga->state.hw_draw.tcs;
-      extra_count = svga_get_extra_tcs_constants(svga, (float *) extras);
+      extra_count = svga_get_extra_tcs_constants(svga, &variant->key,
+                                                 &offsets,
+                                                 (float *) extras);
       break;
    case MESA_SHADER_TESS_EVAL:
       variant = svga->state.hw_draw.tes;
-      extra_count = svga_get_extra_tes_constants(svga, (float *) extras);
+      extra_count = svga_get_extra_tes_constants(svga, &variant->key,
+                                                 &offsets,
+                                                 (float *) extras);
       break;
    case MESA_SHADER_COMPUTE:
       variant = svga->state.hw_draw.cs;
-      extra_count = svga_get_extra_cs_constants(svga, (float *) extras);
+      extra_count = svga_get_extra_cs_constants(svga, &variant->key,
+                                                &offsets,
+                                                (float *) extras);
       break;
    default:
       assert(!"Unexpected shader type");

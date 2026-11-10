@@ -78,6 +78,9 @@ make_gs_key(struct svga_context *svga, struct svga_compile_key *key)
       key->gs.num_prescale = 1;
    }
    key->sprite_coord_enable = svga->curr.rast->templ.sprite_coord_enable;
+   if (svga->curr.fs && svga->curr.fs->base.info.uses_pcoord)
+      key->sprite_coord_enable |= 0x1;
+
    key->sprite_origin_lower_left = (svga->curr.rast->templ.sprite_coord_mode
                                     == PIPE_SPRITE_COORD_LOWER_LEFT);
 

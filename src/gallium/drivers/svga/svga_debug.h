@@ -31,6 +31,7 @@
 #define DEBUG_IMAGE        0x40000
 #define DEBUG_UAV          0x80000
 #define DEBUG_RETRY        0x100000
+#define DEBUG_NIR          0x200000
 
 #if MESA_DEBUG
 extern int SVGA_DEBUG;

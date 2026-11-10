@@ -32,8 +32,8 @@
 
 #include "svga_context.h"
 #include "svga_debug.h"
-#include "svga_link.h"
 #include "svga_shader.h"
+#include "svga_link.h"
 #include "svga_tgsi.h"
 
 #include "VGPU10ShaderTokens.h"
@@ -181,6 +181,7 @@ struct svga_shader_emitter_v10
    char *ptr;
 
    /* Information about the shader and state (does not change) */
+   struct svga_shader shader;
    struct svga_compile_key key;
    struct tgsi_shader_info info;
    unsigned unit;
@@ -231,6 +232,8 @@ struct svga_shader_emitter_v10
     * The size should probably always match with that of svga_state.constbufs.
     */
    unsigned num_shader_consts[SVGA_MAX_CONST_BUFS];
+
+   struct svga_shader_const_offset const_offsets;
 
    /* Raw constant buffers */
    unsigned raw_buf_srv_start_index;  /* starting srv index for raw buffers */
@@ -5946,6 +5949,7 @@ emit_constant_declaration(struct svga_shader_emitter_v10 *emit)
     * Emit declaration for constant buffer [0].  We also allocate
     * room for the extra constants here.
     */
+   unsigned extra_consts_index = emit->num_shader_consts[0];
    total_consts = emit->num_shader_consts[0];
 
    /* Now, allocate constant slots for the "extra" constants.
@@ -5954,18 +5958,29 @@ emit_constant_declaration(struct svga_shader_emitter_v10 *emit)
     * in svga_state_constants.c
     */
 
+   if (emit->unit == MESA_SHADER_GEOMETRY) {
+      if (emit->key.gs.wide_point)
+         extra_consts_index--;
+   }
+
    /* Vertex position scale/translation */
    if (emit->vposition.need_prescale) {
       emit->vposition.prescale_cbuf_index = total_consts;
       total_consts += (2 * emit->vposition.num_prescale);
+      assert(emit->vposition.prescale_cbuf_index ==
+             (extra_consts_index + emit->const_offsets.prescale));
    }
 
    if (emit->unit == MESA_SHADER_VERTEX) {
       if (emit->key.vs.undo_viewport) {
          emit->vs.viewport_index = total_consts++;
+         assert(emit->vs.viewport_index ==
+                (extra_consts_index +  emit->const_offsets.viewport));
       }
       if (emit->key.vs.need_vertex_id_bias) {
          emit->vs.vertex_id_bias_index = total_consts++;
+         assert(emit->vs.vertex_id_bias_index ==
+                (extra_consts_index + emit->const_offsets.vertex_id_bias));
       }
    }
 
@@ -5977,11 +5992,16 @@ emit_constant_declaration(struct svga_shader_emitter_v10 *emit)
       for (i = 0; i < n; i++) {
          emit->clip_plane_const[i] = total_consts++;
       }
+      assert(emit->clip_plane_const[0] ==
+             (extra_consts_index + emit->const_offsets.clip_plane));
    }
+
+   assert(total_consts == (extra_consts_index + emit->const_offsets.texture));
 
    for (i = 0; i < emit->num_samplers; i++) {
 
       if (emit->key.tex[i].sampler_view) {
+
          /* Texcoord scale factors for RECT textures */
          if (emit->key.tex[i].unnormalized) {
             emit->texcoord_scale_index[i] = total_consts++;
@@ -5995,6 +6015,8 @@ emit_constant_declaration(struct svga_shader_emitter_v10 *emit)
    }
    if (emit->key.image_size_used) {
       emit->image_size_index = total_consts;
+      assert(emit->image_size_index ==
+             (extra_consts_index + emit->const_offsets.image_size));
       total_consts += emit->num_images;
    }
 
@@ -12370,24 +12392,10 @@ compute_input_mapping(struct svga_context *svga,
                       struct svga_shader_emitter_v10 *emit,
                       mesa_shader_stage unit)
 {
-   struct svga_shader *prevShader = NULL;   /* shader in the previous stage */
-
-   if (unit == MESA_SHADER_FRAGMENT) {
-      prevShader = svga->curr.gs ?
-         &svga->curr.gs->base : (svga->curr.tes ?
-         &svga->curr.tes->base : &svga->curr.vs->base);
-   } else if (unit == MESA_SHADER_GEOMETRY) {
-      prevShader = svga->curr.tes ? &svga->curr.tes->base : &svga->curr.vs->base;
-   } else if (unit == MESA_SHADER_TESS_EVAL) {
-      assert(svga->curr.tcs);
-      prevShader = &svga->curr.tcs->base;
-   } else if (unit == MESA_SHADER_TESS_CTRL) {
-      assert(svga->curr.vs);
-      prevShader = &svga->curr.vs->base;
-   }
+   struct svga_shader *prevShader = svga_get_previous_stage_shader(svga, unit);
 
    if (prevShader != NULL) {
-      svga_link_shaders(&prevShader->tgsi_info, &emit->info, &emit->linkage);
+      svga_link_shaders(&prevShader->info, &emit->shader.info, &emit->linkage);
       emit->prevShaderInfo = &prevShader->tgsi_info;
    } else {
       /**
@@ -12399,6 +12407,7 @@ compute_input_mapping(struct svga_context *svga,
                                          emit->info.file_max[TGSI_FILE_INPUT]);
    }
 }
+
 
 
 /**
@@ -12499,6 +12508,7 @@ svga_tgsi_vgpu10_translate(struct svga_context *svga,
 
    emit->signature.header.headerVersion = SVGADX_SIGNATURE_HEADER_VERSION_0;
 
+   emit->shader = *shader;
    emit->key = *key;
 
    emit->vposition.need_prescale = (emit->key.vs.need_prescale ||
@@ -12617,11 +12627,11 @@ svga_tgsi_vgpu10_translate(struct svga_context *svga,
     * included in the shader; otherwise, the header info is already up-to-date
     */
    if (tokens != shader->tokens) {
-      tgsi_scan_shader(tokens, &emit->info);
-   } else {
-      emit->info = shader->tgsi_info;
+      emit->shader.tokens = tokens;
+      svga_tgsi_scan_shader(&emit->shader);
    }
 
+   emit->info = emit->shader.tgsi_info;
    emit->num_outputs = emit->info.num_outputs;
 
    /**
@@ -12658,6 +12668,9 @@ svga_tgsi_vgpu10_translate(struct svga_context *svga,
    emit->raw_shaderbuf_srv_start_index = emit->key.srv_raw_shaderbuf_index;
    if (emit->info.shader_buffers_declared)
       emit->raw_shaderbufs = emit->key.raw_shaderbufs;
+
+   /* Get extra constants offsets from the constants emit code */
+   svga_get_extra_const_offsets(svga, unit, key, &emit->const_offsets);
 
    /*
     * Do actual shader translation.

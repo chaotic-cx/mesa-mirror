@@ -26,6 +26,7 @@ svga_create_vs_state(struct pipe_context *pipe,
 {
    struct svga_context *svga = svga_context(pipe);
    struct svga_vertex_shader *vs;
+   (void) svga;
 
    SVGA_STATS_TIME_PUSH(svga_sws(svga), SVGA_STATS_TIME_CREATEVS);
 
@@ -36,18 +37,6 @@ svga_create_vs_state(struct pipe_context *pipe,
       goto done;
 
    vs->base.get_dummy_shader = svga_get_compiled_dummy_vertex_shader;
-
-   {
-      /* Need to do construct a new template in case we substituted a
-       * debug shader.
-       */
-      struct pipe_shader_state tmp2 = *templ;
-
-      /* shader IR has been converted to tgsi */
-      tmp2.type = PIPE_SHADER_IR_TGSI;
-      tmp2.tokens = vs->base.tokens;
-      vs->draw_shader = draw_create_vertex_shader(svga->swtnl.draw, &tmp2);
-   }
 
 done:
    SVGA_STATS_TIME_POP(svga_sws(svga));
@@ -106,7 +95,8 @@ svga_delete_vs_state(struct pipe_context *pipe, void *shader)
       if (vs->base.stream_output != NULL)
          svga_delete_stream_output(svga, vs->base.stream_output);
 
-      draw_delete_vertex_shader(svga->swtnl.draw, vs->draw_shader);
+      if (vs->draw_shader)
+         draw_delete_vertex_shader(svga->swtnl.draw, vs->draw_shader);
 
       for (variant = vs->base.variants; variant; variant = tmp) {
          tmp = variant->next;
@@ -120,8 +110,7 @@ svga_delete_vs_state(struct pipe_context *pipe, void *shader)
          svga_destroy_shader_variant(svga, variant);
       }
 
-      FREE((void *)vs->base.tokens);
-      FREE(vs);
+      svga_destroy_shader(svga, &vs->base);
       vs = next_vs;
    }
 }

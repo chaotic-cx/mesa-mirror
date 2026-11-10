@@ -296,6 +296,8 @@ struct svga_shader_info
    uint64_t generic_inputs_mask;
    uint64_t generic_outputs_mask;
 
+   uint8_t num_generic_inputs;
+   uint8_t num_generic_outputs;
    bool writes_edgeflag;
    bool writes_layer;
    bool writes_position;
@@ -307,6 +309,7 @@ struct svga_shader_info
    bool uses_hw_atomic;
    bool uses_images;
    bool uses_image_size;
+   bool uses_pcoord;
    bool uses_shader_buffers;
    bool uses_samplers;
 
@@ -347,6 +350,9 @@ struct svga_shader
    const struct tgsi_token *tokens;
    struct svga_token_key token_key;     /* token key for the token string */
    struct tgsi_shader_info tgsi_info;
+
+   /* NIR */
+   void *nir;
 
    /* List of shaders with tokens derived from the same token string */
    struct svga_shader *next;
@@ -435,6 +441,18 @@ struct svga_compute_shader
 };
 
 
+struct svga_shader_const_offset
+{
+   unsigned prescale:8;
+   unsigned viewport:8;
+   unsigned clip_plane:8;
+   unsigned vertex_id_bias:8;
+   unsigned wide_point:8;
+   unsigned texture:8;
+   unsigned image_size:8;
+   unsigned const_count:8;
+};
+
 static inline bool
 svga_compile_keys_equal(const struct svga_compile_key *a,
                         const struct svga_compile_key *b)
@@ -446,10 +464,12 @@ svga_compile_keys_equal(const struct svga_compile_key *a,
 
 
 uint64_t
-svga_get_generic_inputs_mask(const struct tgsi_shader_info *info);
+svga_get_generic_inputs_mask(mesa_shader_stage shader_type,
+                             const struct svga_shader_info *info);
 
 uint64_t
-svga_get_generic_outputs_mask(const struct tgsi_shader_info *info);
+svga_get_generic_outputs_mask(mesa_shader_stage shader_type,
+                              const struct svga_shader_info *info);
 
 void
 svga_remap_generics(uint64_t generics_mask,
@@ -478,6 +498,10 @@ svga_create_shader(struct pipe_context *pipe,
                    const struct pipe_shader_state *templ,
                    mesa_shader_stage stage,
                    unsigned len);
+
+void
+svga_destroy_shader(struct svga_context *svga,
+                    struct svga_shader *shader);
 
 enum pipe_error
 svga_compile_shader(struct svga_context *svga,
@@ -617,6 +641,15 @@ svga_get_compiled_dummy_geometry_shader(struct svga_context *svga,
                                         struct svga_shader *shader,
                                         const struct svga_compile_key *key);
 
+void
+svga_get_extra_const_offsets(struct svga_context *svga,
+                             mesa_shader_stage unit,
+                             const struct svga_compile_key *key,
+                             struct svga_shader_const_offset *offset);
+
+struct svga_shader *
+svga_get_previous_stage_shader(struct svga_context *svga,
+                               mesa_shader_stage unit);
 static inline bool
 svga_shader_use_samplers(struct svga_shader *shader)
 {

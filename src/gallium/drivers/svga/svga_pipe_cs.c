@@ -107,8 +107,7 @@ svga_delete_compute_state(struct pipe_context *pipe, void *shader)
          svga_destroy_shader_variant(svga, variant);
       }
 
-      FREE((void *)cs->base.tokens);
-      FREE(cs);
+      svga_destroy_shader(svga, &cs->base);
       cs = next_cs;
    }
 }

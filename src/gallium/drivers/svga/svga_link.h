@@ -9,6 +9,7 @@
 #define SVGA_LINK_H
 
 #include "pipe/p_defines.h"
+#include "svga_shader.h"
 #include "tgsi/tgsi_scan.h"
 
 struct svga_context;
@@ -27,8 +28,8 @@ struct shader_linkage
 };
 
 void
-svga_link_shaders(const struct tgsi_shader_info *outshader_info,
-                  const struct tgsi_shader_info *inshader_info,
+svga_link_shaders(struct svga_shader_info *outshader_info,
+                  struct svga_shader_info *inshader_info,
                   struct shader_linkage *linkage);
 
 #endif /* SVGA_LINK_H */

@@ -61,6 +61,7 @@ files_svga = files(
   'svga_tgsi_decl_sm30.c',
   'svga_tgsi_insn.c',
   'svga_tgsi_vgpu10.c',
+  'svga_ureg.c',
   'svgadump/svga_dump.c',
   'svgadump/svga_shader_dump.c',
   'svgadump/svga_shader_op.c',
@@ -87,4 +88,5 @@ endif
 driver_svga = declare_dependency(
   compile_args : '-DGALLIUM_VMWGFX',
   link_with : svga_deps,
+  dependencies : idep_nir,
 )

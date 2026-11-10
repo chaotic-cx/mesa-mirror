@@ -10,6 +10,7 @@
 
 #include "util/compiler.h"
 #include "svga3d_reg.h"
+#include "compiler/shader_enums.h"
 
 
 #define MAX_VGPU10_ADDR_REGS 4

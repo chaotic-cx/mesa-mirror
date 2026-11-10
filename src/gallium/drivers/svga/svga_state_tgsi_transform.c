@@ -195,6 +195,22 @@ transform_dynamic_indexing(struct svga_context *svga,
    FREE(new_tokens);
 }
 
+/**
+ * Return true if the current fragment shader reads gl_PointCoord
+ * (TGSI_SEMANTIC_PCOORD).
+ */
+static bool
+svga_fs_reads_pcoord(const struct svga_context *svga)
+{
+   const struct svga_fragment_shader *fs = svga->curr.fs;
+   if (!fs)
+      return false;
+   for (unsigned i = 0; i < fs->base.tgsi_info.num_inputs; i++) {
+      if (fs->base.tgsi_info.input_semantic_name[i] == TGSI_SEMANTIC_PCOORD)
+         return true;
+   }
+   return false;
+}
 
 /**
  * emulate_point_sprite searches the shader variants list to see it there is
@@ -232,7 +248,7 @@ emulate_point_sprite(struct svga_context *svga,
    memset(&key, 0, sizeof key);
    key.gs.writes_psize = 1;
    key.gs.sprite_coord_enable = svga->curr.rast->templ.sprite_coord_enable;
-   if (has_texcoord_semantic)
+   if (has_texcoord_semantic || svga_fs_reads_pcoord(svga))
       key.gs.sprite_coord_enable |= 0x1;   /* For TGSI_SEMANTIC_PCOORD */
 
    key.gs.sprite_origin_upper_left =
@@ -448,7 +464,8 @@ update_tgsi_transform(struct svga_context *svga, uint64_t dirty)
        */
       else if (gs == NULL && !vs->base.stream_output &&
                (svga->curr.rast->pointsize > 1.0 ||
-                vs->base.tgsi_info.writes_psize)) {
+                vs->base.tgsi_info.writes_psize ||
+                svga_fs_reads_pcoord(svga))) {
          new_gs = add_point_sprite_shader(svga);
       }
       else {

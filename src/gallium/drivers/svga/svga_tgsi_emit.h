@@ -120,6 +120,12 @@ struct svga_shader_emitter
 
    int num_samplers;
    uint8_t sampler_target[PIPE_MAX_SAMPLERS];
+
+   /* Count of TGSI_SEMANTIC_GENERIC inputs (FS) or outputs (VS/GS).
+    * Used as the remap table offset for TGSI_SEMANTIC_TEXCOORD in
+    * translate_vs_ps_semantic to avoid hardware TC register collisions
+    * when GENERIC and TEXCOORD varyings coexist in the same shader. */
+   unsigned num_generic;
 };
 
 

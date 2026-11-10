@@ -18,7 +18,7 @@
 #include "svga_state.h"
 #include "svga_tgsi.h"
 #include "svga_swtnl_private.h"
-
+#include "compiler/nir/nir.h"
 
 #define SVGA_POINT_ADJ_X -0.375f
 #define SVGA_POINT_ADJ_Y -0.5f
@@ -86,13 +86,37 @@ update_swtnl_draw(struct svga_context *svga, uint64_t dirty)
 
    draw_flush(svga->swtnl.draw);
 
-   if (dirty & SVGA_NEW_VS)
-      draw_bind_vertex_shader(svga->swtnl.draw,
-                              svga->curr.vs->draw_shader);
+   if (dirty & SVGA_NEW_VS) {
+      struct svga_vertex_shader *vs = svga->curr.vs;
+      /* create the draw shader if it is not already created */
+      if (vs->draw_shader == NULL) {
+         struct pipe_shader_state templ;
+         templ.type = vs->base.type;
+         if (templ.type == PIPE_SHADER_IR_TGSI)
+            templ.tokens = vs->base.tokens;
+         else
+            templ.ir.nir = nir_shader_clone(NULL, vs->base.nir);
+         vs->draw_shader = draw_create_vertex_shader(svga->swtnl.draw, &templ);
+      }
+      assert(vs->draw_shader);
+      draw_bind_vertex_shader(svga->swtnl.draw, vs->draw_shader);
+   }
 
-   if (dirty & SVGA_NEW_FS)
-      draw_bind_fragment_shader(svga->swtnl.draw,
-                                svga->curr.fs->draw_shader);
+   if (dirty & SVGA_NEW_FS) {
+      struct svga_fragment_shader *fs = svga->curr.fs;
+      /* create the draw shader if it is not already created */
+      if (fs->draw_shader == NULL) {
+         struct pipe_shader_state templ;
+         templ.type = fs->base.type;
+         if (templ.type == PIPE_SHADER_IR_TGSI)
+            templ.tokens = fs->base.tokens;
+         else
+            templ.ir.nir = nir_shader_clone(NULL, fs->base.nir);
+         fs->draw_shader = draw_create_fragment_shader(svga->swtnl.draw, &templ);
+      }
+      assert(fs->draw_shader);
+      draw_bind_fragment_shader(svga->swtnl.draw, fs->draw_shader);
+   }
 
    if (dirty & SVGA_NEW_VBUFFER)
       draw_set_vertex_buffers(svga->swtnl.draw,
@@ -246,12 +270,11 @@ svga_swtnl_update_vdecl(struct svga_context *svga)
          offset += 16;
          nr_decls++;
          break;
-      case TGSI_SEMANTIC_GENERIC:
+      case TGSI_SEMANTIC_PCOORD:
          draw_emit_vertex_attr(vinfo, EMIT_4F, src);
          vdecl[nr_decls].identity.usage = SVGA3D_DECLUSAGE_TEXCOORD;
          vdecl[nr_decls].identity.type = SVGA3D_DECLTYPE_FLOAT4;
-         vdecl[nr_decls].identity.usageIndex =
-            svga_remap_generic_index(fs->generic_remap_table, sem_index);
+         vdecl[nr_decls].identity.usageIndex = 0;
          offset += 16;
          nr_decls++;
          break;
@@ -259,6 +282,17 @@ svga_swtnl_update_vdecl(struct svga_context *svga)
          draw_emit_vertex_attr(vinfo, EMIT_4F, src);
          vdecl[nr_decls].identity.usage = SVGA3D_DECLUSAGE_TEXCOORD;
          vdecl[nr_decls].identity.type = SVGA3D_DECLTYPE_FLOAT4;
+         vdecl[nr_decls].identity.usageIndex =
+            svga_remap_generic_index(fs->generic_remap_table, sem_index + fs->base.info.num_generic_inputs);
+         offset += 16;
+         nr_decls++;
+         break;
+      case TGSI_SEMANTIC_GENERIC:
+         draw_emit_vertex_attr(vinfo, EMIT_4F, src);
+         vdecl[nr_decls].identity.usage = SVGA3D_DECLUSAGE_TEXCOORD;
+         vdecl[nr_decls].identity.type = SVGA3D_DECLTYPE_FLOAT4;
+         vdecl[nr_decls].identity.usageIndex =
+            svga_remap_generic_index(fs->generic_remap_table, sem_index);
          offset += 16;
          nr_decls++;
          break;

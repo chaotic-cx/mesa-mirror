@@ -60,6 +60,7 @@ static const struct debug_named_value svga_debug_flags[] = {
    { "image",       DEBUG_IMAGE, NULL },
    { "uav",         DEBUG_UAV, NULL },
    { "retry",       DEBUG_RETRY, NULL },
+   { "nir",         DEBUG_NIR, NULL },
    DEBUG_NAMED_VALUE_END
 };
 #endif

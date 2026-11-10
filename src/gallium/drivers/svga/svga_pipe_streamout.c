@@ -168,8 +168,8 @@ svga_create_stream_output(struct svga_context *svga,
    for (i = 0, numDecls = 0; i < info->num_outputs; i++, numDecls++) {
       unsigned reg_idx = info->output[i].register_index;
       unsigned buf_idx = info->output[i].output_buffer;
-      const enum tgsi_semantic sem_name =
-         shader->tgsi_info.output_semantic_name[reg_idx];
+      const uint8_t sem_name =
+         shader->info.output_semantic_name[reg_idx];
 
       assert(buf_idx <= PIPE_MAX_SO_BUFFERS);
 
@@ -215,19 +215,19 @@ svga_create_stream_output(struct svga_context *svga,
          numDecls++;
       }
 
-      if (sem_name == TGSI_SEMANTIC_POSITION) {
+      if (sem_name == VARYING_SLOT_POS) {
          /**
           * Check if streaming out POSITION. If so, replace the
           * register index with the index for NON_ADJUSTED POSITION.
           */
-         decls[numDecls].registerIndex = shader->tgsi_info.num_outputs;
+         decls[numDecls].registerIndex = shader->info.num_outputs;
 
          /* Save this output index, so we can tell later if this stream output
           * includes an output of a vertex position
           */
          streamout->pos_out_index = numDecls;
       }
-      else if (sem_name == TGSI_SEMANTIC_CLIPDIST) {
+      else if (sem_name == VARYING_SLOT_CLIP_DIST0) {
          /**
           * Use the shadow copy for clip distance because
           * CLIPDIST instruction is only emitted for enabled clip planes.
@@ -235,8 +235,8 @@ svga_create_stream_output(struct svga_context *svga,
           * clip planes.
           */
          decls[numDecls].registerIndex =
-            shader->tgsi_info.num_outputs + 1 +
-            shader->tgsi_info.output_semantic_index[reg_idx];
+            shader->info.num_outputs + 1 +
+            shader->info.output_semantic_index[reg_idx];
       }
       else {
          decls[numDecls].registerIndex = reg_idx;
