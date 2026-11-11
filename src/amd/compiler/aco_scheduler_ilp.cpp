@@ -70,7 +70,7 @@ struct SchedILPContext {
    } regs;
    uint32_t cycle = 0;
    /* Valid ready cycles may remain marked after they expire. */
-   BITSET_DECLARE(reg_has_latency, 512) = { 0 };
+   bitset<512> reg_has_latency;
    mask_t non_reorder_mask = 0; /* bitmask of instruction nodes which should not be reordered. */
    mask_t active_mask = 0;      /* bitmask of valid instruction nodes. */
    uint8_t ordering_dependency = UINT8_MAX;  /* Index of latest fully ordered ILP instruction. */
@@ -91,7 +91,7 @@ struct SchedILPContext {
 int
 get_register_latency(const SchedILPContext& ctx, unsigned reg)
 {
-   if (!BITSET_TEST(ctx.reg_has_latency, reg) || ctx.regs.ready_cycle[reg] <= ctx.cycle)
+   if (!ctx.reg_has_latency[reg] || ctx.regs.ready_cycle[reg] <= ctx.cycle)
       return 0;
    return ctx.regs.ready_cycle[reg] - ctx.cycle;
 }
@@ -721,7 +721,7 @@ remove_entry(SchedILPContext& ctx, const Instruction* const instr, const uint32_
                 * considered. */
                int remaining = get_register_latency(ctx, reg);
                ctx.regs.ready_cycle[reg] = ctx.cycle + MAX2(remaining, latency);
-               BITSET_SET(ctx.reg_has_latency, reg);
+               ctx.reg_has_latency[reg] = true;
             }
          }
       }
@@ -1080,7 +1080,7 @@ schedule_ilp(Program* program)
       for (unsigned i = 0; i < def.size(); i++) {
          unsigned reg = def.physReg().reg() + i;
          ctx.regs.ready_cycle[reg] = 320;
-         BITSET_SET(ctx.reg_has_latency, reg);
+         ctx.reg_has_latency[reg] = true;
       }
    }
 
@@ -1093,7 +1093,7 @@ schedule_ilp(Program* program)
       do_schedule(ctx, insert_it, it, block.instructions.begin(), block.instructions.end());
       block.instructions.resize(insert_it - block.instructions.begin());
       if (block.linear_succs.empty() || block.instructions.back()->opcode == aco_opcode::s_branch)
-         BITSET_ZERO(ctx.reg_has_latency);
+         ctx.reg_has_latency.reset();
    }
 }
 

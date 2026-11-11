@@ -109,15 +109,14 @@ struct alu_delay_info {
 struct delay_ctx {
    Program* program;
    std::array<alu_delay_info, 512> gpr_delay;
-   BITSET_DECLARE(active_gprs, 512) = {};
+   bitset<512> active_gprs;
 
    delay_ctx() {}
    delay_ctx(Program* program_) : program(program_) {}
 
    UNUSED void print(FILE* output) const
    {
-      unsigned reg;
-      BITSET_FOREACH_SET (reg, active_gprs, 512) {
+      for (unsigned reg : active_gprs) {
          fprintf(output, "gpr_delay[%c%u] = {\n", reg >= 256 ? 'v' : 's', reg & 0xff);
          gpr_delay[reg].print(output);
          fprintf(output, "}\n");
@@ -137,7 +136,7 @@ check_alu(delay_ctx& ctx, alu_delay_info& delay, Instruction* instr)
       /* check consecutively read gprs */
       for (unsigned j = 0; j < op.size(); j++) {
          unsigned reg = op.physReg() + j;
-         if (BITSET_TEST(ctx.active_gprs, reg))
+         if (ctx.active_gprs[reg])
             op_delay.combine(ctx.gpr_delay[reg]);
       }
 
@@ -155,8 +154,7 @@ check_alu(delay_ctx& ctx, alu_delay_info& delay, Instruction* instr)
 void
 update_alu(delay_ctx& ctx, bool is_valu, bool is_trans, int cycles)
 {
-   unsigned reg;
-   BITSET_FOREACH_SET (reg, ctx.active_gprs, 512) {
+   for (unsigned reg : ctx.active_gprs) {
       alu_delay_info& entry = ctx.gpr_delay[reg];
       entry.valu_instrs += is_valu ? 1 : 0;
       entry.trans_instrs += is_trans ? 1 : 0;
@@ -164,7 +162,7 @@ update_alu(delay_ctx& ctx, bool is_valu, bool is_trans, int cycles)
       entry.valu_cycles -= cycles;
       entry.trans_cycles -= cycles;
       if (entry.fixup())
-         BITSET_CLEAR(ctx.active_gprs, reg);
+         ctx.active_gprs[reg] = false;
    }
 }
 
@@ -181,8 +179,7 @@ kill_alu(alu_delay_info& delay, Instruction* instr, delay_ctx& ctx)
    int8_t implict_cycles = 0;
    if (!wait.va_vdst || !wait.va_sdst || !wait.va_vcc || !wait.sa_sdst || !wait.sa_exec ||
        !wait.va_exec) {
-      unsigned reg;
-      BITSET_FOREACH_SET (reg, ctx.active_gprs, 512) {
+      for (unsigned reg : ctx.active_gprs) {
          alu_delay_info& entry = ctx.gpr_delay[reg];
          bool wait_valu = !wait.va_vdst || (reg < vcc && !wait.va_sdst) ||
                           (reg >= vcc && reg <= vcc_hi && !wait.va_vcc) ||
@@ -199,7 +196,7 @@ kill_alu(alu_delay_info& delay, Instruction* instr, delay_ctx& ctx)
             entry.salu_cycles = 0;
          }
          if (entry.fixup())
-            BITSET_CLEAR(ctx.active_gprs, reg);
+            ctx.active_gprs[reg] = false;
       }
    }
 
@@ -214,15 +211,14 @@ kill_alu(alu_delay_info& delay, Instruction* instr, delay_ctx& ctx)
       update_alu(ctx, false, false, MAX3(delay.salu_cycles, delay.valu_cycles, delay.trans_cycles));
 
       /* Remove all gprs with higher counters. */
-      unsigned reg;
-      BITSET_FOREACH_SET (reg, ctx.active_gprs, 512) {
+      for (unsigned reg : ctx.active_gprs) {
          alu_delay_info& entry = ctx.gpr_delay[reg];
          if (delay.valu_instrs <= entry.valu_instrs)
             entry.valu_instrs = alu_delay_info::valu_nop;
          if (delay.trans_instrs <= entry.trans_instrs)
             entry.trans_instrs = alu_delay_info::trans_nop;
          if (entry.fixup())
-            BITSET_CLEAR(ctx.active_gprs, reg);
+            ctx.active_gprs[reg] = false;
       }
    }
 }
@@ -259,11 +255,11 @@ gen_alu(Instruction* instr, delay_ctx& ctx)
 
          for (unsigned j = 0; j < def.size(); j++) {
             unsigned reg = def.physReg().reg() + j;
-            if (BITSET_TEST(ctx.active_gprs, reg)) {
+            if (ctx.active_gprs[reg]) {
                ctx.gpr_delay[reg].combine(delay);
             } else {
                ctx.gpr_delay[reg] = delay;
-               BITSET_SET(ctx.active_gprs, reg);
+               ctx.active_gprs[reg] = true;
             }
          }
       }

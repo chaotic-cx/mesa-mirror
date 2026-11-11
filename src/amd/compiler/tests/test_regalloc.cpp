@@ -1411,18 +1411,18 @@ create_call(std::vector<Operand> params, std::vector<Definition> defs, uint16_t 
       RegisterDemand(32, 32),
    };
 
-   BITSET_DECLARE(used_regs, 512) = {};
+   bitset<512> used_regs;
    for (Operand& param : params) {
       for (unsigned i = 0; i < param.size(); i++)
-         BITSET_SET(used_regs, param.physReg() + i);
+         used_regs[param.physReg() + i] = true;
    }
    for (Definition& def : defs) {
       for (unsigned i = 0; i < def.size(); i++)
-         BITSET_SET(used_regs, def.physReg() + i);
+         used_regs[def.physReg() + i] = true;
    }
    for (Operand& tmp : tmps) {
       for (unsigned i = 0; i < tmp.size(); i++)
-         BITSET_SET(used_regs, tmp.physReg() + i);
+         used_regs[tmp.physReg() + i] = true;
    }
 
    Definition return_addr(bld.tmp(s2));
@@ -1430,19 +1430,18 @@ create_call(std::vector<Operand> params, std::vector<Definition> defs, uint16_t 
    Operand target_sgpr(bld.tmp(s2));
    Operand target_vgpr(bld.tmp(v2));
    for (int16_t i = 0; i < MIN2(abi.block_size.preserved_size.sgpr, 100); i++) {
-      if (!BITSET_TEST(used_regs, i) && !stack_ptr.isPrecolored())
+      if (!used_regs[i] && !stack_ptr.isPrecolored())
          stack_ptr.setPrecolored(PhysReg(i));
    }
    for (int16_t i = abi.block_size.preserved_size.sgpr; i < 100; i += 2) {
-      bool clear = !BITSET_TEST(used_regs, i) && !BITSET_TEST(used_regs, i + 1);
+      bool clear = !used_regs[i] && !used_regs[i + 1];
       if (clear && !target_sgpr.isPrecolored())
          target_sgpr.setPrecolored(PhysReg(i));
       else if (clear && !return_addr.isPrecolored())
          return_addr.setPrecolored(PhysReg(i));
    }
    for (int16_t i = 256 + preserved_vgprs; i < 511; i++) {
-      if (!BITSET_TEST(used_regs, i) && !BITSET_TEST(used_regs, i + 1) &&
-          !target_vgpr.isPrecolored())
+      if (!used_regs[i] && !used_regs[i + 1] && !target_vgpr.isPrecolored())
          target_vgpr.setPrecolored(PhysReg(i));
    }
 

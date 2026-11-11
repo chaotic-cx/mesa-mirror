@@ -430,7 +430,7 @@ process_live_temps_per_block(live_ctx& ctx, Block* block)
          RegisterDemand limit = get_addr_regs_from_waves(ctx.program, ctx.program->min_waves);
          insn->call().callee_preserved_limit = insn->call().abi.numPreserved(limit);
 
-         BITSET_DECLARE(preserved_regs, 512);
+         bitset<512> preserved_regs;
          insn->call().abi.preservedRegisters(preserved_regs, limit);
 
          /* Killed operands effectively make a preserved register unusable for temporaries which we
@@ -441,7 +441,7 @@ process_live_temps_per_block(live_ctx& ctx, Block* block)
                continue;
 
             for (unsigned i = 0; i < op.size(); ++i) {
-               if (BITSET_TEST(preserved_regs, op.physReg().reg() + i))
+               if (preserved_regs[op.physReg().reg() + i])
                   insn->call().callee_preserved_limit -= Temp(0, RegClass(op.regClass().type(), 1));
             }
          }
@@ -464,7 +464,7 @@ process_live_temps_per_block(live_ctx& ctx, Block* block)
                continue;
 
             for (unsigned i = 0; i < op.size(); ++i) {
-               if (!BITSET_TEST(preserved_regs, op.physReg().reg() + i))
+               if (!preserved_regs[op.physReg().reg() + i])
                   insn->call().caller_preserved_demand -=
                      Temp(0, RegClass(op.regClass().type(), 1));
             }

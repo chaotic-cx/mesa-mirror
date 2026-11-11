@@ -7,8 +7,6 @@
 #include "aco_builder.h"
 #include "aco_ir.h"
 
-#include "util/bitset.h"
-
 #include <algorithm>
 #include <bitset>
 #include <set>
@@ -39,10 +37,8 @@ struct NOP_ctx_gfx6 {
       vmem_store_then_wr_data |= other.vmem_store_then_wr_data;
       smem_clause |= other.smem_clause;
       smem_write |= other.smem_write;
-      for (unsigned i = 0; i < BITSET_WORDS(128); i++) {
-         smem_clause_read_write[i] |= other.smem_clause_read_write[i];
-         smem_clause_write[i] |= other.smem_clause_write[i];
-      }
+      smem_clause_read_write |= other.smem_clause_read_write;
+      smem_clause_write |= other.smem_clause_write;
    }
 
    bool operator==(const NOP_ctx_gfx6& other) const
@@ -56,8 +52,8 @@ struct NOP_ctx_gfx6 {
              salu_wr_m0_then_moverel == other.salu_wr_m0_then_moverel &&
              setreg_then_getsetreg == other.setreg_then_getsetreg &&
              smem_clause == other.smem_clause && smem_write == other.smem_write &&
-             BITSET_EQUAL(smem_clause_read_write, other.smem_clause_read_write) &&
-             BITSET_EQUAL(smem_clause_write, other.smem_clause_write);
+             smem_clause_read_write == other.smem_clause_read_write &&
+             smem_clause_write == other.smem_clause_write;
    }
 
    void add_wait_states(unsigned amount)
@@ -117,8 +113,8 @@ struct NOP_ctx_gfx6 {
     * operand/definition of another instruction in the clause */
    bool smem_clause = false;
    bool smem_write = false;
-   BITSET_DECLARE(smem_clause_read_write, 128) = { 0 };
-   BITSET_DECLARE(smem_clause_write, 128) = { 0 };
+   bitset<128> smem_clause_read_write;
+   bitset<128> smem_clause_write;
 };
 
 struct NOP_ctx_gfx10 {
@@ -450,30 +446,32 @@ static auto handle_valu_then_read_hazard = handle_raw_hazard<true, true, false>;
 static auto handle_vintrp_then_read_hazard = handle_raw_hazard<false, true, false>;
 static auto handle_valu_salu_then_read_hazard = handle_raw_hazard<true, true, true>;
 
+template <unsigned N>
 void
-set_bitset_range(BITSET_WORD* words, unsigned start, unsigned size)
+set_bitset_range(bitset<N>& words, unsigned start, unsigned size)
 {
    unsigned end = start + size - 1;
    unsigned start_mod = start % BITSET_WORDBITS;
    if (start_mod + size <= BITSET_WORDBITS) {
-      BITSET_SET_RANGE_INSIDE_WORD(words, start, end);
+      words.set_range_inside_word(start, end);
    } else {
       unsigned first_size = BITSET_WORDBITS - start_mod;
-      set_bitset_range(words, start, BITSET_WORDBITS - start_mod);
-      set_bitset_range(words, start + first_size, size - first_size);
+      words.set_range(start, BITSET_WORDBITS - start_mod);
+      words.set_range(start + first_size, size - first_size);
    }
 }
 
+template <unsigned N>
 bool
-test_bitset_range(BITSET_WORD* words, unsigned start, unsigned size)
+test_bitset_range(bitset<N>& words, unsigned start, unsigned size)
 {
    unsigned start_mod = start % BITSET_WORDBITS;
    if (start_mod + size <= BITSET_WORDBITS) {
-      return BITSET_TEST_COUNT(words, start, size);
+      return words.test_count(start, size);
    } else {
       unsigned first_size = BITSET_WORDBITS - start_mod;
-      return test_bitset_range(words, start, BITSET_WORDBITS - start_mod) ||
-             test_bitset_range(words, start + first_size, size - first_size);
+      return words.test_range(start, BITSET_WORDBITS - start_mod) ||
+             words.test_range(start + first_size, size - first_size);
    }
 }
 
@@ -636,8 +634,8 @@ handle_instruction_gfx6(State& state, NOP_ctx_gfx6& ctx, aco_ptr<Instruction>& i
       ctx.smem_write = false;
 
       if (state.program->dev.xnack_enabled) {
-         BITSET_ZERO(ctx.smem_clause_read_write);
-         BITSET_ZERO(ctx.smem_clause_write);
+         ctx.smem_clause_read_write.reset();
+         ctx.smem_clause_write.reset();
       }
    }
 
@@ -1279,7 +1277,7 @@ struct VALUPartialForwardingHazardGlobalState {
 struct VALUPartialForwardingHazardBlockState {
    /* initialized by number of VGPRs read by VALU, decrement when encountered to return early */
    uint8_t num_vgprs_read = 0;
-   BITSET_DECLARE(vgprs_read, 256) = { 0 };
+   bitset<256> vgprs_read;
    enum VALUPartialForwardingHazardState state = nothing_written;
    unsigned num_valu_since_read = 0;
    unsigned num_valu_since_write = 0;
@@ -1308,7 +1306,7 @@ handle_valu_partial_forwarding_hazard_instr(VALUPartialForwardingHazardGlobalSta
 
          for (unsigned i = 0; i < def.size(); i++) {
             unsigned reg = def.physReg().reg() - 256 + i;
-            if (!BITSET_TEST(block_state.vgprs_read, reg))
+            if (!block_state.vgprs_read[reg])
                continue;
 
             if (block_state.state == exec_written && block_state.num_valu_since_write < 3) {
@@ -1316,7 +1314,7 @@ handle_valu_partial_forwarding_hazard_instr(VALUPartialForwardingHazardGlobalSta
                return true;
             }
 
-            BITSET_CLEAR(block_state.vgprs_read, reg);
+            block_state.vgprs_read[reg] = false;
             block_state.num_vgprs_read--;
             vgpr_write = true;
          }
@@ -1402,9 +1400,9 @@ handle_valu_partial_forwarding_hazard(State& state, aco_ptr<Instruction>& instr)
       if (op.physReg().reg() < 256)
          continue;
       for (unsigned j = 0; j < op.size(); j++)
-         BITSET_SET(block_state.vgprs_read, op.physReg().reg() - 256 + j);
+         block_state.vgprs_read[op.physReg().reg() - 256 + j] = true;
    }
-   block_state.num_vgprs_read = BITSET_COUNT(block_state.vgprs_read);
+   block_state.num_vgprs_read = block_state.vgprs_read.count();
 
    if (block_state.num_vgprs_read <= 1)
       return false; /* early exit */

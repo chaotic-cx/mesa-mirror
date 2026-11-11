@@ -20,7 +20,7 @@ struct postdom_info {
 
 struct spill_preserved_ctx {
    Program* program;
-   BITSET_DECLARE(abi_preserved_regs, 512);
+   bitset<512> abi_preserved_regs;
    aco::monotonic_buffer_resource memory;
 
    /* Info on how to spill preserved VGPRs. */
@@ -76,7 +76,7 @@ add_instr(spill_preserved_ctx& ctx, unsigned block_index, bool seen_reload,
       /* Round down subdword registers to their base */
       PhysReg start_reg = PhysReg{def.physReg().reg()};
       for (PhysReg reg = start_reg; reg < start_reg.advance(def.bytes()); reg = reg.advance(4)) {
-         if (!BITSET_TEST(ctx.abi_preserved_regs, reg.reg()) && !def.regClass().is_linear_vgpr())
+         if (!ctx.abi_preserved_regs[reg.reg()] && !def.regClass().is_linear_vgpr())
             continue;
 
          if (instr->opcode == aco_opcode::p_start_linear_vgpr) {
@@ -297,34 +297,30 @@ emit_spills_reloads(spill_preserved_ctx& ctx, std::vector<aco_ptr<Instruction>>&
        * definitions is unused, so we can stash our exec there, so find and use the first
        * register pair matching these requirements.
        */
-      BITSET_DECLARE(unused_sgprs, 256);
-
-      /* First, fill the bitset with all ABI-clobbered SGPRs. */
-      memcpy(unused_sgprs, ctx.abi_preserved_regs, sizeof(unused_sgprs));
-      BITSET_NOT(unused_sgprs);
+      bitset<256> unused_sgprs(ctx.abi_preserved_regs);
+      unused_sgprs.flip();
 
       unsigned sgpr_limit = get_addr_regs_from_waves(ctx.program, ctx.program->min_waves).sgpr;
-      BITSET_CLEAR_RANGE(unused_sgprs, sgpr_limit, 255);
+      unused_sgprs.clear_range(sgpr_limit, 255);
 
       /* p_startpgm has the used registers in its definitions and has no operands.
        * p_return has the used registers in its operands and has no definitions.
        */
       for (auto& def : (*insert_point)->definitions) {
          if (def.regClass().type() == RegType::sgpr) {
-            BITSET_CLEAR_RANGE(unused_sgprs, def.physReg().reg(),
-                               def.physReg().advance(def.bytes()) - 1);
+            unused_sgprs.clear_range(def.physReg().reg(), def.physReg().advance(def.bytes()) - 1);
          }
       }
       for (auto& op : (*insert_point)->operands) {
          if (op.regClass().type() == RegType::sgpr) {
-            BITSET_CLEAR_RANGE(unused_sgprs, op.physReg().reg(),
-                               op.physReg().advance(op.bytes()) - 1);
+            unused_sgprs.clear_range(op.physReg().reg(), op.physReg().advance(op.bytes()) - 1);
          }
       }
 
       bool found_reg = false;
-      unsigned start_reg, end_reg;
-      BITSET_FOREACH_RANGE (start_reg, end_reg, unused_sgprs, 256) {
+      for (auto range : unused_sgprs.ranges()) {
+         unsigned start_reg = range.first;
+         unsigned end_reg = range.second;
          if (ctx.program->lane_mask.size() > 1 && (start_reg & 0x1))
             ++start_reg;
 
@@ -518,16 +514,16 @@ emit_call_spills(spill_preserved_ctx& ctx)
 
          if (instr->opcode == aco_opcode::p_call) {
             unsigned scratch_offset = ctx.next_preserved_offset;
-            BITSET_DECLARE(preserved_regs, 512);
+            bitset<512> preserved_regs;
             instr->call().abi.preservedRegisters(preserved_regs);
             for (auto& op : instr->operands) {
                if (!op.isTemp() || !op.isPrecolored() || op.isClobbered())
                   continue;
                for (unsigned i = 0; i < op.size(); ++i)
-                  BITSET_SET(preserved_regs, op.physReg().reg() + i);
+                  preserved_regs[op.physReg().reg() + i] = true;
             }
             for (auto& reg : linear_vgprs) {
-               if (BITSET_TEST(preserved_regs, reg.reg()))
+               if (preserved_regs[reg.reg()])
                   continue;
                spills.emplace_back(reg, scratch_offset);
                scratch_offset += 4;

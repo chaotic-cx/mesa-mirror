@@ -912,7 +912,7 @@ struct param_assignment_info {
 };
 
 std::optional<PhysReg>
-find_reg(BITSET_WORD* regs, RegClass rc, const BITSET_WORD* avoid)
+find_reg(const bitset<512>& regs, RegClass rc, const bitset<512>* avoid)
 {
    uint16_t start = 0;
    uint16_t size = 128;
@@ -923,7 +923,7 @@ find_reg(BITSET_WORD* regs, RegClass rc, const BITSET_WORD* avoid)
 
    uint16_t contiguous_size = 0;
    for (uint16_t i = 0; i < size; ++i) {
-      if (!BITSET_TEST(regs, start + i) || (avoid && BITSET_TEST(avoid, start + i))) {
+      if (!regs[start + i] || (avoid && (*avoid)[start + i])) {
          contiguous_size = 0;
          continue;
       }
@@ -938,7 +938,7 @@ param_hint_avoid(param_assignment_hints& hints, const parameter_info& param_info
 {
    if (!param_info.is_reg)
       return;
-   BITSET_SET_COUNT(hints.registers_to_avoid, param_info.def.physReg(), param_info.def.size());
+   hints.registers_to_avoid.set_count(param_info.def.physReg(), param_info.def.size());
 }
 
 void
@@ -993,18 +993,17 @@ get_ahit_isec_param_hints(const struct callee_info& traversal_info, bool uses_de
 
 void
 find_param_regs(Program* program, const ABI& abi, callee_info& info,
-                std::vector<struct param_assignment_info>& params,
-                const BITSET_DECLARE(regs_to_avoid, 512), RegisterDemand reg_limit)
+                std::vector<struct param_assignment_info>& params, const bitset<512>& regs_to_avoid,
+                RegisterDemand reg_limit)
 {
    unsigned scratch_param_bytes = 0;
    RegisterDemand param_demand = RegisterDemand();
 
-   BITSET_DECLARE(preserved_regs, 512);
-   BITSET_DECLARE(clobbered_regs, 512);
+   bitset<512> preserved_regs;
    abi.preservedRegisters(preserved_regs, reg_limit);
-   BITSET_COPY(clobbered_regs, preserved_regs);
-   BITSET_NOT(clobbered_regs);
-   bool has_preserved_regs = !BITSET_IS_EMPTY(preserved_regs);
+   bitset<512> clobbered_regs = preserved_regs;
+   clobbered_regs.flip();
+   bool has_preserved_regs = !preserved_regs.is_empty();
 
    std::stable_sort(params.begin(), params.end(),
                     [](const param_assignment_info& first, const param_assignment_info& second)
@@ -1032,11 +1031,8 @@ find_param_regs(Program* program, const ABI& abi, callee_info& info,
       RegClass rc = params.back().rc;
       bool discardable = params.back().dst_info->discardable || params.back().is_return_param;
 
-      BITSET_WORD* regs;
-      if (has_preserved_regs && !discardable)
-         regs = preserved_regs;
-      else
-         regs = clobbered_regs;
+      const bool use_clobbered = discardable || !has_preserved_regs;
+      bitset<512>& regs = use_clobbered ? clobbered_regs : preserved_regs;
 
       std::optional<PhysReg> next_reg;
 
@@ -1046,7 +1042,7 @@ find_param_regs(Program* program, const ABI& abi, callee_info& info,
             const Definition& def = params.back().affinity->def;
             for (auto reg = def.physReg(); reg < def.physReg().advance(def.bytes());
                  reg = reg.advance(4)) {
-               if (!BITSET_TEST(regs, reg)) {
+               if (!regs[reg]) {
                   use_affinity = false;
                   break;
                }
@@ -1060,7 +1056,7 @@ find_param_regs(Program* program, const ABI& abi, callee_info& info,
       }
 
       if (!next_reg)
-         next_reg = find_reg(regs, rc, regs_to_avoid);
+         next_reg = find_reg(regs, rc, &regs_to_avoid);
       if (!next_reg)
          next_reg = find_reg(regs, rc, NULL);
 
@@ -1082,7 +1078,7 @@ find_param_regs(Program* program, const ABI& abi, callee_info& info,
              * TODO: we could probably try finding a new register, but then we'd need to reevaluate
              * alignment etc...
              */
-            if (!BITSET_TEST(regs, next_reg->advance(i * 4).reg())) {
+            if (!regs[next_reg->advance(i * 4).reg()]) {
                next_reg = {};
                break;
             }
@@ -1098,10 +1094,10 @@ find_param_regs(Program* program, const ABI& abi, callee_info& info,
 
             param_demand += Temp(0, it2->rc);
 
-            it2->dst_info->needs_explicit_preservation = regs == clobbered_regs;
+            it2->dst_info->needs_explicit_preservation = use_clobbered;
             it2->dst_info->def.setPrecolored(*next_reg);
             for (unsigned i = 0; i < it2->rc.size(); ++i)
-               BITSET_CLEAR(regs, next_reg->reg() + i);
+               regs[next_reg->reg() + i] = false;
             if (!it2->is_system_param) {
                ++info.reg_param_count;
                if (discardable)
@@ -1114,10 +1110,10 @@ find_param_regs(Program* program, const ABI& abi, callee_info& info,
             next_reg = next_reg->advance(required_padding * 4);
       }
       if (next_reg) {
-         params.back().dst_info->needs_explicit_preservation = regs == clobbered_regs;
+         params.back().dst_info->needs_explicit_preservation = use_clobbered;
          param_demand += Temp(0, params.back().rc);
          params.back().dst_info->def.setPrecolored(*next_reg);
-         BITSET_CLEAR_COUNT(regs, next_reg->reg(), params.back().rc.size());
+         regs.clear_count(next_reg->reg(), params.back().rc.size());
          if (!params.back().is_system_param) {
             ++info.reg_param_count;
             if (discardable)

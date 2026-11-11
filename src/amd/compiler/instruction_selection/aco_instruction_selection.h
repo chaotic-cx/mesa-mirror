@@ -31,11 +31,9 @@ struct parameter_info {
 };
 
 struct param_assignment_hints {
-   param_assignment_hints() { BITSET_ZERO(registers_to_avoid); }
-
    std::vector<std::optional<parameter_info>> param_affinities;
    std::optional<parameter_info> stack_pointer_affinity;
-   BITSET_DECLARE(registers_to_avoid, 512);
+   bitset<512> registers_to_avoid;
 };
 
 struct call_info {

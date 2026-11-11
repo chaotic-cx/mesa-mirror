@@ -1605,12 +1605,12 @@ validate_call(Program* program, std::array<unsigned, 2048>& regs,
    bool err = false;
 
    RegisterDemand limit = get_addr_regs_from_waves(program, program->min_waves);
-   BITSET_DECLARE(preserved_regs, 512);
+   bitset<512> preserved_regs;
    instr->call().abi.preservedRegisters(preserved_regs, limit);
 
    for (unsigned i = 0; i < regs.size(); i++) {
       unsigned temp = regs[i];
-      bool is_preserved = BITSET_TEST(preserved_regs, i / 4);
+      bool is_preserved = preserved_regs[i / 4];
       if (!temp || is_preserved)
          continue;
 
@@ -1627,7 +1627,7 @@ validate_call(Program* program, std::array<unsigned, 2048>& regs,
 
    for (Definition def : instr->definitions) {
       for (unsigned i = 0; i < def.bytes(); i++) {
-         bool is_preserved = BITSET_TEST(preserved_regs, (def.physReg().reg_b + i) / 4);
+         bool is_preserved = preserved_regs[(def.physReg().reg_b + i) / 4];
          if (is_preserved) {
             err |= ra_fail(program, loc, Location(),
                            "Assignment of %%%d in callee-preserved register of call instruction",
