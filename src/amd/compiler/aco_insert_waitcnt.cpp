@@ -996,7 +996,7 @@ deallocate_vgprs(wait_ctx& ctx, std::vector<aco_ptr<Instruction>>& instructions)
 }
 
 bool
-check_clause_raw(std::bitset<512>& regs_written, Instruction* instr)
+check_clause_raw(bitset<512>& regs_written, Instruction* instr)
 {
    for (Operand op : instr->operands) {
       if (op.isConstant())
@@ -1040,7 +1040,7 @@ handle_block(Program* program, Block& block, wait_ctx& ctx)
        * memory instructions.
        */
       if ((i >= clause_end || !queued_imm.empty()) && !instr->isDS()) {
-         std::optional<std::bitset<512>> regs_written;
+         std::optional<bitset<512>> regs_written;
          for (clause_end = i + 1; clause_end < block.instructions.size(); clause_end++) {
             Instruction* next = block.instructions[clause_end].get();
             if (!should_form_clause(instr.get(), next))

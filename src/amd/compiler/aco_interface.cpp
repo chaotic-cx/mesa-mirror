@@ -13,6 +13,7 @@
 
 #include "ac_gpu_info.h"
 #include <vector>
+#include <string>
 
 using namespace aco;
 

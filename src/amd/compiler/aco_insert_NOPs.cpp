@@ -8,7 +8,6 @@
 #include "aco_ir.h"
 
 #include <algorithm>
-#include <bitset>
 #include <set>
 #include <stack>
 #include <vector>
@@ -107,7 +106,7 @@ struct NOP_ctx_gfx6 {
 
    /* some memory instructions writing >64bit followed by a instructions
     * writing the VGPRs holding the writedata requires 1 wait state */
-   std::bitset<256> vmem_store_then_wr_data;
+   bitset<256> vmem_store_then_wr_data;
 
    /* we break up SMEM clauses that contain stores or overwrite an
     * operand/definition of another instruction in the clause */
@@ -127,10 +126,10 @@ struct NOP_ctx_gfx10 {
    bool has_NSA_MIMG = false;
    bool has_writelane = false;
    bool has_salu_exec_write = false;
-   std::bitset<128> sgprs_read_by_VMEM;
-   std::bitset<128> sgprs_read_by_VMEM_store;
-   std::bitset<128> sgprs_read_by_DS;
-   std::bitset<128> sgprs_read_by_SMEM;
+   bitset<128> sgprs_read_by_VMEM;
+   bitset<128> sgprs_read_by_VMEM_store;
+   bitset<128> sgprs_read_by_DS;
+   bitset<128> sgprs_read_by_SMEM;
    int waits_since_fp_atomic = 3;
 
    void join(const NOP_ctx_gfx10& other)
@@ -238,7 +237,7 @@ private:
       bool operator!=(const entry& other) const { return reg != other.reg || val != other.val; }
    };
 
-   std::bitset<128> present;
+   bitset<128> present;
    small_vec<entry, 4> list;
    int base = 0;
 };
@@ -248,27 +247,27 @@ struct NOP_ctx_gfx11 {
    bool has_Vcmpx = false;
 
    /* LdsDirectVMEMHazard */
-   std::bitset<256> vgpr_used_by_vmem_load;
-   std::bitset<256> vgpr_used_by_vmem_sample;
-   std::bitset<256> vgpr_used_by_vmem_bvh;
-   std::bitset<256> vgpr_used_by_vmem_store;
-   std::bitset<256> vgpr_used_by_ds;
+   bitset<256> vgpr_used_by_vmem_load;
+   bitset<256> vgpr_used_by_vmem_sample;
+   bitset<256> vgpr_used_by_vmem_bvh;
+   bitset<256> vgpr_used_by_vmem_store;
+   bitset<256> vgpr_used_by_ds;
 
    /* VALUTransUseHazard */
    RegCounterMap<6> valu_since_wr_by_trans;
    RegCounterMap<2> trans_since_wr_by_trans;
 
    /* VALUMaskWriteHazard */
-   std::bitset<128> sgpr_read_by_valu_as_lanemask;
-   std::bitset<128> sgpr_read_by_valu_as_lanemask_then_wr_by_salu;
-   std::bitset<128> sgpr_read_by_valu_as_lanemask_then_wr_by_valu;
+   bitset<128> sgpr_read_by_valu_as_lanemask;
+   bitset<128> sgpr_read_by_valu_as_lanemask_then_wr_by_salu;
+   bitset<128> sgpr_read_by_valu_as_lanemask_then_wr_by_valu;
 
    /* WMMAHazards */
-   std::bitset<256> vgpr_written_by_wmma;
+   bitset<256> vgpr_written_by_wmma;
 
    /* VALUReadSGPRHazard */
-   std::bitset<sgpr_null / 2> sgpr_read_by_valu; /* SGPR pairs, excluding null, exec, m0 and scc */
-   std::bitset<sgpr_null> sgpr_read_by_valu_then_wr_by_valu;
+   bitset<sgpr_null / 2> sgpr_read_by_valu; /* SGPR pairs, excluding null, exec, m0 and scc */
+   bitset<sgpr_null> sgpr_read_by_valu_then_wr_by_valu;
    RegCounterMap<11> sgpr_read_by_valu_then_wr_by_salu;
    /* Force emitting a wait mitigating VALUReadSGPRHazard before the next ALU instruction. */
    bool force_valu_read_sgpr_wait = false;
@@ -798,9 +797,9 @@ resolve_all_gfx6(State& state, NOP_ctx_gfx6& ctx,
    }
 }
 
-template <std::size_t N>
+template <unsigned N>
 bool
-check_written_regs(const aco_ptr<Instruction>& instr, const std::bitset<N>& check_regs)
+check_written_regs(const aco_ptr<Instruction>& instr, const bitset<N>& check_regs)
 {
    return std::any_of(instr->definitions.begin(), instr->definitions.end(),
                       [&check_regs](const Definition& def) -> bool
@@ -816,9 +815,9 @@ check_written_regs(const aco_ptr<Instruction>& instr, const std::bitset<N>& chec
                       });
 }
 
-template <std::size_t N>
+template <unsigned N>
 void
-mark_read_regs(const aco_ptr<Instruction>& instr, std::bitset<N>& reg_reads)
+mark_read_regs(const aco_ptr<Instruction>& instr, bitset<N>& reg_reads)
 {
    for (const Operand& op : instr->operands) {
       for (unsigned i = 0; i < op.size(); i++) {
@@ -829,9 +828,9 @@ mark_read_regs(const aco_ptr<Instruction>& instr, std::bitset<N>& reg_reads)
    }
 }
 
-template <std::size_t N>
+template <unsigned N>
 void
-mark_read_regs_exec(State& state, const aco_ptr<Instruction>& instr, std::bitset<N>& reg_reads)
+mark_read_regs_exec(State& state, const aco_ptr<Instruction>& instr, bitset<N>& reg_reads)
 {
    mark_read_regs(instr, reg_reads);
    reg_reads.set(exec);
@@ -1155,7 +1154,7 @@ resolve_all_gfx10(State& state, NOP_ctx_gfx10& ctx,
 }
 
 void
-fill_vgpr_bitset(std::bitset<256>& set, PhysReg reg, unsigned bytes)
+fill_vgpr_bitset(bitset<256>& set, PhysReg reg, unsigned bytes)
 {
    if (reg.reg() < 256)
       return;
@@ -1164,7 +1163,7 @@ fill_vgpr_bitset(std::bitset<256>& set, PhysReg reg, unsigned bytes)
 }
 
 bool
-test_vgpr_bitset(std::bitset<256>& set, Operand op)
+test_vgpr_bitset(bitset<256>& set, Operand op)
 {
    if (op.physReg().reg() < 256)
       return false;
@@ -1536,7 +1535,7 @@ handle_instruction_gfx11(State& state, NOP_ctx_gfx11& ctx, aco_ptr<Instruction>&
          ctx.sgpr_read_by_valu_as_lanemask_then_wr_by_salu.reset();
 
       if (wait.va_sdst == 0) {
-         std::bitset<128> old = ctx.sgpr_read_by_valu_as_lanemask_then_wr_by_valu;
+         bitset<128> old = ctx.sgpr_read_by_valu_as_lanemask_then_wr_by_valu;
          ctx.sgpr_read_by_valu_as_lanemask_then_wr_by_valu.reset();
          ctx.sgpr_read_by_valu_as_lanemask_then_wr_by_valu[vcc] = old[vcc];
          ctx.sgpr_read_by_valu_as_lanemask_then_wr_by_valu[vcc_hi] = old[vcc_hi];
@@ -1660,7 +1659,7 @@ handle_instruction_gfx11(State& state, NOP_ctx_gfx11& ctx, aco_ptr<Instruction>&
          ctx.sgpr_read_by_valu_then_wr_by_salu.inc();
 
       if (wait.va_sdst == 0) {
-         std::bitset<sgpr_null.reg()> old = ctx.sgpr_read_by_valu_then_wr_by_valu;
+         bitset<sgpr_null> old = ctx.sgpr_read_by_valu_then_wr_by_valu;
          ctx.sgpr_read_by_valu_then_wr_by_valu.reset();
          ctx.sgpr_read_by_valu_then_wr_by_valu[vcc] = old[vcc];
          ctx.sgpr_read_by_valu_then_wr_by_valu[vcc_hi] = old[vcc_hi];
@@ -1701,7 +1700,7 @@ handle_instruction_gfx11(State& state, NOP_ctx_gfx11& ctx, aco_ptr<Instruction>&
             state.program->gfx_level >= GFX12
                ? get_vmem_type(instr.get(), state.program->dev.has_point_sample_accel)
                : vmem_nosampler;
-         std::bitset<256>* vgprs = &ctx.vgpr_used_by_vmem_load;
+         bitset<256>* vgprs = &ctx.vgpr_used_by_vmem_load;
          if (vmem_type == vmem_sampler)
             vgprs = &ctx.vgpr_used_by_vmem_sample;
          else if (vmem_type == vmem_bvh)

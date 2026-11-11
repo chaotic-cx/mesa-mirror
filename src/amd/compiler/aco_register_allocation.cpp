@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bitset>
 #include <map>
 #include <optional>
 #include <vector>
@@ -160,7 +159,7 @@ struct ra_ctx {
    uint16_t max_used_sgpr = 0;
    uint16_t max_used_vgpr = 0;
    RegisterDemand limit;
-   std::bitset<512> war_hint;
+   bitset<512> war_hint;
    PhysRegIterator rr_sgpr_it;
    PhysRegIterator rr_vgpr_it;
    bitset<512> preserved;
@@ -1403,7 +1402,7 @@ get_reg_impl(ra_ctx& ctx, const RegisterFile& reg_file, std::vector<parallelcopy
 
    /* mark and count killed operands */
    unsigned killed_ops = 0;
-   std::bitset<256> is_killed_operand; /* per-register */
+   bitset<256> is_killed_operand; /* per-register */
    for (unsigned j = 0; j < instr->operands.size(); j++) {
       Operand& op = instr->operands[j];
       if (op.isTemp() && op.isFirstKillBeforeDef() && bounds.contains(op.physReg()) &&
@@ -3736,7 +3735,7 @@ emit_parallel_copy_internal(ra_ctx& ctx, std::vector<parallelcopy>& parallelcopy
                                parallelcopy.size()));
    bool linear_vgpr = false;
    bool may_swap_sgprs = false;
-   std::bitset<256> sgpr_operands;
+   bitset<256> sgpr_operands;
    for (unsigned i = 0; i < parallelcopy.size(); i++) {
       linear_vgpr |= parallelcopy[i].op.regClass().is_linear_vgpr();
 
