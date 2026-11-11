@@ -806,7 +806,8 @@ radv_pipeline_needs_noop_fs(struct radv_graphics_pipeline *pipeline, const struc
 
 static struct radv_ps_epilog_key
 radv_pipeline_generate_ps_epilog_key(const struct radv_compiler_info *compiler_info,
-                                     const struct vk_graphics_pipeline_state *state)
+                                     const struct vk_graphics_pipeline_state *state,
+                                     const struct radv_graphics_state_key *key)
 {
    struct radv_ps_epilog_state ps_epilog = {0};
 
@@ -872,8 +873,8 @@ radv_pipeline_generate_ps_epilog_key(const struct radv_compiler_info *compiler_i
        !state->ds->stencil.test_enable);
 
    ps_epilog.lower_1bit_sample_mask_to_discard =
-      state->ms && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_RASTERIZATION_SAMPLES) &&
-      state->ms->rasterization_samples == 1;
+      (key->has_vrs_ds_export_bug || !key->vrs_may_be_enabled) && state->ms &&
+      !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_RASTERIZATION_SAMPLES) && state->ms->rasterization_samples == 1;
 
    for (uint32_t i = 0; i < MAX_RTS; i++) {
       ps_epilog.color_attachment_mappings[i] = state->cal ? state->cal->color_map[i] : i;
@@ -1044,7 +1045,7 @@ radv_generate_graphics_state_key(const struct radv_compiler_info *compiler_info,
    if (!color_outputs_need_ps_epilog(state, lib_flags))
       key.ps.color_outputs_need_epilog = false;
 
-   key.ps.epilog = radv_pipeline_generate_ps_epilog_key(compiler_info, state);
+   key.ps.epilog = radv_pipeline_generate_ps_epilog_key(compiler_info, state, &key);
 
    /* Use the PS epilog if a FS depth/stencil/samplemask output is present and could be eliminated based on dynamic
     * state.

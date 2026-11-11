@@ -6855,7 +6855,13 @@ lookup_ps_epilog(struct radv_cmd_buffer *cmd_buffer)
          state.has_stencil_output &&
          (cmd_buffer->state.ignore_ds_state ||
           !(render->ds_att_aspects & VK_IMAGE_ASPECT_STENCIL_BIT && d->vk.ds.stencil.test_enable));
-      state.lower_1bit_sample_mask_to_discard = state.has_sample_mask_output && render->max_samples == 1;
+
+      const bool vrs_may_be_enabled =
+         !ps->info.ps.uses_sample_shading &&
+         (!vk_fragment_shading_rate_is_disabled(&d->vk.fsr) || device->compiler_info.force_vrs_enabled);
+
+      state.lower_1bit_sample_mask_to_discard = (device->compiler_info.ac->has_vrs_ds_export_bug || !vrs_may_be_enabled) &&
+                                                state.has_sample_mask_output && render->max_samples == 1;
 
       if (d->vk.ms.alpha_to_coverage_enable) {
          const bool export_z_stencil_samplemask =
@@ -9337,7 +9343,8 @@ radv_bind_pre_rast_shader(struct radv_cmd_buffer *cmd_buffer, const struct radv_
 
       if (cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT] &&
           (cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT]->info.ps.selects_frag_coord_xy_dynamically ||
-           cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT]->info.ps.selects_quad_pos_dynamically) &&
+           cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT]->info.ps.selects_quad_pos_dynamically ||
+           cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT]->info.ps.selects_sample_mask_in_dynamically) &&
           (!cmd_buffer->state.last_vgt_shader ||
            /* We just want to know whether the VRS output changes between enabled and disabled. */
            (cmd_buffer->state.last_vgt_shader->info.outinfo.writes_primitive_shading_rate ||
@@ -13055,7 +13062,8 @@ radv_emit_ps_state(struct radv_cmd_buffer *cmd_buffer)
    int front_face_select = 0;
    unsigned raster_prim = 0;
 
-   if (ps->info.ps.selects_frag_coord_xy_dynamically || ps->info.ps.selects_quad_pos_dynamically) {
+   if (ps->info.ps.selects_frag_coord_xy_dynamically || ps->info.ps.selects_quad_pos_dynamically ||
+       ps->info.ps.selects_sample_mask_in_dynamically) {
       /* Whether VRS can be other than 1x1. */
       vrs_enabled = cmd_buffer->state.dynamic.vk.fsr.fragment_size.width != 1 ||
                     cmd_buffer->state.dynamic.vk.fsr.fragment_size.height != 1 ||
@@ -13102,7 +13110,8 @@ radv_emit_ps_state(struct radv_cmd_buffer *cmd_buffer)
    }
 
    if (ps->info.ps.selects_sample_mask_in_dynamically) {
-      use_sample_mask_in = cmd_buffer->state.num_rast_samples != 1;
+      use_sample_mask_in =
+         (!pdev->info.has_vrs_ds_export_bug && vrs_enabled) || cmd_buffer->state.num_rast_samples != 1;
       needs_sample_coverage = use_sample_mask_in;
    } else if (ps->info.ps.needs_poly_line_smooth_coverage && !ps->info.ps.reads_sample_mask_in &&
               !ps->info.ps.reads_fully_covered) {
@@ -14358,6 +14367,14 @@ radv_validate_dynamic_states(struct radv_cmd_buffer *cmd_buffer, uint64_t dynami
 
    if (dynamic_states & RADV_DYNAMIC(FRAGMENT_SHADING_RATE))
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY(FSR_STATE) | RADV_CMD_DIRTY(PS_STATE);
+
+   if (dynamic_states & RADV_DYNAMIC(FRAGMENT_SHADING_RATE)) {
+      cmd_buffer->state.dirty |= RADV_CMD_DIRTY(FSR_STATE) | RADV_CMD_DIRTY(PS_STATE);
+
+      const struct radv_shader *ps = cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT];
+      if (!pdev->info.compiler_info.has_vrs_ds_export_bug && ps && ps->info.ps.has_epilog && ps->info.ps.writes_sample_mask)
+         cmd_buffer->state.dirty |= RADV_CMD_DIRTY(PS_EPILOG_SHADER);
+   }
 
    if (dynamic_states & RADV_DYNAMIC(SAMPLE_LOCATIONS_ENABLE))
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY(RAST_SAMPLES_STATE);

@@ -821,23 +821,28 @@ calc_mesh_workgroup_size(const struct radv_compiler_info *compiler_info, const n
 }
 
 bool
-radv_force_disable_vrs(enum amd_gfx_level gfx_level, const struct nir_shader *nir,
+radv_force_disable_vrs(const struct radv_compiler_info *compiler_info, const struct nir_shader *nir,
                        const struct radv_graphics_state_key *gfx_state)
 {
    /* Disable VRS in these cases:
     *
-    * - if the fragment shader reads gl_SampleMaskIn or writes gl_SampleMask because we expose
-    *   fragmentShadingRateWithShaderSampleMask = VK_FALSE because the SAMPLE_COVERAGE PS VGPR only contains a
-    *   16-bit sample coverage mask, which isn't enough for 8xMSAA and 2x2 coarse shading (we no longer support
-    *   8xMSAA, so we could allow gl_SampleMaskIn with VRS now).
+    * - if the fragment shader reads gl_SampleMaskIn or writes gl_SampleMask and has_vrs_ds_export_bug = true.
+    *   fragmentShadingRateWithShaderSampleMask is set to VK_FALSE when has_vrs_ds_export_bug is present
+    *   because the hardware doesn't properly encode the VRS pixel as part of the SAMPLE_COVERAGE PS VGPR.
     * - on GFX10.3, if the fragment shader requests a fragment interlock execution mode even if the ordered
     *   section was optimized out, to consistently implement fragmentShadingRateWithFragmentShaderInterlock =
     *   VK_FALSE.
     */
+
+   const bool supports_vrs_with_sample_mask =
+      !gfx_state->has_vrs_ds_export_bug ||
+      !(nir->info.fs.sample_mask_in_declared || nir->info.fs.sample_mask_out_declared);
+
    return gfx_state->ms.sample_shading_enable || nir->info.fs.uses_sample_shading ||
-          nir->info.fs.sample_mask_in_declared || nir->info.fs.sample_mask_out_declared ||
-          (gfx_level == GFX10_3 && (nir->info.fs.sample_interlock_ordered || nir->info.fs.sample_interlock_unordered ||
-                                    nir->info.fs.pixel_interlock_ordered || nir->info.fs.pixel_interlock_unordered));
+          !supports_vrs_with_sample_mask ||
+          (compiler_info->ac->gfx_level == GFX10_3 && (nir->info.fs.sample_interlock_ordered ||
+                                    nir->info.fs.sample_interlock_unordered || nir->info.fs.pixel_interlock_ordered ||
+                                    nir->info.fs.pixel_interlock_unordered));
 }
 
 static void
@@ -953,7 +958,14 @@ gather_shader_info_fs(const struct radv_compiler_info *compiler_info, const nir_
    }
 
    if (gfx_level >= GFX10_3) {
-      info->ps.force_disable_vrs = radv_force_disable_vrs(gfx_level, nir, gfx_state);
+      info->ps.force_disable_vrs = radv_force_disable_vrs(compiler_info, nir, gfx_state);
+
+      /* Disallow force_vrs when using sample mask or fully covered, as the hardware's sample coverage
+       * and shader rate won't have the correct value.
+       */
+      bool disallow_due_to_sample_coverage =
+         !gfx_state->has_vrs_ds_export_bug &&
+            (nir->info.fs.sample_mask_in_declared || nir->info.fs.sample_mask_out_declared);
 
       /* Do not enable if the PS uses gl_FragCoord because it breaks postprocessing in some games. */
       info->ps.disallow_force_vrs_per_vertex =
@@ -962,7 +974,8 @@ gather_shader_info_fs(const struct radv_compiler_info *compiler_info, const nir_
           BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_Z) ||
           BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FRAG_COORD_W_RCP) ||
           BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_PIXEL_COORD) ||
-          BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FULLY_COVERED));
+          BITSET_TEST(nir->info.system_values_read, SYSTEM_VALUE_FULLY_COVERED) ||
+          disallow_due_to_sample_coverage);
    }
 }
 
