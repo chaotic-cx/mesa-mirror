@@ -514,7 +514,7 @@
         "description": "freedreno/drm-shim: fill in the fuse bits of the chip ids",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "4db0b15c34c1568ddb4c0d58366aff77489ddc03",
         "notes": null
