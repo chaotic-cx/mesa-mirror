@@ -385,6 +385,7 @@ fail_sem_import:
    close(dup_fd);
 fail_fd_dup:
    VKSCR(DestroySemaphore)(screen->dev, mfence->sem, NULL);
+   FREE(mfence);
 }
 
 #ifdef _WIN32
