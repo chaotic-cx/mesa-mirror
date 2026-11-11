@@ -3137,9 +3137,21 @@ ethosu_lower_strided_slice(struct ethosu_subgraph *subgraph,
       case 2:
          address_offset += poperation->slice.begin[i] * operation->ifm.stride.x;
          break;
-      case 3:
-         address_offset += poperation->slice.begin[i] * operation->ifm.stride.c;
+      case 3: {
+         unsigned offset = poperation->slice.begin[i];
+
+         if (operation->ifm.tensor->layout == ETHOSU_LAYOUT_NHWC) {
+            address_offset += offset * operation->ifm.stride.c;
+         } else if (operation->ifm.tensor->layout == ETHOSU_LAYOUT_NHCWB16) {
+            unsigned elem_size = 1 << operation->ifm.precision;
+
+            address_offset += (offset / 16) * operation->ifm.stride.c +
+                              (offset % 16) * elem_size;
+         } else {
+            UNREACHABLE("Unsupported layout");
+         }
          break;
+      }
       }
    }
 
