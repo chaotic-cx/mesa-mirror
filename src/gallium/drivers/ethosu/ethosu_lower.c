@@ -3055,7 +3055,11 @@ ethosu_lower_batch_matmul(struct ethosu_subgraph *subgraph,
    product_tensor = ethosu_add_internal_tensor(subgraph, product_shape, 4);
 
    set_feature_map(subgraph, input, &input_fm);
-   set_feature_map(subgraph, input2, &input2_fm);
+   if (input2->data)
+      set_constant_tensor_data_feature_map(subgraph, input2, input2->data,
+                                           &input2_fm);
+   else
+      set_feature_map(subgraph, input2, &input2_fm);
 
    if (!poperation->batch_matmul.adj_y) {
       input2_transposed_tensor =
