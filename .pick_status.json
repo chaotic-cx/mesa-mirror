@@ -6694,7 +6694,7 @@
         "description": "ir3/array_to_ssa: don't resolve readers to deleted phis",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ca15116fa13a81973f343c63ab4e21bb85c70dd2",
         "notes": null
