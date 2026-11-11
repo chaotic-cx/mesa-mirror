@@ -151,6 +151,8 @@ extern uint64_t intel_shader_dump_filter;
 extern uint32_t intel_threads_per_eu_min;
 extern uint32_t intel_threads_per_eu_set;
 extern uint64_t intel_threads_per_eu_srchash;
+extern uint64_t intel_simd_srchash;
+extern uint64_t intel_simd_srchash_flags;
 
 /* Sentinel for unset *_SRCHASH debug variables */
 #define INTEL_SRCHASH_EMPTY ((uint64_t)-1)
@@ -241,6 +243,23 @@ intel_simd_debug_forced_for_shader(mesa_shader_stage stage,
                                    uint8_t simd_override)
 {
    return simd_override != 0 || (intel_simd_overridden & (1 << stage));
+}
+
+/**
+ * Returns the per-shader SIMD modes for a shader with the given stage and
+ * source hash, in the layout of intel_simd_stage_modes(): the modes
+ * INTEL_SIMD_DEBUG gives that stage if the hash matches
+ * INTEL_SIMD_DEBUG_SRCHASH, 0 otherwise. A stage INTEL_SIMD_DEBUG doesn't
+ * mention also gets 0, so it keeps its default modes.
+ */
+static inline uint8_t
+intel_simd_override_for_shader(mesa_shader_stage stage, uint64_t source_hash)
+{
+   if (intel_simd_srchash == INTEL_SRCHASH_EMPTY ||
+       intel_simd_srchash != source_hash)
+      return 0;
+
+   return intel_simd_stage_modes(intel_simd_srchash_flags, stage);
 }
 
 #define SIMD_DISK_CACHE_MASK ((1ull << 18) - 1)

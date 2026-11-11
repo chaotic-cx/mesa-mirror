@@ -97,6 +97,11 @@ struct anv_shader_data {
 
    uint64_t source_hash;
 
+   /* Per-shader SIMD modes from INTEL_SIMD_DEBUG_SRCHASH, in the layout of
+    * intel_simd_stage_modes(), or 0 to use INTEL_SIMD_DEBUG.
+    */
+   uint8_t simd_override;
+
    /* Per-shader workaround from source_hash (NULL if none), for compile-time
     * options read before shader->workaround exists.
     */

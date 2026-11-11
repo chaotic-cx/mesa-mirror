@@ -29,6 +29,7 @@
  * miscellaneous debugging code.
  */
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,6 +196,8 @@ uint32_t intel_debug_bkp_after_dispatch_count = 0;
 uint32_t intel_threads_per_eu_min = -1;
 uint32_t intel_threads_per_eu_set = -1;
 uint64_t intel_threads_per_eu_srchash = INTEL_SRCHASH_EMPTY;
+uint64_t intel_simd_srchash = INTEL_SRCHASH_EMPTY;
+uint64_t intel_simd_srchash_flags = 0;
 bool intel_force_probe_jay = false;
 
 static void
@@ -204,6 +207,30 @@ process_intel_debug_variable_once(void)
    parse_debug_bitset(os_get_option("INTEL_DEBUG"), debug_control, intel_debug);
 
    intel_simd = parse_debug_string(os_get_option("INTEL_SIMD_DEBUG"), simd_control);
+
+   /* With INTEL_SIMD_DEBUG_SRCHASH, INTEL_SIMD_DEBUG only applies to the
+    * shader with that source hash, which the driver gives it as a per-shader
+    * override. Every other shader is compiled as if INTEL_SIMD_DEBUG was
+    * unset.
+    */
+   const char *simd_srchash = os_get_option("INTEL_SIMD_DEBUG_SRCHASH");
+   if (simd_srchash != NULL && simd_srchash[0] != '\0') {
+      char *end;
+      errno = 0;
+      const uint64_t hash = strtoull(simd_srchash, &end, 16);
+      if (simd_srchash[0] == '0' &&
+          (simd_srchash[1] == 'x' || simd_srchash[1] == 'X') &&
+          *end == '\0' && errno == 0) {
+         intel_simd_srchash = hash;
+      } else {
+         fprintf(stderr, "INTEL_SIMD_DEBUG_SRCHASH: \"%s\" is not a single "
+                 "0x-prefixed hex hash, INTEL_SIMD_DEBUG applies to no "
+                 "shader\n", simd_srchash);
+      }
+
+      intel_simd_srchash_flags = intel_simd;
+      intel_simd = 0;
+   }
    intel_debug_batch_frame_start =
       debug_get_num_option("INTEL_DEBUG_BATCH_FRAME_START", 0);
    intel_debug_batch_frame_stop =

@@ -942,6 +942,20 @@ anv_shader_create(struct anv_device *device,
          shader->workaround = *workaround;
    }
 
+   /* The disk cache key doesn't depend on INTEL_SIMD_DEBUG_SRCHASH, so
+    * recompile shaders built with a different per-shader SIMD override.
+    */
+   if (shader->bin->info.simd_override !=
+       intel_simd_override_for_shader(shader->vk.stage,
+                                      shader->bin->info.source_hash)) {
+      anv_perf_warn(VK_LOG_OBJS(&device->vk.base),
+                    "Shader 0x%016"PRIx64" for disk cache not matching SIMD "
+                    "override, recompile needed",
+                    shader->bin->info.source_hash);
+      result = VK_ERROR_UNKNOWN;
+      goto error_state;
+   }
+
    switch (shader->vk.stage) {
    case MESA_SHADER_FRAGMENT:
       if (shader->bin->info.fs.prefer_simd32 !=

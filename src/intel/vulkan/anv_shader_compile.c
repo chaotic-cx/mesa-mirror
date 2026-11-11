@@ -2087,6 +2087,7 @@ anv_shader_compile_jay(const struct intel_device_info *devinfo, void *mem_ctx,
       .nir = nir,
       .key = (union brw_any_prog_key *)params->key,
       .source_hash = params->source_hash,
+      .simd_override = params->simd_override,
       .push_layout = params->push_layout,
       .fs.mue_map =
          nir->info.stage == MESA_SHADER_FRAGMENT ? params->fs.mue_map : NULL,
@@ -2333,6 +2334,15 @@ anv_shader_compile(struct vk_device *vk_device,
                                         shader_data->source_hash);
       }
 
+      /* Checked again in anv_shader_create() when loading from a cache. */
+      shader_data->simd_override =
+         intel_simd_override_for_shader(info->stage, shader_data->source_hash);
+      if (unlikely(shader_data->simd_override != 0)) {
+         fprintf(stderr, "INTEL_SIMD_DEBUG_SRCHASH: applying INTEL_SIMD_DEBUG=%s "
+                 "to shader 0x%016" PRIx64 "\n",
+                 os_get_option("INTEL_SIMD_DEBUG"), shader_data->source_hash);
+      }
+
       for (uint32_t i = 0; i < info->set_layout_count; i++) {
          shader_data->dynamic_descriptors[i] =
             info->set_layouts[i] != NULL ?
@@ -2472,6 +2482,7 @@ anv_shader_compile(struct vk_device *vk_device,
          .collect_register_pressure = true,
          .log_data = device,
          .source_hash = shader_data->source_hash,
+         .simd_override = shader_data->simd_override,
          .archiver = shader_data->archiver,
       };
 
