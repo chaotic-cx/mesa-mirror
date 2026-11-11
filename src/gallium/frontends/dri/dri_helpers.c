@@ -943,7 +943,7 @@ void
 dri_image_fence_sync(struct dri_context *ctx, struct dri_image *img)
 {
    struct pipe_context *pipe = ctx->st->pipe;
-   struct pipe_fence_handle *fence;
+   struct pipe_fence_handle *fence = NULL;
    int fd = img->in_fence_fd;
 
    if (fd == -1)
@@ -954,8 +954,10 @@ dri_image_fence_sync(struct dri_context *ctx, struct dri_image *img)
    img->in_fence_fd = -1;
 
    pipe->create_fence_fd(pipe, &fence, fd, PIPE_FD_TYPE_NATIVE_SYNC);
-   pipe->fence_server_sync(pipe, fence, 0);
-   pipe->screen->fence_reference(pipe->screen, &fence, NULL);
+   if (fence) {
+      pipe->fence_server_sync(pipe, fence, 0);
+      pipe->screen->fence_reference(pipe->screen, &fence, NULL);
+   }
 
    close(fd);
 }
