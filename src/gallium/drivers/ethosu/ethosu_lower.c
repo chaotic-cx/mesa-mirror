@@ -3345,6 +3345,15 @@ ethosu_reader_requires_nhwc(const struct pipe_ml_operation *poperations,
       }
    }
 
+   if (reader->type == PIPE_ML_OPERATION_TYPE_STRIDED_SLICE &&
+       reader->input_tensors[0]->index == tensor->index) {
+      unsigned rank = reader->input_tensors[1]->dims[3];
+      unsigned channel_begin = reader->slice.begin[rank - 1];
+
+      if (channel_begin % 16)
+         return true;
+   }
+
    return false;
 }
 
