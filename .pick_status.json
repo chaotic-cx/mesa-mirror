@@ -214,7 +214,7 @@
         "description": "vulkan/runtime: Return both aspects in DS feedback loops helper",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ea3bfc00a4913146697318816fde2dc8bd23820e",
         "notes": null
