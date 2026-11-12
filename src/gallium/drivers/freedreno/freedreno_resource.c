@@ -364,7 +364,7 @@ fd_try_shadow_resource(struct fd_context *ctx, struct fd_resource *rsc,
    struct fd_batch *batch;
    bool fallback = false;
 
-   if (prsc->next)
+   if (prsc->next || is_global_buffer(rsc))
       return false;
 
    /* Flush any pending batches writing the resource before we go mucking around
@@ -745,6 +745,9 @@ fd_resource_transfer_unmap(struct pipe_context *pctx,
 static void
 invalidate_resource(struct fd_resource *rsc, unsigned usage) assert_dt
 {
+   if (is_global_buffer(rsc))
+      return;
+
    bool needs_flush = pending(rsc, !!(usage & PIPE_MAP_WRITE));
    unsigned op = translate_usage(usage);
 
@@ -987,7 +990,7 @@ improve_transfer_map_usage(struct fd_context *ctx, struct fd_resource *rsc,
     */
    in_dt
 {
-   if (usage & TC_TRANSFER_MAP_NO_INVALIDATE) {
+   if ((usage & TC_TRANSFER_MAP_NO_INVALIDATE) || is_global_buffer(rsc)) {
       usage &= ~PIPE_MAP_DISCARD_WHOLE_RESOURCE;
    }
 
