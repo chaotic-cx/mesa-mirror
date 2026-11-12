@@ -10434,7 +10434,7 @@
         "description": "ethosu: Lower strided slice as sum pooling on U85",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "fc70406bddfa74b324210256fa0444445641d4ba",
         "notes": null
