@@ -902,7 +902,7 @@ resource_transfer_map(struct pipe_context *pctx, struct pipe_resource *prsc,
        * will trigger a flush!
        */
       if (ctx->screen->reorder && busy && !(usage & PIPE_MAP_READ) &&
-          (usage & PIPE_MAP_DISCARD_RANGE)) {
+          (usage & PIPE_MAP_DISCARD_RANGE) && !is_global_buffer(rsc)) {
 
          /* try shadowing only if it avoids a flush, otherwise staging would
           * be better.
