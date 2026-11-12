@@ -6914,7 +6914,7 @@
         "description": "radv: fix finding unbound shaders",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "e27deed2ab44f5ed2281e343e3b0c5ff79ccea8a",
         "notes": null
