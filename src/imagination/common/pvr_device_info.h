@@ -48,6 +48,7 @@
 
 enum pvr_device_arch {
    PVR_DEVICE_ARCH_ROGUE,
+   PVR_DEVICE_ARCH_VOLCANIC,
 };
 
 /**
@@ -476,6 +477,8 @@ static inline const char *pvr_device_arch_to_str(enum pvr_device_arch dev_arch)
    switch (dev_arch) {
    case PVR_DEVICE_ARCH_ROGUE:
       return "Rogue";
+   case PVR_DEVICE_ARCH_VOLCANIC:
+      return "Volcanic";
    default:
       mesa_logw("Missing device architecture name string");
       return "Unknown";

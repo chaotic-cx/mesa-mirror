@@ -751,6 +751,12 @@ VkResult pvr_srv_winsys_create(const int render_fd,
    case PVR_DEVICE_ARCH_ROGUE:
       srv_ws->base.ops = &pvr_rogue_srv_winsys_ops;
       break;
+   default:
+      result = vk_errorf(NULL,
+                         VK_ERROR_INCOMPATIBLE_DRIVER,
+                         "Unsupported architecture: %s\n",
+                         pvr_device_arch_to_str(srv_ws->dev_info.ident.arch));
+      goto err_vk_free_srv_ws;
    }
 
    srv_ws->base.render_fd = render_fd;
