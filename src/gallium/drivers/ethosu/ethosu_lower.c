@@ -3114,7 +3114,10 @@ ethosu_lower_strided_slice(struct ethosu_subgraph *subgraph,
                            struct ethosu_operation *operation)
 {
    operation->type = ETHOSU_OPERATION_TYPE_POOLING;
-   operation->pooling.type = ETHOSU_POOLING_TYPE_AVG;
+   if (ethosu_ml_device(subgraph->base.device)->is_u65)
+      operation->pooling.type = ETHOSU_POOLING_TYPE_AVG;
+   else
+      operation->pooling.type = ETHOSU_POOLING_TYPE_SUM;
    operation->round_mode = ETHOSU_ROUNDING_NATURAL;
 
    set_feature_maps(subgraph, poperation->input_tensors[0], poperation->output_tensors[0], operation);
