@@ -184,6 +184,14 @@ __fd_resource_wait(struct fd_context *ctx, struct fd_resource *rsc, unsigned op,
    return ret;
 }
 
+static bool
+is_global_buffer(const struct fd_resource *rsc)
+{
+   const struct pipe_resource *prsc = &rsc->b.b;
+
+   return prsc->target == PIPE_BUFFER && (prsc->bind & PIPE_BIND_GLOBAL);
+}
+
 static void
 realloc_bo(struct fd_resource *rsc, uint32_t size)
 {
@@ -751,6 +759,9 @@ invalidate_resource(struct fd_resource *rsc, unsigned usage) assert_dt
 static bool
 valid_range(struct fd_resource *rsc, const struct pipe_box *box)
 {
+   if (is_global_buffer(rsc))
+      return true;
+
    return util_ranges_intersect(&rsc->valid_buffer_range, box->x, box->x + box->width);
 }
 
@@ -802,7 +813,7 @@ resource_transfer_map_unsync(struct pipe_context *pctx,
    uint32_t offset;
    char *buf;
 
-   if ((prsc->target == PIPE_BUFFER) &&
+   if ((prsc->target == PIPE_BUFFER) && !is_global_buffer(rsc) &&
        !(usage & (PIPE_MAP_READ | PIPE_MAP_DIRECTLY | PIPE_MAP_PERSISTENT)) &&
        ((usage & PIPE_MAP_DISCARD_RANGE) || !valid_range(rsc, box)) &&
        fd_bo_prefer_upload(rsc->bo, box->width)) {
@@ -1252,9 +1263,13 @@ alloc_resource_struct(struct pipe_screen *pscreen,
 
    pipe_reference_init(&rsc->track->reference, 1);
 
+   bool global = is_global_buffer(rsc);
    bool allow_cpu_storage = (tmpl->target == PIPE_BUFFER) &&
-                            (tmpl->width0 < 0x1000);
+                            (tmpl->width0 < 0x1000) && !global;
    threaded_resource_init(prsc, allow_cpu_storage);
+
+   if (global)
+      rsc->b.is_shared = true;
 
    if (tmpl->target == PIPE_BUFFER)
       rsc->b.buffer_id_unique = util_idalloc_mt_alloc(&screen->buffer_ids);
