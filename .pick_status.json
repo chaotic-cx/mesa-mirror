@@ -6824,7 +6824,7 @@
         "description": "ac/nir: keep variable access flags when lowering buffer image_load",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "85916c8af0b0541a3c8fecb942a0aaf1be4ee4a1",
         "notes": null
