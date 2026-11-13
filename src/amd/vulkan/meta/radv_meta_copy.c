@@ -147,9 +147,6 @@ transfer_copy_memory_image(struct radv_cmd_buffer *cmd_buffer, VkAddressCopyFlag
       return;
    }
 
-   if (cmd_buffer->gang.cs && radv_flush_gang_follower_semaphore(cmd_buffer))
-      radv_wait_gang_follower(cmd_buffer);
-
    const VkOffset3D img_offset_el = vk_image_offset_to_elements(&image->vk, region->imageOffset);
    const VkExtent3D img_extent_el = vk_image_extent_to_elements(&image->vk, region->imageExtent);
 
@@ -748,9 +745,6 @@ transfer_copy_image(struct radv_cmd_buffer *cmd_buffer, struct radv_image *src_i
 
       return;
    }
-
-   if (cmd_buffer->gang.cs && radv_flush_gang_follower_semaphore(cmd_buffer))
-      radv_wait_gang_follower(cmd_buffer);
 
    const VkOffset3D dst_offset_el = vk_image_offset_to_elements(&dst_image->vk, region->dstOffset);
    const VkOffset3D src_offset_el = vk_image_offset_to_elements(&src_image->vk, region->srcOffset);

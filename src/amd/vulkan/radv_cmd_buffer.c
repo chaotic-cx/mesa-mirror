@@ -16916,6 +16916,10 @@ radv_barrier(struct radv_cmd_buffer *cmd_buffer, uint32_t dep_count, const VkDep
    radv_gang_barrier(cmd_buffer, 0, dst_stage_mask);
 
    if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+      /* Wait for all pending work on ACE if necessary. */
+      if (cmd_buffer->gang.cs && radv_flush_gang_follower_semaphore(cmd_buffer))
+         radv_wait_gang_follower(cmd_buffer);
+
       /* SDMA NOP packet waits for all pending SDMA operations to complete.
        * Note that GFX9+ is supposed to have RAW dependency tracking, but it's buggy
        * so we can't rely on it fow now.
