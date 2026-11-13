@@ -79,6 +79,31 @@ impl SSAValueSet {
     }
 }
 
+fn legalize_fixed_non_ssa(
+    b: &mut impl SSABuilder,
+    op: &mut Op,
+    src_idx: usize,
+) {
+    let src = &op.srcs()[src_idx];
+
+    if matches!(src.src_ref, SrcRef::SSA(_)) {
+        return;
+    }
+
+    if b.model().op_fixed_src_reg(op, src).is_none() {
+        return;
+    };
+
+    let src_type = op.src_type(src);
+    let bytes = if src_type == DataType::SR {
+        assert!(src.src_ref != SrcRef::Zero);
+        src.src_ref.bytes_read()
+    } else {
+        src_type.total_bytes()
+    };
+    move_src_to_tmp(b, &mut op.srcs_mut()[src_idx], bytes);
+}
+
 /// Legalizes fixed-reg sources by ensuring the following:
 ///
 ///  1. For the given instruction, ensure that no SSAValue is used multiple
@@ -112,7 +137,6 @@ fn legalize_fixed_srcs(
 
     for src_idx in 0..instr.srcs().len() {
         let src = &instr.srcs()[src_idx];
-        let src_type = instr.src_type(src);
 
         let Some(reg) = b.model().op_fixed_src_reg(&instr.op, src) else {
             continue;
@@ -130,13 +154,7 @@ fn legalize_fixed_srcs(
                 }
             }
         } else {
-            let bytes = if src_type == DataType::SR {
-                assert!(src.src_ref != SrcRef::Zero);
-                src.src_ref.bytes_read()
-            } else {
-                src_type.total_bytes()
-            };
-            move_src_to_tmp(b, src, bytes);
+            panic!("Should be handled by legalize_fixed_non_ssa")
         }
     }
 
@@ -517,10 +535,25 @@ fn legalize_fau_srcs(
 }
 
 impl Function {
-    pub fn legalize(&mut self, model: &dyn Model) {
+    pub fn legalize_early(&mut self, model: &dyn Model) {
+        let fau = model.fau();
+        for block in self.blocks.iter_mut() {
+            block.map_instrs(|mut instr| {
+                let mut b = SSAInstrBuilder::new(model, &mut self.ssa_alloc);
+                for src_idx in 0..instr.srcs().len() {
+                    legalize_imm_src(&mut b, &mut instr, src_idx);
+                    legalize_fixed_non_ssa(&mut b, &mut instr.op, src_idx);
+                }
+                legalize_fau_srcs(&mut b, fau, &mut instr);
+                b.push_instr(instr);
+                b.into_mapped()
+            });
+        }
+    }
+
+    pub fn legalize_late(&mut self, model: &dyn Model) {
         let live = Liveness::for_function(self, model);
 
-        let fau = model.fau();
         let mut ssa_used = SSAValueSet::new();
         for (bi, block) in self.blocks.iter_mut().enumerate() {
             let bl = live.block(bi);
@@ -530,10 +563,6 @@ impl Function {
                 let mut b = SSAInstrBuilder::new(model, &mut self.ssa_alloc);
                 legalize_vec_srcs(&mut b, &mut instr, &mut ssa_used);
                 legalize_fixed_srcs(&mut b, bl, &mut instr, ip, &mut ssa_used);
-                for src_idx in 0..instr.srcs().len() {
-                    legalize_imm_src(&mut b, &mut instr, src_idx);
-                }
-                legalize_fau_srcs(&mut b, fau, &mut instr);
                 b.push_instr(instr);
                 b.into_mapped()
             });
@@ -542,9 +571,15 @@ impl Function {
 }
 
 impl Shader<'_> {
-    pub fn legalize(&mut self) {
+    pub fn legalize_early(&mut self) {
         for f in self.functions.iter_mut() {
-            f.legalize(self.model);
+            f.legalize_early(self.model);
+        }
+    }
+
+    pub fn legalize_late(&mut self) {
+        for f in self.functions.iter_mut() {
+            f.legalize_late(self.model);
         }
     }
 }

@@ -447,7 +447,8 @@ impl<'a> TestShaderBuilder<'a> {
         pass!(s.lower_mkvec_swz());
         pass!(s.opt_dce());
         pass!(s.lower_small_constants());
-        pass!(s.legalize());
+        pass!(s.legalize_early());
+        pass!(s.legalize_late());
         pass!(s.assign_registers());
         pass!(s.lower_copy());
         pass!(s.assign_message_slots());
