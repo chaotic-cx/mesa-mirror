@@ -349,6 +349,16 @@ impl SpillMap {
                 self.insert(dst_vec[0], spill);
                 true
             }
+            SrcRef::Imm64(u) => {
+                debug_assert_eq!(dst_vec.comps(), 2);
+                let spill_low =
+                    SpillValue::Imm32(u.get() as u32, Swizzle::NONE);
+                let spill_high =
+                    SpillValue::Imm32((u.get() >> 32) as u32, Swizzle::NONE);
+                self.insert(dst_vec[0], spill_low);
+                self.insert(dst_vec[1], spill_high);
+                true
+            }
             SrcRef::FAU(fau) => {
                 for w in 0..dst_vec.comps() {
                     let ssa = dst_vec[usize::from(w)];
