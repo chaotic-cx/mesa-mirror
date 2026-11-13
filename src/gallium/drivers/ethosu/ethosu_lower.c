@@ -2766,7 +2766,14 @@ ethosu_lower_concatenation(struct ethosu_subgraph *subgraph,
       operation->pooling.type = ETHOSU_POOLING_TYPE_SUM;
    operation->pooling.nop = true;
 
-   set_feature_maps(subgraph, poperation->input_tensors[input_idx], poperation->output_tensors[0], operation);
+   struct pipe_tensor *input = poperation->input_tensors[input_idx];
+
+   if (input->data)
+      set_constant_tensor_data_feature_map(subgraph, input, input->data,
+                                           &operation->ifm);
+   else
+      set_feature_map(subgraph, input, &operation->ifm);
+   set_feature_map(subgraph, poperation->output_tensors[0], &operation->ofm);
 
    operation->ofm.shape = operation->ifm.shape;
    unsigned offset =
