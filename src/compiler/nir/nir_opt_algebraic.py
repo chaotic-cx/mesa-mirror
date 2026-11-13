@@ -573,28 +573,28 @@ optimizations.extend([
 
    (('fdph', a, b), ('fdot4', ('vec4', 'a.x', 'a.y', 'a.z', 1.0), b), 'options->lower_fdph'),
 
-   (('fdot4', a, 0.0), 0.0, 'true', TestStatus.XFAIL), # XFAIL is that fdot(NaN, 0.0...) produces 0.0 instead of NaN.
-   (('fdot3', a, 0.0), 0.0, 'true', TestStatus.XFAIL),
-   (('fdot2', a, 0.0), 0.0, 'true', TestStatus.XFAIL),
+   (('fdot4(nnan,nsz)', a, 0.0), 0.0),
+   (('fdot3(nnan,nsz)', a, 0.0), 0.0),
+   (('fdot2(nnan,nsz)', a, 0.0), 0.0),
 
    (('fdot4', ('vec4', a, b,   c,   1.0), d), ('fdph',  ('vec3', a, b, c), d), '!options->lower_fdph'),
-   (('fdot4', ('vec4', a, 0.0, 0.0, 0.0), b), ('fmul', a, 'b.x'), 'true', TestStatus.XFAIL), # XFAIL is that fdot(vec(-1.0, 0.0...), 0.0) produces -0.0 instead of 0.0.
-   (('fdot4', ('vec4', a, b,   0.0, 0.0), c), ('fdot2', ('vec2', a, b), c), 'true', TestStatus.XFAIL),
-   (('fdot4', ('vec4', a, b,   c,   0.0), d), ('fdot3', ('vec3', a, b, c), d), 'true', TestStatus.XFAIL),
-   (('fdot4', 'a(w_is_zero)', b), ('fdot3', 'a.xyz', 'b.xyz'), 'true', TestStatus.XFAIL), # XFAIL is that fdot((1,-1,0,0), (0,.12345,1,inf) produces -.12345 instead of -nan)
-   (('fdot4', 'a(z_is_zero)', b), ('fdot3', 'a.xyw', 'b.xyw'), 'true', TestStatus.XFAIL),
-   (('fdot4', 'a(y_is_zero)', b), ('fdot3', 'a.xzw', 'b.xzw'), 'true', TestStatus.XFAIL),
-   (('fdot4', 'a(x_is_zero)', b), ('fdot3', 'a.yzw', 'b.yzw'), 'true', TestStatus.XFAIL),
+   (('fdot4(nnan,nsz)', ('vec4', a, 0.0, 0.0, 0.0), b), ('fmul', a, 'b.x')),
+   (('fdot4(nnan,nsz)', ('vec4', a, b,   0.0, 0.0), c), ('fdot2', ('vec2', a, b), c)),
+   (('fdot4(nnan,nsz)', ('vec4', a, b,   c,   0.0), d), ('fdot3', ('vec3', a, b, c), d)),
+   (('fdot4(nnan,nsz)', 'a(w_is_zero)', b), ('fdot3', 'a.xyz', 'b.xyz')),
+   (('fdot4(nnan,nsz)', 'a(z_is_zero)', b), ('fdot3', 'a.xyw', 'b.xyw')),
+   (('fdot4(nnan,nsz)', 'a(y_is_zero)', b), ('fdot3', 'a.xzw', 'b.xzw')),
+   (('fdot4(nnan,nsz)', 'a(x_is_zero)', b), ('fdot3', 'a.yzw', 'b.yzw')),
 
-   (('fdot3', ('vec3', a, 0.0, 0.0), b), ('fmul', a, 'b.x'), 'true', TestStatus.XFAIL),
-   (('fdot3', ('vec3', a, b,   0.0), c), ('fdot2', ('vec2', a, b), c), 'true', TestStatus.XFAIL),
-   (('fdot3', 'a(x_is_zero)', b), ('fdot2', 'a.yz', 'b.yz'), 'true', TestStatus.XFAIL),
-   (('fdot3', 'a(y_is_zero)', b), ('fdot2', 'a.xz', 'b.xz'), 'true', TestStatus.XFAIL),
-   (('fdot3', 'a(z_is_zero)', b), ('fdot2', 'a.xy', 'b.xy'), 'true', TestStatus.XFAIL),
+   (('fdot3(nnan,nsz)', ('vec3', a, 0.0, 0.0), b), ('fmul', a, 'b.x')),
+   (('fdot3(nnan,nsz)', ('vec3', a, b,   0.0), c), ('fdot2', ('vec2', a, b), c)),
+   (('fdot3(nnan,nsz)', 'a(x_is_zero)', b), ('fdot2', 'a.yz', 'b.yz')),
+   (('fdot3(nnan,nsz)', 'a(y_is_zero)', b), ('fdot2', 'a.xz', 'b.xz')),
+   (('fdot3(nnan,nsz)', 'a(z_is_zero)', b), ('fdot2', 'a.xy', 'b.xy')),
 
-   (('fdot2', ('vec2', a, 0.0), b), ('fmul', a, 'b.x'), 'true', TestStatus.XFAIL),
-   (('fdot2', 'a(x_is_zero)', b), ('fmul', 'a.y', 'b.y'), 'true', TestStatus.XFAIL),
-   (('fdot2', 'a(y_is_zero)', b), ('fmul', 'a.x', 'b.x'), 'true', TestStatus.XFAIL),
+   (('fdot2(nnan,nsz)', ('vec2', a, 0.0), b), ('fmul', a, 'b.x')),
+   (('fdot2(nnan,nsz)', 'a(x_is_zero)', b), ('fmul', 'a.y', 'b.y')),
+   (('fdot2(nnan,nsz)', 'a(y_is_zero)', b), ('fmul', 'a.x', 'b.x')),
    (('fdot2', a, 1.0), ('fadd', 'a.x', 'a.y')),
 
    # If x >= 0 and x <= 1: fsat(1 - x) == 1 - fsat(x) trivially
