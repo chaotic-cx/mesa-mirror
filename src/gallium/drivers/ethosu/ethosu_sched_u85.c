@@ -636,7 +636,13 @@ find_ublock(struct ethosu_operation *operation, bool is_part_kernel)
          continue; /* Skip 2x1x16 for part-kernel 1x1 */
       }
 
-      if (ifm_bits == 8) {
+      if (is_reduce_sum) {
+         /* FORTOMEU */
+         /* For ReduceSum on U85-256, at any IFM width, Regor permits
+          * {4,1,8} and {2,2,8}, but not {2,1,16}. */
+         if (ublk.width == 2 && ublk.height == 1 && ublk.depth == 16)
+            continue;
+      } else if (ifm_bits == 8) {
          /* Skip {2,1,16} for 8-bit non-depthwise convolutions. */
          if (ublk.width == 2 && ublk.height == 1 && ublk.depth == 16 &&
              operation->type == ETHOSU_OPERATION_TYPE_CONVOLUTION &&
@@ -646,11 +652,6 @@ find_ublock(struct ethosu_operation *operation, bool is_part_kernel)
          /* For 8-bit depthwise/pooling, only {2,1,16} is valid. */
          if (!(ublk.width == 2 && ublk.height == 1 && ublk.depth == 16) &&
              (is_depthwise || is_pooling))
-            continue;
-      } else if (is_reduce_sum) {
-         /* For 16/32-bit ReduceSum on U85-256, Regor permits
-          * {4,1,8} and {2,2,8}, but not {2,1,16}. */
-         if (ublk.width == 2 && ublk.height == 1 && ublk.depth == 16)
             continue;
       }
 
@@ -754,7 +755,19 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
                                  operation->kernel.width == 1 &&
                                  operation->kernel.height == 1;
 
+   int ifm_block_depth = 64;
+   if (is_part_kernel) {
+      ifm_block_depth = 16;
+   } else if (common.ifm_bits == 32 ||
+              ((macs == 128 || macs == 256) &&
+               ofm_ublock.depth == 16 && !is_sparse)) {
+      ifm_block_depth = 32;
+   } else if (is_sparse && common.ifm_bits == 8) {
+      ifm_block_depth = 128;
+   }
+
    if ((is_depthwise || is_pooling) && !is_memory_copy_pooling) {
+      common.ifm_block_depth = is_reduce_sum ? ifm_block_depth : 0;
       config.ofm_block = find_depthwise_config_u85(operation, common,
                                                    &config.ifm_block,
                                                    acc_ram_size_bytes,
@@ -768,17 +781,6 @@ find_block_config_u85(struct ethosu_subgraph *subgraph, struct ethosu_operation 
 
    struct ethosu_block ofm_shape = operation->ofm.shape;
    struct ethosu_block ifm_shape = operation->ifm.shape;
-
-   int ifm_block_depth = 64;
-   if (is_part_kernel) {
-      ifm_block_depth = 16;
-   } else if (common.ifm_bits == 32 ||
-              ((macs == 128 || macs == 256) &&
-               ofm_ublock.depth == 16 && !is_sparse)) {
-      ifm_block_depth = 32;
-   } else if (is_sparse && common.ifm_bits == 8) {
-      ifm_block_depth = 128;
-   }
 
    common.ifm_block_depth = ifm_block_depth;
 
