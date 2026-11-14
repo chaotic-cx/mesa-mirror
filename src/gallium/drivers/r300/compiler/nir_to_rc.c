@@ -2292,6 +2292,8 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
    if (s->info.stage == MESA_SHADER_FRAGMENT)
       NIR_PASS(_, s, nir_opt_cse);
    NIR_PASS(_, s, nir_opt_dce);
+   /* Dead uses can hide single-use patterns in the first iteration. */
+   NIR_PASS(_, s, r300_nir_opt_algebraic_late);
    NIR_PASS(_, s, nir_opt_shrink_vectors, false);
    NIR_PASS(_, s, nir_opt_dce);
 
