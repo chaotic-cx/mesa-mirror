@@ -1393,7 +1393,7 @@ cpp_msvc_compat_args = []
 soong_compat_c_args = []
 soong_compat_cpp_args = []
 ld_args_gc_sections = []
-if cc.get_argument_syntax() == 'msvc'
+if cc.get_argument_syntax() == 'msvc' and cc.get_id() != 'clang-cl'
   _trial = [
     '/wd4018',  # signed/unsigned mismatch
     '/wd4056',  # overflow in floating-point constant arithmetic
@@ -1482,8 +1482,9 @@ else
   # own sections and GC the sections after linking.  This lets drivers
   # drop shared code unused by that specific driver (particularly
   # relevant for Vulkan drivers).
-  if cc.links('static char unused() { return 5; } int main() { return 0; }',
-              args : '-Wl,--gc-sections', name : 'gc-sections')
+  if (cc.get_argument_syntax() != 'msvc' and
+      cc.links('static char unused() { return 5; } int main() { return 0; }',
+               args : '-Wl,--gc-sections', name : 'gc-sections'))
     ld_args_gc_sections += '-Wl,--gc-sections'
     _trial_c += ['-ffunction-sections', '-fdata-sections']
     _trial_cpp += ['-ffunction-sections', '-fdata-sections']
@@ -1843,7 +1844,8 @@ endif
 
 # Check for some linker flags
 ld_args_bsymbolic = []
-if cc.links('int main() { return 0; }', args : '-Wl,-Bsymbolic', name : 'Bsymbolic')
+if host_machine.system() != 'windows' and cc.links('int main() { return 0; }',
+                                                   args : '-Wl,-Bsymbolic', name : 'Bsymbolic')
   ld_args_bsymbolic += '-Wl,-Bsymbolic'
 endif
 ld_args_nodelete = []
@@ -1858,7 +1860,7 @@ if host_machine.system() != 'windows' and cc.links('int main() { return 0; }',
   with_ld_version_script = true
 endif
 with_ld_dynamic_list = false
-if cc.links('int main() { return 0; }',
+if host_machine.system() != 'windows' and cc.links('int main() { return 0; }',
             args : '-Wl,--dynamic-list=@0@'.format(
               join_paths(meson.current_source_dir(), 'build-support/conftest.dyn')),
             name : 'dynamic-list')
