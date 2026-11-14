@@ -155,7 +155,7 @@ enum radv_meta_htile_preserve_flags {
     * It only affects images where radv_image_has_tc_compat_zrange_metadata is true.
     * Only allowed to be passed to radv_clear_htile_rmw_to_uncompressed.
     */
-   RADV_HTILE_DYNAMIC_ZRANGE_PRECISION = BITFIELD_BIT(31),
+   RADV_HTILE_DYNAMIC_ZRANGE_PRECISION = BITFIELD_BIT(15),
 };
 
 static inline bool

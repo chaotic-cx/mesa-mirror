@@ -40,7 +40,7 @@ struct radv_barrier_data {
  * the Vulkan client (does not include PAL-defined values). (Table 15)
  */
 enum rgp_barrier_reason {
-   RGP_BARRIER_UNKNOWN_REASON = 0xFFFFFFFF,
+   RGP_BARRIER_UNKNOWN_REASON = -1, /* 0xFFFFFFFF */
 
    /* External app-generated barrier reasons, i.e. API synchronization
     * commands Range of valid values: [0x00000001 ... 0x7FFFFFFF].
@@ -49,14 +49,9 @@ enum rgp_barrier_reason {
    RGP_BARRIER_EXTERNAL_RENDER_PASS_SYNC = 0x00000002,
    RGP_BARRIER_EXTERNAL_CMD_WAIT_EVENTS = 0x00000003,
 
-   /* Internal barrier reasons, i.e. implicit synchronization inserted by
-    * the Vulkan driver Range of valid values: [0xC0000000 ... 0xFFFFFFFE].
+   /* Internal barrier reasons (implicit synchronization inserted by the driver) use the range
+    * [0xC0000000 ... 0xFFFFFFFE]. RADV doesn't emit any of them.
     */
-   RGP_BARRIER_INTERNAL_BASE = 0xC0000000,
-   RGP_BARRIER_INTERNAL_PRE_RESET_QUERY_POOL_SYNC = RGP_BARRIER_INTERNAL_BASE + 0,
-   RGP_BARRIER_INTERNAL_POST_RESET_QUERY_POOL_SYNC = RGP_BARRIER_INTERNAL_BASE + 1,
-   RGP_BARRIER_INTERNAL_GPU_EVENT_RECYCLE_STALL = RGP_BARRIER_INTERNAL_BASE + 2,
-   RGP_BARRIER_INTERNAL_PRE_COPY_QUERY_POOL_RESULTS_SYNC = RGP_BARRIER_INTERNAL_BASE + 3
 };
 
 enum radv_sqtt_userdata_flags {

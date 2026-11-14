@@ -266,8 +266,7 @@ enum rgp_sqtt_marker_general_api_type
    ApiCmdDrawMeshTasksEXT = 47,
    ApiCmdDrawMeshTasksIndirectCountEXT = 48,
    ApiCmdDrawMeshTasksIndirectEXT = 49,
-
-   ApiInvalid = 0xffffffff
+   ApiInvalid = -1, /* 0xffffffff */
 };
 
 /**
@@ -338,8 +337,7 @@ enum rgp_sqtt_marker_event_type
    EventUnknown = 0x7fff,
 
    EventRayTracingSeparateCompiled = 0x800000,
-
-   EventInvalid = 0xffffffff
+   EventInvalid = -1, /* 0xffffffff */
 };
 
 /**

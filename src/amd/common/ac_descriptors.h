@@ -23,48 +23,43 @@ extern "C" {
 #define CMASK_NOAA_CODE                DUPL_4BITS_IN_DWORD
 #define CMASK_MSAA_CODE(fmask, color)  DUPL_4BITS_IN_DWORD((fmask) | ((color) << 2))
 
-enum
-{
-   /* DCC clear codes for all generations. */
-   DCC_CLEAR_0000    = DCC_CODE(0x00), /* all bits are 0 */
-   DCC_UNCOMPRESSED  = DCC_CODE(0xFF),
+/* DCC clear codes for all generations. */
+#define DCC_CLEAR_0000    DCC_CODE(0x00) /* all bits are 0 */
+#define DCC_UNCOMPRESSED  DCC_CODE(0xFF)
 
-   /* DCC clear codes for GFX8-10. */
-   GFX8_DCC_CLEAR_0000     = DCC_CLEAR_0000,
-   GFX8_DCC_CLEAR_0001     = DCC_CODE(0x40),
-   GFX8_DCC_CLEAR_1110     = DCC_CODE(0x80),
-   GFX8_DCC_CLEAR_1111     = DCC_CODE(0xC0),
-   GFX8_DCC_CLEAR_REG      = DCC_CODE(0x20),
-   GFX9_DCC_CLEAR_SINGLE   = DCC_CODE(0x10),
+/* DCC clear codes for GFX8-10. */
+#define GFX8_DCC_CLEAR_0000     DCC_CLEAR_0000
+#define GFX8_DCC_CLEAR_0001     DCC_CODE(0x40)
+#define GFX8_DCC_CLEAR_1110     DCC_CODE(0x80)
+#define GFX8_DCC_CLEAR_1111     DCC_CODE(0xC0)
+#define GFX8_DCC_CLEAR_REG      DCC_CODE(0x20)
+#define GFX9_DCC_CLEAR_SINGLE   DCC_CODE(0x10)
 
-   /* DCC clear codes for GFX11. */
-   GFX11_DCC_CLEAR_SINGLE     = DCC_CODE(0x01),
-   GFX11_DCC_CLEAR_0000       = DCC_CLEAR_0000, /* all bits are 0 */
-   GFX11_DCC_CLEAR_1111_UNORM = DCC_CODE(0x02), /* all bits are 1 */
-   GFX11_DCC_CLEAR_1111_FP16  = DCC_CODE(0x04), /* all 16-bit words are 0x3c00, max 64bpp */
-   GFX11_DCC_CLEAR_1111_FP32  = DCC_CODE(0x06), /* all 32-bit words are 0x3f800000 */
-   /* Color bits are 0, alpha bits are 1; only 88, 8888, 16161616 */
-   GFX11_DCC_CLEAR_0001_UNORM = DCC_CODE(0x08),
-   /* Color bits are 1, alpha bits are 0, only 88, 8888, 16161616 */
-   GFX11_DCC_CLEAR_1110_UNORM = DCC_CODE(0x0A),
-};
+/* DCC clear codes for GFX11. */
+#define GFX11_DCC_CLEAR_SINGLE     DCC_CODE(0x01)
+#define GFX11_DCC_CLEAR_0000       DCC_CLEAR_0000 /* all bits are 0 */
+#define GFX11_DCC_CLEAR_1111_UNORM DCC_CODE(0x02) /* all bits are 1 */
+#define GFX11_DCC_CLEAR_1111_FP16  DCC_CODE(0x04) /* all 16-bit words are 0x3c00, max 64bpp */
+#define GFX11_DCC_CLEAR_1111_FP32  DCC_CODE(0x06) /* all 32-bit words are 0x3f800000 */
+/* Color bits are 0, alpha bits are 1; only 88, 8888, 16161616 */
+#define GFX11_DCC_CLEAR_0001_UNORM DCC_CODE(0x08)
+/* Color bits are 1, alpha bits are 0, only 88, 8888, 16161616 */
+#define GFX11_DCC_CLEAR_1110_UNORM DCC_CODE(0x0A)
 
-enum {
-   /* Legacy color clear and FMASK clear/compression.
-    * CMASK determines whether color is cleared to a clear color in a register.
-    * CMASK with MSAA also handles FMASK clears and compression.
-    */
-   CMASK_NOAA_COLOR_CLEAR_REG = CMASK_NOAA_CODE(0x0), /* only valid on gfx6-9, illegal with DCC */
-   CMASK_NOAA_COLOR_EXPANDED  = CMASK_NOAA_CODE(0xF), /* only valid on gfx6-9 */
+/* Legacy color clear and FMASK clear/compression.
+ * CMASK determines whether color is cleared to a clear color in a register.
+ * CMASK with MSAA also handles FMASK clears and compression.
+ */
+#define CMASK_NOAA_COLOR_CLEAR_REG CMASK_NOAA_CODE(0x0) /* only valid on gfx6-9, illegal with DCC */
+#define CMASK_NOAA_COLOR_EXPANDED  CMASK_NOAA_CODE(0xF) /* only valid on gfx6-9 */
 
-   /* The first value is FMASK compression code, the second value is fast clear. */
-   CMASK_MSAA_FMASK_CLEAR_0_COLOR_CLEAR_REG        = CMASK_MSAA_CODE(0, 0), /* illegal with DCC */
-   CMASK_MSAA_FMASK_CLEAR_0_COLOR_EXPANDED         = CMASK_MSAA_CODE(0, 3),
-   /* Different MSAA modes require different CMASK codes for "FMASK uncompressed". */
-   CMASK_2xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED  = CMASK_MSAA_CODE(1, 3),
-   CMASK_4xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED  = CMASK_MSAA_CODE(2, 3),
-   CMASK_8xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED  = CMASK_MSAA_CODE(3, 3),
-};
+/* The first value is FMASK compression code, the second value is fast clear. */
+#define CMASK_MSAA_FMASK_CLEAR_0_COLOR_CLEAR_REG        CMASK_MSAA_CODE(0, 0) /* illegal with DCC */
+#define CMASK_MSAA_FMASK_CLEAR_0_COLOR_EXPANDED         CMASK_MSAA_CODE(0, 3)
+/* Different MSAA modes require different CMASK codes for "FMASK uncompressed". */
+#define CMASK_2xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED  CMASK_MSAA_CODE(1, 3)
+#define CMASK_4xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED  CMASK_MSAA_CODE(2, 3)
+#define CMASK_8xMSAA_FMASK_UNCOMPRESSED_COLOR_EXPANDED  CMASK_MSAA_CODE(3, 3)
 
 /* FMASK is bandwidth compression of MSAA color images taking advantage of the fact that some
  * samples in MSAA images have equal values. FMASK is essentially a mapping of logical samples to
@@ -173,44 +168,40 @@ enum {
  * mostly popular during the DX11 era and is being phased out today. GFX10.3 is the last generation
  * that supports it.
  */
-enum {
-   /* Don't ever use this. Clear CMASK instead. */
-   FMASK_CLEAR_0 = 0,
+/* Don't ever use this. Clear CMASK instead. */
+#define FMASK_CLEAR_0 0
 
-   /* These can be used only if FMASK is uncompressed in CMASK.
-    *
-    * Uncompressed doesn't mean expanded.
-    * - FMASK compression only affects bandwidth, not stored values. The compression is done by CMASK.
-    * - Expanded FMASK means that specific values are stored in it such that FMASK has no effect.
-    *   FMASK expansion is a layout transition only required before MSAA image stores.
-    * - CB_FMASK_DECOMPRESS is a layout transition required before any shader access, and does:
-    *     1. FMASK decompression: Eliminating CMASK compression.
-    *     2. CMASK fast color clear elimination: Writing the clear value in CB_COLORi_CLEAR_WORDj
-    *        registers to cleared areas of the color image.
-    *     ! It doesn't do FMASK expansion, which must be done by a compute shader.
-    * - GFX8-10.3: To avoid CB_FMASK_DECOMPRESS before shader access (except MSAA image stores):
-    *    - Use FMASK with TC-compatible CMASK. (enabled by FMASK_COMPRESS_1FRAG_ONLY)
-    *    - Use DCC for fast MSAA color clears instead of CMASK.
-    */
-   FMASK_2xMSAA_EXPANDED = DUPL_8BITS_IN_DWORD(0x02),
-   FMASK_4xMSAA_EXPANDED = DUPL_8BITS_IN_DWORD(0xE4),
-   FMASK_8xMSAA_EXPANDED = 0x76543210,
+/* These can be used only if FMASK is uncompressed in CMASK.
+ *
+ * Uncompressed doesn't mean expanded.
+ * - FMASK compression only affects bandwidth, not stored values. The compression is done by CMASK.
+ * - Expanded FMASK means that specific values are stored in it such that FMASK has no effect.
+ *   FMASK expansion is a layout transition only required before MSAA image stores.
+ * - CB_FMASK_DECOMPRESS is a layout transition required before any shader access, and does:
+ *     1. FMASK decompression: Eliminating CMASK compression.
+ *     2. CMASK fast color clear elimination: Writing the clear value in CB_COLORi_CLEAR_WORDj
+ *        registers to cleared areas of the color image.
+ *     ! It doesn't do FMASK expansion, which must be done by a compute shader.
+ * - GFX8-10.3: To avoid CB_FMASK_DECOMPRESS before shader access (except MSAA image stores):
+ *    - Use FMASK with TC-compatible CMASK. (enabled by FMASK_COMPRESS_1FRAG_ONLY)
+ *    - Use DCC for fast MSAA color clears instead of CMASK.
+ */
+#define FMASK_2xMSAA_EXPANDED DUPL_8BITS_IN_DWORD(0x02)
+#define FMASK_4xMSAA_EXPANDED DUPL_8BITS_IN_DWORD(0xE4)
+#define FMASK_8xMSAA_EXPANDED 0x76543210
 
-   FMASK_EQAA_2S_1F_EXPANDED = FMASK_2xMSAA_EXPANDED,
-   FMASK_EQAA_4S_1F_EXPANDED = DUPL_8BITS_IN_DWORD(0x0E),
-   FMASK_EQAA_8S_1F_EXPANDED = DUPL_8BITS_IN_DWORD(0xFE),
-   FMASK_EQAA_16S_1F_EXPANDED = DUPL_16BITS_IN_DWORD(0xFFFE),
+#define FMASK_EQAA_2S_1F_EXPANDED FMASK_2xMSAA_EXPANDED
+#define FMASK_EQAA_4S_1F_EXPANDED DUPL_8BITS_IN_DWORD(0x0E)
+#define FMASK_EQAA_8S_1F_EXPANDED DUPL_8BITS_IN_DWORD(0xFE)
+#define FMASK_EQAA_16S_1F_EXPANDED DUPL_16BITS_IN_DWORD(0xFFFE)
 
-   FMASK_EQAA_4S_2F_EXPANDED = DUPL_8BITS_IN_DWORD(0xA4),
-   FMASK_EQAA_8S_2F_EXPANDED = DUPL_16BITS_IN_DWORD(0xAAA4),
-   FMASK_EQAA_16S_2F_EXPANDED = 0xAAAAAAA4,
+#define FMASK_EQAA_4S_2F_EXPANDED DUPL_8BITS_IN_DWORD(0xA4)
+#define FMASK_EQAA_8S_2F_EXPANDED DUPL_16BITS_IN_DWORD(0xAAA4)
+#define FMASK_EQAA_16S_2F_EXPANDED 0xAAAAAAA4
 
-   FMASK_EQAA_8S_4F_EXPANDED = 0x44443210,
-   FMASK_EQAA_16S_4F_EXPANDED = 0x4444444444443210ull, /* 8-byte clear value */
-
-   /* Enums don't allow such large numbers. */
-   #define FMASK_EQAA_16S_8F_EXPANDED 0x8888888876543210ull /* 8-byte clear value */
-};
+#define FMASK_EQAA_8S_4F_EXPANDED 0x44443210
+#define FMASK_EQAA_16S_4F_EXPANDED 0x4444444444443210ull /* 8-byte clear value */
+#define FMASK_EQAA_16S_8F_EXPANDED 0x8888888876543210ull /* 8-byte clear value */
 
 /* Each tile represented by one HTILE dword is always 8x8 pixels regardless of bpp and the number of
  * samples. Tiles can be in 3 states: cleared, compressed, and uncompressed. "TC-compatible HTILE"
