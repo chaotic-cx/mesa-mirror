@@ -316,7 +316,7 @@ do {                       \
  * Note that this should not be used for identifiers used in `assert()`;
  * see ASSERTED below.
  */
-#ifdef HAVE_FUNC_ATTRIBUTE_UNUSED
+#if defined(HAVE_FUNC_ATTRIBUTE_UNUSED) || defined(__clang__)
 #define UNUSED __attribute__((unused))
 #elif defined (_MSC_VER)
 #define UNUSED __pragma(warning(suppress:4100 4101 4189))
