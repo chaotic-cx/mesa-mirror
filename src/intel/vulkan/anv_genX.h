@@ -282,6 +282,11 @@ void genX(blorp_init_dynamic_states)(struct blorp_context *context);
 void genX(blorp_exec)(struct blorp_batch *batch,
                       const struct blorp_params *params);
 
+void genX(utrace_blorp_exec)(struct blorp_batch *batch,
+                             const struct blorp_params *params);
+
+void genX(utrace_blorp_end)(struct blorp_batch *batch);
+
 void genX(batch_emit_secondary_call)(struct anv_batch *batch,
                                      struct anv_device *device,
                                      struct anv_address secondary_addr,

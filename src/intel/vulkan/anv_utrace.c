@@ -153,6 +153,44 @@ anv_device_utrace_emit_cs_copy_buffer(struct u_trace_context *utctx,
       push_data_state);
 }
 
+static void
+anv_device_utrace_emit_blt_copy_buffer(struct u_trace_context *utctx,
+                                      void *cmdstream,
+                                      void *ts_from, uint64_t from_offset_B,
+                                      void *ts_to, uint64_t to_offset_B,
+                                      uint64_t size_B)
+{
+   struct anv_device *device =
+      container_of(utctx, struct anv_device, ds.trace_context);
+   struct anv_utrace_submit *submit = cmdstream;
+   struct anv_address from_addr = (struct anv_address) {
+      .bo = ts_from, .offset = from_offset_B };
+   struct anv_address to_addr = (struct anv_address) {
+      .bo = ts_to, .offset = to_offset_B };
+
+   struct blorp_batch batch;
+   blorp_batch_init(&device->utrace.blorp_context,
+                    &batch, submit, BLORP_BATCH_USE_BLITTER);
+   struct blorp_address src = {
+      .buffer = from_addr.bo,
+      .offset = from_addr.offset,
+      .mocs = anv_mocs(device, from_addr.bo,
+                       blorp_batch_isl_copy_usage(&batch, false /* is_dest */,
+                                                  from_addr.protected)),
+   };
+   struct blorp_address dst = {
+      .buffer = to_addr.bo,
+      .offset = to_addr.offset,
+      .mocs = anv_mocs(device, to_addr.bo,
+                       blorp_batch_isl_copy_usage(&batch, true /* is_dest */,
+                                                  to_addr.protected)),
+   };
+
+   blorp_blit_buffer_copy(&batch, src, dst, size_B);
+
+   blorp_batch_finish(&batch);
+}
+
 VkResult
 anv_device_utrace_flush_cmd_buffers(struct anv_queue *queue,
                                     uint32_t cmd_buffer_count,
@@ -190,14 +228,8 @@ anv_device_utrace_flush_cmd_buffers(struct anv_queue *queue,
       anv_state_stream_init(&submit->dynamic_state_stream,
                             anv_device_get_dynamic_state_pool(device), 16384);
 
-      /* Only engine class where we support timestamp copies
-       *
-       * TODO: add INTEL_ENGINE_CLASS_COPY support (should be trivial ;)
-       */
-      assert(queue->family->engine_class == INTEL_ENGINE_CLASS_RENDER ||
-             queue->family->engine_class == INTEL_ENGINE_CLASS_COMPUTE);
-      if (queue->family->engine_class == INTEL_ENGINE_CLASS_RENDER) {
-
+      switch (queue->family->engine_class) {
+      case INTEL_ENGINE_CLASS_RENDER: {
          trace_intel_begin_trace_copy_cb(&submit->ds.trace, batch);
 
          anv_genX(device->info, emit_so_memcpy_init)(&submit->memcpy_state,
@@ -220,7 +252,9 @@ anv_device_utrace_flush_cmd_buffers(struct anv_queue *queue,
          trace_intel_end_trace_copy_cb(&submit->ds.trace, batch, num_traces);
 
          anv_genX(device->info, emit_so_memcpy_end)(&submit->memcpy_state);
-      } else {
+         break;
+      }
+      case INTEL_ENGINE_CLASS_COMPUTE: {
          struct anv_shader_internal *copy_kernel;
          VkResult ret =
             anv_device_get_internal_shader(device,
@@ -258,8 +292,42 @@ anv_device_utrace_flush_cmd_buffers(struct anv_queue *queue,
          trace_intel_end_trace_copy_cb(&submit->ds.trace, batch, num_traces);
 
          anv_genX(device->info, emit_simple_shader_end)(&submit->simple_state);
+         break;
       }
 
+      case INTEL_ENGINE_CLASS_COPY: {
+         trace_intel_begin_trace_copy_cb(&submit->ds.trace, batch);
+
+         uint32_t num_traces = 0;
+         for (uint32_t i = 0; i < cmd_buffer_count; i++) {
+            if (cmd_buffers[i]->usage_flags & VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT) {
+               intel_ds_queue_flush_data(&queue->ds, &cmd_buffers[i]->trace,
+                                         &submit->ds, device->vk.current_frame, false);
+            } else {
+               num_traces += u_trace_num_events(&cmd_buffers[i]->trace);
+               u_trace_clone_append(u_trace_begin_iterator(&cmd_buffers[i]->trace),
+                                    u_trace_end_iterator(&cmd_buffers[i]->trace),
+                                    &submit->ds.trace, submit,
+                                    anv_device_utrace_emit_blt_copy_buffer);
+            }
+         }
+
+         trace_intel_end_trace_copy_cb(&submit->ds.trace, batch, num_traces);
+
+         struct blorp_batch batch;
+         blorp_batch_init(&device->utrace.blorp_context,
+                          &batch, submit, BLORP_BATCH_USE_BLITTER);
+         anv_genX(device->info, utrace_blorp_end)(&batch);
+         break;
+      }
+
+      default:
+         /* TODO: Video engines don't have transfer operations, we might need
+          * to use a companion command buffer.
+          */
+         UNREACHABLE("unsupported engine");
+         break;
+      }
 
       if (batch->status != VK_SUCCESS) {
          result = batch->status;
@@ -297,7 +365,7 @@ anv_utrace_create_buffer(struct u_trace_context *utctx, uint64_t size_B)
 
    struct anv_bo *bo = NULL;
    UNUSED VkResult result =
-      anv_bo_pool_alloc(&device->utrace_bo_pool,
+      anv_bo_pool_alloc(&device->utrace.bo_pool,
                         align(size_B, 4096),
                         &bo);
    assert(result == VK_SUCCESS);
@@ -312,7 +380,7 @@ anv_utrace_destroy_buffer(struct u_trace_context *utctx, void *timestamps)
       container_of(utctx, struct anv_device, ds.trace_context);
    struct anv_bo *bo = timestamps;
 
-   anv_bo_pool_free(&device->utrace_bo_pool, bo);
+   anv_bo_pool_free(&device->utrace.bo_pool, bo);
 }
 
 static bool
@@ -474,19 +542,30 @@ anv_utrace_get_data(struct u_trace_context *utctx,
    return bo->map + offset_B;
 }
 
+static uint64_t
+blorp_get_surface_address(struct blorp_batch *blorp_batch,
+                          struct blorp_address address)
+{
+   struct anv_address anv_addr = {
+      .bo = address.buffer,
+      .offset = address.offset,
+   };
+   return anv_address_physical(blorp_batch->blorp->isl_dev->info, anv_addr);
+}
+
 void
 anv_device_utrace_init(struct anv_device *device)
 {
-   device->utrace_timestamp_size = sizeof(union anv_utrace_timestamp);
+   device->utrace.timestamp_size = sizeof(union anv_utrace_timestamp);
 
-   anv_bo_pool_init(&device->utrace_bo_pool, device, "utrace",
+   anv_bo_pool_init(&device->utrace.bo_pool, device, "utrace",
                     ANV_BO_ALLOC_MAPPED | ANV_BO_ALLOC_HOST_CACHED_COHERENT);
    intel_ds_device_init(&device->ds, device->info, device->fd,
                         device->physical->local_minor,
                         INTEL_DS_API_VULKAN);
    u_trace_context_init(&device->ds.trace_context,
                         &device->ds,
-                        device->utrace_timestamp_size,
+                        device->utrace.timestamp_size,
                         12,
                         anv_utrace_create_buffer,
                         anv_utrace_destroy_buffer,
@@ -503,14 +582,22 @@ anv_device_utrace_init(struct anv_device *device)
                                  intel_engines_class_to_string(queue->family->engine_class),
                                  queue->vk.index_in_family);
    }
+
+   const struct blorp_config config = {};
+   blorp_init_brw(&device->utrace.blorp_context, device, &device->isl_dev,
+                  device->physical->compiler, &config);
+
+   device->utrace.blorp_context.get_surface_address = blorp_get_surface_address;
+   device->utrace.blorp_context.exec = anv_genX(device->info, utrace_blorp_exec);
 }
 
 void
 anv_device_utrace_finish(struct anv_device *device)
 {
+   blorp_finish(&device->utrace.blorp_context);
    intel_ds_device_process(&device->ds, true);
    intel_ds_device_fini(&device->ds);
-   anv_bo_pool_finish(&device->utrace_bo_pool);
+   anv_bo_pool_finish(&device->utrace.bo_pool);
 }
 
 enum intel_ds_stall_flag

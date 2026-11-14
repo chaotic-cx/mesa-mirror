@@ -2700,12 +2700,7 @@ struct anv_device {
 
     /** Memory pool for batch buffers */
     struct anv_bo_pool                          batch_bo_pool;
-    /** Memory pool for utrace timestamp buffers */
-    struct anv_bo_pool                          utrace_bo_pool;
-    /**
-     * Size of the timestamp captured for utrace.
-     */
-    uint32_t                                     utrace_timestamp_size;
+
     /** Memory pool for BVH build buffers */
     struct anv_bo_pool                          bvh_bo_pool;
 
@@ -2762,6 +2757,16 @@ struct anv_device {
        struct blorp_context                     context;
        struct anv_state                         dynamic_states[BLORP_DYNAMIC_STATE_COUNT];
     }                                           blorp;
+
+    struct {
+       /** Memory pool for utrace timestamp buffers */
+       struct anv_bo_pool                       bo_pool;
+       /**
+        * Size of the timestamp captured for utrace.
+        */
+       uint32_t                                 timestamp_size;
+       struct blorp_context                     blorp_context;
+    }                                           utrace;
 
     struct anv_state                            border_colors;
 
