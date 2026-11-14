@@ -75,6 +75,12 @@ for multiplier in [2.0, 4.0, 8.0, 0.5, 0.25, 0.125]:
         (('fmul', a, ('fmul(is_used_once)', 'b(is_not_single_use_alu)', multiplier)), ('fmul', multiplier, ('fmul', a, b))),
 ])
 
+    # Keep common biases inside the MAD so its output modifier absorbs the scale.
+    for bias in [0.5, -0.5, 1.0, -1.0]:
+        r300_nir_prepare_presubtract.append(
+            (('fmad', a, ('fmul(is_used_once)', 'b(is_not_single_use_alu)', multiplier), bias),
+             ('fmul', multiplier, ('fmad', a, b, bias / multiplier))))
+
 r300_nir_opt_algebraic_late = [
         # Previous prepare_presubtract pass can sometimes produce double fneg patterns.
         # The backend copy propagate could handle it, but the nir to tgsi translation
