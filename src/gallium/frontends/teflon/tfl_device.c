@@ -997,7 +997,7 @@ dump_graph(struct pipe_tensor *tensors, unsigned tensor_count, struct pipe_ml_op
          teflon_debug("%-15s ", "ABS");
          break;
       case PIPE_ML_OPERATION_TYPE_LOGISTIC:
-         teflon_debug("%-15s ", "LOG");
+         teflon_debug("%-15s ", "LOGISTIC");
          break;
       case PIPE_ML_OPERATION_TYPE_TANH:
          teflon_debug("%-15s ", "TANH");
@@ -1449,7 +1449,7 @@ tflite_builtin_op_name(TfLiteBuiltinOperator op)
    case kTfLiteBuiltinAbs:
       return "ABS";
    case kTfLiteBuiltinLogistic:
-      return "LOG";
+      return "LOGISTIC";
    case kTfLiteBuiltinTanh:
       return "TANH";
    case kTfLiteBuiltinRsqrt:
