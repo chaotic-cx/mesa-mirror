@@ -220,24 +220,6 @@ intel_simd_stage_modes(uint64_t simd, mesa_shader_stage stage)
 }
 
 /**
- * Returns the INTEL_SIMD_DEBUG modes for a given stage as a bitmask.
- */
-static inline unsigned
-intel_simd_debug_allowed_modes(mesa_shader_stage stage)
-{
-   return intel_simd_stage_modes(intel_simd, stage);
-}
-
-/**
- * Return true if INTEL_SIMD_DEBUG force-enables the given SIMD mode.
- */
-static inline bool
-intel_simd_debug_forced(mesa_shader_stage stage)
-{
-   return intel_simd_overridden & (1 << stage);
-}
-
-/**
  * Returns the SIMD modes allowed for a shader as a bitmask, in the layout of
  * intel_simd_stage_modes(): the shader's own modes if the driver gave it a
  * per-shader override (non-zero), INTEL_SIMD_DEBUG otherwise.
@@ -246,7 +228,8 @@ static inline unsigned
 intel_simd_debug_allowed_modes_for_shader(mesa_shader_stage stage,
                                           uint8_t simd_override)
 {
-   return simd_override ? simd_override : intel_simd_debug_allowed_modes(stage);
+   return simd_override ? simd_override :
+                          intel_simd_stage_modes(intel_simd, stage);
 }
 
 /**
@@ -257,7 +240,7 @@ static inline bool
 intel_simd_debug_forced_for_shader(mesa_shader_stage stage,
                                    uint8_t simd_override)
 {
-   return simd_override != 0 || intel_simd_debug_forced(stage);
+   return simd_override != 0 || (intel_simd_overridden & (1 << stage));
 }
 
 #define SIMD_DISK_CACHE_MASK ((1ull << 18) - 1)
