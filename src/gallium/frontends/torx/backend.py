@@ -125,8 +125,7 @@ class TorxBackend(BackendDetails):
         _attach_torx_data(edge_program.graph_module, inputs_name_map, data_sources)
 
         result = PassManager(passes=[
-            RemoveCloneOpsTransform(preserve_input_output_copies=True,
-                                    eliminate_quant_dequant_pairs=False),
+            RemoveCloneOpsTransform(preserve_input_output_copies=True),
             FoldAndAnnotateQParamsPass(edge_program),
         ])(edge_program.graph_module)
         graph_module = result.graph_module
