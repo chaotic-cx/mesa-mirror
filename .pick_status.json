@@ -10344,7 +10344,7 @@
         "description": "torx: Remove the DQ/Q pair a removed clone leaves",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6a35af5d383c569ce36072d7675fd57988d9a8ca",
         "notes": null
