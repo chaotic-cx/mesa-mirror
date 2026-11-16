@@ -6,8 +6,6 @@
 #ifndef REDUMP_H_
 #define REDUMP_H_
 
-#include <unistd.h>
-
 enum rd_sect_type {
    RD_NONE,
    RD_TEST,           /* ascii text */
@@ -42,13 +40,5 @@ enum rd_param_type {
    RD_PARAM_BLIT_X2, /* BLIT_X + BLIT_WIDTH */
    RD_PARAM_BLIT_Y2, /* BLIT_Y + BLIT_WIDTH */
 };
-
-static inline void
-rd_write_section(int fd, enum rd_sect_type type, const void *buf, int sz)
-{
-   write(fd, &type, 4);
-   write(fd, &sz, 4);
-   write(fd, buf, sz);
-}
 
 #endif /* REDUMP_H_ */
