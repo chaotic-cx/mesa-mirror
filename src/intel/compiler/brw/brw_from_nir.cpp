@@ -4400,50 +4400,6 @@ brw_from_nir_emit_cs_intrinsic(nir_to_brw_state &ntb,
 }
 
 static void
-emit_rt_lsc_fence(const brw_builder &bld,
-                  enum lsc_fence_scope scope,
-                  enum lsc_flush_type flush_type)
-{
-   const intel_device_info *devinfo = bld.shader->devinfo;
-
-   const brw_builder ubld = bld.exec_all().group(8, 0);
-   brw_reg tmp = ubld.vgrf(BRW_TYPE_UD);
-
-   brw_send_inst *send = ubld.SEND();
-   send->dst = tmp;
-
-   if (bld.shader->key->use_efficient_64bit) {
-      send->combined_desc = lsc_fence_64bit_msg_desc(scope, flush_type);
-      send->src[SENDG_SRC_IND_0_DESC] = brw_reg();
-      send->src[SENDG_SRC_IND_1_DESC] = brw_reg();
-      send->dst = brw_reg();
-      send->efficient_64bit = true;
-   } else {
-      send->src[SEND_SRC_DESC] = brw_imm_ud(0);
-      send->src[SEND_SRC_EX_DESC] = brw_imm_ud(0);
-      send->desc = lsc_fence_msg_desc(devinfo, scope, flush_type, true);
-   }
-
-   send->src[SEND_SRC_PAYLOAD1] = brw_vec8_grf(0, 0);
-   send->src[SEND_SRC_PAYLOAD2] = brw_reg();
-   send->sfid = GEN_SFID_UGM;
-   send->mlen = reg_unit(devinfo); /* g0 header */
-   send->ex_mlen = 0;
-   /* Temp write for scheduling */
-   send->size_written = bld.shader->key->use_efficient_64bit ?
-                        0 : REG_SIZE * reg_unit(devinfo);
-   send->has_side_effects = true;
-
-   if (bld.shader->key->use_efficient_64bit) {
-      ubld.SYNC(TGL_SYNC_ALLWR);
-      ubld.emit(FS_OPCODE_SCHEDULING_FENCE);
-   } else {
-      ubld.emit(FS_OPCODE_SCHEDULING_FENCE, ubld.null_reg_ud(), tmp);
-   }
-}
-
-
-static void
 brw_from_nir_emit_bs_intrinsic(nir_to_brw_state &ntb,
                          nir_intrinsic_instr *instr)
 {
@@ -5637,11 +5593,6 @@ brw_from_nir_emit_intrinsic(nir_to_brw_state &ntb,
       } else {
          assert(brw_shader_stage_is_bindless(s.stage));
       }
-      /* Make sure all the pointers to resume shaders have landed where other
-       * threads can see them.
-       */
-      emit_rt_lsc_fence(bld, LSC_FENCE_LOCAL, LSC_FLUSH_TYPE_NONE);
-
       bld.emit(SHADER_OPCODE_BTD_SPAWN_LOGICAL, bld.null_reg_ud(),
                bld.emit_uniformize(get_nir_src(ntb, instr->src[0], -1)),
                get_nir_src(ntb, instr->src[1], 0));
@@ -5653,22 +5604,12 @@ brw_from_nir_emit_intrinsic(nir_to_brw_state &ntb,
       } else {
          assert(brw_shader_stage_is_bindless(s.stage));
       }
-      /* Make sure all the pointers to resume shaders have landed where other
-       * threads can see them.
-       */
-      emit_rt_lsc_fence(bld, LSC_FENCE_LOCAL, LSC_FLUSH_TYPE_NONE);
       bld.emit(SHADER_OPCODE_BTD_RETIRE_LOGICAL);
       break;
 
    case nir_intrinsic_trace_ray_intel: {
       const bool synchronous = nir_intrinsic_synchronous(instr);
       assert(brw_shader_stage_is_bindless(s.stage) || synchronous);
-
-      /* Make sure all the previous RT structure writes are visible to the RT
-       * fixed function within the DSS, as well as stack pointers to resume
-       * shaders.
-       */
-      emit_rt_lsc_fence(bld, LSC_FENCE_LOCAL, LSC_FLUSH_TYPE_NONE);
 
       brw_reg srcs[RT_LOGICAL_NUM_SRCS];
 
@@ -5693,11 +5634,10 @@ brw_from_nir_emit_intrinsic(nir_to_brw_state &ntb,
        * synchronous trace instruction. All of the communication with the HW
        * unit happens through memory reads/writes. So to ensure that the
        * operation has completed before we go read the results in memory, we
-       * need a barrier followed by an invalidate before accessing memory.
+       * need to sync the SBID.
        */
       if (synchronous) {
          bld.SYNC(TGL_SYNC_ALLWR);
-         emit_rt_lsc_fence(bld, LSC_FENCE_LOCAL, LSC_FLUSH_TYPE_INVALIDATE);
       }
       break;
    }

@@ -2020,14 +2020,6 @@ build_rt_header_and_srcs(struct nir_to_jay_state *nj,
    uint32_t len = 0;
    bool synchronous = false;
 
-   /* Make sure all the previous RT structure writes are visible to the RT
-    * fixed function within the DSS, as well as stack pointers to resume
-    * shaders.
-    */
-   jay_emit_barrier(nj, .memory_scope = SCOPE_WORKGROUP,
-                    .memory_semantics = NIR_MEMORY_RELEASE,
-                    .memory_modes = nir_var_mem_global);
-
    /*
     * TODO: Look into efficient RA implications for moving all zeros
     */
