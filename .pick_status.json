@@ -74,7 +74,7 @@
         "description": "teflon: Fail to prepare partitions without a subgraph",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ad9706f99b548816ac583eea0e3408cf18cb1954",
         "notes": null
