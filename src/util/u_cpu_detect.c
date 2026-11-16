@@ -295,7 +295,12 @@ cpuid(uint32_t ax, uint32_t *p)
      : "0" (ax)
    );
 #elif DETECT_CC_MSVC
-   __cpuid(p, ax);
+   int regs[4];
+   __cpuid(regs, ax);
+   p[0] = (uint32_t)regs[0];
+   p[1] = (uint32_t)regs[1];
+   p[2] = (uint32_t)regs[2];
+   p[3] = (uint32_t)regs[3];
 #else
    p[0] = 0;
    p[1] = 0;
@@ -332,7 +337,12 @@ cpuid_count(uint32_t ax, uint32_t cx, uint32_t *p)
      : "0" (ax), "2" (cx)
    );
 #elif DETECT_CC_MSVC
-   __cpuidex(p, ax, cx);
+   int regs[4];
+   __cpuidex(regs, ax, cx);
+   p[0] = (uint32_t)regs[0];
+   p[1] = (uint32_t)regs[1];
+   p[2] = (uint32_t)regs[2];
+   p[3] = (uint32_t)regs[3];
 #else
    p[0] = 0;
    p[1] = 0;
