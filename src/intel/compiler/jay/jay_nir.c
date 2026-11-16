@@ -1204,6 +1204,14 @@ jay_process_nir_for_simd(const struct intel_device_info *devinfo,
       brw_nir_lower_int64(pt);
    }
 
+   /* Optimize integer promotion late, since jay_nir_lower_simd introduces u2u16
+    * conversions that let more things get optimized. However, this is generally
+    * useful so we don't condition it on jay_nir_lower_simd making progress.
+    */
+   while (JAY_NIR_PASS(nir_opt_algebraic_integer_promotion, 16)) {
+      JAY_NIR_PASS(nir_opt_dce);
+   }
+
    JAY_NIR_PASS(nir_opt_algebraic_late);
    JAY_NIR_PASS(intel_nir_opt_peephole_imul32x16);
 
