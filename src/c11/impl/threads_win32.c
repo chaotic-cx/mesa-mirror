@@ -344,6 +344,9 @@ void
 thrd_exit(int res)
 {
     _endthreadex((unsigned)res);
+#if defined(_MSC_VER)
+    __assume(0);
+#endif
 }
 
 // 7.25.5.6
