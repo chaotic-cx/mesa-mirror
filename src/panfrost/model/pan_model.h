@@ -39,7 +39,12 @@ struct pan_tiler_features {
 #define PAN_PROD_ID(arch_major, arch_minor, prod_major)                        \
    (((arch_major) << 16) | ((arch_minor) << 8) | (prod_major))
 
+/* Extract the arch major/minor from a bifrost product ID. */
+#define PAN_PROD_ID_ARCH_MAJOR(prod_id) ((prod_id) >> 16)
 #define PAN_PROD_ID_ARCH_MINOR(prod_id) (((prod_id) >> 8) & 0xff)
+
+/* Mask to apply to a gpu_prod_id to only keep the arch version. */
+#define PAN_PROD_ID_ARCH_MASK BITFIELD_RANGE(8, 16)
 
 /* GPU revision (rXpY) */
 #define PAN_REV(ver_major, ver_minor) (((ver_major) << 8) | ((ver_minor)))
