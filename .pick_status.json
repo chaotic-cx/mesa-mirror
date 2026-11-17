@@ -1314,7 +1314,7 @@
         "description": "util: Use __sync_* intrinsics instead of _Interlocked* functions",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "96e7d1cf0c54bf210b4aba5ef2464429d02c967c",
         "notes": null
