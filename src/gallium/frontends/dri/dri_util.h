@@ -232,6 +232,8 @@ PUBLIC bool
 dri_query_dma_buf_formats(struct dri_screen *_screen, int max, int *formats,
                            int *count);
 PUBLIC bool
+dri_query_image_create_supported(struct dri_screen *_screen, int fourcc);
+PUBLIC bool
 dri_query_dma_buf_modifiers(struct dri_screen *_screen, int fourcc, int max,
                              uint64_t *modifiers, unsigned int *external_only,
                              int *count);

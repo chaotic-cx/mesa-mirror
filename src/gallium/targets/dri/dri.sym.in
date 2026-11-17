@@ -55,6 +55,7 @@
 		dri2_unmap_image;
 		dri_query_dma_buf_formats;
 		dri_query_dma_buf_modifiers;
+		dri_query_image_create_supported;
 		dri2_query_dma_buf_format_modifier_attribs;
 		dri_query_compatible_render_only_device_fd;
 		driSWRastQueryBufferAge;
