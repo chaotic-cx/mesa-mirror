@@ -408,7 +408,7 @@ init_context(isel_context* ctx, nir_shader* shader)
 
    ctx->first_temp_id = ctx->program->peekAllocationId();
    ctx->program->allocateRange(impl->ssa_alloc);
-   RegClass* regclasses = ctx->program->temp_rc.data() + ctx->first_temp_id;
+   span<RegClass> regclasses(ctx->program->temp_rc, ctx->first_temp_id, impl->ssa_alloc);
 
    unsigned call_count = 0;
 

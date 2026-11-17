@@ -92,13 +92,17 @@ struct pr_opt_ctx {
          linear_writes(p->blocks.size()), logical_writes(p->blocks.size())
    {}
 
-   Idx* reg_writers(unsigned reg)
+   span<Idx> reg_writers(unsigned reg, unsigned count)
    {
-      return reg < 256 ? linear_writes.current->data() + reg
-                       : logical_writes.current->data() + reg - 256;
+      reg_writer_state::reg_table* ptr = reg < 256 ? linear_writes.current : logical_writes.current;
+      return span<Idx>(*ptr, reg % 256u, count);
    }
 
-   Idx& reg_writer(unsigned reg) { return *reg_writers(reg); }
+   Idx& reg_writer(unsigned reg)
+   {
+      reg_writer_state::reg_table* ptr = reg < 256 ? linear_writes.current : logical_writes.current;
+      return (*ptr)[reg % 256u];
+   }
 
    void init_block(Block* block)
    {
@@ -150,7 +154,8 @@ save_reg_writes(pr_opt_ctx& ctx, aco_ptr<Instruction>& instr)
          idx = overwritten_unknown_instr;
 
       assert(def.size() == dw_size || def.regClass().is_subdword());
-      std::fill_n(ctx.reg_writers(r), dw_size, idx);
+      span<Idx> reg_writes = ctx.reg_writers(r, dw_size);
+      std::fill(reg_writes.begin(), reg_writes.end(), idx);
    }
    if (instr->isPseudo() && instr->pseudo().needs_scratch_reg) {
       ctx.reg_writer(instr->pseudo().scratch_sgpr) = overwritten_unknown_instr;
@@ -166,11 +171,11 @@ Idx
 last_writer_idx(pr_opt_ctx& ctx, PhysReg physReg, RegClass rc)
 {
    /* Verify that all of the operand's registers are written by the same instruction. */
-   Idx* reg_writes = ctx.reg_writers(physReg.reg());
-   Idx instr_idx = reg_writes[0];
    unsigned dw_size = DIV_ROUND_UP(rc.bytes(), 4u);
-   bool all_same =
-      std::all_of(reg_writes, reg_writes + dw_size, [instr_idx](Idx i) { return i == instr_idx; });
+   span<Idx> reg_writes = ctx.reg_writers(physReg.reg(), dw_size);
+   Idx instr_idx = reg_writes[0];
+   bool all_same = std::all_of(reg_writes.begin(), reg_writes.end(),
+                               [instr_idx](Idx i) { return i == instr_idx; });
 
    return all_same ? instr_idx : overwritten_untrackable;
 }
