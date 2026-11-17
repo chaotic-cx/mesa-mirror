@@ -29,6 +29,7 @@ struct radv_llvm_compiler_options {
    bool robust_buffer_access;
    bool dump_shader;
    bool dump_preoptir;
+   bool record_asm;
    bool record_ir;
    bool check_ir;
    bool wgp_mode;

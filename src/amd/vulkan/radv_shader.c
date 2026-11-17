@@ -2858,6 +2858,7 @@ radv_fill_llvm_compiler_options(struct radv_llvm_compiler_options *options,
    options->wgp_mode = should_use_wgp;
    options->dump_shader = can_dump_shader;
    options->dump_preoptir = options->dump_shader && compiler_info->debug.dump_preopt_ir;
+   options->record_asm = keep_shader_info || can_dump_shader;
    options->record_ir = keep_shader_info;
    options->check_ir = compiler_info->debug.check_ir;
 }

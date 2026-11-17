@@ -169,17 +169,21 @@ void ac_llvm_set_workgroup_size(LLVMValueRef F, unsigned size)
    LLVMAddTargetDependentFunctionAttr(F, "amdgpu-flat-work-group-size", str);
 }
 
-void ac_llvm_set_target_features(LLVMValueRef F, struct ac_llvm_context *ctx, bool wgp_mode)
+void ac_llvm_set_target_features(LLVMValueRef F, struct ac_llvm_context *ctx, bool wgp_mode,
+                                 bool record_asm)
 {
    char features[2048];
 
-   snprintf(features, sizeof(features), "+dumpcode%s%s",
+   snprintf(features, sizeof(features), "%s%s%s",
+            record_asm ? ",+dumpcode" : "",
             /* Wave32 is the default. */
             ctx->gfx_level >= GFX10 && ctx->wave_size == 64 ?
                ",+wavefrontsize64,-wavefrontsize32" : "",
             ctx->gfx_level >= GFX10 && !wgp_mode ? ",+cumode" : "");
 
-   LLVMAddTargetDependentFunctionAttr(F, "target-features", features);
+   /* Skip the leading comma. */
+   if (features[0])
+      LLVMAddTargetDependentFunctionAttr(F, "target-features", features + 1);
 }
 
 bool ac_init_llvm_compiler(struct ac_llvm_compiler *compiler, enum radeon_family family,

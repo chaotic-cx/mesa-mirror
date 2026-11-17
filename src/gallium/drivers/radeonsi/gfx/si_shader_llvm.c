@@ -170,8 +170,18 @@ void si_llvm_create_func(struct si_shader_context *ctx, const char *name, LLVMTy
                                            ctx->screen->info.address32_hi);
    }
 
+   /* Only record the disassembly if it's printed. The GS copy shader is dumped
+    * with the GS, and LS/ES also with the stage they're merged into.
+    */
+   mesa_shader_stage dump_stage =
+      ctx->shader->is_gs_copy_shader ? MESA_SHADER_GEOMETRY : ctx->stage;
+   bool record_asm = ctx->screen->options.debug_disassembly ||
+                     ctx->screen->debug_flags & DBG(CHECK_VM) ||
+                     si_can_dump_shader(ctx->screen, dump_stage, SI_DUMP_ASM) ||
+                     si_can_dump_shader(ctx->screen, real_stage, SI_DUMP_ASM);
+
    ac_llvm_set_workgroup_size(ctx->main_fn.value, max_workgroup_size);
-   ac_llvm_set_target_features(ctx->main_fn.value, &ctx->ac, false);
+   ac_llvm_set_target_features(ctx->main_fn.value, &ctx->ac, false, record_asm);
 }
 
 static void si_llvm_create_main_func(struct si_shader_context *ctx)
