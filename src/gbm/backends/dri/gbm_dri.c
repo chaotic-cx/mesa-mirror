@@ -409,6 +409,13 @@ gbm_dri_is_format_supported(struct gbm_device *gbm,
                                          &count))
       return 0;
 
+   /* dma-buf import support is not enough: a YUV format may be importable
+    * through per-plane lowering while the driver cannot allocate it natively,
+    * in which case gbm_bo_create() would fail.
+    */
+   if (!dri_query_image_create_supported(dri->screen, format))
+      return 0;
+
    return 1;
 }
 
