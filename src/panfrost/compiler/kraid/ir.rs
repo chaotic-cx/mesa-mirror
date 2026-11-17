@@ -2209,6 +2209,11 @@ impl BasicBlock {
             .take_while(|instr| BasicBlock::is_prelude_instr(*instr))
     }
 
+    pub fn iter_postlude(&self) -> impl Iterator<Item = &Instr> {
+        let start = self.postlude_start_ip();
+        self.instrs[start..].iter()
+    }
+
     pub fn iter_postlude_mut(&mut self) -> impl Iterator<Item = &mut Instr> {
         let start = self.postlude_start_ip();
         self.instrs[start..].iter_mut()
@@ -2217,6 +2222,16 @@ impl BasicBlock {
     pub fn iter_phi_dsts(&self) -> impl Iterator<Item = &OpPhiDst> {
         self.iter_prelude().filter_map(|instr| {
             if let Op::PhiDst(op) = &instr.op {
+                Some(op.as_ref())
+            } else {
+                None
+            }
+        })
+    }
+
+    pub fn iter_phi_srcs(&self) -> impl Iterator<Item = &OpPhiSrc> {
+        self.iter_postlude().filter_map(|instr| {
+            if let Op::PhiSrc(op) = &instr.op {
                 Some(op.as_ref())
             } else {
                 None

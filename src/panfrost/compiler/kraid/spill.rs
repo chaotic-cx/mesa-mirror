@@ -7,6 +7,7 @@ use crate::ops::{OpCopy, OpPhiDst, OpPhiSrc};
 use crate::phi::{PhiMap, PhiWordSet};
 use crate::ssa_value::{AllocSSA, SSAValueIndexedVec};
 
+use compiler::cfg::CFG;
 use compiler::dataflow::BackwardDataflow;
 use mesa_util::bitset::BitSet;
 use rustc_hash::FxHashMap;
@@ -534,6 +535,41 @@ impl Iterator for SpillChoiceIter {
     }
 }
 
+// Gathers all PHI destinations whose sources are in registers or
+// rematerializable at the predecessor block `p_idx`
+fn gather_live_phi_dsts(
+    blocks: &CFG<BasicBlock>,
+    phi_map: &PhiMap,
+    live_out: &[LiveSet],
+    p_idx: usize,
+) -> BitSet<u32> {
+    let mut out = BitSet::default();
+    let live = live_out[p_idx].as_bit_set();
+    for op in blocks[p_idx].iter_phi_srcs() {
+        let dst_vec = phi_map.get_dst_ssa(&op.phi);
+        if let SrcRef::SSA(src_vec) = &op.src.src_ref {
+            debug_assert_eq!(src_vec.len(), dst_vec.len());
+            for (src_ssa, dst_ssa) in src_vec.iter().zip(dst_vec) {
+                if live.contains(src_ssa.idx()) {
+                    out.insert(dst_ssa.idx());
+                }
+            }
+            continue;
+        }
+
+        // We can't have memory Srcs yet (the spiller inserts those)
+        debug_assert!(matches!(
+            op.src.src_ref,
+            SrcRef::Zero | SrcRef::FAU(_) | SrcRef::Imm32(_) | SrcRef::Imm64(_)
+        ));
+
+        for dst in dst_vec {
+            out.insert(dst.idx());
+        }
+    }
+    out
+}
+
 fn spill(f: &mut Function, model: &dyn Model, live: Liveness, limit: u32) {
     let global_next_use = GlobalNextUse::for_function(f, &live);
     let phi_map = PhiMap::for_function(f);
@@ -690,31 +726,27 @@ fn spill(f: &mut Function, model: &dyn Model, live: Liveness, limit: u32) {
 
             live
         } else {
+            // Values in registers for all predecessors
             let mut live_min = BitSet::new();
+            // Phis that are in registers or immediates for all pred
+            let mut live_phi = BitSet::new();
+            // Values in registers only for some predecessors
             let mut live_max = BitSet::new();
             for (i, &p_idx) in preds.iter().enumerate() {
+                let p_phis =
+                    gather_live_phi_dsts(blocks, &phi_map, &live_out, p_idx);
+
                 let p_live = live_out[p_idx].as_bit_set();
                 if i == 0 {
                     live_min = p_live.clone();
                     live_max = p_live.clone();
+                    live_max |= p_phis.s(..);
+                    live_phi = p_phis;
                 } else {
                     live_min &= p_live.s(..);
+                    live_phi &= p_phis.s(..);
                     live_max |= p_live.s(..);
-                }
-
-                for op in blocks[p_idx].iter_phi_srcs_mut() {
-                    let SrcRef::SSA(src_vec) = &op.src.src_ref else {
-                        continue;
-                    };
-
-                    let dst_vec = phi_map.get_dst_ssa(&op.phi);
-                    assert_eq!(src_vec.len(), dst_vec.len());
-
-                    for i in 0..src_vec.len() {
-                        if p_live.contains(src_vec[i].idx()) {
-                            live_max.insert(dst_vec[i].idx());
-                        }
-                    }
+                    live_max |= p_phis.s(..);
                 }
             }
 
@@ -747,11 +779,12 @@ fn spill(f: &mut Function, model: &dyn Model, live: Liveness, limit: u32) {
             missing -= live_min.s(..);
             for idx in missing.iter() {
                 let next_use = next_use_map[idx].0;
-                heap.push(Reverse(NextUse { idx, next_use }));
+                let needs_fill = !live_phi.contains(idx);
+                heap.push(Reverse((needs_fill, next_use, idx)));
             }
 
             while let Some(Reverse(nu)) = heap.pop() {
-                let ssa = f.ssa_alloc.lookup_by_idx(nu.idx);
+                let ssa = f.ssa_alloc.lookup_by_idx(nu.2);
                 if live.bytes().reg + u32::from(ssa.bytes()) > limit {
                     break;
                 }
