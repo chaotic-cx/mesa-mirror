@@ -12894,7 +12894,7 @@
         "description": "ac/perfcounters: derive the SQ_WGP instance count from the WGPs per SA",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "604a9b7fae48c9eea9a7fff083023fb6c21454d9",
         "notes": null
