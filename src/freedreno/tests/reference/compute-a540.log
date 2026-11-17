@@ -152,7 +152,7 @@ cmdstream[0]: 207 dwords
 		addr: 0x000000050001f010
 		len:  0xf
 				write GRAS_LRZ_CNTL (e100)
-					GRAS_LRZ_CNTL: { 0x8 }
+					GRAS_LRZ_CNTL: { FC_ENABLE }
 000000050001f010:				0000: 48e10001 00000008
 				write CP_SCRATCH[0].REG (0b78)
 					CP_SCRATCH[0].REG: 1
@@ -320,7 +320,7 @@ cmdstream[0]: 207 dwords
 		addr: 0x000000050001f010
 		len:  0xf
 				write GRAS_LRZ_CNTL (e100)
-					GRAS_LRZ_CNTL: { 0x8 }
+					GRAS_LRZ_CNTL: { FC_ENABLE }
 000000050001f010:				0000: 48e10001 00000008
 				write CP_SCRATCH[0].REG (0b78)
 					CP_SCRATCH[0].REG: 1
@@ -862,7 +862,7 @@ cmdstream[0]: 207 dwords
 		opcode: CP_SKIP_IB2_ENABLE_GLOBAL (1d) (2 dwords)
 00000005001902c0:		0000: 709d0001 00000000
 		write GRAS_LRZ_CNTL (e100)
-			GRAS_LRZ_CNTL: { 0x8 }
+			GRAS_LRZ_CNTL: { FC_ENABLE }
 00000005001902c8:		0000: 48e10001 00000008
 		opcode: CP_EVENT_WRITE (46) (2 dwords)
 			{ EVENT = LRZ_FLUSH_INVALIDATE }
@@ -888,7 +888,7 @@ cmdstream[0]: 207 dwords
 		addr: 0x000000050001f010
 		len:  0xf
 				write GRAS_LRZ_CNTL (e100)
-					GRAS_LRZ_CNTL: { 0x8 }
+					GRAS_LRZ_CNTL: { FC_ENABLE }
 000000050001f010:				0000: 48e10001 00000008
 				write CP_SCRATCH[0].REG (0b78)
 					CP_SCRATCH[0].REG: 1
@@ -922,7 +922,7 @@ cmdstream[0]: 207 dwords
 		addr: 0x000000050001f010
 		len:  0xf
 				write GRAS_LRZ_CNTL (e100)
-					GRAS_LRZ_CNTL: { 0x8 }
+					GRAS_LRZ_CNTL: { FC_ENABLE }
 000000050001f010:				0000: 48e10001 00000008
 				write CP_SCRATCH[0].REG (0b78)
 					CP_SCRATCH[0].REG: 1
@@ -967,7 +967,7 @@ cmdstream[1]: 11 dwords
 		addr: 0x000000050001f010
 		len:  0xf
 				write GRAS_LRZ_CNTL (e100)
-					GRAS_LRZ_CNTL: { 0x8 }
+					GRAS_LRZ_CNTL: { FC_ENABLE }
 000000050001f010:				0000: 48e10001 00000008
 				write CP_SCRATCH[0].REG (0b78)
 					CP_SCRATCH[0].REG: 1

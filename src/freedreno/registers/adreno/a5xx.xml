@@ -1963,10 +1963,7 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 		<bitfield name="LRZ_WRITE" pos="1" type="boolean"/>
 		<doc>update MAX instead of MIN value, ie. GL_GREATER/GL_GEQUAL</doc>
 		<bitfield name="GREATER" pos="2" type="boolean"/>
-		<!--
-		b3 set sometimes, when depth buffer isn't cleared.. maybe it
-		invalidates the LRZ buffer?  (Or just the covered positions?
-		 -->
+		<bitfield name="FC_ENABLE" pos="3" type="boolean"/>
 	</reg32>
 	<reg64 offset="0xe101" name="GRAS_LRZ_BUFFER_BASE" type="waddress"/>
 	<!--
