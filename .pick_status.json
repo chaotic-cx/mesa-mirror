@@ -12974,7 +12974,7 @@
         "description": "radv: fix the VRAM write size perf counter on GFX10.3+",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "439e4b5c88bfdbc65ea5816c79648ee5ec59f143",
         "notes": null
