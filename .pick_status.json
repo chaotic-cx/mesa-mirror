@@ -12954,7 +12954,7 @@
         "description": "radv: fix the register offset of perf counter passes after the first",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "eb669b94ee138f8230b3534718fadcfaada0344c",
         "notes": null
