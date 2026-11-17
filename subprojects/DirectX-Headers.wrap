@@ -2,5 +2,5 @@
 directory = DirectX-Headers-1.0
 
 url = https://github.com/microsoft/DirectX-Headers.git
-revision = v1.619.1
+revision = v1.620.2
 depth = 1
