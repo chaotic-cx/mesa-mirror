@@ -1248,6 +1248,35 @@ dri2_from_planar(struct dri_image *image, int plane, void *loaderPrivate)
    return img;
 }
 
+/**
+ * Whether dri_create_image() can allocate an image of \p fourcc.
+ *
+ * This is stricter than dri_query_dma_buf_modifiers(), which also reports
+ * YUV formats that can only be imported (and sampled through per-plane
+ * lowering) but not allocated as a single native resource.
+ */
+bool
+dri_query_image_create_supported(struct dri_screen *screen, int fourcc)
+{
+   struct pipe_screen *pscreen = screen->base.screen;
+   const struct dri2_format_mapping *map = dri2_get_mapping_by_fourcc(fourcc);
+   unsigned tex_usage = 0;
+
+   if (!map)
+      return false;
+
+   if (pscreen->is_format_supported(pscreen, map->pipe_format, screen->target,
+                                    0, 0, PIPE_BIND_RENDER_TARGET))
+      tex_usage |= PIPE_BIND_RENDER_TARGET;
+   if (pscreen->is_format_supported(pscreen, map->pipe_format, screen->target, 0, 0,
+                                    PIPE_BIND_SAMPLER_VIEW) ||
+       pscreen->is_format_supported(pscreen, map->pipe_format, screen->target, 0, 0,
+                                    PIPE_BIND_SAMPLER_VIEW | PIPE_BIND_SAMPLER_VIEW_SUBOPTIMAL))
+      tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+
+   return tex_usage != 0;
+}
+
 bool
 dri_query_dma_buf_modifiers(struct dri_screen *screen, int fourcc, int max,
                              uint64_t *modifiers, unsigned int *external_only,
