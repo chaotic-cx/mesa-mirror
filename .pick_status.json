@@ -12884,7 +12884,7 @@
         "description": "ac/perfcounters: only use the even SQ_WGP selects on GFX11+",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "604a9b7fae48c9eea9a7fff083023fb6c21454d9",
         "notes": null
