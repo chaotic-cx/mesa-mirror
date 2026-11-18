@@ -1113,6 +1113,8 @@ void vtn_emit_make_visible_barrier(struct vtn_builder *b, SpvMemoryAccessMask ac
 void vtn_emit_make_available_barrier(struct vtn_builder *b, SpvMemoryAccessMask access,
                                      SpvScope scope, enum vtn_variable_mode mode);
 
+void vtn_asm_handle_prepass_instruction(struct vtn_builder *b, SpvOp opcode,
+                                        const uint32_t *w, unsigned count);
 
 void vtn_handle_cooperative_type(struct vtn_builder *b, struct vtn_value *val,
                                  SpvOp opcode, const uint32_t *w, unsigned count);

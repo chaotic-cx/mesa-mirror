@@ -34,6 +34,7 @@ files_libvtn = files(
   'spirv_to_nir.c',
   'vtn_alu.c',
   'vtn_amd.c',
+  'vtn_asm.c',
   'vtn_cfg.c',
   'vtn_cmat.c',
   'vtn_constants.c',
@@ -45,6 +46,38 @@ files_libvtn = files(
   'vtn_subgroup.c',
   'vtn_variables.c',
 )
+
+
+bison_command = []
+if yacc_is_bison
+  bison_command = [
+    prog_bison, '@INPUT@', '--name-prefix=vtn_asm_yy', '--defines=@OUTPUT1@',
+    '--output=@OUTPUT0@', '-Werror', '-Wcounterexamples'
+  ]
+else
+  bison_command = [
+    prog_bison, '-o', '@OUTPUT0@', '-p', 'vtn_asm_yy', '-H', '@OUTPUT1@',
+    '@INPUT@',
+  ]
+endif
+
+vtn_asm_y = custom_target(
+  'vtn_asm.y.[ch]',
+  input: 'vtn_asm.y',
+  output: ['vtn_asm.y.c', 'vtn_asm.y.h'],
+  command: bison_command,
+)
+files_libvtn += vtn_asm_y
+
+vtn_asm_l = custom_target(
+  'vtn_asm.l.c',
+  input: 'vtn_asm.l',
+  output: 'vtn_asm.l.c',
+  command: [
+    prog_flex, '-o', '@OUTPUT@', '@INPUT@'
+  ]
+)
+files_libvtn += vtn_asm_l
 
 libvtn = static_library(
   'vtn',

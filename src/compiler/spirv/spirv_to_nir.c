@@ -35,6 +35,7 @@
 static const struct spirv_capabilities implemented_capabilities = {
    .AbortKHR = true,
    .Addresses = true,
+   .AsmINTEL = true,
    .AtomicFloat16AddEXT = true,
    .AtomicFloat32AddEXT = true,
    .AtomicFloat64AddEXT = true,
@@ -5840,6 +5841,11 @@ vtn_handle_variable_or_type_instruction(struct vtn_builder *b, SpvOp opcode,
       return val->ext_handler == vtn_handle_non_semantic_instruction;
    }
 
+   case SpvOpAsmTargetINTEL:
+   case SpvOpAsmINTEL:
+      vtn_asm_handle_prepass_instruction(b, opcode, w, count);
+      break;
+
    default:
       return false; /* End of preamble */
    }
@@ -6400,6 +6406,7 @@ vtn_handle_body_instruction(struct vtn_builder *b, SpvOp opcode,
       break;
 
    case SpvOpFunctionCall:
+   case SpvOpAsmCallINTEL:
       vtn_handle_function_call(b, opcode, w, count);
       break;
 
