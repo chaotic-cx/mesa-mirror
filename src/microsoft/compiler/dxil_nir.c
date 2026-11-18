@@ -592,14 +592,49 @@ lower_shared_to_var(nir_builder *b, nir_intrinsic_instr *intr, void *data)
 }
 
 static bool
-dxil_nir_lower_shared_to_var(nir_shader *nir)
+strip_invalid_shared_access(nir_builder *b, nir_intrinsic_instr *intr, void *data)
 {
-   unsigned words = DIV_ROUND_UP(nir->info.shared_size, 4);
-
-   /* Early exit in the common case that scratch is not used. */
-   if (words == 0) {
+   unsigned shared_size = *(const unsigned *)data;
+   unsigned off_src = 0;
+   switch (intr->intrinsic) {
+   case nir_intrinsic_store_shared:
+      off_src = 1;
+      break;
+   case nir_intrinsic_load_shared:
+   case nir_intrinsic_shared_atomic:
+   case nir_intrinsic_shared_atomic_swap:
+      off_src = 0;
+      break;
+   default:
       return false;
    }
+
+   if (shared_size > 0 &&
+       (!nir_src_is_const(intr->src[off_src]) ||
+        nir_src_as_uint(intr->src[off_src]) + nir_intrinsic_base(intr) < shared_size))
+      return false;
+
+   if (nir_intrinsic_infos[intr->intrinsic].has_dest) {
+      b->cursor = nir_before_instr(&intr->instr);
+      nir_def_rewrite_uses(&intr->def,
+                           nir_undef(b, intr->def.num_components, intr->def.bit_size));
+   }
+   nir_instr_remove(&intr->instr);
+   return true;
+}
+
+static bool
+dxil_nir_lower_shared_to_var(nir_shader *nir)
+{
+   unsigned shared_size = nir->info.shared_size;
+   unsigned words = DIV_ROUND_UP(shared_size, 4);
+   bool progress = nir_shader_intrinsics_pass(nir, strip_invalid_shared_access,
+                                              nir_metadata_control_flow,
+                                              &shared_size);
+
+   /* Early exit in the common case that shared memory is not used. */
+   if (words == 0)
+      return progress;
 
    /* First, lower bit sizes and vectors as required by lower_shared_to_var */
    nir_lower_mem_access_bit_sizes_options lower_mem_access_options = {
@@ -622,7 +657,6 @@ dxil_nir_lower_shared_to_var(nir_shader *nir)
    nir->info.shared_size = 0;
 
    /* Now clean up the mess we made */
-   bool progress;
    do {
       progress = false;
       NIR_PASS(progress, nir, nir_lower_vars_to_ssa);
