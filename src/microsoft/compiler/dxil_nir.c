@@ -2003,8 +2003,12 @@ is_unaligned_load_store(const nir_instr *instr, const void *state)
    if (!nir_deref_mode_may_be(deref, modes))
       return false;
 
+   unsigned scalar_byte_size = glsl_type_is_boolean(deref->type) ? 4 : glsl_get_bit_size(deref->type) / 8;
    unsigned align_mul = 0, align_offset = 0;
-   nir_get_explicit_deref_align(deref, true, &align_mul, &align_offset);
+   if (!nir_get_explicit_deref_align(deref, true, &align_mul, &align_offset)) {
+      align_mul = scalar_byte_size;
+      align_offset = 0;
+   }
 
    unsigned alignment = align_offset ? 1 << (ffs(align_offset) - 1) : align_mul;
 
@@ -2022,7 +2026,6 @@ is_unaligned_load_store(const nir_instr *instr, const void *state)
       val = intrin->src[1].ssa;
    }
 
-   unsigned scalar_byte_size = glsl_type_is_boolean(deref->type) ? 4 : glsl_get_bit_size(deref->type) / 8;
    unsigned num_components =
       /* If the vector stride is larger than the scalar size, lower_explicit_io will
          * turn this into multiple scalar loads anyway, so we don't have to split it here. */
@@ -2039,7 +2042,10 @@ lower_unaligned_load_store(nir_builder *b, nir_instr *instr, void *state)
    nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);
    nir_deref_instr *deref = nir_src_as_deref(intrin->src[0]);
    unsigned align_mul = 0, align_offset = 0;
-   nir_get_explicit_deref_align(deref, true, &align_mul, &align_offset);
+   if (!nir_get_explicit_deref_align(deref, true, &align_mul, &align_offset)) {
+      align_mul = glsl_type_is_boolean(deref->type) ? 4 : glsl_get_bit_size(deref->type) / 8;
+      align_offset = 0;
+   }
    unsigned alignment = align_offset ? 1 << (ffs(align_offset) - 1) : align_mul;
 
    if (intrin->intrinsic == nir_intrinsic_load_deref)
