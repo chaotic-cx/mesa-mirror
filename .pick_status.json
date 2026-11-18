@@ -12934,7 +12934,7 @@
         "description": "ac/perfcounters: fix the MCVML2 counter registers on GFX11 and GFX12",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "653b39989a1dcb33d066200510184720d80a93a4",
         "notes": null
