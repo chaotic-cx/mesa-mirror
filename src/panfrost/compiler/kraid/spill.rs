@@ -660,33 +660,55 @@ fn spill(f: &mut Function, model: &dyn Model, live: Liveness, limit: u32) {
                 p_live_out.iter().filter(|ssa| bl.is_live_in(ssa)).cloned(),
             )
         } else if blocks.is_loop_header(b_idx) {
-            let lu = &loop_uses[b_idx];
-
-            let mut live_in = bl.live_in_set().clone();
+            let mut entry_values = bl.live_in_set().clone();
+            let mut lu = loop_uses[b_idx].clone();
             for op in blocks[b_idx].iter_phi_dsts() {
                 for ssa in op.iter_ssa_defs() {
-                    live_in.insert(ssa.idx());
+                    entry_values.insert(ssa.idx());
+                    // Consider phi destinations in loop headers to be used
+                    // inside the loop, even if they aren't.  This prevents it
+                    // from turning into a memory phi just because it didn't
+                    // happen to be resident at the start of the loop.
+                    lu.insert(ssa.idx());
                 }
             }
 
-            let mut rev_nu = BinaryHeap::new();
-            live_in.retain(|idx| {
-                if lu.contains(idx) {
-                    rev_nu.push(Reverse(NextUse {
-                        idx,
-                        next_use: next_use_map[idx].0,
-                    }));
-                    false
-                } else {
-                    // Keep anything that's not used in the loop
-                    true
+            // Set of SSAs that are in registers or rematerializable in at least
+            // one of the preds
+            let mut in_reg = BitSet::new();
+            for &p_idx in &preds {
+                // Skip back-edges for loops, those aren't filled yet
+                if p_idx >= b_idx {
+                    continue;
                 }
-            });
+
+                in_reg |= live_out[p_idx].as_bit_set().s(..);
+                in_reg |=
+                    gather_live_phi_dsts(blocks, &phi_map, &live_out, p_idx)
+                        .s(..);
+            }
+
+            let mut candidates = Vec::new();
+            for idx in entry_values.iter() {
+                let used = lu.contains(idx);
+                let nu = next_use_map[idx].0;
+                let in_reg = in_reg.contains(idx);
+                if !used && !in_reg {
+                    // Loop doesn't use this and it's not even in a register,
+                    // never fill it
+                    continue;
+                }
+
+                candidates.push((!used, nu, idx));
+            }
+            // Min is last
+            candidates.sort_by_key(|x| Reverse(*x));
 
             let mut full = false;
             let mut live = LiveSet::new();
-            while let Some(nu) = rev_nu.pop() {
-                let ssa = f.ssa_alloc.lookup_by_idx(nu.0.idx);
+            while candidates.last().is_some_and(|x| !x.0) {
+                let nu = candidates.pop().unwrap();
+                let ssa = f.ssa_alloc.lookup_by_idx(nu.2);
                 if live.bytes().reg + u32::from(ssa.bytes()) > limit {
                     full = true;
                     break;
@@ -700,21 +722,21 @@ fn spill(f: &mut Function, model: &dyn Model, live: Liveness, limit: u32) {
             // should still have space.
             if !full {
                 let mut live_in_bytes = live.bytes().reg;
-                for idx in live_in.iter() {
-                    rev_nu.push(Reverse(NextUse {
-                        idx,
-                        next_use: next_use_map[idx].0,
-                    }));
+                for idx in entry_values.iter() {
                     let ssa = f.ssa_alloc.lookup_by_idx(idx);
-                    debug_assert!(!f.ssa_alloc.lookup_by_idx(idx).is_mem());
+                    if live.contains(&ssa) {
+                        continue;
+                    }
+
+                    debug_assert!(!ssa.is_mem());
                     live_in_bytes += u32::from(ssa.bytes());
                 }
 
                 debug_assert!(loop_max_pressure[b_idx] >= live_in_bytes);
                 let loop_pressure = loop_max_pressure[b_idx] - live_in_bytes;
                 let entry_limit = limit.saturating_sub(loop_pressure);
-                while let Some(nu) = rev_nu.pop() {
-                    let ssa = f.ssa_alloc.lookup_by_idx(nu.0.idx);
+                while let Some(nu) = candidates.pop() {
+                    let ssa = f.ssa_alloc.lookup_by_idx(nu.2);
                     let ssa_bytes = u32::from(ssa.bytes());
                     if live.bytes().reg + ssa_bytes > entry_limit {
                         break;
