@@ -2886,8 +2886,13 @@ v3dv_compute_ez_state(struct vk_dynamic_graphics_state *dyn,
 
    *ez_state = v3dv_compare_op_ez_direction(dyn->ds.depth.compare_op);
 
-   /* If stencil is enabled and is not a no-op, we need to disable EZ */
-   if (dyn->ds.stencil.test_enable &&
+   /* If stencil is enabled and is not a no-op, we need to disable EZ. Without
+    * a stencil attachment the stencil test is disabled in CFG_BITS, so the
+    * stencil ops don't matter.
+    */
+   const bool has_stencil =
+      pipeline->rendering_info.stencil_attachment_format != VK_FORMAT_UNDEFINED;
+   if (dyn->ds.stencil.test_enable && has_stencil &&
        (!stencil_op_is_no_op(&dyn->ds.stencil.front) ||
         !stencil_op_is_no_op(&dyn->ds.stencil.back))) {
       *ez_state = V3D_EZ_DISABLED;
