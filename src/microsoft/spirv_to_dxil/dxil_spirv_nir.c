@@ -30,6 +30,7 @@
 #include "spirv/spirv_info.h"
 #include "util/blob.h"
 #include "dxil_spirv_nir.h"
+#include "nir_deref.h"
 #include "nir_xfb_info.h"
 
 #include "git_sha1.h"
@@ -87,7 +88,7 @@ spirv_to_nir_options = {
    .capabilities = &spirv_caps,
    .ubo_addr_format = nir_address_format_32bit_index_offset,
    .ssbo_addr_format = nir_address_format_32bit_index_offset,
-   .shared_addr_format = nir_address_format_logical,
+   .shared_addr_format = nir_address_format_32bit_offset,
    .phys_ssbo_addr_format = nir_address_format_32bit_index_offset_pack64,
 
    .min_ubo_alignment = 256, /* D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT */
@@ -897,6 +898,33 @@ merge_ubos_and_ssbos(nir_shader *nir)
    return progress;
 }
 
+static bool
+has_complex_shared_derefs(nir_shader *nir)
+{
+   nir_foreach_function_impl(impl, nir) {
+      nir_foreach_block(block, impl) {
+         nir_foreach_instr(instr, block) {
+            if (instr->type != nir_instr_type_deref)
+               continue;
+
+            nir_deref_instr *deref = nir_instr_as_deref(instr);
+            if (!nir_deref_mode_may_be(deref, nir_var_mem_shared))
+               continue;
+
+            if (deref->deref_type == nir_deref_type_cast ||
+                deref->deref_type == nir_deref_type_ptr_as_array)
+               return true;
+
+            if (deref->deref_type == nir_deref_type_var &&
+                nir_deref_instr_has_complex_use(deref,
+                   nir_deref_instr_has_complex_use_allow_atomics))
+               return true;
+         }
+      }
+   }
+   return false;
+}
+
 void
 dxil_spirv_nir_passes(nir_shader *nir,
                       const struct dxil_spirv_runtime_conf *conf,
@@ -1023,7 +1051,7 @@ dxil_spirv_nir_passes(nir_shader *nir,
    NIR_PASS(_, nir, nir_lower_explicit_io, nir_var_mem_global,
               nir_address_format_32bit_index_offset_pack64);
 
-   if (nir->info.shared_memory_explicit_layout) {
+   if (nir->info.shared_memory_explicit_layout || has_complex_shared_derefs(nir)) {
       NIR_PASS(_, nir, nir_lower_vars_to_explicit_types, nir_var_mem_shared,
                  shared_var_info);
       NIR_PASS(_, nir, dxil_nir_split_unaligned_loads_stores, nir_var_mem_shared);
