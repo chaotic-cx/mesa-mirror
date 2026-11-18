@@ -81,6 +81,8 @@ spirv_caps = {
    .Float64 = true,
    .Tessellation = true,
    .PhysicalStorageBufferAddresses = true,
+   .VariablePointersStorageBuffer = true,
+   .VariablePointers = true,
 };
 
 static const struct spirv_to_nir_options
