@@ -983,18 +983,18 @@ kgsl_syncobj_wait(struct tu_device *device,
       while (s->state == KGSL_SYNCOBJ_STATE_UNSIGNALED) {
          int ret;
          if (abs_timeout_ns == UINT64_MAX) {
-            ret = pthread_cond_wait(&device->timeline_cond,
-                                    &device->submit_mutex);
+            ret = u_cnd_monotonic_wait(&device->timeline_cond,
+                                       &device->submit_mutex);
          } else {
-            ret = pthread_cond_timedwait(&device->timeline_cond,
-                                         &device->submit_mutex, &abstime);
+            ret = u_cnd_monotonic_timedwait(&device->timeline_cond,
+                                            &device->submit_mutex, &abstime);
          }
-         if (ret != 0) {
+         if (ret != thrd_success) {
             mtx_unlock(&device->submit_mutex);
-            if (ret == ETIMEDOUT)
+            if (ret == thrd_timedout)
                return VK_TIMEOUT;
 
-            return vk_errorf(device, VK_ERROR_UNKNOWN, "KGSL pending sync wait failed: %s", strerror(ret));
+            return vk_errorf(device, VK_ERROR_UNKNOWN, "KGSL pending sync wait failed: %d", ret);
          }
       }
 

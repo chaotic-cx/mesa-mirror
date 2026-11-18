@@ -405,7 +405,7 @@ queue_submit_sparse(struct vk_queue *_queue, struct vk_queue_submit *vk_submit)
    device->submit_count++;
 
    mtx_unlock(&device->submit_mutex);
-   pthread_cond_broadcast(&queue->device->timeline_cond);
+   u_cnd_monotonic_broadcast(&queue->device->timeline_cond);
 
 out:
    tu_submit_finish(device, submit);
@@ -597,7 +597,7 @@ queue_submit(struct vk_queue *_queue, struct vk_queue_submit *vk_submit)
    device->submit_count++;
 
    mtx_unlock(&device->submit_mutex);
-   pthread_cond_broadcast(&queue->device->timeline_cond);
+   u_cnd_monotonic_broadcast(&queue->device->timeline_cond);
 
    u_trace_context_process(&device->trace_context, false);
 
