@@ -2859,7 +2859,7 @@ tu_device_destroy_mutexes(struct tu_device *device)
 
    u_rwlock_destroy(&device->dma_bo_lock);
    u_rwlock_destroy(&device->vm_bind_fence_lock);
-   pthread_mutex_destroy(&device->submit_mutex);
+   mtx_destroy(&device->submit_mutex);
 
    if (device->physical_device->has_set_iova) {
       mtx_destroy(&device->vma_mutex);
@@ -2983,7 +2983,7 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
 
    u_rwlock_init(&device->dma_bo_lock);
    u_rwlock_init(&device->vm_bind_fence_lock);
-   pthread_mutex_init(&device->submit_mutex, NULL);
+   mtx_init(&device->submit_mutex, mtx_plain);
    device->vm_bind_fence_fd = -1;
 
    if (physical_device->has_set_iova) {
