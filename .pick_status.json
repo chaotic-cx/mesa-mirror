@@ -18724,7 +18724,7 @@
         "description": "radv: fix inherited pipeline statistics/occlusion queries with secondaries",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": "Waiting for developer direction on what to do. Causes regressions in a couple of tests:\ntrace/zink-radv-vangogh/godot/Material Testers.x86_64_2020.04.08_13.38_frame799.rdc: fail\ntrace/zink-radv-vangogh/humus/AmbientAperture-v2.trace: fail\ntrace/zink-radv-vangogh/humus/Portals-v2.trace: fail"
