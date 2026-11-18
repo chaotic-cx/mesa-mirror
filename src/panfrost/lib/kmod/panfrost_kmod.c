@@ -1238,7 +1238,7 @@ syncobjs_alloc_error:
 }
 
 static struct pan_kmod_bo *
-panfrost_vdrm_bo_import(struct pan_kmod_dev *dev, uint32_t handle, size_t size)
+panfrost_vdrm_bo_import(struct pan_kmod_dev *dev, uint32_t handle, uint64_t size)
 {
    struct panfrost_vdrm_device *pan_vdrm = pan_dev_to_vdrm_dev(dev);
    struct panfrost_ccmd_get_bo_offset_rsp *rsp;
@@ -1300,7 +1300,7 @@ panfrost_vdrm_bo_free(struct pan_kmod_bo *bo)
 
 static struct pan_kmod_bo *
 panfrost_vdrm_bo_alloc(struct pan_kmod_dev *dev,
-                       struct pan_kmod_vm *exclusive_vm, size_t size,
+                       struct pan_kmod_vm *exclusive_vm, uint64_t size,
                        uint32_t flags)
 {
    struct panfrost_vdrm_device *pan_vdrm = pan_dev_to_vdrm_dev(dev);
