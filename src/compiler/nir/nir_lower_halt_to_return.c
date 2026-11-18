@@ -7,22 +7,37 @@
 #include "nir_builder.h"
 
 static bool
-pass(nir_builder *b, nir_instr *instr, void *data)
+nir_lower_halt_to_return_impl(nir_function_impl *impl)
 {
-   if (instr->type != nir_instr_type_jump)
-      return false;
+   bool progress = false;
 
-   nir_jump_instr *jump = nir_instr_as_jump(instr);
-   if (jump->type == nir_jump_halt) {
+   nir_foreach_block(block, impl) {
+      if (exec_list_is_empty(&block->instr_list))
+         continue;
+
+      nir_instr *instr = nir_block_last_instr(block);
+      if (instr->type != nir_instr_type_jump)
+         continue;
+
+      nir_jump_instr *jump = nir_instr_as_jump(instr);
+      if (jump->type != nir_jump_halt)
+         continue;
+
       jump->type = nir_jump_return;
-      return true;
+      progress = true;
    }
 
-   return false;
+   return nir_progress(progress, impl,
+                       nir_metadata_all & ~nir_metadata_divergence);
 }
 
 bool
 nir_lower_halt_to_return(nir_shader *nir)
 {
-   return nir_shader_instructions_pass(nir, pass, nir_metadata_all, NULL);
+   bool progress = false;
+
+   nir_foreach_function_impl(impl, nir)
+      progress |= nir_lower_halt_to_return_impl(impl);
+
+   return progress;
 }
