@@ -12,6 +12,7 @@
 #include "radv_meta.h"
 #include "radv_tracepoints.h"
 #include "vk_format.h"
+#include "vk_image.h"
 
 /**
  * Decompress CMask/FMask before resolving a multisampled source image.
@@ -92,20 +93,33 @@ radv_decompress_resolve_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRe
       const struct VkSampleLocationsInfoEXT *sample_locs =
          vk_find_struct_const(pRenderingInfo->pNext, SAMPLE_LOCATIONS_INFO_EXT);
 
-      if ((subresource.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) && depth_att->resolveMode != VK_RESOLVE_MODE_NONE) {
-         VkImageSubresourceLayers depth_subresource = subresource;
-         depth_subresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+      const bool need_depth_resolve =
+         (subresource.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) && depth_att->resolveMode != VK_RESOLVE_MODE_NONE;
+      const bool need_stencil_resolve =
+         (subresource.aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) && stencil_att->resolveMode != VK_RESOLVE_MODE_NONE;
 
-         radv_decompress_resolve_src(cmd_buffer, src_iview->image, depth_att->imageLayout, &depth_subresource,
+      if (need_depth_resolve && need_stencil_resolve &&
+          vk_depth_and_stencil_layouts_equal(depth_att->imageLayout, stencil_att->imageLayout)) {
+         /* Depth and stencil aspects have equivalent layouts. Decompress both in a single barrier. */
+         radv_decompress_resolve_src(cmd_buffer, src_iview->image,
+                                     vk_depth_to_depth_stencil_layout(depth_att->imageLayout), &subresource,
                                      sample_locs);
-      }
+      } else {
+         if (need_depth_resolve) {
+            VkImageSubresourceLayers depth_subresource = subresource;
+            depth_subresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
 
-      if ((subresource.aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) && stencil_att->resolveMode != VK_RESOLVE_MODE_NONE) {
-         VkImageSubresourceLayers stencil_subresource = subresource;
-         stencil_subresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+            radv_decompress_resolve_src(cmd_buffer, src_iview->image, depth_att->imageLayout, &depth_subresource,
+                                        sample_locs);
+         }
 
-         radv_decompress_resolve_src(cmd_buffer, src_iview->image, stencil_att->imageLayout, &stencil_subresource,
-                                     sample_locs);
+         if (need_stencil_resolve) {
+            VkImageSubresourceLayers stencil_subresource = subresource;
+            stencil_subresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+
+            radv_decompress_resolve_src(cmd_buffer, src_iview->image, stencil_att->imageLayout, &stencil_subresource,
+                                        sample_locs);
+         }
       }
    }
 
