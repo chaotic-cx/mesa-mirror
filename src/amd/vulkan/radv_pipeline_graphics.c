@@ -1027,6 +1027,8 @@ radv_generate_graphics_state_key(const struct radv_compiler_info *compiler_info,
    const bool vrs_disabled_by_sample_shading = key.ms.sample_shading_enable;
    const bool vrs_is_possible = !vrs_disabled_by_msaa_8x && !vrs_disabled_by_sample_shading;
 
+   key.has_vrs_ds_export_bug = compiler_info->ac->has_vrs_ds_export_bug;
+
    key.ps.force_vrs_enabled = vrs_is_possible && compiler_info->force_vrs_enabled && !radv_is_static_vrs_enabled(state);
 
    if (!vrs_is_possible || (!radv_is_static_vrs_enabled(state) && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_FSR) &&

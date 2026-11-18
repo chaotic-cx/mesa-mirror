@@ -1841,6 +1841,7 @@ radv_graphics_state_key_init(const struct radv_compiler_info *compiler_info, str
 
    key->vrs_may_be_enabled = compiler_info->ac->gfx_level >= GFX10_3;
    key->adjust_frag_coord_z = compiler_info->ac->has_vrs_frag_pos_z_bug;
+   key->has_vrs_ds_export_bug = compiler_info->ac->has_vrs_ds_export_bug;
 
    /* Assume everything is unknown or dynammic by default. */
    key->vs.has_prolog = true;

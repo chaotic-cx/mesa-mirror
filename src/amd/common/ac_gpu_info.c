@@ -414,6 +414,8 @@ ac_fill_compiler_info(struct radeon_info *info, const struct drm_amdgpu_info_dev
 
    out->has_vrs_frag_pos_z_bug =
       info->family == CHIP_NAVI21 || info->family == CHIP_NAVI22 || info->family == CHIP_VANGOGH;
+   out->has_vrs_ds_export_bug =
+      info->family == CHIP_NAVI21 || info->family == CHIP_NAVI22 || info->family == CHIP_VANGOGH;
 
    /* Some GFX10 chips can hang when NGG exports zero vertices and primitives.
     * The workaround is to always export a single degenerate triangle.
@@ -453,6 +455,7 @@ ac_fill_compiler_info(struct radeon_info *info, const struct drm_amdgpu_info_dev
    if (compat_mode && info->family == CHIP_REMBRANDT) {
       out->has_ngg_passthru_no_msg = false;
       out->has_vrs_frag_pos_z_bug = true;
+      out->has_vrs_ds_export_bug = true;
    }
 
    out->has_desc_resource_level = (info->gfx_level >= GFX10 && info->gfx_level < GFX11) ||
@@ -2256,6 +2259,7 @@ void ac_print_gpu_info(FILE *f, const struct radeon_info *info, int fd)
    fprintf(f, "    has_primid_instancing_bug = %i\n", info->compiler_info.has_primid_instancing_bug);
    fprintf(f, "    has_cs_regalloc_hang_bug = %i\n", info->compiler_info.has_cs_regalloc_hang_bug);
    fprintf(f, "    has_smem_with_null_prt_bug = %i\n", info->compiler_info.has_smem_with_null_prt_bug);
+   fprintf(f, "    has_vrs_ds_export_bug = %i\n", info->compiler_info.has_vrs_ds_export_bug);
 
    fprintf(f, "Ring info:\n");
    if (info->gfx_level >= GFX11) {
