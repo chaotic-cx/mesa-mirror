@@ -116,25 +116,25 @@ struct PhysRegIterator {
 };
 
 struct vector_info {
-   vector_info() : is_weak(false), index(0), num_parts(0), parts(NULL) {}
+   vector_info() : is_weak(false), index(0) {}
    vector_info(Instruction* instr, unsigned idx, unsigned start = 0, bool weak = false)
-       : is_weak(weak), index(idx),
-         num_parts(instr->operands.size() - start - (instr_disables_wqm(instr) * 2)),
-         parts(instr->operands.begin() + start)
+       : is_weak(weak), index(idx)
    {
-      if (parts[0].isVectorAligned()) {
+      int num_parts = instr->operands.size() - start - (instr_disables_wqm(instr) * 2);
+      if (instr->operands[start].isVectorAligned()) {
          num_parts = 1;
-         while (parts[num_parts - 1].isVectorAligned())
+         while (instr->operands[start + num_parts - 1].isVectorAligned())
             num_parts++;
       }
+
+      parts = span<Operand, uint32_t>(instr->operands, start, num_parts);
    }
 
    /* If true, then we should stop trying to form a vector if anything goes wrong. Useful for when
     * the cost of failing does not introduce copies. */
    bool is_weak;
    uint16_t index;
-   uint32_t num_parts;
-   Operand* parts;
+   span<Operand, uint32_t> parts;
 };
 
 struct vector_operand {
@@ -1709,14 +1709,12 @@ bool
 is_vector_intact(ra_ctx& ctx, const RegisterFile& reg_file, const vector_info& vec_info)
 {
    unsigned size = 0;
-   for (unsigned i = 0; i < vec_info.num_parts; i++)
-      size += vec_info.parts[i].bytes();
+   for (Operand op : vec_info.parts)
+      size += op.bytes();
 
    PhysReg first{512};
    int offset = 0;
-   for (unsigned i = 0; i < vec_info.num_parts; i++) {
-      Operand op = vec_info.parts[i];
-
+   for (Operand op : vec_info.parts) {
       if (ctx.assignments[op.tempId()].assigned) {
          PhysReg reg = ctx.assignments[op.tempId()].reg;
 
@@ -1759,8 +1757,9 @@ get_reg_vector(ra_ctx& ctx, const RegisterFile& reg_file, Temp temp, aco_ptr<Ins
        * - whether the operand is assigned and
        * - we can use the register relative to that operand
        */
-      for (unsigned i = 0; i < vec.num_parts; i++) {
+      for (unsigned i = 0; i < vec.parts.size(); i++) {
          const Operand& op = vec.parts[i];
+
          if (i != vec.index && op.isTemp() && op.getTemp().type() == temp.type() &&
              (ctx.assignments[op.tempId()].assigned ||
               ctx.assignments[op.tempId()].precolor_affinity)) {
@@ -3174,15 +3173,17 @@ create_phi_vector_affinities(ra_ctx& ctx, aco_ptr<Instruction>& instr,
       return;
    vector_info& dest_vector = it->second;
 
-   auto pair = vector_phis.try_emplace(dest_vector.parts, instr->operands.size(), dest_vector);
+   auto pair =
+      vector_phis.try_emplace(dest_vector.parts.begin(), instr->operands.size(), dest_vector);
    std::vector<vector_info>& src_vectors = pair.first->second;
    if (pair.second) {
       RegType type = instr->definitions[0].regClass().type();
 
       for (vector_info& src_vector : src_vectors) {
-         src_vector.parts =
-            (Operand*)ctx.memory.allocate(sizeof(Operand) * src_vector.num_parts, alignof(Operand));
-         for (unsigned j = 0; j < src_vector.num_parts; j++)
+         Operand* parts = (Operand*)ctx.memory.allocate(sizeof(Operand) * src_vector.parts.size(),
+                                                        alignof(Operand));
+         src_vector.parts = span<Operand, uint32_t>(parts, src_vector.parts.size());
+         for (unsigned j = 0; j < src_vector.parts.size(); j++)
             src_vector.parts[j] = Operand(RegClass::get(type, dest_vector.parts[j].bytes()));
       }
    }
@@ -3422,8 +3423,8 @@ get_affinities(ra_ctx& ctx)
    for (std::pair<uint32_t, Instruction*> pair : ctx.split_vectors) {
       Instruction* split = pair.second;
 
-      vector_info info;
-      info.num_parts = split->definitions.size();
+      Operand* parts = NULL;
+      uint32_t num_parts = split->definitions.size();
 
       unsigned num_temps = 0;
       for (unsigned i = 0; i < split->definitions.size(); i++) {
@@ -3432,19 +3433,20 @@ get_affinities(ra_ctx& ctx)
          if (!id || def.regClass().type() != split->operands[0].regClass().type())
             continue;
 
-         if (!info.parts) {
-            info.parts =
-               (Operand*)ctx.memory.allocate(sizeof(Operand) * info.num_parts, alignof(Operand));
+         if (!parts) {
+            parts = (Operand*)ctx.memory.allocate(sizeof(Operand) * num_parts, alignof(Operand));
             for (unsigned j = 0; j < split->definitions.size(); j++)
-               info.parts[j] = Operand(split->definitions[j].regClass());
+               parts[j] = Operand(split->definitions[j].regClass());
          }
 
-         info.parts[i] = Operand(Temp(id, ctx.program->temp_rc[id]));
+         parts[i] = Operand(Temp(id, ctx.program->temp_rc[id]));
          num_temps++;
       }
       if (!num_temps)
          continue;
 
+      vector_info info;
+      info.parts = span<Operand, uint32_t>(parts, num_parts);
       for (unsigned i = 0; i < split->definitions.size(); i++) {
          uint32_t id = info.parts[i].tempId();
          if (!id)
