@@ -5794,7 +5794,7 @@
         "description": "panvk/csf: fix the tiler OOM FBD count for sparse multiview",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f2b7217197538f20de14c18095f0b7da4ed8eec4",
         "notes": null
