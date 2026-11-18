@@ -899,6 +899,28 @@ merge_ubos_and_ssbos(nir_shader *nir)
 }
 
 static bool
+fold_vulkan_resource_reindex_instr(nir_builder *b, nir_intrinsic_instr *intr, void *data)
+{
+   if (intr->intrinsic != nir_intrinsic_vulkan_resource_reindex)
+      return false;
+
+   nir_intrinsic_instr *base = nir_src_as_intrinsic(intr->src[0]);
+   if (!base || base->intrinsic != nir_intrinsic_vulkan_resource_index)
+      return false;
+
+   b->cursor = nir_before_instr(&intr->instr);
+   nir_def *idx = nir_iadd(b, base->src[0].ssa, intr->src[1].ssa);
+   nir_def *reindexed =
+      nir_vulkan_resource_index(b, intr->def.num_components, intr->def.bit_size, idx,
+                                .desc_set = nir_intrinsic_desc_set(base),
+                                .binding = nir_intrinsic_binding(base),
+                                .desc_type = nir_intrinsic_desc_type(base),
+                                .resource_type = nir_intrinsic_resource_type(base));
+   nir_def_replace(&intr->def, reindexed);
+   return true;
+}
+
+static bool
 has_complex_shared_derefs(nir_shader *nir)
 {
    nir_foreach_function_impl(impl, nir) {
@@ -1045,6 +1067,8 @@ dxil_spirv_nir_passes(nir_shader *nir,
               conf->push_constant_cbv.base_shader_register,
               &push_constant_size);
 
+   NIR_PASS(_, nir, nir_shader_intrinsics_pass, fold_vulkan_resource_reindex_instr,
+              nir_metadata_control_flow, NULL);
    NIR_PASS(_, nir, dxil_spirv_nir_lower_buffer_device_address);
    NIR_PASS(_, nir, nir_lower_explicit_io, nir_var_mem_ubo | nir_var_mem_ssbo,
               nir_address_format_32bit_index_offset);
