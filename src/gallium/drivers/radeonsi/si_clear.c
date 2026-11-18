@@ -1108,6 +1108,18 @@ static void gfx12_clear(struct pipe_context *ctx, unsigned buffers,
    if (!buffers)
       return; /* all buffers have been cleared */
 
+   /* The clear rewrites HiZ only where it writes depth. Only an unconditional clear
+    * of all layers and the whole size of a level can remove the mark of that level.
+    */
+   unsigned level = fb->zsbuf.level;
+
+   if (sctx->gfx_level == GFX12 && buffers & PIPE_CLEAR_DEPTH && !sctx->render_cond_enabled &&
+       fb->zsbuf.first_layer == 0 &&
+       fb->zsbuf.last_layer == util_max_layer(&zstex->buffer.b.b, level) &&
+       fb->width == u_minify(zstex->buffer.b.b.width0, level) &&
+       fb->height == u_minify(zstex->buffer.b.b.height0, level))
+      zstex->gfx12_hiz.invalid_level_mask &= ~BITFIELD_BIT(level);
+
    if (unlikely(si_is_sqtt_active(sctx))) {
       if (buffers & PIPE_CLEAR_COLOR)
          sctx->sqtt.next_event = EventCmdClearColorImage;
@@ -1115,10 +1127,30 @@ static void gfx12_clear(struct pipe_context *ctx, unsigned buffers,
          sctx->sqtt.next_event = EventCmdClearDepthStencilImage;
    }
 
+   /* A combined depth+stencil clear would disable HiZ and mark it invalid. Clear
+    * stencil in a separate draw so that the depth clear keeps HiZ enabled.
+    */
+   unsigned split = 0;
+
+   if (sctx->gfx_level == GFX12 &&
+       (buffers & PIPE_CLEAR_DEPTHSTENCIL) == PIPE_CLEAR_DEPTHSTENCIL &&
+       zstex->surface.u.gfx9.zs.hiz.offset && !zstex->gfx12_hiz.force_disable)
+      split = PIPE_CLEAR_STENCIL;
+
    si_blitter_begin(sctx, SI_CLEAR);
    util_blitter_clear(sctx->blitter, fb->width, fb->height, util_framebuffer_get_num_layers(fb),
-                      buffers, color, depth, stencil, sctx->framebuffer.nr_samples > 1);
+                      buffers & ~split, color, depth, stencil, sctx->framebuffer.nr_samples > 1);
    si_blitter_end(sctx);
+
+   if (split) {
+      if (unlikely(si_is_sqtt_active(sctx)))
+         sctx->sqtt.next_event = EventCmdClearDepthStencilImage;
+
+      si_blitter_begin(sctx, SI_CLEAR);
+      util_blitter_clear(sctx->blitter, fb->width, fb->height, util_framebuffer_get_num_layers(fb),
+                         split, color, depth, stencil, sctx->framebuffer.nr_samples > 1);
+      si_blitter_end(sctx);
+   }
 
    /* This is only used by the driver, not the hw. */
    if (buffers & PIPE_CLEAR_DEPTH) {

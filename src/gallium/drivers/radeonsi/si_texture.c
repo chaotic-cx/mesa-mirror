@@ -620,6 +620,7 @@ static void si_reallocate_texture_inplace(struct si_context *sctx, struct si_tex
       tex->db_compatible = new_tex->db_compatible;
       tex->can_sample_z = new_tex->can_sample_z;
       tex->can_sample_s = new_tex->can_sample_s;
+      tex->gfx12_hiz = new_tex->gfx12_hiz;
 
       tex->displayable_dcc_dirty = new_tex->displayable_dcc_dirty;
 

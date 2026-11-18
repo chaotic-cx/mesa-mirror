@@ -356,7 +356,11 @@ struct si_texture {
    bool can_sample_z : 1;
    bool can_sample_s : 1;
    bool htile_pipe_misaligned : 1; /* see ac_surface_is_meta_pipe_misaligned */
-   bool gfx12_force_disable_hiz : 1;
+
+   struct {
+      bool force_disable : 1;
+      uint32_t invalid_level_mask; /* HiZ of a level is stale until a depth clear of the whole level */
+   } gfx12_hiz;
 
    /* We need to track DCC dirtiness, because st/dri usually calls
     * flush_resource twice per frame (not a bug) and we don't wanna
@@ -717,7 +721,12 @@ struct si_framebuffer {
    bool has_dcc_msaa;
    bool disable_vrs_flat_shading;
    bool has_stencil;
-   bool gfx12_has_hiz;
+
+   struct {
+      bool enabled;               /* off for depth+stencil draws or invalid HiZ (full wa) */
+      bool invalidate_after_draw; /* each draw marks the zsbuf level invalid (depth write with HiZ off) */
+      uint32_t invalid_level_mask; /* zsbuf invalid_level_mask as last seen by this context */
+   } gfx12_hiz;
 };
 
 struct si_signed_scissor {

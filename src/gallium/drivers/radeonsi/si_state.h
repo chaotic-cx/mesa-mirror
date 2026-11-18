@@ -146,6 +146,7 @@ struct si_state_dsa {
    bool db_can_write : 1;
    bool depth_bounds_enabled : 1;
    bool gfx12_force_stencil_valid : 1;
+   bool stencil_may_fail_or_write : 1;
 };
 
 struct si_stencil_ref {
@@ -473,6 +474,7 @@ void si_make_buffer_descriptor(struct si_screen *screen, struct si_resource *buf
 void si_mark_display_dcc_dirty(struct si_context *sctx, struct si_texture *tex);
 void si_ps_key_update_framebuffer(struct si_context *sctx);
 void si_update_ps_iter_samples(struct si_context *sctx);
+void si_gfx12_update_hiz(struct si_context *sctx);
 void si_save_qbo_state(struct si_context *sctx, struct si_qbo_state *st);
 void si_restore_qbo_state(struct si_context *sctx, struct si_qbo_state *st);
 bool si_is_format_supported(struct pipe_screen *screen, enum pipe_format format,

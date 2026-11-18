@@ -1300,6 +1300,9 @@ static void si_bind_rs_state(struct pipe_context *ctx, void *state)
        old_rs->point_smooth != rs->point_smooth)
       si_update_ps_inputs_read_or_disabled(sctx);
 
+   if (sctx->gfx_level == GFX12 && old_rs->rasterizer_discard != rs->rasterizer_discard)
+      si_gfx12_update_hiz(sctx);
+
    if (old_rs->point_smooth != rs->point_smooth ||
        old_rs->line_smooth != rs->line_smooth ||
        old_rs->poly_smooth != rs->poly_smooth ||
@@ -1507,6 +1510,12 @@ static void *si_create_dsa_state(struct pipe_context *ctx,
       }
    }
 
+   dsa->stencil_may_fail_or_write =
+      dsa->stencil_enabled &&
+      (state->stencil[0].func != PIPE_FUNC_ALWAYS ||
+       (state->stencil[1].enabled && state->stencil[1].func != PIPE_FUNC_ALWAYS) ||
+       dsa->stencil_write_enabled || dsa->gfx12_force_stencil_valid);
+
    bool zfunc_is_ordered =
       state->depth_func == PIPE_FUNC_NEVER || state->depth_func == PIPE_FUNC_LESS ||
       state->depth_func == PIPE_FUNC_LEQUAL || state->depth_func == PIPE_FUNC_GREATER ||
@@ -1621,6 +1630,38 @@ static void si_pm4_emit_dsa(struct si_context *sctx, unsigned index)
    sctx->emitted.named.dsa = state;
 }
 
+void si_gfx12_update_hiz(struct si_context *sctx)
+{
+   struct si_texture *zstex = (struct si_texture *)sctx->framebuffer.state.zsbuf.texture;
+   struct si_state_dsa *dsa = sctx->queued.named.dsa;
+   bool stencil = sctx->framebuffer.has_stencil && dsa->stencil_may_fail_or_write;
+   bool has_hiz = false;
+
+   sctx->framebuffer.gfx12_hiz.invalidate_after_draw = false;
+   sctx->framebuffer.gfx12_hiz.invalid_level_mask = zstex ? zstex->gfx12_hiz.invalid_level_mask : 0;
+
+   if (stencil && !sctx->screen->options.alt_hiz_logic)
+      zstex->gfx12_hiz.force_disable = true;
+
+   if (zstex && zstex->surface.u.gfx9.zs.hiz.offset && !zstex->gfx12_hiz.force_disable) {
+      has_hiz = !(zstex->gfx12_hiz.invalid_level_mask &
+                  BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level)) &&
+                !(stencil && (G_028800_Z_ENABLE(dsa->db_depth_control) ||
+                              dsa->depth_bounds_enabled));
+      sctx->framebuffer.gfx12_hiz.invalidate_after_draw =
+         !has_hiz && dsa->depth_write_enabled &&
+         G_028800_ZFUNC(dsa->db_depth_control) != V_028800_FRAG_NEVER &&
+         !sctx->queued.named.rasterizer->rasterizer_discard;
+   }
+
+   if (sctx->framebuffer.gfx12_hiz.enabled != has_hiz) {
+      sctx->framebuffer.gfx12_hiz.enabled = has_hiz;
+      sctx->framebuffer.dirty_zsbuf = true;
+      si_mark_atom_dirty(sctx, &sctx->atoms.s.framebuffer);
+      si_mark_atom_dirty(sctx, &sctx->atoms.s.msaa_config);
+   }
+}
+
 static void si_bind_dsa_state(struct pipe_context *ctx, void *state)
 {
    struct si_context *sctx = (struct si_context *)ctx;
@@ -1640,18 +1681,8 @@ static void si_bind_dsa_state(struct pipe_context *ctx, void *state)
       si_mark_atom_dirty(sctx, &sctx->atoms.s.stencil_ref);
    }
 
-   struct si_texture *zstex = (struct si_texture*)sctx->framebuffer.state.zsbuf.texture;
-
-   if (sctx->gfx_level == GFX12 && !sctx->screen->options.alt_hiz_logic &&
-       sctx->framebuffer.has_stencil && dsa->stencil_enabled && !zstex->gfx12_force_disable_hiz) {
-      zstex->gfx12_force_disable_hiz = true;
-      si_mark_atom_dirty(sctx, &sctx->atoms.s.framebuffer);
-
-      if (sctx->framebuffer.gfx12_has_hiz) {
-         sctx->framebuffer.gfx12_has_hiz = false;
-         si_mark_atom_dirty(sctx, &sctx->atoms.s.msaa_config);
-      }
-   }
+   if (sctx->gfx_level == GFX12)
+      si_gfx12_update_hiz(sctx);
 
    if (old_dsa->alpha_func != dsa->alpha_func) {
       si_ps_key_update_dsa(sctx);
@@ -2515,7 +2546,6 @@ static void si_set_framebuffer_state(struct pipe_context *ctx,
       old_has_zsbuf &&
       ((struct si_texture *)sctx->framebuffer.state.zsbuf.texture)->surface.has_stencil;
    uint8_t old_db_format_index = old_has_zsbuf ? sctx->framebuffer.zs.db_format_index : -1;
-   bool old_gfx12_has_hiz = sctx->framebuffer.gfx12_has_hiz;
    int i;
 
    /* Reject zero-sized framebuffers due to a hw bug on GFX6 that occurs
@@ -2595,7 +2625,6 @@ static void si_set_framebuffer_state(struct pipe_context *ctx,
    sctx->framebuffer.min_bytes_per_pixel = 0;
    sctx->framebuffer.disable_vrs_flat_shading = false;
    sctx->framebuffer.has_stencil = false;
-   sctx->framebuffer.gfx12_has_hiz = false;
 
    for (i = 0; i < state->nr_cbufs; i++) {
       if (!state->cbufs[i].texture)
@@ -2679,16 +2708,10 @@ static void si_set_framebuffer_state(struct pipe_context *ctx,
 
       if (util_format_has_stencil(util_format_description(zstex->buffer.b.b.format)))
          sctx->framebuffer.has_stencil = true;
-
-      if (sctx->gfx_level == GFX12 && !sctx->screen->options.alt_hiz_logic &&
-          sctx->framebuffer.has_stencil && sctx->queued.named.dsa->stencil_enabled)
-         zstex->gfx12_force_disable_hiz = true;
-
-      if (sctx->gfx_level == GFX12) {
-         sctx->framebuffer.gfx12_has_hiz = zstex->surface.u.gfx9.zs.hiz.offset &&
-                                         !zstex->gfx12_force_disable_hiz;
-      }
    }
+
+   if (sctx->gfx_level == GFX12)
+      si_gfx12_update_hiz(sctx);
 
    si_update_ps_colorbuf0_slot(sctx);
    si_mark_atom_dirty(sctx, &sctx->atoms.s.cb_render_state);
@@ -2701,8 +2724,7 @@ static void si_set_framebuffer_state(struct pipe_context *ctx,
    if (sctx->screen->dpbb_allowed)
       si_mark_atom_dirty(sctx, &sctx->atoms.s.dpbb_state);
 
-   if (sctx->framebuffer.any_dst_linear != old_any_dst_linear ||
-       sctx->framebuffer.gfx12_has_hiz != old_gfx12_has_hiz)
+   if (sctx->framebuffer.any_dst_linear != old_any_dst_linear)
       si_mark_atom_dirty(sctx, &sctx->atoms.s.msaa_config);
 
    if (sctx->screen->info.has_out_of_order_rast &&
@@ -3291,7 +3313,7 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
       }
       /* HiZ/S used only on gfx12 */
       if (sctx->gfx_level < GFX13) {
-         if (tex->gfx12_force_disable_hiz) {
+         if (!sctx->framebuffer.gfx12_hiz.enabled) {
             gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
          } else {
             gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, zb->ds.u.gfx12.hiz_info);
@@ -3404,7 +3426,7 @@ static void si_emit_msaa_config(struct si_context *sctx, unsigned index)
       S_028A4C_OUT_OF_ORDER_PRIMITIVE_ENABLE(out_of_order_rast) |
       S_028A4C_OUT_OF_ORDER_WATER_MARK(sctx->gfx_level >= GFX12 ? 0 : 0x7) |
       /* This should also be 0 when the VRS image is enabled. */
-      S_028A4C_WALK_ALIGN8_PRIM_FITS_ST(!sctx->framebuffer.gfx12_has_hiz &&
+      S_028A4C_WALK_ALIGN8_PRIM_FITS_ST(!sctx->framebuffer.gfx12_hiz.enabled &&
                                         /* The rule is that we can't be within 3 tiles (24 pixels)
                                          * away from the 64K viewport boundary. Use 100 because
                                          * it's more. */
