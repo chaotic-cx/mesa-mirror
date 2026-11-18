@@ -3354,8 +3354,7 @@ get_resource_handle(struct ntd_context *ctx, nir_src *src, enum dxil_resource_cl
    assert(src->ssa->num_components == 1 && src->ssa->bit_size == 32);
    nir_const_value *const_block_index = nir_src_as_const_value(*src);
    const struct dxil_value *handle_entry = NULL;
-   if (const_block_index) {
-      assert(ctx->opts->environment != DXIL_ENVIRONMENT_VULKAN);
+   if (const_block_index && ctx->opts->environment != DXIL_ENVIRONMENT_VULKAN) {
       switch (kind) {
       case DXIL_RESOURCE_KIND_CBUFFER:
          handle_entry = ctx->cbv_handles[const_block_index->u32];
@@ -3381,9 +3380,32 @@ get_resource_handle(struct ntd_context *ctx, nir_src *src, enum dxil_resource_cl
    if (handle_entry)
       return handle_entry;
 
-   if (nir_src_as_deref(*src) ||
-       ctx->opts->environment == DXIL_ENVIRONMENT_VULKAN) {
+   if (nir_src_as_deref(*src))
       return get_src_ssa(ctx, src->ssa, 0);
+
+   if (ctx->opts->environment == DXIL_ENVIRONMENT_VULKAN) {
+      const struct dxil_value *val = get_src_ssa(ctx, src->ssa, 0);
+      if (!val || dxil_value_get_type(val) == dxil_module_get_handle_type(&ctx->mod))
+         return val;
+
+      /* In bindless mode, SSBO/BDA accesses without a load_vulkan_descriptor
+       * carry the raw descriptor heap index (always a UAV descriptor in the
+       * heap) instead of a handle. Bound mode resolves variable pointers back
+       * to load_vulkan_descriptor before emission, so anything else is a bug.
+       */
+      if (!ctx->opts->vulkan_bindless || kind != DXIL_RESOURCE_KIND_RAW_BUFFER) {
+         assert(!"Vulkan resource access without a handle");
+         return NULL;
+      }
+
+      const struct dxil_value *heap_idx = get_src(ctx, src, 0, nir_type_uint32);
+      const struct dxil_value *unannotated_handle =
+         emit_createhandle_heap(ctx, heap_idx, false, true);
+      const struct dxil_value *res_props =
+         dxil_module_get_buffer_res_props_const(&ctx->mod, DXIL_RESOURCE_CLASS_UAV, kind);
+      if (!unannotated_handle || !res_props)
+         return NULL;
+      return emit_annotate_handle(ctx, unannotated_handle, res_props);
    }
 
    unsigned space = 0;
