@@ -1093,6 +1093,24 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 			a DX11-specific optimization (since in DX11 you can only
 			predicate on the result of queries).
 		-->
+		<value name="PRED_SRC_QUERY_WAIT" value="1">
+			<doc>
+				Read a query record of a 64-bit begin count, a
+				32-bit "nonzero" flag at +8, and a 64-bit end
+				count at +16.  The result is nonzero if the flag
+				is set or end != begin, in which case the CP
+				also writes 1 to the flag.  Waits while the end
+				count is ~0 (unavailable).  Unlike PRED_SRC_MEM,
+				TEST=1 passes when the result is nonzero, and
+				TEST=0 when it is zero.
+			</doc>
+		</value>
+		<value name="PRED_SRC_QUERY_NOWAIT" value="2">
+			<doc>
+				PRED_SRC_QUERY_WAIT, but passing instead of
+				waiting while the end count is ~0.
+			</doc>
+		</value>
 		<value name="PRED_SRC_MEM" value="5">
 			<doc>
 				Read a 64-bit value at the given address and
