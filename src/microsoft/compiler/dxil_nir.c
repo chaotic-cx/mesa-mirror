@@ -2646,12 +2646,19 @@ set_deref_variables_coherent(nir_shader *s, nir_deref_instr *deref)
       return;
    }
 
-   /* For derefs with casts, we only support pre-lowered Vulkan accesses */
    assert(deref->deref_type == nir_deref_type_cast);
-   nir_intrinsic_instr *cast_src = nir_def_as_intrinsic(deref->parent.ssa);
-   assert(cast_src->intrinsic == nir_intrinsic_load_vulkan_descriptor);
-   nir_binding binding = nir_chase_binding(cast_src->src[0]);
-   set_binding_variables_coherent(s, binding, nir_var_mem_ssbo);
+   if (!nir_deref_mode_may_be(deref, nir_var_mem_ssbo))
+      return;
+
+   nir_binding binding = nir_chase_binding(nir_src_for_ssa(&deref->def));
+   if (binding.success) {
+      set_binding_variables_coherent(s, binding, nir_var_mem_ssbo);
+   } else {
+      nir_foreach_variable_with_modes(var, s, nir_var_mem_ssbo) {
+         if (!(var->data.access & ACCESS_NON_WRITEABLE))
+            var->data.access |= ACCESS_COHERENT;
+      }
+   }
 }
 
 static nir_def *
