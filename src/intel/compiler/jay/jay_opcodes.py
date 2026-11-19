@@ -144,11 +144,11 @@ op('sync', 1, 'u32', Props.NO_DEST, ['enum tgl_sync_function op'])
 op('schedule_barrier', 0, None, Props.NO_DEST)
 op('check_tdr', 0, None, Props.NO_DEST)
 
-for n in ['brd', 'illegal', 'goto', 'join', 'if', 'else',
-          'endif', 'while', 'break', 'cont', 'call', 'calla', 'jmpi', 'ret',
-          'loop_once', 'halt_target', 'loop_once_halt']:
+for n in ['brd', 'illegal', 'goto', 'join', 'if', 'else', 'endif', 'while',
+          'break', 'cont', 'call', 'calla', 'jmpi', 'ret', 'loop_once']:
     op(n, 0, None, Props.NO_DEST)
 
+# Disables all lanes and jumps to the EOT unconditionally
 op('halt', 0, None, Props.NO_DEST, ['bool predicate_all'])
 
 # Sources: MsgDesc, ExMsgDesc, scalar or null, payload 0..n

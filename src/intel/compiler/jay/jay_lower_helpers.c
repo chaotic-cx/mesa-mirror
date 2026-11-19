@@ -12,9 +12,8 @@
 #include "jay_private.h"
 
 struct ctx {
-   jay_block *last_source_block;
+   jay_block *halt_target;
    jay_def helper_flag;
-   bool halted, uses_terminate;
    unsigned instr_left;
 };
 
@@ -44,29 +43,34 @@ list_partition(struct list_head *src,
 }
 
 /*
- * We need the exit block to run EOT. Try to pluck out the last instruction and
- * use it for EOT in the case where we are fully halted. This breaks SSA
- * dominance invariants but that's why this is a post-RA, post-sched pass. Only
- * SWSB has to deal with the resulting mess.
+ * We split the last block before the EOT to give the HALT somewhere to jump.
+ * This breaks SSA dominance invariants but that's why this is a post-RA,
+ * post-sched pass. Only SWSB has to deal with the resulting mess.
  *
- * If there is at least one lane that does not halt, the penultimate block will
- * execute filling out any registers required by the send. The only case where
- * we come in with undefined registers is if all lanes halt and we skipped to
- * the exit block. In that case, it doesn't matter what contents we write, but
- * we do need a valid message descriptor to avoid hangs. In particular: the
- * message opcode matters (since it affects message length) but the coarse bit
- * does not matter.
+ * If there is at least one lane that does not demote, the penultimate block
+ * will execute filling out any registers required by the send. The only case
+ * where we come in with undefined registers is if all lanes were demoted and
+ * we jumped to the EOT block, in which case the lane masking of non-uniform
+ * instructions in the EOT block is unpredictable (see eot_halt_target in
+ * jay_ir.h), and the only uniform instructions in the block should be there
+ * to fill out the necessary ARF registers to EOT the thread correctly.
  */
 static void
 setup_exit_block(jay_builder *b, struct ctx *ctx)
 {
-   jay_inst *send = jay_last_inst(jay_last_source_block(b->func));
+   jay_block *last_block = jay_last_block(b->func);
+   jay_inst *send = jay_last_inst(last_block);
    assert(send && send->op == JAY_OPCODE_SEND && jay_send_eot(send));
    assert(jay_is_null(send->src[0]) && jay_is_null(send->src[1]));
-   assert(jay_send_skip_helpers(send));
 
+   b->cursor = jay_before_block(ctx->halt_target);
    jay_remove_instruction(send);
    jay_builder_insert(b, send);
+
+   ctx->halt_target->uniform = last_block->uniform;
+   ctx->halt_target->eot_halt_target = true;
+   jay_block_add_successor(last_block, ctx->halt_target, GPR);
+   list_add(&ctx->halt_target->link, &last_block->link);
 }
 
 static void
@@ -75,9 +79,7 @@ process_block(struct ctx *ctx, jay_builder *b, jay_block *block)
    jay_foreach_inst_in_block_safe_rev(block, I) {
       b->cursor = jay_before_inst(I);
 
-      if (I->op == JAY_OPCODE_HALT) {
-         ctx->halted = ctx->uses_terminate = true;
-      } else if (I->op == JAY_OPCODE_DEMOTE) {
+      if (I->op == JAY_OPCODE_DEMOTE) {
          enum gen_condition cond = I->conditional_mod;
          jay_def x = I->src[0], y = I->src[1];
 
@@ -95,18 +97,11 @@ process_block(struct ctx *ctx, jay_builder *b, jay_block *block)
          /* We are allowed to halt after a demote if all lanes are inactive
           * for performance, but it's not required for correctness. Only do
           * it if it's likely profitable.
-          *
-          * We assume a shader either uses SPIR-V demote or terminate, but
-          * not both. If the shader uses terminate, there will be an actual
-          * HALT instruction after us so we don't bother with a second HALT
-          * here. Strictly there's a corner case here if all non-helpers are
-          * terminated but lanes spawned as helpers are not terminated, but
-          * this is probably reasonable as a tradeoff.
           */
-         if (ctx->instr_left > 6 && !ctx->uses_terminate) {
+         if (ctx->instr_left > 6) {
             jay_inst *halt = jay_HALT(b, true);
             halt = jay_add_predicate(b, halt, ctx->helper_flag, jay_null());
-            ctx->halted = true;
+            halt->uniform = true;
 
             jay_block *split = jay_new_block(b->func, block->weight);
             list_partition(&block->instructions, &split->instructions,
@@ -133,7 +128,7 @@ process_block(struct ctx *ctx, jay_builder *b, jay_block *block)
             util_dynarray_clear(jay_successors(block, GPR));
 
             jay_block_add_successor(block, split, GPR);
-            jay_block_add_successor(block, jay_last_block(b->func), GPR);
+            jay_block_add_successor(block, ctx->halt_target, UGPR);
          }
       } else if (I->op == JAY_OPCODE_IS_HELPER) {
          jay_inst *mov = jay_MOV(b, I->dst, ctx->helper_flag);
@@ -158,8 +153,10 @@ jay_lower_helpers(jay_shader *shader)
    assert(shader->helpers_tracked);
    unsigned helper_flag_no =
       shader->num_regs[FLAG] - jay_phys_flag_per_virt(shader);
-   struct ctx ctx = { .helper_flag = jay_bare_reg(FLAG, jay_flag_bits(entry),
-                                                  helper_flag_no) };
+   struct ctx ctx = {
+      .helper_flag = jay_bare_reg(FLAG, jay_flag_bits(entry), helper_flag_no),
+      .halt_target = jay_new_block(entry, 1.0f),
+   };
 
    /* Initialize the helper flag sensibly based on the dispatch mask (sr0.2) */
    jay_def sr0_2 = jay_scalar(J_ARF, jay_flag_bits(entry), GEN_ARF_STATE);
@@ -177,12 +174,9 @@ jay_lower_helpers(jay_shader *shader)
       process_block(&ctx, &b, block);
    }
 
-   b.cursor = jay_after_block(jay_last_block(entry));
-   if (ctx.halted) {
-      jay_HALT_TARGET(&b);
+   if (jay_num_predecessors(ctx.halt_target, UGPR) > 0) {
+      setup_exit_block(&b, &ctx);
    }
-
-   setup_exit_block(&b, &ctx);
 }
 
 /*

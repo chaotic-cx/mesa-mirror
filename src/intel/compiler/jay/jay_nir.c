@@ -1053,6 +1053,20 @@ jay_process_nir(const struct intel_device_info *devinfo,
       BRW_NIR_PASS(nir_opt_offsets, &offset_options);
    }
 
+   /* Jay cannot model reconvergence from HALT instructions without introducing
+    * lots of hidden, UGPR-only basic blocks to join the critical edges, and
+    * fixing things up in NIR cancels most of the benefits that HALT provided
+    * in the first place, so for now we'll just lower HALT away to more IF/ELSE
+    *
+    * This can make loops divergent, so it must come before uniform loads are
+    * blockified based on the divergence of their offsets.
+    */
+   if (JAY_NIR_PASS(nir_lower_halt_to_return)) {
+      JAY_NIR_PASS(nir_lower_returns);
+      JAY_NIR_PASS(nir_lower_vars_to_ssa);
+      JAY_NIR_PASS(nir_opt_if, nir_opt_if_optimize_phi_true_false);
+   }
+
    brw_postprocess_nir_opts(pt);
 }
 

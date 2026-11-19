@@ -108,20 +108,18 @@ struct nir_to_jay_state {
    const struct intel_device_info *devinfo;
 
    jay_builder bld;
-   jay_block *current_block, *after_block, *break_block, *exit_block;
+   jay_block *current_block, *after_block, *break_block;
 
    /* Current block weight, see jay_block::weight */
    float weight;
 
-   /* Reconvergence tracking for break and halt instructions */
+   /* Reconvergence tracking for break instructions */
    jay_block *converge_block;
    struct util_dynarray converge_blocks;
-   unsigned loop_converge_block;
 
    /* Bitset of defs optimized for ballots */
    BITSET_WORD *zero_inactive;
 
-   bool needs_final_halt;
    bool efficient_64bit;
 
    /* We cache ballot(true), ctz(ballot(true)), and 4*ctz(ballot(true)) within a
@@ -3732,9 +3730,6 @@ jay_emit_jump(struct nir_to_jay_state *nj, nir_jump_instr *instr)
       jay_BREAK(&nj->bld);
       break;
    case nir_jump_halt:
-      nj->needs_final_halt = true;
-      jay_HALT(&nj->bld, false);
-      break;
    case nir_jump_return:
       /* Should be lowered */
    default:
@@ -3816,22 +3811,6 @@ jay_block_reconverge(struct nir_to_jay_state *nj,
       jay_block_add_successor(current_block, nj->break_block, GPR);
 
       util_dynarray_foreach_reverse(&nj->converge_blocks, jay_block *, conv) {
-         /* Break statements don't reconverge outside the current loop */
-         if (nj->loop_converge_block &&
-             util_dynarray_element(&nj->converge_blocks, jay_block *,
-                                   nj->loop_converge_block - 1) == conv) {
-            break;
-         }
-
-         jay_block_add_successor(current_block, *conv, UGPR);
-      }
-   } else if (jump && jump->op == JAY_OPCODE_HALT) {
-      jay_block_add_successor(current_block, nj->exit_block, GPR);
-
-      util_dynarray_foreach_reverse(&nj->converge_blocks, jay_block *, conv) {
-         /* Even though halt instructions skip the remainder of the program in
-          * the logical CFG, we could still reconverge physically
-          */
          jay_block_add_successor(current_block, *conv, UGPR);
       }
    } else {
@@ -3876,17 +3855,9 @@ jay_emit_if(struct nir_to_jay_state *nj, nir_if *nif)
    nj->after_block = else_first;
 
    /* Break and halt instructions in the else block may reconverge at the
-    * after block for a non-uniform IF, unless the then block is unreachable
-    * or always ends with a break or halt.
+    * after block for a non-uniform IF.
     */
-   if (!uniform &&
-       (then_first == then_last ||
-        jay_num_predecessors(then_last, GPR) > 0) &&
-       !jay_block_ending_jump(then_last)) {
-      nj->converge_block = after_block;
-   } else {
-      nj->converge_block = NULL;
-   }
+   nj->converge_block = !uniform ? after_block : NULL;
 
    jay_block *else_first_2 = jay_emit_cf_list(nj, &nif->else_list);
    jay_block *else_last = nj->current_block;
@@ -3895,13 +3866,6 @@ jay_emit_if(struct nir_to_jay_state *nj, nir_if *nif)
    if (!uniform) {
       /* For a non-uniform IF, we fall through both sides in the physical CFG */
       jay_block_add_successor(then_last, else_first, UGPR);
-   }
-
-   if (nj->converge_block) {
-      /* For a non-uniform IF, we also have to consider if we may fall through
-       * after the else block, due to reconvergence from the then block
-       */
-      jay_block_add_successor(else_last, nj->converge_block, UGPR);
    }
 
    /* Logical CFG edges */
@@ -3939,24 +3903,21 @@ jay_emit_loop(struct nir_to_jay_state *nj, nir_loop *nloop)
 
    jay_builder *b = &nj->bld;
    jay_block *saved_break = nj->break_block;
-   jay_block *converge_block = nj->converge_block;
-   unsigned saved_loop_converge = nj->loop_converge_block;
+   jay_block *saved_converge = nj->converge_block;
+   nj->converge_block = NULL;
+
+   /* Clear the list of reconvergence blocks for break instructions
+    * each time we enter another nested loop.
+    */
+   struct util_dynarray saved_converge_blocks = nj->converge_blocks;
+   util_dynarray_init_from_stack(&nj->converge_blocks,
+      (char *) nj->converge_blocks.data + nj->converge_blocks.size,
+      nj->converge_blocks.capacity - nj->converge_blocks.size);
 
    /* Make the block that will be after the loop exit */
    nj->break_block = jay_new_block(nj->f, nj->weight);
    float saved_weight = nj->weight;
    nj->weight *= 10.0f;
-
-   if (converge_block) {
-      util_dynarray_append(&nj->converge_blocks, converge_block);
-   }
-
-   /* Halt instructions inside the loop node could reconverge at the break
-    * block if the loop node contains any divergent break instructions.
-    */
-   nj->converge_block = nir_loop_is_divergent(nloop) ? nj->break_block : NULL;
-   nj->loop_converge_block =
-      util_dynarray_num_elements(&nj->converge_blocks, jay_block *);
 
    /* Make a block for the loop body, which is also the loop header */
    jay_block *loop_header = jay_new_block(nj->f, nj->weight);
@@ -3975,8 +3936,6 @@ jay_emit_loop(struct nir_to_jay_state *nj, nir_loop *nloop)
    jay_inst *jump = jay_block_ending_jump(nj->current_block);
    if (jump && jump->op == JAY_OPCODE_BREAK) {
       jump->op = JAY_OPCODE_LOOP_ONCE;
-   } else if (jump && jump->op == JAY_OPCODE_HALT) {
-      jump->op = JAY_OPCODE_LOOP_ONCE_HALT;
    } else {
       assert(!jump);
       jay_WHILE(b);
@@ -3989,13 +3948,11 @@ jay_emit_loop(struct nir_to_jay_state *nj, nir_loop *nloop)
    /* Pop */
    nj->after_block = nj->break_block;
    nj->break_block = saved_break;
-   nj->loop_converge_block = saved_loop_converge;
-   nj->converge_block = converge_block;
    nj->weight = saved_weight;
+   nj->converge_block = saved_converge;
 
-   if (converge_block) {
-      (void) util_dynarray_pop_ptr(&nj->converge_blocks, jay_block *);
-   }
+   util_dynarray_fini(&nj->converge_blocks);
+   nj->converge_blocks = saved_converge_blocks;
 
    b->cursor = jay_after_block(nj->after_block);
 }
@@ -4107,28 +4064,16 @@ static void
 jay_emit_eot(struct nir_to_jay_state *nj)
 {
    jay_builder *b = &nj->bld;
-   b->cursor = jay_after_block(nj->exit_block);
+   jay_block *exit_block = jay_last_block(nj->f);
+   b->cursor = jay_after_block(exit_block);
    const struct intel_device_info *devinfo = b->shader->devinfo;
-
-   /* Jump target for HALT */
-   if (nj->needs_final_halt && !nj->s->helpers_tracked) {
-      jay_HALT_TARGET(&nj->bld);
-   }
 
    if (nj->nir->info.stage == MESA_SHADER_FRAGMENT) {
       /* There should already be an EOT in pretty much any shader, so we don't
        * want to double up on EOT writes everywhere.
        */
-      jay_inst *I = jay_last_inst(jay_last_source_block(nj->f));
-      bool needs_eot = !(I && I->op == JAY_OPCODE_SEND && jay_send_eot(I));
-
-      /* In cases where we don't track helpers separately from control flow,
-       * we still need a jump target for when all lanes get demoted and EOT
-       * the thread without a RT write.
-       */
-      bool needs_halt = nj->needs_final_halt && !nj->s->helpers_tracked;
-
-      if (needs_eot || needs_halt) {
+      jay_inst *I = jay_last_inst(exit_block);
+      if (!(I && I->op == JAY_OPCODE_SEND && jay_send_eot(I))) {
          const struct intel_shader_info *info = &b->shader->info;
          unsigned width = MIN2(b->shader->dispatch_width,
                                reg_unit(b->shader->devinfo) * 16);
@@ -4167,10 +4112,13 @@ jay_emit_eot(struct nir_to_jay_state *nj)
          }
 
          jay_def pred = jay_null();
-         
+
          if (!nj->s->helpers_tracked) {
-            /* There's no flag register being initialized to predicate the
-             * instruction, we have to prepare one ourselves.
+            /* When helpers are not tracked, demote is lowered to halt and then
+             * halt is lowered to if/else, so we need to initialize a zero'd
+             * flag register to predicate the EOT. Otherwise we assume that the
+             * EOT was missing because it was unreachable, and the only way we
+             * get here is when all lanes have already been demoted.
              */
             pred = jay_alloc_def(b, FLAG, jay_flag_bits(b->func), 1);
             jay_MOV(b, pred, 0);
@@ -4221,16 +4169,12 @@ jay_emit_eot(struct nir_to_jay_state *nj)
                .uniform = true);
    } else if (nj->nir->info.stage >= MESA_SHADER_VERTEX &&
               nj->nir->info.stage <= MESA_SHADER_GEOMETRY) {
-      jay_block *block = jay_last_source_block(nj->f);
+      jay_block *block = jay_last_block(nj->f);
       jay_inst *I = jay_last_inst(block);
 
       if ((I && I->op == JAY_OPCODE_SEND) &&
-          jay_send_sfid(I) == GEN_SFID_URB &&
-          !nj->needs_final_halt) {
-         /* Pluck out the existing final SEND and put it in the exit block */
+          jay_send_sfid(I) == GEN_SFID_URB) {
          jay_set_send_eot(I, true);
-         jay_remove_instruction(I);
-         jay_builder_insert(b, I);
       } else if (nj->devinfo->ver >= 20) {
          /* There's no SEND to reuse, make a noop write for EOT */
          const gen_lsc_ex_desc gen_ex_desc = {
@@ -4985,12 +4929,8 @@ jay_from_nir_function(const struct intel_device_info *devinfo,
       jay_setup_payload(&nj);
    }
 
-   nj.exit_block = jay_new_block(f, nj.weight);
    nj.zero_inactive = BITSET_CALLOC(f->ssa_alloc);
    jay_emit_cf_list(&nj, &impl->body);
-   jay_block_add_successor(nj.current_block, nj.exit_block, GPR);
-
-   list_addtail(&nj.exit_block->link, &f->blocks);
    jay_emit_eot(&nj);
    free(nj.zero_inactive);
    util_dynarray_fini(&nj.converge_blocks);

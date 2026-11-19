@@ -36,8 +36,9 @@ block_state_for_inst(jay_inst *I)
       return STATE_PHI_DST;
    } else if (I->op == JAY_OPCODE_PHI_SRC ||
               (jay_op_is_control_flow(I->op) &&
-               I->op != JAY_OPCODE_ELSE &&
-               I->op != JAY_OPCODE_HALT_TARGET)) {
+               I->op != JAY_OPCODE_ELSE) ||
+              (I->op == JAY_OPCODE_SEND &&
+               jay_send_eot(I))) {
       return STATE_LATE;
    } else {
       return STATE_NORMAL;

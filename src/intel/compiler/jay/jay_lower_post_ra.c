@@ -73,11 +73,6 @@ lower(jay_builder *b, jay_inst *I)
       jay_WHILE(b);
       return true;
 
-   case JAY_OPCODE_LOOP_ONCE_HALT:
-      jay_HALT(b, false);
-      jay_WHILE(b);
-      return true;
-
    case JAY_OPCODE_SWAP:
       /* Note: keep dst/src1 the same, so in Xe3P they have same stride. */
       jay_XOR(b, I->type, I->src[0], I->src[1], I->src[0]);

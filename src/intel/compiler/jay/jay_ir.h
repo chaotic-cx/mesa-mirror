@@ -1228,6 +1228,10 @@ jay_simd_width_logical(const jay_shader *s, const jay_inst *I)
    }
 
    bool simd1 = I->uniform && !I->broadcast_flag;
+
+   /* Execute HALT at the full dispatch to do .all predication */
+   simd1 &= !(I->op == JAY_OPCODE_HALT && jay_halt_predicate_all(I));
+
    unsigned base = simd1 ? 1 : s->dispatch_width;
 
    /* Handle vectors-of-UGPR operations with special care for bitsizes */
@@ -1446,6 +1450,13 @@ typedef struct jay_block {
     * termination.
     */
    bool physical_loop_header;
+
+   /**
+    * (Post-RA) Is this the jump target to terminate the thread early?
+    * After an early exit, the lane masking of non-uniform instructions in
+    * this block is unpredictable. See jay_to_binary().
+    */
+   bool eot_halt_target;
 
    /** True if all non-exited lanes execute this block together */
    bool uniform;
@@ -1703,15 +1714,6 @@ jay_last_block(jay_function *f)
       return NULL;
    else
       return list_last_entry(&f->blocks, jay_block, link);
-}
-
-static inline jay_block *
-jay_last_source_block(jay_function *f)
-{
-   if (list_is_empty(&f->blocks) || list_is_singular(&f->blocks))
-      return NULL;
-   else
-      return list_last_entry(&jay_last_block(f)->link, jay_block, link);
 }
 
 static inline jay_inst *
