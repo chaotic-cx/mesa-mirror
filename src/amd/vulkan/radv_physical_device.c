@@ -2841,26 +2841,8 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
 
    pdev->use_hiz = !(RADV_DEBUG(instance, NO_HIZ));
 
-   if (pdev->info.gfx_level == GFX12) {
-      const char *gfx12_hiz_wa_str = pdev->drirc.performance.gfx12_hiz_wa;
-
-      pdev->gfx12_hiz_wa = AC_GFX12_HIZ_WA_FULL; /* Default */
-
-      if (strlen(gfx12_hiz_wa_str) > 0) {
-         if (!strcmp(gfx12_hiz_wa_str, "disabled")) {
-            pdev->gfx12_hiz_wa = AC_GFX12_HIZ_WA_DISABLED;
-         } else if (!strcmp(gfx12_hiz_wa_str, "partial")) {
-            pdev->gfx12_hiz_wa = AC_GFX12_HIZ_WA_PARTIAL;
-         } else if (!strcmp(gfx12_hiz_wa_str, "full")) {
-            pdev->gfx12_hiz_wa = AC_GFX12_HIZ_WA_FULL;
-         } else if (!strcmp(gfx12_hiz_wa_str, "full_rez")) {
-            pdev->gfx12_hiz_wa = AC_GFX12_HIZ_WA_FULL_REZ;
-         } else {
-            fprintf(stderr, "radv: Invalid value found for radv_gfx12_hiz_wa. "
-                            "Accepted values are: disabled, partial, full or full_rez.\n");
-         }
-      }
-   }
+   if (pdev->info.gfx_level == GFX12)
+      pdev->gfx12_hiz_wa = ac_parse_gfx12_hiz_wa("radv_gfx12_hiz_wa", pdev->drirc.performance.gfx12_hiz_wa, true);
 
    pdev->use_ngg =
       (pdev->info.gfx_level >= GFX10 && pdev->info.family != CHIP_NAVI14 && !(RADV_DEBUG(instance, NO_NGG))) ||
