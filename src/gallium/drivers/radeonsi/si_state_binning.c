@@ -501,13 +501,6 @@ void si_emit_dpbb_state(struct si_context *sctx, unsigned index)
       return;
    }
 
-   /* Tunable parameters. */
-   /* Allowed range:
-    *    gfx9-10: [0, 255] (0 = unlimited)
-    *    gfx11: [1, 255] (255 = unlimited)
-    */
-   unsigned fpovs_per_batch = 63;
-
    /* Emit registers. */
    struct uvec2 bin_size_extend = {};
    if (bin_size.x >= 32)
@@ -525,6 +518,8 @@ void si_emit_dpbb_state(struct si_context *sctx, unsigned index)
       bin_size.y = MAX2(bin_size.y, 128);
    }
 
+   const struct ac_binning_settings *settings = &sscreen->binning_settings;
+
    radeon_begin(&sctx->gfx_cs);
    radeon_opt_set_context_reg(R_028C44_PA_SC_BINNER_CNTL_0, AC_TRACKED_PA_SC_BINNER_CNTL_0,
                               S_028C44_BINNING_MODE(V_028C44_BINNING_ALLOWED) |
@@ -532,10 +527,10 @@ void si_emit_dpbb_state(struct si_context *sctx, unsigned index)
                               S_028C44_BIN_SIZE_Y(bin_size.y == 16) |
                               S_028C44_BIN_SIZE_X_EXTEND(bin_size_extend.x) |
                               S_028C44_BIN_SIZE_Y_EXTEND(bin_size_extend.y) |
-                              S_028C44_CONTEXT_STATES_PER_BIN(sscreen->pbb_context_states_per_bin - 1) |
-                              S_028C44_PERSISTENT_STATES_PER_BIN(sscreen->pbb_persistent_states_per_bin - 1) |
+                              S_028C44_CONTEXT_STATES_PER_BIN(settings->context_states_per_bin - 1) |
+                              S_028C44_PERSISTENT_STATES_PER_BIN(settings->persistent_states_per_bin - 1) |
                               S_028C44_DISABLE_START_OF_PRIM(1) |
-                              S_028C44_FPOVS_PER_BATCH(fpovs_per_batch) |
+                              S_028C44_FPOVS_PER_BATCH(settings->fpovs_per_batch) |
                               S_028C44_OPTIMAL_BIN_SELECTION(optimal_bin_selection) |
                               S_028C44_FLUSH_ON_BINNING_TRANSITION(sctx->family == CHIP_VEGA12 ||
                                                                    sctx->family == CHIP_VEGA20 ||

@@ -7,6 +7,7 @@
 #ifndef SI_PIPE_H
 #define SI_PIPE_H
 
+#include "ac_misc.h"
 #include "gfx/si_shader.h"
 #include "si_state.h"
 #include "winsys/radeon_winsys.h"
@@ -483,8 +484,7 @@ struct si_screen {
    unsigned eqaa_force_coverage_samples;
    unsigned eqaa_force_z_samples;
    unsigned eqaa_force_color_samples;
-   unsigned pbb_context_states_per_bin;
-   unsigned pbb_persistent_states_per_bin;
+   struct ac_binning_settings binning_settings;
 
    bool has_gfx_compute;
 

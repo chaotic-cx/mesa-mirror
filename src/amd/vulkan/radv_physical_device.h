@@ -36,12 +36,6 @@
 
 typedef struct ac_drm_device ac_drm_device;
 
-struct radv_binning_settings {
-   unsigned context_states_per_bin;    /* allowed range: [1, 6] */
-   unsigned persistent_states_per_bin; /* allowed range: [1, 32] */
-   unsigned fpovs_per_batch;           /* allowed range: [0, 255], 0 = unlimited */
-};
-
 enum radv_video_enc_hw_ver {
    RADV_VIDEO_ENC_HW_1_2,
    RADV_VIDEO_ENC_HW_2,
@@ -158,7 +152,7 @@ struct radv_physical_device {
 
    struct ac_task_info task_info;
 
-   struct radv_binning_settings binning_settings;
+   struct ac_binning_settings binning_settings;
 
    /* Performance counters. */
    struct ac_perfcounters ac_perfcounters;

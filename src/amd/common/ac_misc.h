@@ -16,6 +16,16 @@
 extern "C" {
 #endif
 
+struct ac_binning_settings {
+   unsigned context_states_per_bin;    /* allowed range: [1, 6] */
+   unsigned persistent_states_per_bin; /* allowed range: [1, 32] */
+   /* allowed range:
+    *    gfx9-10: [0, 255] (0 = unlimited)
+    *    gfx11: [1, 255] (255 = unlimited)
+    */
+   unsigned fpovs_per_batch;
+};
+
 /**
  * Description of the various HiZ workarounds for GFX12.
  *

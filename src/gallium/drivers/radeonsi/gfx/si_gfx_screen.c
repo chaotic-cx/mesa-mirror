@@ -1058,27 +1058,36 @@ bool si_init_gfx_screen(struct si_screen *sscreen) {
 	  * reproduce hangs on smaller chips (e.g. Navi24, Phoenix), though all
 	  * chips might have them. What we see may be due to a driver bug.
 	  */
-         sscreen->pbb_context_states_per_bin = 1;
-         sscreen->pbb_persistent_states_per_bin = 1;
+         sscreen->binning_settings.context_states_per_bin = 1;
+         sscreen->binning_settings.persistent_states_per_bin = 1;
       } else {
          /* This is a workaround for:
           *    https://bugs.freedesktop.org/show_bug.cgi?id=110214
           * (an alternative is to insert manual BATCH_BREAK event when
           *  a context_roll is detected). */
-         sscreen->pbb_context_states_per_bin = sscreen->info.has_gfx9_scissor_bug ? 1 : 3;
-         sscreen->pbb_persistent_states_per_bin = 8;
+         sscreen->binning_settings.context_states_per_bin =
+            sscreen->info.has_gfx9_scissor_bug ? 1 : 3;
+         sscreen->binning_settings.persistent_states_per_bin = 8;
       }
 
       if (!sscreen->info.has_gfx9_scissor_bug)
-         sscreen->pbb_context_states_per_bin =
-            debug_get_num_option("AMD_DEBUG_DPBB_CS", sscreen->pbb_context_states_per_bin);
-      sscreen->pbb_persistent_states_per_bin =
-         debug_get_num_option("AMD_DEBUG_DPBB_PS", sscreen->pbb_persistent_states_per_bin);
+         sscreen->binning_settings.context_states_per_bin =
+            debug_get_num_option("AMD_DEBUG_DPBB_CS",
+                                 sscreen->binning_settings.context_states_per_bin);
+      sscreen->binning_settings.persistent_states_per_bin =
+         debug_get_num_option("AMD_DEBUG_DPBB_PS",
+                              sscreen->binning_settings.persistent_states_per_bin);
 
-      assert(sscreen->pbb_context_states_per_bin >= 1 &&
-             sscreen->pbb_context_states_per_bin <= 6);
-      assert(sscreen->pbb_persistent_states_per_bin >= 1 &&
-             sscreen->pbb_persistent_states_per_bin <= 32);
+      assert(sscreen->binning_settings.context_states_per_bin >= 1 &&
+             sscreen->binning_settings.context_states_per_bin <= 6);
+      assert(sscreen->binning_settings.persistent_states_per_bin >= 1 &&
+             sscreen->binning_settings.persistent_states_per_bin <= 32);
+
+      /* Allowed range:
+       *    gfx9-10: [0, 255] (0 = unlimited)
+       *    gfx11: [1, 255] (255 = unlimited)
+       */
+      sscreen->binning_settings.fpovs_per_batch = 63;
    }
 
    (void)simple_mtx_init(&sscreen->shader_parts_mutex, mtx_plain);

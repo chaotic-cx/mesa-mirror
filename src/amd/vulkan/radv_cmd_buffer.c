@@ -3152,7 +3152,7 @@ radv_get_binning_state(struct radv_cmd_buffer *cmd_buffer)
    }
 
    if (bin_size.width && bin_size.height) {
-      const struct radv_binning_settings *settings = &pdev->binning_settings;
+      const struct ac_binning_settings *settings = &pdev->binning_settings;
 
       pa_sc_binner_cntl_0 =
          S_028C44_BINNING_MODE(V_028C44_BINNING_ALLOWED) | S_028C44_BIN_SIZE_X(bin_size.width == 16) |
@@ -4103,7 +4103,7 @@ radv_emit_fragment_shader(struct radv_cmd_buffer *cmd_buffer)
    const uint64_t va = radv_shader_get_va(ps);
 
    if (device->pbb_allowed) {
-      const struct radv_binning_settings *settings = &pdev->binning_settings;
+      const struct ac_binning_settings *settings = &pdev->binning_settings;
 
       if (cmd_buffer->state.emitted_ps != ps &&
           (settings->context_states_per_bin > 1 || settings->persistent_states_per_bin > 1)) {
@@ -14106,7 +14106,7 @@ radv_emit_cb_render_state(struct radv_cmd_buffer *cmd_buffer)
 {
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   const struct radv_binning_settings *settings = &pdev->binning_settings;
+   const struct ac_binning_settings *settings = &pdev->binning_settings;
    const struct radv_rendering_state *render = &cmd_buffer->state.render;
    const struct radv_dynamic_state *d = &cmd_buffer->state.dynamic;
    unsigned cb_blend_control[MAX_RTS], sx_mrt_blend_opt[MAX_RTS];

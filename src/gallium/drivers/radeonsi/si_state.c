@@ -57,7 +57,7 @@ static void si_emit_cb_render_state(struct si_context *sctx, unsigned index)
     * I think we don't have to do anything between IBs.
     */
    if (sctx->screen->dpbb_allowed && sctx->last_cb_target_mask != cb_target_mask &&
-       sctx->screen->pbb_context_states_per_bin > 1) {
+       sctx->screen->binning_settings.context_states_per_bin > 1) {
       sctx->last_cb_target_mask = cb_target_mask;
 
       radeon_begin(cs);
@@ -3005,7 +3005,7 @@ static void gfx6_emit_framebuffer_state(struct si_context *sctx, unsigned index)
                           S_028208_BR_X(state->width) | S_028208_BR_Y(state->height));
 
    if (sctx->screen->dpbb_allowed &&
-       sctx->screen->pbb_context_states_per_bin > 1)
+       sctx->screen->binning_settings.context_states_per_bin > 1)
       radeon_event_write(V_028A90_BREAK_BATCH);
 
    radeon_end();
@@ -3146,7 +3146,7 @@ static void gfx11_dgpu_emit_framebuffer_state(struct si_context *sctx, unsigned 
    gfx11_end_packed_context_regs();
 
    if (sctx->screen->dpbb_allowed &&
-       sctx->screen->pbb_context_states_per_bin > 1)
+       sctx->screen->binning_settings.context_states_per_bin > 1)
       radeon_event_write(V_028A90_BREAK_BATCH);
 
    radeon_end();
@@ -3324,7 +3324,7 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
    gfx12_end_context_regs();
 
    if (sctx->screen->dpbb_allowed &&
-       sctx->screen->pbb_context_states_per_bin > 1)
+       sctx->screen->binning_settings.context_states_per_bin > 1)
       radeon_event_write(V_028A90_BREAK_BATCH);
 
    radeon_end();

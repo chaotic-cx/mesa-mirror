@@ -1808,8 +1808,8 @@ static void si_shader_ps(struct si_screen *sscreen, struct si_shader *shader)
 
    /* If multiple state sets are allowed to be in a bin, break the batch on a new PS. */
    if (sscreen->dpbb_allowed &&
-       (sscreen->pbb_context_states_per_bin > 1 ||
-        sscreen->pbb_persistent_states_per_bin > 1)) {
+       (sscreen->binning_settings.context_states_per_bin > 1 ||
+        sscreen->binning_settings.persistent_states_per_bin > 1)) {
       ac_pm4_cmd_add(&pm4->base, PKT3(PKT3_EVENT_WRITE, 0, 0));
       ac_pm4_cmd_add(&pm4->base, EVENT_TYPE(V_028A90_BREAK_BATCH) | EVENT_INDEX(0));
    }
