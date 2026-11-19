@@ -261,6 +261,17 @@ populate_dag(struct sched_ctx *ctx, jay_block *block)
          add_writer(ctx, &helper, &ctx->helper_reads, first_node);
       }
 
+      /* Make EOT depend on everything before it, but keep it in the DAG so
+       * latency and register demands are computed correctly for its sources.
+       * We should assume anything that could have been moved past the EOT
+       * has already been DCE'd at this point by NIR.
+       */
+      if (I->op == JAY_OPCODE_SEND && jay_send_eot(I)) {
+         for (uint32_t i = first_node; i < ctx->dag.node; ++i) {
+            jay_dag_add_edge(&ctx->dag, i, true);
+         }
+      }
+
       ctx->insts[ctx->dag.node] = I;
       jay_dag_next_node(&ctx->dag);
    }
