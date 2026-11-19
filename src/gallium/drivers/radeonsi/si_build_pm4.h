@@ -392,7 +392,7 @@
 #define radeon_event_write(event_type) \
    ac_cmdbuf_event_write(event_type)
 
-#define radeon_emit_alt_hiz_packets() do { \
+#define radeon_emit_gfx12_hiz_wa_packets() do { \
    radeon_emit(PKT3(PKT3_RELEASE_MEM, 6, 0)); \
    radeon_emit(S_491_EVENT_TYPE(V_028A90_BOTTOM_OF_PIPE_TS) | S_491_EVENT_INDEX(5)); \
    radeon_emit(0); /* DST_SEL, INT_SEL = no write confirm, DATA_SEL = no data */ \

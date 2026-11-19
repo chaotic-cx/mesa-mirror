@@ -990,11 +990,6 @@ enum si_has_sh_pairs_packed {
    HAS_SH_PAIRS_PACKED_ON,
 };
 
-enum si_alt_hiz_logic {
-   ALT_HIZ_LOGIC_OFF,
-   ALT_HIZ_LOGIC_ON,
-};
-
 template <si_is_draw_vertex_state IS_DRAW_VERTEX_STATE> ALWAYS_INLINE
 static bool num_instanced_prims_less_than(const struct pipe_draw_indirect_info *indirect,
                                           enum mesa_prim prim,
@@ -1448,15 +1443,15 @@ void si_emit_buffered_gfx_sh_regs_for_mesh(struct si_context *sctx)
 
 #endif
 
-#define radeon_emit_alt_hiz_logic() do { \
-   static_assert(GFX_VERSION == GFX12 || !ALT_HIZ_LOGIC, ""); \
-   if (GFX_VERSION == GFX12 && ALT_HIZ_LOGIC) \
-      radeon_emit_alt_hiz_packets(); \
+#define radeon_emit_gfx12_hiz_wa_partial() do { \
+   static_assert(GFX_VERSION == GFX12 || GFX12_HIZ_WA == AC_GFX12_HIZ_WA_DISABLED, ""); \
+   if (GFX_VERSION == GFX12 && GFX12_HIZ_WA == AC_GFX12_HIZ_WA_PARTIAL) \
+      radeon_emit_gfx12_hiz_wa_packets(); \
 } while (0)
 
 template <amd_gfx_level GFX_VERSION, si_has_tess HAS_TESS, si_has_gs HAS_GS, si_has_ngg NGG,
           si_is_draw_vertex_state IS_DRAW_VERTEX_STATE, si_has_sh_pairs_packed HAS_SH_PAIRS_PACKED,
-          si_alt_hiz_logic ALT_HIZ_LOGIC> ALWAYS_INLINE
+          ac_gfx12_hiz_wa GFX12_HIZ_WA> ALWAYS_INLINE
 static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw_info *restrict info,
                                  unsigned drawid_base,
                                  const struct pipe_draw_indirect_info *restrict indirect,
@@ -1639,7 +1634,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
          radeon_emit((sh_base_reg + SI_SGPR_START_INSTANCE * 4 - SI_SH_REG_OFFSET) >> 2);
          radeon_emit(di_src_sel);
 
-         radeon_emit_alt_hiz_logic();
+         radeon_emit_gfx12_hiz_wa_partial();
       } else {
          uint64_t count_va = 0;
 
@@ -1666,7 +1661,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
          radeon_emit(indirect->stride);
          radeon_emit(di_src_sel);
 
-         radeon_emit_alt_hiz_logic();
+         radeon_emit_gfx12_hiz_wa_partial();
       }
    } else {
       if (sctx->last_instance_count == SI_INSTANCE_COUNT_UNKNOWN ||
@@ -1787,7 +1782,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
                   radeon_emit(draws[i].count);
                   radeon_emit(V_0287F0_DI_SRC_SEL_DMA); /* NOT_EOP disabled */
 
-                  radeon_emit_alt_hiz_logic();
+                  radeon_emit_gfx12_hiz_wa_partial();
                }
                if (num_draws > 1) {
                   BITSET_CLEAR(sctx->tracked_regs.reg_saved_mask, tracked_base_vertex_reg); /* BaseVertex */
@@ -1808,7 +1803,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
                   radeon_emit(draws[i].count);
                   radeon_emit(V_0287F0_DI_SRC_SEL_DMA); /* NOT_EOP disabled */
 
-                  radeon_emit_alt_hiz_logic();
+                  radeon_emit_gfx12_hiz_wa_partial();
                }
                if (num_draws > 1) {
                   BITSET_CLEAR(sctx->tracked_regs.reg_saved_mask, tracked_base_vertex_reg + 1); /* DrawID */
@@ -1830,7 +1825,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
                   radeon_emit(draws[i].count);
                   radeon_emit(V_0287F0_DI_SRC_SEL_DMA); /* NOT_EOP disabled */
 
-                  radeon_emit_alt_hiz_logic();
+                  radeon_emit_gfx12_hiz_wa_partial();
                }
                if (num_draws > 1) {
                   BITSET_CLEAR(sctx->tracked_regs.reg_saved_mask, tracked_base_vertex_reg); /* BaseVertex */
@@ -1859,7 +1854,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
                               S_0287F0_NOT_EOP(GFX_VERSION >= GFX10 && GFX_VERSION < GFX12 &&
                                                i < num_draws - 1));
 
-                  radeon_emit_alt_hiz_logic();
+                  radeon_emit_gfx12_hiz_wa_partial();
                }
             }
          }
@@ -1873,7 +1868,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
             radeon_emit(0);
             radeon_emit(V_0287F0_DI_SRC_SEL_AUTO_INDEX | use_opaque);
 
-            radeon_emit_alt_hiz_logic();
+            radeon_emit_gfx12_hiz_wa_partial();
             for (unsigned i = 0; i < 3; i++)
                radeon_event_write(V_028A90_SQ_NON_EVENT);
          } else if (increment_draw_id) {
@@ -1890,7 +1885,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
                radeon_emit(draws[i].count);
                radeon_emit(V_0287F0_DI_SRC_SEL_AUTO_INDEX | use_opaque);
 
-               radeon_emit_alt_hiz_logic();
+               radeon_emit_gfx12_hiz_wa_partial();
             }
             if (num_draws > 1 && (IS_DRAW_VERTEX_STATE || !sctx->num_vs_blit_sgprs)) {
                BITSET_CLEAR(sctx->tracked_regs.reg_saved_mask, tracked_base_vertex_reg); /* BaseVertex */
@@ -1905,7 +1900,7 @@ static void si_emit_draw_packets(struct si_context *sctx, const struct pipe_draw
                radeon_emit(draws[i].count);
                radeon_emit(V_0287F0_DI_SRC_SEL_AUTO_INDEX | use_opaque);
 
-               radeon_emit_alt_hiz_logic();
+               radeon_emit_gfx12_hiz_wa_partial();
             }
             if (num_draws > 1 && (IS_DRAW_VERTEX_STATE || !sctx->num_vs_blit_sgprs)) {
                BITSET_CLEAR(sctx->tracked_regs.reg_saved_mask, tracked_base_vertex_reg); /* BaseVertex */
@@ -2339,7 +2334,7 @@ static void si_get_draw_start_count(struct si_context *sctx, const struct pipe_d
 
 template <amd_gfx_level GFX_VERSION, si_has_tess HAS_TESS, si_has_gs HAS_GS, si_has_ngg NGG,
           si_is_draw_vertex_state IS_DRAW_VERTEX_STATE, si_has_sh_pairs_packed HAS_SH_PAIRS_PACKED,
-          util_popcnt POPCNT, si_alt_hiz_logic ALT_HIZ_LOGIC> ALWAYS_INLINE
+          util_popcnt POPCNT, ac_gfx12_hiz_wa GFX12_HIZ_WA> ALWAYS_INLINE
 static void si_draw(struct pipe_context *ctx,
                     const struct pipe_draw_info *restrict info,
                     unsigned drawid_offset,
@@ -2369,7 +2364,7 @@ static void si_draw(struct pipe_context *ctx,
    else if (GFX_VERSION < GFX12)
       gfx11_decompress_textures(sctx, BITFIELD_MASK(SI_NUM_GRAPHICS_SHADERS));
 
-   si_need_gfx_cs_space(sctx, num_draws, ALT_HIZ_LOGIC ? 8 : 0);
+   si_need_gfx_cs_space(sctx, num_draws, GFX12_HIZ_WA == AC_GFX12_HIZ_WA_PARTIAL ? 8 : 0);
 
 #ifdef HAVE_PERFETTO
    if (unlikely(sctx->perfetto_enabled))
@@ -2698,7 +2693,7 @@ static void si_draw(struct pipe_context *ctx,
    }
 
    si_emit_draw_packets<GFX_VERSION, HAS_TESS, HAS_GS, NGG, IS_DRAW_VERTEX_STATE,
-                        HAS_SH_PAIRS_PACKED, ALT_HIZ_LOGIC>
+                        HAS_SH_PAIRS_PACKED, GFX12_HIZ_WA>
          (sctx, info, drawid_offset, indirect, draws, num_draws, indexbuf,
           index_size, index_offset, instance_count);
    /* <-- CUs start to get busy here if we waited. */
@@ -2755,7 +2750,7 @@ static void si_draw(struct pipe_context *ctx,
 }
 
 template <amd_gfx_level GFX_VERSION, si_has_tess HAS_TESS, si_has_gs HAS_GS, si_has_ngg NGG,
-          si_has_sh_pairs_packed HAS_SH_PAIRS_PACKED, si_alt_hiz_logic ALT_HIZ_LOGIC>
+          si_has_sh_pairs_packed HAS_SH_PAIRS_PACKED, ac_gfx12_hiz_wa GFX12_HIZ_WA>
 static void si_draw_vbo(struct pipe_context *ctx,
                         const struct pipe_draw_info *restrict info,
                         unsigned drawid_offset,
@@ -2764,13 +2759,13 @@ static void si_draw_vbo(struct pipe_context *ctx,
                         unsigned num_draws)
 {
    si_draw<GFX_VERSION, HAS_TESS, HAS_GS, NGG, DRAW_VERTEX_STATE_OFF, HAS_SH_PAIRS_PACKED,
-         POPCNT_NO, ALT_HIZ_LOGIC>
+         POPCNT_NO, GFX12_HIZ_WA>
       (ctx, info, drawid_offset, indirect, draws, num_draws, NULL, 0);
 }
 
 template <amd_gfx_level GFX_VERSION, si_has_tess HAS_TESS, si_has_gs HAS_GS, si_has_ngg NGG,
           si_has_sh_pairs_packed HAS_SH_PAIRS_PACKED, util_popcnt POPCNT,
-          si_alt_hiz_logic ALT_HIZ_LOGIC>
+          ac_gfx12_hiz_wa GFX12_HIZ_WA>
 static void si_draw_vertex_state(struct pipe_context *ctx,
                                  struct pipe_vertex_state *vstate,
                                  uint32_t partial_velem_mask,
@@ -2787,7 +2782,7 @@ static void si_draw_vertex_state(struct pipe_context *ctx,
    dinfo.index.resource = state->b.input.indexbuf;
 
    si_draw<GFX_VERSION, HAS_TESS, HAS_GS, NGG, DRAW_VERTEX_STATE_ON, HAS_SH_PAIRS_PACKED, POPCNT,
-           ALT_HIZ_LOGIC>
+           GFX12_HIZ_WA>
       (ctx, &dinfo, 0, NULL, draws, num_draws, vstate, partial_velem_mask);
 
    if (info.take_vertex_state_ownership)
@@ -2852,28 +2847,31 @@ static void si_init_draw_vbo(struct si_context *sctx)
    if (!NGG && GFX_VERSION >= GFX11)
       return;
 
-   if (GFX_VERSION == GFX12 && sctx->screen->options.alt_hiz_logic) {
+   if (GFX_VERSION == GFX12 && sctx->screen->options.gfx12_hiz_wa == AC_GFX12_HIZ_WA_PARTIAL) {
       sctx->draw_vbo[HAS_TESS][HAS_GS][NGG] =
-         si_draw_vbo<GFX12, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF, ALT_HIZ_LOGIC_ON>;
+         si_draw_vbo<GFX12, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF,
+                     AC_GFX12_HIZ_WA_PARTIAL>;
 
       sctx->draw_vertex_state[HAS_TESS][HAS_GS][NGG] =
          si_draw_vertex_state<GFX12, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF, POPCNT,
-                              ALT_HIZ_LOGIC_ON>;
+                              AC_GFX12_HIZ_WA_PARTIAL>;
    } else if (GFX_VERSION >= GFX11 && GFX_VERSION < GFX12 &&
               sctx->screen->info.has_set_sh_pairs_packed) {
       sctx->draw_vbo[HAS_TESS][HAS_GS][NGG] =
-         si_draw_vbo<GFX_VERSION, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_ON, ALT_HIZ_LOGIC_OFF>;
+         si_draw_vbo<GFX_VERSION, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_ON,
+                     AC_GFX12_HIZ_WA_DISABLED>;
 
       sctx->draw_vertex_state[HAS_TESS][HAS_GS][NGG] =
          si_draw_vertex_state<GFX_VERSION, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_ON, POPCNT,
-                              ALT_HIZ_LOGIC_OFF>;
+                              AC_GFX12_HIZ_WA_DISABLED>;
    } else {
       sctx->draw_vbo[HAS_TESS][HAS_GS][NGG] =
-         si_draw_vbo<GFX_VERSION, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF, ALT_HIZ_LOGIC_OFF>;
+         si_draw_vbo<GFX_VERSION, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF,
+                     AC_GFX12_HIZ_WA_DISABLED>;
 
       sctx->draw_vertex_state[HAS_TESS][HAS_GS][NGG] =
          si_draw_vertex_state<GFX_VERSION, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF, POPCNT,
-                              ALT_HIZ_LOGIC_OFF>;
+                              AC_GFX12_HIZ_WA_DISABLED>;
    }
 }
 

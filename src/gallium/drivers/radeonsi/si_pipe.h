@@ -358,7 +358,6 @@ struct si_texture {
    bool htile_pipe_misaligned : 1; /* see ac_surface_is_meta_pipe_misaligned */
 
    struct {
-      bool force_disable : 1;
       uint32_t invalid_level_mask; /* HiZ of a level is stale until a depth clear of the whole level */
    } gfx12_hiz;
 
@@ -509,6 +508,7 @@ struct si_screen {
 #define OPT_BOOL(name, dflt, description) bool name : 1;
 #define OPT_INT(name, dflt, description) int name;
 #include "si_debug_options.h"
+      enum ac_gfx12_hiz_wa gfx12_hiz_wa;
    } options;
 
    /* Whether shaders are monolithic (1-part) or separate (3-part). */

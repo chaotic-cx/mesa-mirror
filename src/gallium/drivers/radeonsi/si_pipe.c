@@ -218,6 +218,9 @@ static struct pipe_screen *radeonsi_screen_create_impl(struct radeon_winsys *ws,
 #define OPT_INT(name, dflt, description)                                                           \
    sscreen->options.name = driQueryOptioni(config->options, "radeonsi_" #name);
 #include "si_debug_options.h"
+      sscreen->options.gfx12_hiz_wa =
+         ac_parse_gfx12_hiz_wa("radeonsi_gfx12_hiz_wa",
+                               driQueryOptionstr(config->options, "radeonsi_gfx12_hiz_wa"), false);
    }
 
    sscreen->ws = ws;

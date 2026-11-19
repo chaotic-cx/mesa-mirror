@@ -1975,6 +1975,20 @@ RadeonSI driver environment variables
 
    Clamp div by zero (x / 0 becomes FLT_MAX instead of NaN) (might fix rendering corruptions)
 
+.. envvar:: radeonsi_gfx12_hiz_wa
+
+   choose the specific HiZ workaround to apply on GFX12 (RDNA4). The possible
+   values are:
+
+   ``disabled``
+     no HiZ workaround is enabled, use at your own risk but optimal for performance
+   ``partial``
+     mitigate the issue partially, potentially risky but performance should be
+     mostly optimal
+   ``full``
+     mitigate the issue completely, no risk but performance might be decreased
+     (default value)
+
 .. envvar:: AMD_DEBUG
 
    a comma-separated list of named flags, which do various things:

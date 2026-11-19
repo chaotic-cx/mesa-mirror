@@ -1134,7 +1134,8 @@ static void gfx12_clear(struct pipe_context *ctx, unsigned buffers,
 
    if (sctx->gfx_level == GFX12 &&
        (buffers & PIPE_CLEAR_DEPTHSTENCIL) == PIPE_CLEAR_DEPTHSTENCIL &&
-       zstex->surface.u.gfx9.zs.hiz.offset && !zstex->gfx12_hiz.force_disable)
+       zstex->surface.u.gfx9.zs.hiz.offset &&
+       sctx->screen->options.gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL)
       split = PIPE_CLEAR_STENCIL;
 
    si_blitter_begin(sctx, SI_CLEAR);

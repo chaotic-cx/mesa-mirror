@@ -1640,14 +1640,12 @@ void si_gfx12_update_hiz(struct si_context *sctx)
    sctx->framebuffer.gfx12_hiz.invalidate_after_draw = false;
    sctx->framebuffer.gfx12_hiz.invalid_level_mask = zstex ? zstex->gfx12_hiz.invalid_level_mask : 0;
 
-   if (stencil && !sctx->screen->options.alt_hiz_logic)
-      zstex->gfx12_hiz.force_disable = true;
-
-   if (zstex && zstex->surface.u.gfx9.zs.hiz.offset && !zstex->gfx12_hiz.force_disable) {
-      has_hiz = !(zstex->gfx12_hiz.invalid_level_mask &
-                  BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level)) &&
-                !(stencil && (G_028800_Z_ENABLE(dsa->db_depth_control) ||
-                              dsa->depth_bounds_enabled));
+   if (zstex && zstex->surface.u.gfx9.zs.hiz.offset) {
+      has_hiz = sctx->screen->options.gfx12_hiz_wa != AC_GFX12_HIZ_WA_FULL ||
+                (!(zstex->gfx12_hiz.invalid_level_mask &
+                   BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level)) &&
+                 !(stencil && (G_028800_Z_ENABLE(dsa->db_depth_control) ||
+                               dsa->depth_bounds_enabled)));
       sctx->framebuffer.gfx12_hiz.invalidate_after_draw =
          !has_hiz && dsa->depth_write_enabled &&
          G_028800_ZFUNC(dsa->db_depth_control) != V_028800_FRAG_NEVER &&

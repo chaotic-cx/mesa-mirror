@@ -240,10 +240,11 @@ static void si_emit_draw_mesh_tasks_ace_packets(struct si_context *sctx,
    }
 }
 
-#define radeon_emit_alt_hiz_logic() \
+#define radeon_emit_gfx12_hiz_wa_partial() \
    do { \
-      if (sctx->gfx_level == GFX12 && sctx->screen->options.alt_hiz_logic) \
-         radeon_emit_alt_hiz_packets(); \
+      if (sctx->gfx_level == GFX12 && \
+          sctx->screen->options.gfx12_hiz_wa == AC_GFX12_HIZ_WA_PARTIAL) \
+         radeon_emit_gfx12_hiz_wa_packets(); \
    } while (0)
 
 static void clear_reg_saved_mask(struct si_context *sctx, unsigned reg)
@@ -345,7 +346,7 @@ static void si_emit_draw_mesh_tasks_gfx_packets(struct si_context *sctx,
       radeon_emit(0);
    radeon_emit(V_0287F0_DI_SRC_SEL_AUTO_INDEX);
 
-   radeon_emit_alt_hiz_logic();
+   radeon_emit_gfx12_hiz_wa_partial();
 
    radeon_end();
 
@@ -470,7 +471,7 @@ static void si_emit_draw_mesh_shader_only_packets(struct si_context *sctx,
       }
    }
 
-   radeon_emit_alt_hiz_logic();
+   radeon_emit_gfx12_hiz_wa_partial();
    radeon_end();
 }
 

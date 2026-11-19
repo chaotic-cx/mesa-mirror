@@ -4584,7 +4584,8 @@ static void si_emit_spi_ge_ring_state(struct si_context *sctx, unsigned index)
          sscreen->attribute_pos_prim_ring->gpu_address;
 
       ac_emit_cp_gfx11_ge_rings(&sctx->gfx_cs.current, &sscreen->info,
-                                attr_address, sscreen->options.alt_hiz_logic);
+                                attr_address,
+                                sscreen->options.gfx12_hiz_wa == AC_GFX12_HIZ_WA_PARTIAL);
    }
 }
 
