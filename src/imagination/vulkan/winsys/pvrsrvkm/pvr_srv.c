@@ -599,7 +599,7 @@ pvr_srv_winsys_device_info_init(struct pvr_winsys *ws,
       runtime_info->core_count = 1;
    }
 
-   return 0;
+   return VK_SUCCESS;
 }
 
 static void pvr_srv_winsys_get_heaps_info(struct pvr_winsys *ws,
