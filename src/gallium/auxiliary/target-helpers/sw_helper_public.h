@@ -2,6 +2,7 @@
 #define _SW_HELPER_PUBLIC_H
 
 struct pipe_screen;
+struct pipe_screen_config;
 struct sw_winsys;
 
 struct pipe_screen *
