@@ -737,11 +737,12 @@ endif
 
 dep_dxheaders = null_dep
 if with_gallium_d3d12 or with_microsoft_clc or with_microsoft_vk or (with_any_vk and host_machine.system() == 'windows')
-  dep_dxheaders = dependency('directx-headers', required : false)
+  dep_dxheaders = dependency('directx-headers', required : false, include_type : 'system')
   if not dep_dxheaders.found()
     dep_dxheaders = dependency('DirectX-Headers',
       version : '>= 1.620.2',
       fallback : ['DirectX-Headers', 'dep_dxheaders'],
+      include_type : 'system',
       required : with_gallium_d3d12 or with_microsoft_vk
     )
   endif
@@ -887,6 +888,7 @@ dep_va = dependency(
   _dep_va_name, version : '>= 1.8.0',
   required : _va,
   allow_fallback : allow_fallback_for_libva,
+  include_type : 'system',
   default_options : [ 'c_std=none' ]
 )
 if dep_va.found()
@@ -1480,7 +1482,6 @@ else
     '-Wno-unknown-pragmas',
     '-fzero-init-padding-bits=unions',
     # Clang
-    '-Wno-microsoft-enum-value',
     '-Wno-unused-function',
     '-fansi-escape-codes',
   ]
@@ -1503,7 +1504,6 @@ else
     '-Wno-unknown-pragmas',
     '-fzero-init-padding-bits=unions',
     # Clang
-    '-Wno-microsoft-enum-value',
     '-fansi-escape-codes',
   ]
 

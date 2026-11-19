@@ -7,7 +7,15 @@
 #include "util/u_debug.h"
 #include "util/compiler.h"
 
+/* The header uses 0xFFFFFFFF as an enum value. */
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmicrosoft-enum-value"
+#endif
 #include "dxcapi.h"
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 
 #include <wrl/client.h>
 using Microsoft::WRL::ComPtr;
