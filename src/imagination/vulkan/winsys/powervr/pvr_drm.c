@@ -840,7 +840,7 @@ VkResult pvr_drm_winsys_create(const int render_fd,
                       &create_vm_context_args,
                       VK_ERROR_INITIALIZATION_FAILED);
    if (result != VK_SUCCESS)
-      goto err_pvr_destroy_vm_context;
+      goto err_util_sparse_array_finish_bo_map;
 
    drm_ws->vm_context = create_vm_context_args.handle;
 
