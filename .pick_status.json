@@ -6094,7 +6094,7 @@
         "description": "intel/gen: Fix byte-to-word source region validation",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "b35a6008e209cdc294d36631139ddb30b92317e5",
         "notes": null
