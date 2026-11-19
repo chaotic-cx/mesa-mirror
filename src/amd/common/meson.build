@@ -121,6 +121,7 @@ amd_common_files = files(
   'ac_gather_context_rolls.c',
   'ac_gpu_info.c',
   'ac_gpu_info.h',
+  'ac_misc.h',
   'ac_surface.c',
   'ac_surface.h',
   'ac_debug.c',

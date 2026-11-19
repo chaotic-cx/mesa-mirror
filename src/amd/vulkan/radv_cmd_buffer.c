@@ -6306,13 +6306,13 @@ radv_gfx12_emit_hiz_wa_full(struct radv_cmd_buffer *cmd_buffer)
    const struct radv_image_view *iview = render->ds_att.iview;
    struct vk_depth_stencil_state ds;
 
-   if (pdev->gfx12_hiz_wa != RADV_GFX12_HIZ_WA_FULL && pdev->gfx12_hiz_wa != RADV_GFX12_HIZ_WA_FULL_REZ)
+   if (pdev->gfx12_hiz_wa != AC_GFX12_HIZ_WA_FULL && pdev->gfx12_hiz_wa != AC_GFX12_HIZ_WA_FULL_REZ)
       return;
 
    if (!iview || !radv_image_has_hiz_metadata(iview->image))
       return;
 
-   const bool force_rez = pdev->gfx12_hiz_wa == RADV_GFX12_HIZ_WA_FULL_REZ && !radv_should_enable_late_z(cmd_buffer);
+   const bool force_rez = pdev->gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL_REZ && !radv_should_enable_late_z(cmd_buffer);
    const uint32_t db_shader_control = cmd_buffer->cs->tracked_regs.reg_value[AC_TRACKED_DB_SHADER_CONTROL];
 
    /* Ignore the HiZ workaround for internal blits to properly update HiZ. It's required for dynamic
@@ -10785,7 +10785,7 @@ radv_CmdExecuteCommands(VkCommandBuffer commandBuffer, uint32_t commandBufferCou
       radv_merge_queue_state(&secondary->queue_state, &primary->queue_state);
 
       if (primary->state.render.active && !secondary->state.render.has_image_views &&
-          (pdev->gfx12_hiz_wa == RADV_GFX12_HIZ_WA_FULL || pdev->gfx12_hiz_wa == RADV_GFX12_HIZ_WA_FULL_REZ)) {
+          (pdev->gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL || pdev->gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL_REZ)) {
          const struct radv_rendering_state *render = &primary->state.render;
          const struct radv_image_view *iview = render->ds_att.iview;
 
@@ -12059,7 +12059,7 @@ radv_gfx12_needs_wa_after_draw(const struct radv_device *device, const struct ra
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
    const struct radv_rendering_state *render = &cmd_state->render;
-   const bool hiz_partial_wa_enabled = pdev->gfx12_hiz_wa == RADV_GFX12_HIZ_WA_PARTIAL && render->gfx12_has_hiz;
+   const bool hiz_partial_wa_enabled = pdev->gfx12_hiz_wa == AC_GFX12_HIZ_WA_PARTIAL && render->gfx12_has_hiz;
    const bool vrs_export_wa_enabled = pdev->info.has_vrs_export_bug && cmd_state->last_vgt_shader &&
                                       cmd_state->last_vgt_shader->info.outinfo.writes_primitive_shading_rate;
 
@@ -13753,7 +13753,7 @@ radv_emit_db_shader_control(struct radv_cmd_buffer *cmd_buffer)
    /* Inherited secondary command buffers have no image view for the metadata-based workaround path. The primary
     * command buffer conservatively disables HiZ before executing them, so force ReZ for their draws.
     */
-   else if (pdev->gfx12_hiz_wa == RADV_GFX12_HIZ_WA_FULL_REZ && !cmd_buffer->state.render.has_image_views &&
+   else if (pdev->gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL_REZ && !cmd_buffer->state.render.has_image_views &&
             cmd_buffer->state.render.gfx12_has_hiz &&
             G_02880C_Z_ORDER(db_shader_control) == V_02880C_EARLY_Z_THEN_LATE_Z)
       db_shader_control = (db_shader_control & C_02880C_Z_ORDER) | S_02880C_Z_ORDER(V_02880C_EARLY_Z_THEN_RE_Z);
@@ -14695,7 +14695,7 @@ radv_emit_all_graphics_states(struct radv_cmd_buffer *cmd_buffer, bool indexed_d
       cmd_buffer->state.dirty &= ~RADV_CMD_DIRTY(PS_EPILOG_SHADER);
    }
 
-   if (pdev->gfx12_hiz_wa == RADV_GFX12_HIZ_WA_FULL_REZ &&
+   if (pdev->gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL_REZ &&
        (cmd_buffer->state.dirty & RADV_CMD_DIRTY(DB_SHADER_CONTROL)))
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY(GFX12_HIZ_WA_STATE);
 

@@ -12,6 +12,7 @@
 #define RADV_PHYSICAL_DEVICE_H
 
 #include "ac_gpu_info.h"
+#include "ac_misc.h"
 #include "ac_perfcounter.h"
 
 #include "ac_vcn_enc.h"
@@ -47,29 +48,6 @@ enum radv_video_enc_hw_ver {
    RADV_VIDEO_ENC_HW_3,
    RADV_VIDEO_ENC_HW_4,
    RADV_VIDEO_ENC_HW_5,
-};
-
-/**
- * Description of the various HiZ workarounds for GFX12.
- *
- * - disabled: None of the HiZ/HiS workarounds are enabled. This is very risky and should only be
- *   used when we guarantee no issues. Performance is optimal.
- *
- * - partial: Emit BOTTOM_OF_PIPE_TS events after every draw to mitigate the issue. This is
- *   potentially risky because it doesn't mitigate the issue complety but it helps in most cases.
- *   Performance should be mostly optimal.
- *
- * - full: Disable HiZ/HiS at draw time when required to prevent the issue to happen. This solution
- *   should be completely safe but it might decrease performance in some cases.
- *
- * - full_rez: Disable HiZ/HiS like full and force the fragment Z-order to early-Z-then-ReZ to recover
- *   some of the early-Z rejection lost by disabling HiZ.
- */
-enum radv_gfx12_hiz_wa {
-   RADV_GFX12_HIZ_WA_DISABLED,
-   RADV_GFX12_HIZ_WA_PARTIAL,
-   RADV_GFX12_HIZ_WA_FULL,
-   RADV_GFX12_HIZ_WA_FULL_REZ,
 };
 
 enum radv_drm_device_type {
@@ -110,7 +88,7 @@ struct radv_physical_device {
    bool use_hiz;
 
    /* GFX12 HiZ workaround behavior. */
-   enum radv_gfx12_hiz_wa gfx12_hiz_wa;
+   enum ac_gfx12_hiz_wa gfx12_hiz_wa;
 
    /* Whether to enable NGG. */
    bool use_ngg;
