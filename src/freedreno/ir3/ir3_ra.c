@@ -2547,6 +2547,7 @@ calc_target_full_pressure(struct ir3_shader_variant *v, unsigned pressure,
     * half-regs to vec4.
     */
    unsigned reg_count = DIV_ROUND_UP(pressure, 2 * 4);
+   assert(limit % (2 * 4) == 0);
 
    bool double_threadsize = ir3_should_double_threadsize(v, reg_count);
 
@@ -2714,6 +2715,12 @@ calc_min_limit_pressure(struct ir3_shader_variant *v,
 
    /* Account for the base register, which needs to be available everywhere. */
    limit->full += 2;
+
+   /* The full register footprint is allocated in vec4 units, so round up to
+    * that.  Otherwise, without merged regs the file size chosen by
+    * calc_target_full_pressure() rounds down below what we spilled to.
+    */
+   limit->full = ALIGN_POT(limit->full, 2 * 4);
 
    ralloc_free(ctx);
 }
@@ -2910,6 +2917,7 @@ ir3_ra(struct ir3_shader_variant *v)
 
    ctx->full.size = calc_target_full_pressure(v, max_pressure.full, full_limit);
    assert(ctx->full.size <= full_limit);
+   assert(ctx->full.size >= max_pressure.full);
    d("full size: %u", ctx->full.size);
 
    if (!v->mergedregs)
