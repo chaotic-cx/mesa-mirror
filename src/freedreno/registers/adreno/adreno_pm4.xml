@@ -417,6 +417,14 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 		(A4x) save PM4 stream pointers to execute upon a visible draw
 	</doc>
 	<value name="CP_SET_DRAW_STATE" value="0x43" variants="A4XX-"/>
+	<doc>
+		Set the mask of CP_SET_DRAW_STATE groups that run: it's ANDed
+		with the pending groups at each draw.  If any enabled group is
+		pending, those run and all pending groups are cleared, the
+		masked-out ones included.  Otherwise the masked-out ones stay
+		pending.  It's 0xffffffff after CP_ME_INIT.
+	</doc>
+	<value name="CP_SET_DRAW_STATE_ENABLE_MASK" value="0x18" variants="A5XX"/>
 	<value name="CP_DRAW_INDX_OFFSET" value="0x38"/>
 	<value name="CP_DRAW_INDIRECT" value="0x28" variants="A4XX-"/>
 	<value name="CP_DRAW_INDX_INDIRECT" value="0x29" variants="A4XX-"/>
@@ -1151,6 +1159,13 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 			<bitfield name="ADDR_HI" low="0" high="31" type="hex"/>
 		</reg32>
 	</array>
+</domain>
+
+<domain name="CP_SET_DRAW_STATE_ENABLE_MASK" width="32" varset="chip" variants="A5XX">
+	<reg32 offset="0" name="0">
+		<doc>Bit n enables group ID n.</doc>
+		<bitfield name="MASK" low="0" high="31" type="hex"/>
+	</reg32>
 </domain>
 
 <domain name="CP_SET_BIN" width="32">
