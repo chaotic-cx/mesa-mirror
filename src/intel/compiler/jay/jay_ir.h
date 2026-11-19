@@ -1495,18 +1495,6 @@ jay_op_is_control_flow(enum jay_opcode op)
    return op >= JAY_OPCODE_BRD && op <= JAY_OPCODE_HALT;
 }
 
-/**
- * Returns the control flow instruction at the end of a block or NULL.
- */
-static inline jay_inst *
-jay_block_ending_jump(jay_block *block)
-{
-   jay_inst *last = list_is_empty(&block->instructions) ?
-                       NULL :
-                       list_last_entry(&block->instructions, jay_inst, link);
-   return last && jay_op_is_control_flow(last->op) ? last : NULL;
-}
-
 static inline struct util_dynarray *
 jay_predecessors(jay_block *blk, enum jay_file file)
 {
@@ -1733,6 +1721,25 @@ jay_last_inst(jay_block *block)
       return NULL;
    else
       return list_last_entry(&block->instructions, jay_inst, link);
+}
+
+/**
+ * Returns the control flow instruction at the end of a block or NULL.
+ */
+static inline jay_inst *
+jay_block_ending_jump(jay_block *block)
+{
+   jay_inst *last = NULL;
+
+   jay_foreach_inst_in_block_rev(block, I) {
+      if (!jay_op_is_control_flow(I->op)) {
+         break;
+      }
+
+      last = I;
+   }
+
+   return last;
 }
 
 static inline jay_block *
