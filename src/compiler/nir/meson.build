@@ -342,6 +342,7 @@ else
   'nir_split_per_member_structs.c',
   'nir_split_vars.c',
   'nir_sweep.c',
+  'nir_tex.c',
   'nir_to_lcssa.c',
   'nir_tcs_info.h',
   'nir_trivialize_registers.c',

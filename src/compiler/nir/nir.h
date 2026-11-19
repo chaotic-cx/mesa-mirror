@@ -2647,6 +2647,9 @@ typedef enum nir_tex_src_type {
    nir_num_tex_src_types
 } nir_tex_src_type;
 
+const char *nir_tex_src_type_name(nir_tex_src_type t);
+nir_tex_src_type nir_tex_src_type_from_name(const char *name);
+
 /** A texture instruction source */
 typedef struct nir_tex_src {
    /** Base source */
@@ -2746,7 +2749,12 @@ typedef enum nir_texop {
    nir_texop_sparse_residency_intel,
    /** Returns red data and a sparse residency code for texel fetches */
    nir_texop_sparse_residency_txf_intel,
+
+   nir_texop_count
 } nir_texop;
+
+const char *nir_texop_name(nir_texop op);
+nir_texop nir_texop_from_name(const char *name);
 
 /** Represents a texture instruction */
 typedef struct nir_tex_instr {

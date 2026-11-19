@@ -3245,6 +3245,7 @@ vtn_handle_texture(struct vtn_builder *b, SpvOp opcode,
    case nir_texop_sparse_residency_intel:
    case nir_texop_sparse_residency_txf_intel:
    case nir_texop_txs_lod0_intel:
+   case nir_texop_count:
       vtn_fail("unexpected internal tex op");
       break;
    }

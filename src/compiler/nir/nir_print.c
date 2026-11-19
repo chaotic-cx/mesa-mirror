@@ -1952,121 +1952,7 @@ print_tex_instr(nir_tex_instr *instr, print_state *state)
 
    fprintf(fp, " = (");
    print_alu_type(instr->dest_type, state);
-   fprintf(fp, ")");
-
-   switch (instr->op) {
-   case nir_texop_tex:
-      fprintf(fp, "tex ");
-      break;
-   case nir_texop_txb:
-      fprintf(fp, "txb ");
-      break;
-   case nir_texop_txl:
-      fprintf(fp, "txl ");
-      break;
-   case nir_texop_txd:
-      fprintf(fp, "txd ");
-      break;
-   case nir_texop_txf:
-      fprintf(fp, "txf ");
-      break;
-   case nir_texop_txf_ms:
-      fprintf(fp, "txf_ms ");
-      break;
-   case nir_texop_txf_ms_fb:
-      fprintf(fp, "txf_ms_fb ");
-      break;
-   case nir_texop_txf_ms_mcs_intel:
-      fprintf(fp, "txf_ms_mcs_intel ");
-      break;
-   case nir_texop_txs:
-      fprintf(fp, "txs ");
-      break;
-   case nir_texop_lod:
-      fprintf(fp, "lod ");
-      break;
-   case nir_texop_tg4:
-      fprintf(fp, "tg4 ");
-      break;
-   case nir_texop_query_levels:
-      fprintf(fp, "query_levels ");
-      break;
-   case nir_texop_texture_samples:
-      fprintf(fp, "texture_samples ");
-      break;
-   case nir_texop_samples_identical:
-      fprintf(fp, "samples_identical ");
-      break;
-   case nir_texop_tex_prefetch:
-      fprintf(fp, "tex (pre-dispatchable) ");
-      break;
-   case nir_texop_lod_bias:
-      fprintf(fp, "lod_bias ");
-      break;
-   case nir_texop_fragment_fetch_amd:
-      fprintf(fp, "fragment_fetch_amd ");
-      break;
-   case nir_texop_fragment_mask_fetch_amd:
-      fprintf(fp, "fragment_mask_fetch_amd ");
-      break;
-   case nir_texop_descriptor_amd:
-      fprintf(fp, "descriptor_amd ");
-      break;
-   case nir_texop_sampler_descriptor_amd:
-      fprintf(fp, "sampler_descriptor_amd ");
-      break;
-   case nir_texop_image_min_lod_agx:
-      fprintf(fp, "image_min_lod_agx ");
-      break;
-   case nir_texop_has_custom_border_color_agx:
-      fprintf(fp, "has_custom_border_color_agx ");
-      break;
-   case nir_texop_custom_border_color_agx:
-      fprintf(fp, "custom_border_color_agx ");
-      break;
-   case nir_texop_hdr_dim_nv:
-      fprintf(fp, "hdr_dim_nv ");
-      break;
-   case nir_texop_tex_type_nv:
-      fprintf(fp, "tex_type_nv ");
-      break;
-   case nir_texop_sample_pos_nv:
-      fprintf(fp, "sample_pos_nv ");
-      break;
-   case nir_texop_dual_pan:
-      fprintf(fp, "dual_pan ");
-      break;
-   case nir_texop_gradient_pan:
-      fprintf(fp, "gradient_pan ");
-      break;
-   case nir_texop_sample_weighted_qcom:
-      fprintf(fp, "sample_weighted_qcom ");
-      break;
-   case nir_texop_box_filter_qcom:
-      fprintf(fp, "box_filter_qcom ");
-      break;
-   case nir_texop_block_match_sad_qcom:
-      fprintf(fp, "block_match_sad_qcom ");
-      break;
-   case nir_texop_block_match_ssd_qcom:
-      fprintf(fp, "block_match_ssd_qcom ");
-      break;
-   case nir_texop_txs_lod0_intel:
-      fprintf(fp, "txs_lod0_intel ");
-      break;
-   case nir_texop_resinfo_intel:
-      fprintf(fp, "resinfo_intel ");
-      break;
-   case nir_texop_sparse_residency_intel:
-      fprintf(fp, "sparse_residency_intel ");
-      break;
-   case nir_texop_sparse_residency_txf_intel:
-      fprintf(fp, "sparse_residency_txf_intel ");
-      break;
-   default:
-      UNREACHABLE("Invalid texture operation");
-      break;
-   }
+   fprintf(fp, ")%s ", nir_texop_name(instr->op));
 
    bool has_texture_deref = false, has_sampler_deref = false,
         has_sampler_2_deref = false;
@@ -2075,131 +1961,24 @@ print_tex_instr(nir_tex_instr *instr, print_state *state)
          fprintf(fp, ", ");
       }
 
-      print_src(&instr->src[i].src, state, nir_tex_instr_src_type(instr, i));
-      fprintf(fp, " ");
-
       switch (instr->src[i].src_type) {
-      case nir_tex_src_backend1:
-         fprintf(fp, "(backend1)");
-         break;
-      case nir_tex_src_backend2:
-         fprintf(fp, "(backend2)");
-         break;
-      case nir_tex_src_coord:
-         fprintf(fp, "(coord)");
-         break;
-      case nir_tex_src_ref_coord:
-         fprintf(fp, "(ref_coord)");
-         break;
-      case nir_tex_src_projector:
-         fprintf(fp, "(projector)");
-         break;
-      case nir_tex_src_comparator:
-         fprintf(fp, "(comparator)");
-         break;
-      case nir_tex_src_offset:
-         fprintf(fp, "(offset)");
-         break;
-      case nir_tex_src_bias:
-         fprintf(fp, "(bias)");
-         break;
-      case nir_tex_src_lod:
-         fprintf(fp, "(lod)");
-         break;
-      case nir_tex_src_min_lod:
-         fprintf(fp, "(min_lod)");
-         break;
-      case nir_tex_src_max_lod_kk:
-         fprintf(fp, "(max_lod_kk)");
-         break;
-      case nir_tex_src_ms_index:
-         fprintf(fp, "(ms_index)");
-         break;
-      case nir_tex_src_ms_mcs_intel:
-         fprintf(fp, "(ms_mcs_intel)");
-         break;
-      case nir_tex_src_lod_bias_min_agx:
-         fprintf(fp, "(lod_bias_min_agx)");
-         break;
-      case nir_tex_src_ddx:
-         fprintf(fp, "(ddx)");
-         break;
-      case nir_tex_src_ddy:
-         fprintf(fp, "(ddy)");
-         break;
-      case nir_tex_src_sampler_deref_intrinsic:
-         has_texture_deref = true;
-         fprintf(fp, "(sampler_deref_intrinsic)");
-         break;
       case nir_tex_src_texture_deref_intrinsic:
-         has_texture_deref = true;
-         fprintf(fp, "(texture_deref_intrinsic)");
-         break;
       case nir_tex_src_texture_deref:
          has_texture_deref = true;
-         fprintf(fp, "(texture_deref)");
          break;
-      case nir_tex_src_texture_2_deref:
-         fprintf(fp, "(texture_2_deref)");
-         break;
+      case nir_tex_src_sampler_deref_intrinsic:
       case nir_tex_src_sampler_deref:
          has_sampler_deref = true;
-         fprintf(fp, "(sampler_deref)");
          break;
       case nir_tex_src_sampler_2_deref:
          has_sampler_2_deref = true;
-         fprintf(fp, "(sampler_2_deref)");
          break;
-      case nir_tex_src_texture_offset:
-         fprintf(fp, "(texture_offset)");
-         break;
-      case nir_tex_src_sampler_offset:
-         fprintf(fp, "(sampler_offset)");
-         break;
-      case nir_tex_src_texture_handle:
-         fprintf(fp, "(texture_handle)");
-         break;
-      case nir_tex_src_texture_2_handle:
-         fprintf(fp, "(texture_2_handle)");
-         break;
-      case nir_tex_src_sampler_handle:
-         fprintf(fp, "(sampler_handle)");
-         break;
-      case nir_tex_src_sampler_2_handle:
-         fprintf(fp, "(ref_sampler_handle)");
-         break;
-      case nir_tex_src_block_size:
-         fprintf(fp, "(block_size)");
-         break;
-      case nir_tex_src_box_size:
-         fprintf(fp, "(box_size)");
-         break;
-      case nir_tex_src_texture_heap_offset:
-         fprintf(fp, "(texture_heap_offset)");
-         break;
-      case nir_tex_src_texture_2_heap_offset:
-         fprintf(fp, "(texture_2_heap_offset)");
-         break;
-      case nir_tex_src_sampler_heap_offset:
-         fprintf(fp, "(sampler_heap_offset)");
-         break;
-      case nir_tex_src_sampler_2_heap_offset:
-         fprintf(fp, "(sampler_2_heap_offset)");
-         break;
-      case nir_tex_src_plane:
-         fprintf(fp, "(plane)");
-         break;
-      case nir_tex_src_var_handle_pan:
-         fprintf(fp, "(var_handle_pan)");
-         break;
-      case nir_tex_src_var_buf_offset_pan:
-         fprintf(fp, "(var_buf_offset_pan)");
-         break;
-
       default:
-         UNREACHABLE("Invalid texture source type");
          break;
       }
+
+      print_src(&instr->src[i].src, state, nir_tex_instr_src_type(instr, i));
+      fprintf(fp, " (%s)", nir_tex_src_type_name(instr->src[i].src_type));
    }
 
    if (instr->is_gather_implicit_lod)
