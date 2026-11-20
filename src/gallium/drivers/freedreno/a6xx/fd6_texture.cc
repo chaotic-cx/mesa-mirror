@@ -542,7 +542,8 @@ fd6_sampler_view_update(struct fd_context *ctx,
                             FDL_CHROMA_LOCATION_COSITED_EVEN},
       };
 
-      if (rsc->b.b.format == PIPE_FORMAT_R8_G8B8_420_UNORM) {
+      if (rsc->b.b.format == PIPE_FORMAT_R8_G8B8_420_UNORM ||
+          rsc->b.b.format == PIPE_FORMAT_X6R10_X6G10X6B10_420_UNORM) {
          args.chroma_offsets[0] = FDL_CHROMA_LOCATION_MIDPOINT;
          args.chroma_offsets[1] = FDL_CHROMA_LOCATION_MIDPOINT;
       }
