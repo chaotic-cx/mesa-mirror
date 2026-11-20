@@ -5004,7 +5004,7 @@
         "description": "brw: Keep the first rounding mode change in each block",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9b07020a4f2d6e680c89ef0a97dbb0bb53c5f299",
         "notes": null
