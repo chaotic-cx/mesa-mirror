@@ -175,8 +175,6 @@ struct isel_context {
    uint32_t wqm_block_idx;
    uint32_t wqm_instruction_idx;
 
-   BITSET_DECLARE(output_args, AC_MAX_ARGS);
-
    /* Function information */
    ABI callee_abi;
    struct callee_info callee_info;

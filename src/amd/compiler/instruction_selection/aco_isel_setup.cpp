@@ -726,8 +726,6 @@ init_context(isel_context* ctx, nir_shader* shader)
    ctx->program->constant_data.insert(ctx->program->constant_data.end(),
                                       (uint8_t*)shader->constant_data,
                                       (uint8_t*)shader->constant_data + shader->constant_data_size);
-
-   BITSET_ZERO(ctx->output_args);
 }
 
 void
