@@ -1,6 +1,3 @@
-# New failures with VKCTS 1.4.4.0
-dEQP-VK.sparse_resources.buffer.ssbo.read_write.sparse_residency_non_resident_strict,Fail
-
 # VKCTS 1.4.5.3 -> 1.4.6.1 uprev
 # deqp-vk: ../src/intel/vulkan/anv_cmd_buffer.c:147: anv_create_cmd_buffer: Assertion `pool->queue_family_index < device->physical->queue.family_count' failed.
 dEQP-VK.api.fill_and_update_buffer.dedicated_alloc.fill_buffer_vk_whole_size_device_address,Crash
