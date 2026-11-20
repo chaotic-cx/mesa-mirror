@@ -55,7 +55,7 @@ TAG(do_block_4)(struct lp_rasterizer_task *task,
 
    for (unsigned j = 0; j < NR_PLANES; j++) {
 #ifndef MULTISAMPLE
-      mask[0] &= ~build_mask_linear_32(
+      mask[0] &= (uint64_t)~build_mask_linear_32(
          (int32_t)((c[j] - 1) >> FIXED_ORDER),
          -plane[j].dcdx,
          plane[j].dcdy);

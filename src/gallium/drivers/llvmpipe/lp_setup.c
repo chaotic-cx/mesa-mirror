@@ -544,7 +544,7 @@ lp_setup_try_clear_zs(struct lp_setup_context *setup,
        * clear (without rmw).
        */
       uint32_t zsmask_full = util_pack_mask_z_stencil(format, ~0U, (uint8_t) ~0U);
-      zsmask |= ~zsmask_full;
+      zsmask |= (uint64_t)~zsmask_full;
    }
 
    if (setup->state == SETUP_ACTIVE) {
