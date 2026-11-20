@@ -211,7 +211,7 @@ genX(streamout_prologue)(struct anv_cmd_buffer *cmd_buffer,
    if (!intel_needs_workaround(cmd_buffer->device->info, 16013994831))
       return;
 
-   if (gfx->shaders[gfx->streamout_stage]->xfb_info != NULL) {
+   if (anv_gfx_uses_streamout(gfx)) {
       genX(cmd_buffer_set_preemption)(cmd_buffer, false);
       return;
    }
@@ -3966,7 +3966,7 @@ cmd_buffer_gfx_state_emission(struct anv_cmd_buffer *cmd_buffer)
        *    3. Send 3D State SOL with SOL Enabled
        */
       if (intel_needs_workaround(device->info, 16011773973) &&
-          gfx->shaders[gfx->streamout_stage]->xfb_info != NULL)
+          anv_gfx_uses_streamout(gfx))
          anv_batch_emit(batch, GENX(3DSTATE_STREAMOUT), so);
 
       anv_batch_emit_gfx_variable(batch, so_decl_list);
@@ -4290,7 +4290,7 @@ genX(cmd_buffer_flush_gfx_hw_state)(struct anv_cmd_buffer *cmd_buffer)
     * it after.
     */
    if (intel_needs_workaround(device->info, 16011773973) &&
-       gfx->shaders[gfx->streamout_stage]->xfb_info != NULL &&
+       anv_gfx_uses_streamout(gfx) &&
        BITSET_TEST(hw_state->emit_dirty, ANV_GFX_STATE_SO_DECL_LIST)) {
       BITSET_SET(hw_state->emit_dirty, ANV_GFX_STATE_STREAMOUT);
    }

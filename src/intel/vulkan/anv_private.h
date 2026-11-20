@@ -5622,6 +5622,14 @@ anv_gfx_has_stage(const struct anv_cmd_graphics_state *gfx,
    return (gfx->active_stages & mesa_to_vk_shader_stage(stage)) != 0;
 }
 
+/* Whether the currently bound gfx pipeline uses streamout output */
+static inline bool
+anv_gfx_uses_streamout(const struct anv_cmd_graphics_state *gfx)
+{
+   return gfx->active_stages != 0 &&
+          gfx->shaders[gfx->streamout_stage]->xfb_info != NULL;
+}
+
 static inline bool
 anv_gfx_all_color_write_masked(const struct anv_cmd_graphics_state *gfx,
                                const struct vk_dynamic_graphics_state *dyn)
