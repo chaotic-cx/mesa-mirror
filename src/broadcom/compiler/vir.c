@@ -618,6 +618,7 @@ vir_compile_init(const struct v3d_compiler *compiler,
                                             _mesa_key_pointer_equal);
 
         c->tmu.outstanding_regs = _mesa_pointer_set_create(c);
+        c->nonuniform_tmu_defs = _mesa_pointer_set_create(c);
         c->flags_temp = -1;
 
         return c;
