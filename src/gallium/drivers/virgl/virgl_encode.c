@@ -355,11 +355,10 @@ static const enum virgl_formats virgl_formats_conv_table[PIPE_FORMAT_COUNT] = {
    CONV_FORMAT(R4G4B4A4_UNORM)
    CONV_FORMAT(R5G5B5A1_UNORM)
    CONV_FORMAT(R5G6B5_UNORM)
-   CONV_FORMAT(Y8_400_UNORM)
    CONV_FORMAT(Y8_U8_V8_444_UNORM)
    CONV_FORMAT(Y8_U8_V8_422_UNORM)
    CONV_FORMAT(NV16)
-   CONV_FORMAT(Y8_UNORM)
+   CONV_FORMAT(Y8_UNORM) /* alias for Y8_400_UNORM */
    CONV_FORMAT(YVYU)
    CONV_FORMAT(Z16_UNORM_S8_UINT)
    CONV_FORMAT(Z24_UNORM_S8_UINT_AS_R8G8B8A8)
@@ -1096,14 +1095,17 @@ static void virgl_encoder_transfer3d_common(struct virgl_screen *vs,
    unsigned stride;
    uintptr_t layer_stride;
 
-   if (encode_stride == virgl_transfer3d_explicit_stride) {
+   switch (encode_stride) {
+   case virgl_transfer3d_explicit_stride:
       stride = transfer->stride;
       layer_stride = transfer->layer_stride;
-   } else if (encode_stride == virgl_transfer3d_host_inferred_stride) {
+      break;
+   case virgl_transfer3d_host_inferred_stride:
       stride = 0;
       layer_stride = 0;
-   } else {
-      assert(!"Invalid virgl_transfer3d_encode_stride value");
+      break;
+   default:
+      UNREACHABLE("Invalid virgl_transfer3d_encode_stride value");
    }
 
    /* We cannot use virgl_encoder_emit_resource with transfer->resource here
