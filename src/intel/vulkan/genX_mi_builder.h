@@ -50,4 +50,4 @@
  * 3DSTATE_BINDING_TABLE_POOL_ALLOC address so that we can predicate
  * 3DSTATE_BINDING_TABLE_POOL_ALLOC emissions if the address doesn't change.
  */
-#define ANV_BTP_ADDR_REG 0x2660 /* MI_ALU_REG12 */
+#define ANV_BTP_ADDR_REG32 0x2660 /* MI_ALU_REG14 LDW */
