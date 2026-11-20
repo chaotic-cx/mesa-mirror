@@ -51,3 +51,9 @@
  * 3DSTATE_BINDING_TABLE_POOL_ALLOC emissions if the address doesn't change.
  */
 #define ANV_BTP_ADDR_REG32 0x2660 /* MI_ALU_REG14 LDW */
+
+/* We reserve this MI ALU register to hold a bitfield of programmed pointers.
+ * bit0 : 3DSTATE_SO_BUFFER instructions
+ */
+#define ANV_EMITTED_POINTERS_REG32 0x2664 /* MI_ALU_REG14 UDW */
+#define ANV_EMITTED_POINTERS_REG32_SO_BUFFER BITFIELD_BIT(0)

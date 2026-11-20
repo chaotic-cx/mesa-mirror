@@ -4561,6 +4561,7 @@ genX(CmdExecuteCommands)(
             secondary->state.gfx.hiz_planes_disabled;
       }
 
+      container->state.gfx.xfb_bindings_emitted |= secondary->state.gfx.xfb_bindings_emitted;
       container->state.gfx.viewport_set |= secondary->state.gfx.viewport_set;
 
       /* Copy the mode of the secondary if set, at the next draw if things

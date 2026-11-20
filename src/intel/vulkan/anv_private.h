@@ -4639,6 +4639,7 @@ struct anv_cmd_graphics_state {
     */
    struct anv_vertex_binding vertex_bindings[HW_MAX_VBS];
    bool                      xfb_enabled;
+   bool                      xfb_bindings_emitted;
    struct anv_xfb_binding    xfb_bindings[MAX_XFB_BUFFERS];
 
 
