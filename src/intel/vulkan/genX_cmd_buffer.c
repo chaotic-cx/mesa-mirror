@@ -449,11 +449,15 @@ genX(cmd_buffer_emit_bt_pool_base_address)(struct anv_cmd_buffer *cmd_buffer)
    assert(!cmd_buffer->device->physical->uses_efficient_64bit);
 
 #if GFX_VERx10 >= 125
+   struct anv_device *device = cmd_buffer->device;
    struct anv_address btp = anv_cmd_buffer_surface_base_address(cmd_buffer);
    if (anv_address_equals(cmd_buffer->state.btp, btp))
       return;
 
-   struct anv_device *device = cmd_buffer->device;
+   /* Set the lowest bit to ensure we don't skip programming for 0 offset. */
+   const uint32_t btp_offset =
+      (anv_address_physical(btp) -
+       device->physical->va.binding_table_pool.addr) | 1;
    const uint32_t mocs = isl_mocs(&device->isl_dev, 0, false);
 
    trace_intel_begin_btp(cmd_buffer->batch.trace);
@@ -470,8 +474,7 @@ genX(cmd_buffer_emit_bt_pool_base_address)(struct anv_cmd_buffer *cmd_buffer)
    mi_builder_set_mocs(&b, isl_mocs(&device->isl_dev, 0, false));
    struct mi_goto_target t = MI_GOTO_TARGET_INIT;
    mi_goto_if(&b,
-              mi_ieq(&b, mi_reg64(ANV_BTP_ADDR_REG),
-                         mi_imm(anv_address_physical(btp))),
+              mi_ieq(&b, mi_reg32(ANV_BTP_ADDR_REG32), mi_imm(btp_offset)),
               &t);
 
    /* We're changing base location of binding tables which affects the state
@@ -503,8 +506,7 @@ genX(cmd_buffer_emit_bt_pool_base_address)(struct anv_cmd_buffer *cmd_buffer)
                                  ANV_PIPE_STATE_CACHE_INVALIDATE_BIT,
                                  "post BINDING_TABLE_POOL_ALLOC invalidate");
 
-   mi_store(&b, mi_reg64(ANV_BTP_ADDR_REG),
-                mi_imm(anv_address_physical(btp)));
+   mi_store(&b, mi_reg32(ANV_BTP_ADDR_REG32), mi_imm(btp_offset));
 
    mi_goto_target(&b, &t);
 
