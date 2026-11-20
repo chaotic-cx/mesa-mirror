@@ -618,6 +618,12 @@ struct v3d_compile {
          */
         struct hash_table *def_ht;
 
+        /* SSA defs with the result of a TMU lookup emitted under non-uniform
+         * control flow, where the lanes that are not active may not have
+         * done the lookup.
+         */
+        struct set *nonuniform_tmu_defs;
+
         /* For each temp, the instruction generating its value. */
         struct qinst **defs;
         uint32_t defs_array_size;

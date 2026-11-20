@@ -307,6 +307,7 @@ ntq_add_pending_tmu_flush(struct v3d_compile *c,
         assert(!ntq_tmu_fifo_overflow(c, num_components));
 
         if (num_components > 0) {
+                assert(def);
                 c->tmu.output_fifo_size += num_components;
 
                 nir_intrinsic_instr *store = nir_store_reg_for_def(def);
@@ -314,6 +315,9 @@ ntq_add_pending_tmu_flush(struct v3d_compile *c,
                         nir_def *reg = store->src[1].ssa;
                         _mesa_set_add(c->tmu.outstanding_regs, reg);
                 }
+
+                if (vir_in_nonuniform_control_flow(c))
+                        _mesa_set_add(c->nonuniform_tmu_defs, def);
         }
 
         c->tmu.flush[c->tmu.flush_count].def = def;
@@ -3409,13 +3413,17 @@ emit_ldunifa(struct v3d_compile *c, struct qreg *result)
 }
 
 static bool
-nir_def_derived_from_reg(nir_def *def, struct set *visited)
+nir_def_might_have_invalid_lanes(struct v3d_compile *c, nir_def *def,
+                                 struct set *visited)
 {
         if (nir_load_reg_for_def(def))
                 return true;
 
-        /* A def that we already visited is not derived from a register, or
-         * we would have stopped there. Visiting it again for every use makes
+        if (_mesa_set_search(c->nonuniform_tmu_defs, def))
+                return true;
+
+        /* A def that we already visited doesn't have invalid lanes, or we
+         * would have stopped there. Visiting it again for every use makes
          * the walk exponential on expressions that share their operands.
          */
         bool found;
@@ -3429,8 +3437,8 @@ nir_def_derived_from_reg(nir_def *def, struct set *visited)
                 nir_alu_instr *alu = nir_instr_as_alu(parent);
                 int num_srcs = nir_op_infos[alu->op].num_inputs;
                 for (int i = 0; i < num_srcs; i++) {
-                        if (nir_def_derived_from_reg(alu->src[i].src.ssa,
-                                                     visited))
+                        nir_def *src = alu->src[i].src.ssa;
+                        if (nir_def_might_have_invalid_lanes(c, src, visited))
                                 return true;
                 }
                 return false;
@@ -3439,8 +3447,8 @@ nir_def_derived_from_reg(nir_def *def, struct set *visited)
                 nir_intrinsic_instr *intr = nir_instr_as_intrinsic(parent);
                 int num_srcs = nir_intrinsic_infos[intr->intrinsic].num_srcs;
                 for (int i = 0; i < num_srcs; i++) {
-                        if (nir_def_derived_from_reg(intr->src[i].ssa,
-                                                     visited))
+                        nir_def *src = intr->src[i].ssa;
+                        if (nir_def_might_have_invalid_lanes(c, src, visited))
                                 return true;
                 }
                 return false;
@@ -3457,14 +3465,18 @@ nir_def_derived_from_reg(nir_def *def, struct set *visited)
         };
 }
 
-/* Checks if the value of a nir src is derived from a nir register */
+/* Checks if the value of a nir src is derived from a nir register or from
+ * the result of a TMU lookup emitted under non-uniform control flow. Both are
+ * only written for the lanes that are active, so the other lanes may have
+ * invalid values.
+ */
 static bool
-nir_src_derived_from_reg(nir_src src)
+nir_src_might_have_invalid_lanes(struct v3d_compile *c, nir_src src)
 {
         struct set *visited = _mesa_pointer_set_create(NULL);
-        bool derived = nir_def_derived_from_reg(src.ssa, visited);
+        bool invalid = nir_def_might_have_invalid_lanes(c, src.ssa, visited);
         _mesa_set_destroy(visited, NULL);
-        return derived;
+        return invalid;
 }
 
 static bool
@@ -3493,17 +3505,19 @@ ntq_emit_load_unifa(struct v3d_compile *c, nir_intrinsic_instr *instr)
          * flow. It seems the address that is used to write to the unifa
          * register is taken from the first lane and if that lane is disabled
          * by control flow then the value we read may be bogus and lead to
-         * invalid memory accesses on follow-up ldunifa instructions. However,
-         * ntq_store_def only emits conditional writes for nir registersas long
-         * we can be certain that the offset isn't derived from a load_reg we
-         * should be fine.
+         * invalid memory accesses on follow-up ldunifa instructions. We only
+         * need to worry about defs derived from registers as well as TMU
+         * results: the former are the only ones for which ntq_store_def
+         * emits conditional writes that can cause some lanes to be invalid,
+         * and the latter also program the TMU to only load values for
+         * enabled lanes. Other temps should have all their lanes valid.
          *
          * The following CTS test can be used to trigger the problem, which
          * causes a GMP violations in the sim without this check:
          * dEQP-VK.subgroups.ballot_broadcast.graphics.subgroupbroadcastfirst_int
          */
         if (vir_in_nonuniform_control_flow(c) &&
-            nir_src_derived_from_reg(offset)) {
+            nir_src_might_have_invalid_lanes(c, offset)) {
                 return false;
         }
 
