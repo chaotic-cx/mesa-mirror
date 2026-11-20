@@ -2462,6 +2462,7 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
       update_ps_extra_has_uav(hw_state, gfx);
 
    if ((gfx->dirty & ANV_CMD_DIRTY_PS) ||
+       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_INPUT_ATTACHMENT_MAP) ||
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_ATTACHMENT_FEEDBACK_LOOP_ENABLE))
       update_ps_extra_kills_pixel(hw_state, dyn, gfx);
 
@@ -2560,6 +2561,7 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
 #if GFX_VER == 9
        /* For the PMA fix */
        (gfx->dirty & ANV_CMD_DIRTY_PS) ||
+       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_INPUT_ATTACHMENT_MAP) ||
 #endif
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_DS_DEPTH_TEST_ENABLE) ||
        BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_DS_DEPTH_WRITE_ENABLE) ||
