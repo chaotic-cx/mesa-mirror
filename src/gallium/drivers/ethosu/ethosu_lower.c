@@ -419,6 +419,13 @@ ethosu_consumer_uses_depth_mean(const struct pipe_ml_operation *poperation)
 }
 
 static bool
+ethosu_pad_fuses_into_convolution(const struct pipe_ml_operation *pad)
+{
+   return pad->type == PIPE_ML_OPERATION_TYPE_PAD && !pad->pad.raw_zero &&
+          !pad->pad.before_z && !pad->pad.after_z;
+}
+
+static bool
 ethosu_all_consumers_are_convolutions(const struct pipe_ml_operation *poperations,
                                       unsigned count,
                                       unsigned tensor_index)
@@ -3983,8 +3990,7 @@ ethosu_lower_from_gallium(struct ethosu_subgraph *subgraph,
          const struct pipe_ml_operation *producer = ethosu_find_first_producer(poperations, count, input_tensor->index);
          const struct pipe_ml_operation *lut;
          bool padded_input = producer &&
-                             producer->type == PIPE_ML_OPERATION_TYPE_PAD &&
-                             !producer->pad.raw_zero;
+                             ethosu_pad_fuses_into_convolution(producer);
 
          if (ethosu_space_batch_fusion(poperations, count, conv,
                                        &space_to_batch, &batch_to_space)) {
@@ -4221,7 +4227,7 @@ ethosu_lower_from_gallium(struct ethosu_subgraph *subgraph,
          break;
 
       case PIPE_ML_OPERATION_TYPE_PAD: {
-         if (!poperations[i].pad.raw_zero &&
+         if (ethosu_pad_fuses_into_convolution(&poperations[i]) &&
              ethosu_all_consumers_are_convolutions(
                 poperations, count, poperations[i].output_tensors[0]->index))
             break;
