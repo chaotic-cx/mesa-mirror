@@ -386,6 +386,7 @@ static const struct fd6_format formats[PIPE_FORMAT_COUNT] = {
    _T_(R8_G8B8_420_UNORM, R8_G8B8_2PLANE_420_UNORM, WZYX), /* Gallium NV12 */
    _T_(G8_B8R8_420_UNORM, R8_G8B8_2PLANE_420_UNORM, WZYX), /* Vulkan NV12 */
    _T_(G8_B8_R8_420_UNORM, R8_G8_B8_3PLANE_420_UNORM, WZYX),
+   _T_(X6R10_X6G10X6B10_420_UNORM, P010, WZYX), /* Gallium P010 */
 };
 /* clang-format on */
 
