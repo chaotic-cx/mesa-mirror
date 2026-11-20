@@ -29,6 +29,10 @@ struct schedule_instruction {
    /** Next instruction in the linked list of ready instructions. */
    struct schedule_instruction *NextReady;
 
+   /** Original block order, used to estimate the remaining dependent work. */
+   struct schedule_instruction *Previous;
+   unsigned DependencyDepth;
+
    /** Values that this instruction reads and writes */
    struct reg_value *WriteValues[4];
    struct reg_value *ReadValues[12];
@@ -998,6 +1002,17 @@ convert_rgb_to_alpha(struct schedule_state *s, struct schedule_instruction *sche
 }
 
 static void
+add_ready_pair(struct schedule_state *s, struct schedule_instruction *rgb,
+               struct schedule_instruction *alpha)
+{
+   remove_inst_from_list(&s->ReadyRGB, rgb);
+   remove_inst_from_list(&s->ReadyAlpha, alpha);
+   rgb->PairedInst = alpha;
+   rgb->DependencyDepth = MAX2(rgb->DependencyDepth, alpha->DependencyDepth);
+   add_inst_to_list(&s->ReadyFullALU, rgb);
+}
+
+static void
 try_convert_and_pair(struct schedule_state *s, struct schedule_instruction **inst_list)
 {
    struct schedule_instruction *list_ptr = *inst_list;
@@ -1016,11 +1031,7 @@ try_convert_and_pair(struct schedule_state *s, struct schedule_instruction **ins
 
          for (pair_ptr = s->ReadyRGB; pair_ptr; pair_ptr = pair_ptr->NextReady) {
             if (merge_instructions(&pair_ptr->Instruction->U.P, &list_ptr->Instruction->U.P)) {
-               remove_inst_from_list(&s->ReadyAlpha, list_ptr);
-               remove_inst_from_list(&s->ReadyRGB, pair_ptr);
-               pair_ptr->PairedInst = list_ptr;
-
-               add_inst_to_list(&s->ReadyFullALU, pair_ptr);
+               add_ready_pair(s, pair_ptr, list_ptr);
                list_ptr = *inst_list;
                paired = 1;
                break;
@@ -1052,12 +1063,7 @@ pair_instructions(struct schedule_state *s)
       while (alpha_ptr) {
          struct schedule_instruction *alpha_next = alpha_ptr->NextReady;
          if (merge_instructions(&rgb_ptr->Instruction->U.P, &alpha_ptr->Instruction->U.P)) {
-            /* Remove RGB and Alpha from their ready lists.
-             */
-            remove_inst_from_list(&s->ReadyRGB, rgb_ptr);
-            remove_inst_from_list(&s->ReadyAlpha, alpha_ptr);
-            rgb_ptr->PairedInst = alpha_ptr;
-            add_inst_to_list(&s->ReadyFullALU, rgb_ptr);
+            add_ready_pair(s, rgb_ptr, alpha_ptr);
             break;
          }
          alpha_ptr = alpha_next;
@@ -1097,7 +1103,9 @@ update_max_score(struct schedule_state *s, struct schedule_instruction **list, i
       candidate.Prev = prev;
       if (instruction_reads_presub_from_prev(&candidate))
          score = MAX2(0, score - s->PresubNopScore);
-      if (!*max_inst_out || score > *max_score) {
+      if (!*max_inst_out || score > *max_score ||
+          (s->C->is_r500 && score == *max_score &&
+           list_ptr->DependencyDepth > (*max_inst_out)->DependencyDepth)) {
          *max_score = score;
          *max_inst_out = list_ptr;
          *list_out = list;
@@ -1280,12 +1288,15 @@ static void
 schedule_block(struct schedule_state *s, struct rc_instruction *begin, struct rc_instruction *end)
 {
    unsigned int ip;
+   struct schedule_instruction *last = NULL;
 
    /* Scan instructions for data dependencies */
    ip = 0;
    for (struct rc_instruction *inst = begin; inst != end; inst = inst->Next) {
       s->Current = linear_alloc(s->C->Pool, struct schedule_instruction);
       memset(s->Current, 0, sizeof(struct schedule_instruction));
+      s->Current->Previous = last;
+      last = s->Current;
       util_dynarray_init(&s->Current->TexReaders, s->C->Pool);
 
       if (inst->Type == RC_INSTRUCTION_NORMAL) {
@@ -1324,6 +1335,17 @@ schedule_block(struct schedule_state *s, struct rc_instruction *begin, struct rc
       s->Current->GlobalReaders.ExitOnAbort = 1;
       rc_get_readers(s->C, inst, &s->Current->GlobalReaders, is_rgb_to_alpha_possible_normal,
                      is_rgb_to_alpha_possible, NULL);
+   }
+
+   if (s->C->is_r500) {
+      for (struct schedule_instruction *inst = last; inst; inst = inst->Previous) {
+         inst->DependencyDepth++;
+         for (unsigned i = 0; i < inst->NumReadValues; i++) {
+            struct schedule_instruction *writer = inst->ReadValues[i]->Writer;
+            if (writer && writer != inst)
+               writer->DependencyDepth = MAX2(writer->DependencyDepth, inst->DependencyDepth);
+         }
+      }
    }
 
    /* Temporarily unlink all instructions */
