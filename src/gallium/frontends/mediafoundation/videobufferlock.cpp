@@ -143,7 +143,7 @@ VideoBufferLock::lockRemap( __in MF2DBuffer_LockFlags flags, bool topDown, LONG 
    {
       return hr;
    }
-   if( restride != 0 || topDown && _lPitch < 0 )
+   if( restride != 0 || ( topDown && _lPitch < 0 ) )
    {
       LONG newPitch = _lPitch;
       if( restride != 0 )

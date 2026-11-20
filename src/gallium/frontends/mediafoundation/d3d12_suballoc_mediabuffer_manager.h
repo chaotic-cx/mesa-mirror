@@ -49,7 +49,7 @@ AllocatePipeResourceFromD3D12Resource( ID3D12Resource *pD3D12Resource,
 
 class CD3D12BitstreamMFBufferManager;
 
-class CD3D12ResourceHolder : public IUnknown
+class CD3D12ResourceHolder final : public IUnknown
 {
  public:
    HRESULT __stdcall QueryInterface( const IID &riid, void **ppvObject ) override;
@@ -89,7 +89,7 @@ class CD3D12ResourceHolder : public IUnknown
    ComPtr<CD3D12BitstreamMFBufferManager> m_spD3D12BitstreamMFBufferManager;
 };
 
-class CD3D12BitstreamMFBufferManager : public IUnknown
+class CD3D12BitstreamMFBufferManager final : public IUnknown
 {
  public:
    // retrieve a new tracked buffer from the pool

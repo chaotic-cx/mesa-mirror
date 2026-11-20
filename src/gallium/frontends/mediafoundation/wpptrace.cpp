@@ -22,7 +22,14 @@
  */
 #include "wpptrace.h"
 
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-local-typedef"
+#endif
 #include "wpptrace.tmh"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
 
 #if MFT_CODEC_H264ENC

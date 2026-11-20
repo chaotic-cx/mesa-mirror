@@ -32,11 +32,11 @@ CD3D12BitstreamMFBuffer::CD3D12BitstreamMFBuffer( void *logId,
                                                   DWORD length,
                                                   DWORD offset )
    : m_logId( logId ),
-     m_spResourceHolder( pResourceHolder ),
      m_cRef( 1 ),
      m_dwLength( length ),
      m_dwOffset( offset ),
-     m_pMappedData( nullptr )
+     m_pMappedData( nullptr ),
+     m_spResourceHolder( pResourceHolder )
 {
    assert( pResourceHolder != nullptr && pResourceHolder->GetResource() != nullptr );
    m_spResource = m_spResourceHolder->GetResource();

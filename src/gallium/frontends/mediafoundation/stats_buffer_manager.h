@@ -42,7 +42,7 @@
 using namespace Microsoft::WRL;
 using Microsoft::WRL::ComPtr;
 
-class stats_buffer_manager : public IUnknown
+class stats_buffer_manager final : public IUnknown
 {
  public:
    // retrieve a new tracked buffer from the pool
@@ -85,8 +85,14 @@ class stats_buffer_manager : public IUnknown
    ~stats_buffer_manager();
 
    STDMETHOD( OnSampleAvailable )( __in IMFAsyncResult *pAsyncResult );
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
    METHODASYNCCALLBACKEX( OnSampleAvailable, stats_buffer_manager, 0, MFASYNC_CALLBACK_QUEUE_MULTITHREADED );
-
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
    const void *m_logId = {};
    std::mutex m_lock;

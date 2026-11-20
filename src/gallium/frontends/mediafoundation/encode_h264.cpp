@@ -184,6 +184,8 @@ ConstraintSetFlagsFromProfile( eAVEncH264VProfile profile )
          constraint_set_flag4 = 1;
          constraint_set_flag5 = 1;
          break;
+      default:
+         break;
    }
 
    flags = ( ( constraint_set_flag5 & 1 ) << 0 ) | ( ( constraint_set_flag4 & 1 ) << 1 ) | ( ( constraint_set_flag3 & 1 ) << 2 ) |
@@ -1345,6 +1347,8 @@ CDX12EncHMFT::ConvertAVEncVProfileToPipeVideoProfile( struct vl_screen *vlScreen
          break;
       case eAVEncH264VProfile_444:
          pipeProfile = PIPE_VIDEO_PROFILE_MPEG4_AVC_HIGH444;
+         break;
+      default:
          break;
    }
 

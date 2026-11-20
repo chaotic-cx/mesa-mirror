@@ -247,7 +247,7 @@ stats_buffer_manager::stats_buffer_manager( void *logId,
                                             unsigned initial_pool_size,
                                             unsigned max_pool_size,
                                             HRESULT &hr )
-   : m_logId( logId ), m_spD3D12Device( pD3D12Device ), m_resourceGUID( resourceGUID ), m_pool( max_pool_size )
+   : m_logId( logId ), m_resourceGUID( resourceGUID ), m_spD3D12Device( pD3D12Device ), m_pool( max_pool_size )
 {
    hr = S_OK;
    m_template.target = PIPE_TEXTURE_2D;

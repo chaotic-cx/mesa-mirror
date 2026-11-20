@@ -30,7 +30,7 @@
 #include <directx/d3d12.h>
 #include <directx/d3d12video.h>
 
-#include "idl/dx12enchmft.h"
+#include "IDL/dx12enchmft.h"
 
 #include <Unknwn.h>
 #include <agents.h>

@@ -39,7 +39,7 @@ class VideoBufferLock
    { }
 
    // Main ctor
-   VideoBufferLock( IMFMediaBuffer *pBuffer, IMFMediaType *pmt ) : _pInputBuffer( pBuffer ), _pmt( pmt )
+   VideoBufferLock( IMFMediaBuffer *pBuffer, IMFMediaType *pmt ) : _pmt( pmt ), _pInputBuffer( pBuffer )
    { }
 
    // Shortcut ctor that calls GetBufferByIndex for you

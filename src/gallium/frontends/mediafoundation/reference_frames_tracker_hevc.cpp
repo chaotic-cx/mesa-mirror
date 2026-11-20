@@ -45,11 +45,11 @@ reference_frames_tracker_hevc::reference_frames_tracker_hevc( void *logId,
                                                               uint32_t MaxLongTermReferences,
                                                               std::unique_ptr<dpb_buffer_manager> upTwoPassDPBManager,
                                                               HRESULT &hr )
-   : m_logId( logId ),
-     m_codec( codec ),
-     m_MaxL0References( MaxL0References ),
+   : m_MaxL0References( MaxL0References ),
      m_MaxDPBCapacity( MaxDPBCapacity ),
      m_MaxLongTermReferences( MaxLongTermReferences ),
+     m_logId( logId ),
+     m_codec( codec ),
      m_DPBManager(
         logId,
         m_codec,
@@ -410,12 +410,12 @@ intra_refresh_tracker_row_hevc::intra_refresh_tracker_row_hevc( reference_frames
                                                                 intra_refresh_slices_config non_ir_wave_slices_config,
                                                                 uint32_t total_frame_macroblocks,
                                                                 bool continuous_refresh )
-   : m_ir_wave_duration( ir_wave_duration ),
+   : m_continuous_refresh( continuous_refresh ),
+     m_ir_wave_duration( ir_wave_duration ),
      m_ref_pics_tracker( ref_pic_tracker ),
      m_non_ir_wave_slices_config( non_ir_wave_slices_config ),
      m_ir_state_desc( {} ),
-     m_total_frame_macroblocks( total_frame_macroblocks ),
-     m_continuous_refresh( continuous_refresh )
+     m_total_frame_macroblocks( total_frame_macroblocks )
 {
    reset_ir_state_desc();
 }

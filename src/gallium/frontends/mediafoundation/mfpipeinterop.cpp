@@ -102,6 +102,8 @@ AdjustStrideForPipeFormatAndWidth( enum pipe_format pipeFormat, UINT32 width )
       case PIPE_FORMAT_Y410:
          stride = 4 * width;
          break;
+      default:
+         break;
    }
    return stride;
 }

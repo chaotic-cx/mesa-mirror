@@ -33,7 +33,7 @@
 using Microsoft::WRL::ComPtr;
 
 // Custom IMFMediaBuffer implementation for zero-copy D3D12 buffer access
-class CD3D12BitstreamMFBuffer : public IMFMediaBuffer
+class CD3D12BitstreamMFBuffer final : public IMFMediaBuffer
 {
  private:
    const void *m_logId = {};

@@ -1178,6 +1178,8 @@ CDX12EncHMFT::ConvertAVEncVProfileToPipeVideoProfile( struct vl_screen *vlScreen
       case eAVEncH265VProfile_Main_444_10:
          pipeProfile = PIPE_VIDEO_PROFILE_HEVC_MAIN10_444;
          break;
+      default:
+         break;
    }
 
    if( !vlScreen->pscreen->get_video_param( vlScreen->pscreen, pipeProfile, PIPE_VIDEO_ENTRYPOINT_ENCODE, PIPE_VIDEO_CAP_SUPPORTED ) )

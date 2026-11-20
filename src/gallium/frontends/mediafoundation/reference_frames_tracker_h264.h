@@ -154,7 +154,7 @@ class reference_frames_tracker_h264 : public reference_frames_tracker
 
    std::deque<struct PrevFrameInfo> m_PrevFramesInfos;
 
-   const void *m_logId = {};
+   [[maybe_unused]] const void *m_logId = {};
    struct pipe_video_codec *m_codec;
    dpb_buffer_manager m_DPBManager;
    std::unique_ptr<dpb_buffer_manager> m_upTwoPassDPBManager;
@@ -171,7 +171,6 @@ class reference_frames_tracker_h264 : public reference_frames_tracker
    void ResetGopStateToIDR();
 
    uint32_t m_gopLength = 0;
-   const uint32_t m_poc_increment = 2;
    uint32_t m_p_picture_period = 0;
    uint32_t m_max_frame_num = 0;
    bool m_force_idr_on_gop_start = true;

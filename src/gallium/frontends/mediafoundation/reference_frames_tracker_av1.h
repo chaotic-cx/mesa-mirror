@@ -107,11 +107,11 @@ class reference_frames_tracker_av1 : public reference_frames_tracker
 
    uint32_t m_MaxL0References = 0;
    uint32_t m_MaxDPBCapacity = 0;
-   uint32_t m_MaxLongTermReferences = 0;
+   [[maybe_unused]] uint32_t m_MaxLongTermReferences = 0;
 
    std::deque<struct PrevFrameInfo> m_PrevFramesInfos;
 
-   const void *m_logId = {};
+   [[maybe_unused]] const void *m_logId = {};
    struct pipe_video_codec *m_codec;
    dpb_buffer_manager m_DPBManager;
    std::unique_ptr<dpb_buffer_manager> m_upTwoPassDPBManager;

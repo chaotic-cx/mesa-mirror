@@ -132,7 +132,7 @@ class reference_frames_tracker_hevc : public reference_frames_tracker
 
    std::deque<struct PrevFrameInfo> m_PrevFramesInfos;
 
-   const void *m_logId = {};
+   [[maybe_unused]] const void *m_logId = {};
    struct pipe_video_codec *m_codec;
    dpb_buffer_manager m_DPBManager;
    std::unique_ptr<dpb_buffer_manager> m_upTwoPassDPBManager;
