@@ -24,7 +24,7 @@
         "description": "aco: don't reorder LDS spills with other LDS spills",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "133ef9f94b561ff3b0e8ed0dbb85a9e2fa024ac3",
         "notes": null
