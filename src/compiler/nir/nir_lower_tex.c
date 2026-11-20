@@ -433,6 +433,12 @@ convert_yuv_to_rgb(nir_builder *b, nir_tex_instr *tex,
    if (bpc != 8 && (options->yuv_msb_aligned_external & (1u << texture_index)))
       scale /= (float)(1u << (16 - bpc));
 
+   /* Native 10/12-bit YUV formats already return code / (2^bpc - 1), so only
+    * the bpc-aware range coefficients are needed.
+    */
+   if (options->yuv_native_unorm_external & (1u << texture_index))
+      scale = 1.0f;
+
    if (scale != 1.0f) {
       m0 = nir_fmul_imm(b, m0, scale);
       m1 = nir_fmul_imm(b, m1, scale);
