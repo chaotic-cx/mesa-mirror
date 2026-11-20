@@ -26,6 +26,7 @@
 
 #include "nir.h"
 #include "nir_builder.h"
+#include "d3d12_compiler.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,7 +35,6 @@ extern "C" {
 struct d3d12_shader;
 struct d3d12_image_format_conversion_info;
 struct d3d12_image_format_conversion_info_arr;
-enum d3d12_state_var;
 
 nir_def *
 d3d12_get_state_var(nir_builder *b,
