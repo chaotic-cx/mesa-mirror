@@ -61,6 +61,36 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 	<value name="TILE5_3" value="3"/>
 </enum>
 
+<enum name="a5xx_ztest_mode">
+	<doc>
+		0x0-0x2 have the same encoding as a6xx_ztest_mode, but 0x3 is
+		a5xx-only.  The GRAS's LRZ test happens in every mode.
+	</doc>
+	<doc>Depth/stencil test and write before the FS.</doc>
+	<value value="0x0" name="A5XX_EARLY_Z"/>
+	<doc>
+		Depth/stencil test and write after the FS (taking the FS's depth
+		output if any).
+	</doc>
+	<value value="0x1" name="A5XX_LATE_Z"/>
+	<doc>
+		Test early (in GMEM only, with the rasterized depth), then test
+		and write after the FS, so killed fragments don't write.  In
+		sysmem it acts like LATE_Z.  The blob uses it for an FS that
+		discards with depth writes on.
+	</doc>
+	<value value="0x2" name="A5XX_EARLY_Z_LATE_Z"/>
+	<doc>
+		LATE_Z for an FS that both reads gl_FragCoord and writes to
+		depth.  The blob uses it instead of LATE_Z whenever the FS reads
+		gl_FragCoord.  Plain LATE_Z with that FS hangs the GPU
+		(KHR-GLES3's shaders.fragdepth.write.fragcoord_z), presumably
+		because the rasterized Z/W for the FS's coord input doesn't get
+		produced.
+	</doc>
+	<value value="0x3" name="A5XX_LATE_Z_FRAGCOORD"/>
+</enum>
+
 <enum name="a5xx_ccu_cache_size">
 	<value value="0x0" name="CCU_CACHE_SIZE_FULL"/>
 	<value value="0x1" name="CCU_CACHE_SIZE_HALF"/>
@@ -1902,8 +1932,7 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 		<bitfield name="WRITES_LAYER" pos="0" type="boolean"/>
 	</reg32>
 	<reg32 offset="0xe094" name="GRAS_SU_DEPTH_PLANE_CNTL">
-		<bitfield name="FRAG_WRITES_Z" pos="0" type="boolean"/>
-		<bitfield name="UNK1" pos="1" type="boolean"/>
+		<bitfield name="Z_MODE" low="0" high="1" type="a5xx_ztest_mode"/>
 	</reg32>
 	<reg32 offset="0xe095" name="GRAS_SU_POLY_OFFSET_SCALE" type="float"/>
 	<reg32 offset="0xe096" name="GRAS_SU_POLY_OFFSET_OFFSET" type="float"/>
@@ -2121,8 +2150,7 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		<bitfield name="SAMPLE_MASK" low="16" high="31"/>
 	</reg32>
 	<reg32 offset="0xe1b0" name="RB_DEPTH_PLANE_CNTL">
-		<bitfield name="FRAG_WRITES_Z" pos="0" type="boolean"/>
-		<bitfield name="UNK1" pos="1" type="boolean"/>
+		<bitfield name="Z_MODE" low="0" high="1" type="a5xx_ztest_mode"/>
 	</reg32>
 	<reg32 offset="0xe1b1" name="RB_DEPTH_CNTL">
 		<bitfield name="Z_TEST_ENABLE" pos="0" type="boolean"/>

@@ -801,6 +801,11 @@ fd5_emit_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
       bool fragz = !fp->fs.early_fragment_tests &&
                    (fp->no_earlyz || fp->has_kill ||
                     zsa->base.alpha_enabled || fp->writes_pos);
+      enum a5xx_ztest_mode zmode = A5XX_EARLY_Z;
+      if (fragz) {
+         zmode = fp->fragcoord_compmask != 0 ? A5XX_LATE_Z_FRAGCOORD
+                                             : A5XX_LATE_Z;
+      }
 
       OUT_PKT4(ring, REG_A5XX_RB_DEPTH_CNTL, 1);
       OUT_RING(ring, zsa->rb_depth_cntl |
@@ -808,14 +813,10 @@ fd5_emit_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
                              A5XX_RB_DEPTH_CNTL_Z_CLAMP_ENABLE));
 
       OUT_PKT4(ring, REG_A5XX_RB_DEPTH_PLANE_CNTL, 1);
-      OUT_RING(ring, COND(fragz, A5XX_RB_DEPTH_PLANE_CNTL_FRAG_WRITES_Z) |
-                        COND(fragz && fp->fragcoord_compmask != 0,
-                             A5XX_RB_DEPTH_PLANE_CNTL_UNK1));
+      OUT_RING(ring, A5XX_RB_DEPTH_PLANE_CNTL_Z_MODE(zmode));
 
       OUT_PKT4(ring, REG_A5XX_GRAS_SU_DEPTH_PLANE_CNTL, 1);
-      OUT_RING(ring, COND(fragz, A5XX_GRAS_SU_DEPTH_PLANE_CNTL_FRAG_WRITES_Z) |
-                        COND(fragz && fp->fragcoord_compmask != 0,
-                             A5XX_GRAS_SU_DEPTH_PLANE_CNTL_UNK1));
+      OUT_RING(ring, A5XX_GRAS_SU_DEPTH_PLANE_CNTL_Z_MODE(zmode));
    }
 
    /* NOTE: scissor enabled bit is part of rasterizer state: */
