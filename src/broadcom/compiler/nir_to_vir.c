@@ -3408,13 +3408,20 @@ emit_ldunifa(struct v3d_compile *c, struct qreg *result)
         c->current_unifa_offset += 4;
 }
 
-/* Checks if the value of a nir src is derived from a nir register */
 static bool
-nir_src_derived_from_reg(nir_src src)
+nir_def_derived_from_reg(nir_def *def, struct set *visited)
 {
-        nir_def *def = src.ssa;
         if (nir_load_reg_for_def(def))
                 return true;
+
+        /* A def that we already visited is not derived from a register, or
+         * we would have stopped there. Visiting it again for every use makes
+         * the walk exponential on expressions that share their operands.
+         */
+        bool found;
+        _mesa_set_search_or_add(visited, def, &found);
+        if (found)
+                return false;
 
         nir_instr *parent = nir_def_instr(def);
         switch (parent->type) {
@@ -3422,7 +3429,8 @@ nir_src_derived_from_reg(nir_src src)
                 nir_alu_instr *alu = nir_instr_as_alu(parent);
                 int num_srcs = nir_op_infos[alu->op].num_inputs;
                 for (int i = 0; i < num_srcs; i++) {
-                        if (nir_src_derived_from_reg(alu->src[i].src))
+                        if (nir_def_derived_from_reg(alu->src[i].src.ssa,
+                                                     visited))
                                 return true;
                 }
                 return false;
@@ -3431,7 +3439,8 @@ nir_src_derived_from_reg(nir_src src)
                 nir_intrinsic_instr *intr = nir_instr_as_intrinsic(parent);
                 int num_srcs = nir_intrinsic_infos[intr->intrinsic].num_srcs;
                 for (int i = 0; i < num_srcs; i++) {
-                        if (nir_src_derived_from_reg(intr->src[i]))
+                        if (nir_def_derived_from_reg(intr->src[i].ssa,
+                                                     visited))
                                 return true;
                 }
                 return false;
@@ -3446,6 +3455,16 @@ nir_src_derived_from_reg(nir_src src)
                  */
                 return true;
         };
+}
+
+/* Checks if the value of a nir src is derived from a nir register */
+static bool
+nir_src_derived_from_reg(nir_src src)
+{
+        struct set *visited = _mesa_pointer_set_create(NULL);
+        bool derived = nir_def_derived_from_reg(src.ssa, visited);
+        _mesa_set_destroy(visited, NULL);
+        return derived;
 }
 
 static bool
