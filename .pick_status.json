@@ -4994,7 +4994,7 @@
         "description": "brw: Set the rounding mode for cmat conversions",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "41cd196886ec4d68bcb3d3e1ae8acca74085023c",
         "notes": null
