@@ -63,6 +63,7 @@ struct st_external_sampler_key
    GLuint lower_sx10;
    GLuint lower_sx12;
    GLuint yuv_msb_aligned;
+   GLuint yuv_native_unorm;
    GLuint bt709;
    GLuint bt2020;
    GLuint yuv_full_range;
