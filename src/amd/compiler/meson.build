@@ -43,6 +43,7 @@ libaco_files = files(
   'instruction_selection/aco_select_trap_handler.cpp',
   'instruction_selection/aco_select_vs_prolog.cpp',
   'util/aco_bitfield.h',
+  'util/aco_bitset.h',
   'util/aco_helpers.h',
   'util/aco_idset.h',
   'util/aco_monotonic_allocator.h',

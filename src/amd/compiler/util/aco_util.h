@@ -8,6 +8,7 @@
 #define ACO_UTIL_H
 
 #include "aco_bitfield.h"
+#include "aco_bitset.h"
 #include "aco_helpers.h"
 #include "aco_idset.h"
 #include "aco_monotonic_allocator.h"
