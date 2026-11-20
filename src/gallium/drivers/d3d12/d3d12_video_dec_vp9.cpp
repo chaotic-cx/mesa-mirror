@@ -367,8 +367,8 @@ d3d12_video_decoder_dxva_picparams_from_pipe_picparams_vp9(
 
    dxvaStructure.base_qindex   = pipe_vp9->picture_parameter.base_qindex;
    dxvaStructure.y_dc_delta_q  = pipe_vp9->picture_parameter.y_dc_delta_q;
-   dxvaStructure.uv_dc_delta_q = pipe_vp9->picture_parameter.uv_ac_delta_q;
-   dxvaStructure.uv_ac_delta_q = pipe_vp9->picture_parameter.uv_dc_delta_q;
+   dxvaStructure.uv_dc_delta_q = pipe_vp9->picture_parameter.uv_dc_delta_q;
+   dxvaStructure.uv_ac_delta_q = pipe_vp9->picture_parameter.uv_ac_delta_q;
 
    /* segmentation data */
    dxvaStructure.stVP9Segments.wSegmentInfoFlags = static_cast<uint8_t>((pipe_vp9->picture_parameter.pic_fields.segmentation_enabled   << 0) |
