@@ -68,7 +68,12 @@ lib_vulkan_gfxstream = shared_library(
         libconnection_manager,
         libaemu,
     ],
-    link_args: [vulkan_icd_link_args, ld_args_bsymbolic, ld_args_gc_sections] + gfxstream_vk_link_args,
+    link_args: [
+        vulkan_icd_link_args,
+        ld_args_bsymbolic,
+        ld_args_gc_sections,
+        ld_args_nodelete,
+    ] + gfxstream_vk_link_args,
     link_depends: vulkan_icd_link_depends,
     dependencies: gfxstream_deps,
     install: true,
