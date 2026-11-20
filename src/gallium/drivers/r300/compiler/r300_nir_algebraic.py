@@ -101,6 +101,12 @@ r300_nir_opt_algebraic_late = [
         (('fmad(nsz)', 0.0, ('sge', a, b), c), c),
         (('fcsel_ge', ('fneg', ('fcsel_ge', a, 0.0, 1.0)), b, c), ('fcsel_ge', a, b, c)),
         (('fcsel_ge', ('fneg', ('fcsel_ge', a, 1.0, 0.0)), b, c), ('fcsel_ge', a, c, b)),
+        # Combine sign tests which select the same value. Keep shared conditions
+        # available for presubtract.
+        (('fcsel_ge', 'a(is_a_number)', c, ('fcsel_ge(has_single_use_condition)', 'b(is_a_number)', c, d)),
+         ('fcsel_ge', ('fmax', a, b), c, d)),
+        (('fcsel_ge', 'a(is_a_number)', ('fcsel_ge(has_single_use_condition)', 'b(is_a_number)', c, d), d),
+         ('fcsel_ge', ('fmin', a, b), c, d)),
         # Select directly on comparisons lowered to 0.0 or 1.0.
         (('fcsel_gt', ('fcsel_ge', a, 1.0, 0.0), b, c), ('fcsel_ge', a, b, c)),
         (('fcsel_gt', ('fcsel_ge', a, 0.0, 1.0), b, c), ('fcsel_ge', a, c, b)),

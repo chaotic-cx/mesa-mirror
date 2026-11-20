@@ -42,6 +42,12 @@ is_not_single_use_alu(UNUSED const nir_search_state *state, const nir_alu_instr 
 }
 
 static inline bool
+has_single_use_condition(const nir_alu_instr *alu)
+{
+   return list_is_singular(&alu->src[0].src.ssa->uses);
+}
+
+static inline bool
 is_not_used_in_single_if(const nir_alu_instr *instr)
 {
    /* The ALU result is consumed by the next flow control instruction. */
