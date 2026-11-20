@@ -181,6 +181,10 @@ st_add_yuv_plane_views(struct pipe_context *pipe,
       (*extra_sampler_views) |= 1 << extra;
       break;
    case PIPE_FORMAT_P010:
+      if (stObj->pt->format == PIPE_FORMAT_X6R10_X6G10X6B10_420_UNORM)
+         /* no additional views needed */
+         break;
+      FALLTHROUGH;
    case PIPE_FORMAT_P012:
    case PIPE_FORMAT_P016:
    case PIPE_FORMAT_P030:

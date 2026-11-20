@@ -122,6 +122,14 @@ st_add_external_sampler_key(struct st_external_sampler_key *key,
       key->lower_semi_planar |= (1 << unit);
       break;
    case PIPE_FORMAT_P010:
+      if (stObj->pt->format == PIPE_FORMAT_X6R10_X6G10X6B10_420_UNORM) {
+         /* One fetch returns Y, U and V already as code / 1023. */
+         key->lower_yuv |= (1 << unit);
+         key->lower_sx10 |= (1 << unit);
+         key->yuv_native_unorm |= (1 << unit);
+         break;
+      }
+      FALLTHROUGH;
    case PIPE_FORMAT_P012:
       key->lower_semi_planar |= (1 << unit);
       key->yuv_msb_aligned |= (1 << unit);
