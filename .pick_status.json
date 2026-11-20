@@ -7114,7 +7114,7 @@
         "description": "lavapipe: Preserve input interpolation in lvp_nir_lower_blend",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0444b5877f0697ac7b8dcb9485f96199b102dd75",
         "notes": null
