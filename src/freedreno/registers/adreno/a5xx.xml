@@ -1882,6 +1882,8 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 		<bitfield name="CULL_MASK" low="8" high="15"/>
 	</bitset>
 	<reg32 offset="0xe001" name="GRAS_VS_CL_CNTL" type="a5xx_gras_xs_cl_cntl"/>
+	<!-- the GS twin (see VPC_GS_CLIP_CNTL), always 0 from the blob -->
+	<reg32 offset="0xe003" name="GRAS_GS_CL_CNTL" type="a5xx_gras_xs_cl_cntl"/>
 	<reg32 offset="0xe004" name="GRAS_CL_ARRAY_SIZE" type="uint">
 		<doc>
 			The render target's layer count minus one.
@@ -2374,7 +2376,23 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 	<reg32 offset="0xe298" name="VPC_GS_SIV_CNTL">
 		<bitfield name="LAYERLOC" low="0" high="7" type="uint"/>
 	</reg32>
-	<reg32 offset="0xe29a" name="VPC_CLIP_CNTL">
+	<!--
+		The a530 GL blob writes this with the GS's other state, with the
+		GS's max_vertices - 1 like PC_GS_PARAM.MAX_VERTICES, and always 0xff
+		in bits 11-18 (perhaps a varying location, like a6xx's
+		VPC_GS_PARAM.LINELENGTHLOC).
+	-->
+	<reg32 offset="0xe299" name="VPC_GS_PARAM">
+		<bitfield name="MAX_VERTICES" low="0" high="9" type="uint"/>
+	</reg32>
+
+	<!--
+		The VS registers here and in PC, GRAS and SP have GS twins that the
+		a530 GL blob writes alongside the GS's other state, in the same
+		order as the VS's state, like a6xx's per-stage registers.  The GS
+		ones get the GS's outputs.
+	-->
+	<bitset name="a5xx_vpc_xs_clip_cntl" inline="yes">
 		<bitfield name="CLIP_MASK" low="0" high="7" type="uint"/>
 		<!-- there can be up to 8 total clip/cull distance outputs,
 		     but apparenly VPC can only deal with vec4, so when there are
@@ -2382,9 +2400,11 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		-->
 		<bitfield name="CLIP_DIST_03_LOC" low="8" high="15" type="uint"/>
 		<bitfield name="CLIP_DIST_47_LOC" low="16" high="23" type="uint"/>
-	</reg32>
+	</bitset>
+	<reg32 offset="0xe29a" name="VPC_CLIP_CNTL" type="a5xx_vpc_xs_clip_cntl"/>
+	<reg32 offset="0xe29b" name="VPC_GS_CLIP_CNTL" type="a5xx_vpc_xs_clip_cntl"/>
 
-	<reg32 offset="0xe29d" name="VPC_PACK">
+	<bitset name="a5xx_vpc_xs_pack" inline="yes">
 		<bitfield name="NUMNONPOSVAR" low="0" high="7" type="uint"/>
 		<!--
 		This seems to be the OUTLOC for the psize output.  It could possibly
@@ -2392,7 +2412,9 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		(and blob always puts psize at highest OUTLOC)
 		 -->
 		<bitfield name="PSIZELOC" low="8" high="15" type="uint"/>
-	</reg32>
+	</bitset>
+	<reg32 offset="0xe29d" name="VPC_PACK" type="a5xx_vpc_xs_pack"/>
+	<reg32 offset="0xe29e" name="VPC_GS_PACK" type="a5xx_vpc_xs_pack"/>
 	<reg32 offset="0xe2a0" name="VPC_FS_PRIMITIVEID_CNTL"/>
 
 	<doc>
@@ -2469,17 +2491,27 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		<bitfield name="PROVOKING_VTX_LAST" pos="10" type="boolean"/>
 		<bitfield name="D3D_VERTEX_ORDERING" pos="12" type="boolean"/>
 	</reg32>
-	<reg32 offset="0xe385" name="PC_PRIM_VTX_CNTL">
+	<bitset name="a5xx_pc_xs_prim_vtx_cntl" inline="yes">
 		<bitfield name="PSIZE" pos="11" type="boolean"/>
-	</reg32>
+	</bitset>
+	<reg32 offset="0xe385" name="PC_PRIM_VTX_CNTL" type="a5xx_pc_xs_prim_vtx_cntl"/>
+	<!--
+		Assumed to be the GS twin from the blob's write order (see
+		VPC_GS_CLIP_CNTL).  The a530 GL blob has no GS point size, so it
+		only ever writes 0.
+	-->
+	<reg32 offset="0xe386" name="PC_GS_PRIM_VTX_CNTL" type="a5xx_pc_xs_prim_vtx_cntl"/>
 	<reg32 offset="0xe388" name="PC_RASTER_CNTL">
 		<bitfield name="POLYMODE_FRONT_PTYPE" low="0" high="2" type="adreno_pa_su_sc_draw"/>
 		<bitfield name="POLYMODE_BACK_PTYPE" low="3" high="5" type="adreno_pa_su_sc_draw"/>
 		<bitfield name="POLYMODE_ENABLE" pos="6" type="boolean"/>
 	</reg32>
-	<reg32 offset="0xe389" name="PC_CLIP_CNTL">
+	<bitset name="a5xx_pc_xs_clip_cntl" inline="yes">
 		<bitfield name="CLIP_MASK" low="0" high="7"/>
-	</reg32>
+	</bitset>
+	<reg32 offset="0xe389" name="PC_CLIP_CNTL" type="a5xx_pc_xs_clip_cntl"/>
+	<!-- the GS twin (see VPC_GS_CLIP_CNTL), always 0 from the blob -->
+	<reg32 offset="0xe38a" name="PC_GS_CLIP_CNTL" type="a5xx_pc_xs_clip_cntl"/>
 	<reg32 offset="0xe38c" name="PC_RESTART_INDEX"/>
 	<reg32 offset="0xe38d" name="PC_GS_LAYERED">
 		<bitfield name="WRITES_LAYER" pos="0" type="boolean"/>
@@ -2570,15 +2602,7 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		<bitfield name="THREADSIZE" pos="3" type="a3xx_threadsize"/>
 		<bitfield name="HALFREGFOOTPRINT" low="4" high="9" type="uint"/>
 		<bitfield name="FULLREGFOOTPRINT" low="10" high="15" type="uint"/>
-		<bitfield name="VARYING" pos="16" type="boolean"/>
-		<bitfield name="LODPIXMASK" pos="17" type="boolean">
-			<doc>
-				Enable ALL helper invocations in a quad. Necessary for
-				fine derivatives and quad subgroup ops.  Set by the blob
-				for fine derivatives.
-			</doc>
-		</bitfield>
-		<bitfield name="PIXLODENABLE" pos="20" type="boolean"/>
+		<!-- bits 16-23 are stage-specific, see the SP_xS_CTRL_REG0 regs -->
 		<!-- seems to be nesting level for flow control:.. -->
 		<bitfield name="BRANCHSTACK" low="24" high="31" type="uint"/>
 	</bitset>
@@ -2597,13 +2621,14 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		<!-- # of VS outputs including pos/psize -->
 		<bitfield name="VSOUT" low="0" high="4" type="uint"/>
 	</reg32>
+	<bitset name="a5xx_sp_xs_out_reg" inline="yes">
+		<bitfield name="A_REGID" low="0" high="7" type="a3xx_regid"/>
+		<bitfield name="A_COMPMASK" low="8" high="11" type="hex"/>
+		<bitfield name="B_REGID" low="16" high="23" type="a3xx_regid"/>
+		<bitfield name="B_COMPMASK" low="24" high="27" type="hex"/>
+	</bitset>
 	<array offset="0xe593" name="SP_VS_OUT" stride="1" length="16">
-		<reg32 offset="0x0" name="REG">
-			<bitfield name="A_REGID" low="0" high="7" type="a3xx_regid"/>
-			<bitfield name="A_COMPMASK" low="8" high="11" type="hex"/>
-			<bitfield name="B_REGID" low="16" high="23" type="a3xx_regid"/>
-			<bitfield name="B_COMPMASK" low="24" high="27" type="hex"/>
-		</reg32>
+		<reg32 offset="0x0" name="REG" type="a5xx_sp_xs_out_reg"/>
 	</array>
 	<!--
 	Starting with a5xx, position/psize outputs from shader end up in the
@@ -2612,13 +2637,14 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 	an extra varying after, but with a lower OUTLOC position.  If present,
 	psize is last, preceded by position.
 	 -->
+	<bitset name="a5xx_sp_xs_vpc_dst_reg" inline="yes">
+		<bitfield name="OUTLOC0" low="0" high="7" type="uint"/>
+		<bitfield name="OUTLOC1" low="8" high="15" type="uint"/>
+		<bitfield name="OUTLOC2" low="16" high="23" type="uint"/>
+		<bitfield name="OUTLOC3" low="24" high="31" type="uint"/>
+	</bitset>
 	<array offset="0xe5a3" name="SP_VS_VPC_DST" stride="1" length="8">
-		<reg32 offset="0x0" name="REG">
-			<bitfield name="OUTLOC0" low="0" high="7" type="uint"/>
-			<bitfield name="OUTLOC1" low="8" high="15" type="uint"/>
-			<bitfield name="OUTLOC2" low="16" high="23" type="uint"/>
-			<bitfield name="OUTLOC3" low="24" high="31" type="uint"/>
-		</reg32>
+		<reg32 offset="0x0" name="REG" type="a5xx_sp_xs_vpc_dst_reg"/>
 	</array>
 	<reg32 offset="0xe5ab" name="UNKNOWN_E5AB"/>
 	<reg64 offset="0xe5ac" name="SP_VS_OBJ_START" type="address"/>
@@ -2640,7 +2666,17 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 	<reg32 offset="0xe5ae" name="SP_VS_PVT_MEM_PARAM" type="a5xx_sp_xs_pvt_mem_param"/>
 	<reg64 offset="0xe5af" name="SP_VS_PVT_MEM_ADDR" type="waddress" align="32"/>
 	<reg32 offset="0xe5b1" name="SP_VS_PVT_MEM_SIZE" type="a5xx_sp_xs_pvt_mem_size"/>
-	<reg32 offset="0xe5c0" name="SP_FS_CTRL_REG0" type="a5xx_sp_xs_ctrl_reg0"/>
+	<reg32 offset="0xe5c0" name="SP_FS_CTRL_REG0" type="a5xx_sp_xs_ctrl_reg0">
+		<bitfield name="VARYING" pos="16" type="boolean"/>
+		<bitfield name="LODPIXMASK" pos="17" type="boolean">
+			<doc>
+				Enable ALL helper invocations in a quad. Necessary for
+				fine derivatives and quad subgroup ops.  Set by the blob
+				for fine derivatives.
+			</doc>
+		</bitfield>
+		<bitfield name="PIXLODENABLE" pos="20" type="boolean"/>
+	</reg32>
 	<reg32 offset="0xe5c2" name="UNKNOWN_E5C2"/>
 	<reg64 offset="0xe5c3" name="SP_FS_OBJ_START" type="address"/>
 	<reg32 offset="0xe5c5" name="SP_FS_PVT_MEM_PARAM" type="a5xx_sp_xs_pvt_mem_param"/>
@@ -2701,7 +2737,37 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 	<reg32 offset="0xe62e" name="SP_DS_PVT_MEM_PARAM" type="a5xx_sp_xs_pvt_mem_param"/>
 	<reg64 offset="0xe62f" name="SP_DS_PVT_MEM_ADDR" type="waddress" align="32"/>
 	<reg32 offset="0xe631" name="SP_DS_PVT_MEM_SIZE" type="a5xx_sp_xs_pvt_mem_size"/>
-	<reg32 offset="0xe640" name="SP_GS_CTRL_REG0" type="a5xx_sp_xs_ctrl_reg0"/>
+	<reg32 offset="0xe640" name="SP_GS_CTRL_REG0" type="a5xx_sp_xs_ctrl_reg0">
+		<!--
+			Where the FS has VARYING and LODPIXMASK, the GS
+			has the size of its share of the VS outputs in local memory
+			(like a6xx's SP_GS_CNTL_1 sizing it by the VS output size):
+			each GS fiber (output vertex of an invocation) gets
+			LOCAL_SIZE * 8 bytes, and an input primitive's fibers have
+			to cover its input vertices' VS outputs, or the VS
+			overwrites outputs that GS fibers of big draws haven't
+			loaded yet.  On hardware the minimum is exactly
+			vertices_in * VS output size <= LOCAL_SIZE * 8 *
+			vertices_out * invocations (larger values were never seen
+			to break anything).  The a530 GL blob writes about
+			2 * vertices_in * VSOUT / vertices_out, not counting the
+			invocations, at most 2 * VSOUT.
+		-->
+		<bitfield name="LOCAL_SIZE" low="16" high="23" type="uint"/>
+	</reg32>
+	<!-- The GS twins of SP_PRIMITIVE_CNTL, SP_VS_OUT and SP_VS_VPC_DST -->
+	<reg32 offset="0xe642" name="SP_GS_PRIMITIVE_CNTL">
+		<!-- # of GS outputs including pos/psize -->
+		<bitfield name="GSOUT" low="0" high="4" type="uint"/>
+		<!-- like a6xx's SP_GS_OUTPUT_CNTL: ir3's vertex flags output -->
+		<bitfield name="FLAGS_REGID" low="6" high="13" type="a3xx_regid"/>
+	</reg32>
+	<array offset="0xe643" name="SP_GS_OUT" stride="1" length="16">
+		<reg32 offset="0x0" name="REG" type="a5xx_sp_xs_out_reg"/>
+	</array>
+	<array offset="0xe653" name="SP_GS_VPC_DST" stride="1" length="8">
+		<reg32 offset="0x0" name="REG" type="a5xx_sp_xs_vpc_dst_reg"/>
+	</array>
 	<reg32 offset="0xe65b" name="UNKNOWN_E65B"/>
 	<reg64 offset="0xe65c" name="SP_GS_OBJ_START" type="address"/>
 	<reg32 offset="0xe65e" name="SP_GS_PVT_MEM_PARAM" type="a5xx_sp_xs_pvt_mem_param"/>
