@@ -2221,6 +2221,13 @@
   block: {width: 4, height: 1, depth: 1}
   channels: [UN40]
   swizzles: [X, Y, Z, W]
+- name: X6R10_X6G10X6B10_420_UNORM
+  layout: planar2
+  colorspace: RGB
+  subsampling: 420
+  block: {width: 1, height: 1, depth: 1}
+  channels: [X6, UN10]
+  swizzles: [X, Y, Z, W]
 - name: R8_G8_B8_420_UNORM
   layout: planar3
   colorspace: RGB
