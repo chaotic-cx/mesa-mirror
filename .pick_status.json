@@ -10254,7 +10254,7 @@
         "description": "broadcom/compiler: visit each def once when checking for registers",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "5b269814fcfcc2a947b8abc0dc4144124e7e59b2",
         "notes": null
