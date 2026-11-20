@@ -7684,7 +7684,7 @@
         "description": "anv: Disable sparseResidencyNonResidentStrict on gen12",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6368c1445f44e3c05b399d9e279d36a79a1a6bcc",
         "notes": null

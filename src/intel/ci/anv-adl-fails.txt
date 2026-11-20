@@ -2,15 +2,6 @@
 # Fails on ADL and TGL but passes on RPL
 dEQP-VK.drm_format_modifiers.export_import.b10g11r11_ufloat_pack32,Fail
 
-# New crash with Xe KMD
-dEQP-VK.sparse_resources.buffer.ssbo.sparse_residency.buffer_size_2_24,Crash
-
-# New failures with VKCTS 1.4.4.0
-dEQP-VK.sparse_resources.buffer.ssbo.read_write.sparse_residency_non_resident_strict,Fail
-dEQP-VK.sparse_resources.buffer.ssbo.sparse_residency.non_resident_buffer_copy_src_alloc_none_16777216,Crash
-dEQP-VK.sparse_resources.buffer.ssbo.sparse_residency.non_resident_buffer_copy_src_alloc_partial_16777216,Crash
-dEQP-VK.sparse_resources.buffer.ssbo.sparse_residency.non_resident_buffer_strict_copy_src_alloc_none_16777216,Crash
-
 dEQP-VK.video.capabilities.av1_decode_dpb_video_format_support_query,Fail
 dEQP-VK.video.capabilities.av1_decode_dst_video_format_support_query,Fail
 
