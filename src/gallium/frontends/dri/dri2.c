@@ -458,6 +458,15 @@ static const struct dri2_format_mapping r10g10_r10b10_mapping = {
      { 0, 1, 0, __DRI_IMAGE_FORMAT_ABGR16161616 } }
 };
 
+static const struct dri2_format_mapping x6r10_x6g10x6b10_mapping = {
+   DRM_FORMAT_P010,
+   __DRI_IMAGE_FORMAT_NONE,
+   PIPE_FORMAT_X6R10_X6G10X6B10_420_UNORM,
+   2,
+   { { 0, 0, 0, __DRI_IMAGE_FORMAT_R16 },
+     { 1, 1, 1, __DRI_IMAGE_FORMAT_GR1616 } }
+};
+
 static const struct dri2_format_mapping r10_g10b10_mapping = {
    DRM_FORMAT_NV15,
    __DRI_IMAGE_FORMAT_NONE,
@@ -624,6 +633,14 @@ dri_create_image_from_winsys(struct dri_screen *screen,
        format_and_modifier_supported(pscreen, PIPE_FORMAT_R10_G10B10_422_UNORM,
                                      screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
       map = &r10_g10b10_mapping_422;
+      tex_usage |= PIPE_BIND_SAMPLER_VIEW;
+   }
+
+   /* For P010, see if we have support for sampling x6r10_x6g10x6b10 */
+   if (!tex_usage && map->pipe_format == PIPE_FORMAT_P010 &&
+       format_and_modifier_supported(pscreen, PIPE_FORMAT_X6R10_X6G10X6B10_420_UNORM,
+                                     screen->target, 0, 0, PIPE_BIND_SAMPLER_VIEW, modifier)) {
+      map = &x6r10_x6g10x6b10_mapping;
       tex_usage |= PIPE_BIND_SAMPLER_VIEW;
    }
 
