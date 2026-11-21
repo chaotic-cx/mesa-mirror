@@ -44,14 +44,9 @@ is_not_single_use_alu(UNUSED const nir_search_state *state, const nir_alu_instr 
 static inline bool
 is_not_used_in_single_if(const nir_alu_instr *instr)
 {
-   unsigned if_uses = 0;
-   nir_foreach_use (src, &instr->def) {
-      if (nir_src_is_if(src))
-         if_uses++;
-      else
-         return true;
-   }
-   return if_uses != 1;
+   /* The ALU result is consumed by the next flow control instruction. */
+   nir_if *nif = nir_block_get_following_if(instr->instr.block);
+   return !nif || nif->condition.ssa != &instr->def || !list_is_singular(&instr->def.uses);
 }
 
 static inline bool
