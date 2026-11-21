@@ -94,7 +94,7 @@
         "description": "ci: Fall back to default ZRAM compressor when zstd is unavailable",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "3e80c5f1ece04b0d890cc48a2aa5539473d972f0",
         "notes": null
