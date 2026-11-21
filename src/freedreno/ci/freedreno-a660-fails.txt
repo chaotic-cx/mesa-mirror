@@ -76,4 +76,3 @@ Basic@bufferreadwriterect,Fail
 
 # Nightly run expectations update
 dEQP-VK.info.device_extension_dependencies,Fail
-
