@@ -122,7 +122,8 @@ fd5_draw_vbo(struct fd_context *ctx, const struct pipe_draw_info *info,
    /* figure out whether we need to disable LRZ write for binning
     * pass using draw pass's fp:
     */
-   emit.no_lrz_write = fp->writes_pos || fp->no_earlyz || fp->has_kill;
+   emit.no_lrz_write = fp->writes_pos || fp->no_earlyz || fp->has_kill ||
+                       fp->writes_smask || ctx->blend->alpha_to_coverage;
 
    emit.binning_pass = false;
    emit.dirty = dirty;
@@ -132,6 +133,12 @@ fd5_draw_vbo(struct fd_context *ctx, const struct pipe_draw_info *info,
    /* and now binning pass: */
    emit.binning_pass = true;
    emit.dirty = dirty & ~(FD_DIRTY_BLEND);
+   /* The LRZ and Z mode state depend on the blend state, though, so get them
+    * re-emitted in the binning pass when it changes even though binning doesn't
+    * care about the rest of blending.
+    */
+   if (dirty & FD_DIRTY_BLEND)
+      emit.dirty |= FD_DIRTY_ZSA;
    emit.vs = NULL; /* we changed key so need to refetch vp */
    emit.fs = NULL;
    draw_impl(ctx, ctx->batch->binning, &emit, index_offset);

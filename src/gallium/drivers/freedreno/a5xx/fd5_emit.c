@@ -796,11 +796,13 @@ fd5_emit_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
                         A5XX_RB_STENCILREFMASK_BF_STENCILREF(sr->ref_value[1]));
    }
 
-   if (dirty & (FD_DIRTY_ZSA | FD_DIRTY_RASTERIZER | FD_DIRTY_PROG)) {
+   if (dirty & (FD_DIRTY_ZSA | FD_DIRTY_RASTERIZER | FD_DIRTY_PROG |
+                FD_DIRTY_BLEND)) {
       struct fd5_zsa_stateobj *zsa = fd5_zsa_stateobj(ctx->zsa);
-      bool fragz = !fp->fs.early_fragment_tests &&
-                   (fp->no_earlyz || fp->has_kill ||
-                    zsa->base.alpha_enabled || fp->writes_pos);
+      bool fragz =
+         !fp->fs.early_fragment_tests &&
+         (fp->no_earlyz || fp->has_kill || zsa->base.alpha_enabled ||
+          fp->writes_pos || fp->writes_smask || ctx->blend->alpha_to_coverage);
       enum a5xx_ztest_mode zmode = A5XX_EARLY_Z;
       if (fragz) {
          zmode = fp->fragcoord_compmask != 0 ? A5XX_LATE_Z_FRAGCOORD
