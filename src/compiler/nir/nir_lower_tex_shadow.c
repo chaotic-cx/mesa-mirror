@@ -25,6 +25,20 @@
 #include "nir_builder.h"
 #include "nir_builtin_builder.h"
 
+static unsigned
+tex_sampler_binding(nir_tex_instr *tex)
+{
+   nir_deref_instr *sampler_deref = nir_get_tex_deref(tex, nir_tex_src_sampler_deref);
+   if (!sampler_deref) {
+      assert(tex->texture_index == tex->sampler_index);
+      return tex->texture_index;
+   }
+
+   const nir_variable *sampler = nir_deref_instr_get_variable(sampler_deref);
+
+   return sampler ? sampler->data.binding : 0;
+}
+
 static inline bool
 sampler_in_mask(uint32_t mask, unsigned sampler_binding)
 {
@@ -33,8 +47,10 @@ sampler_in_mask(uint32_t mask, unsigned sampler_binding)
 
 static bool
 nir_lower_tex_shadow_filter(const nir_instr *instr,
-                            UNUSED const void *_options)
+                            const void *data)
 {
+   const nir_lower_tex_shadow_options *options = data;
+
    if (instr->type != nir_instr_type_tex)
       return false;
 
@@ -48,7 +64,10 @@ nir_lower_tex_shadow_filter(const nir_instr *instr,
        tex->op != nir_texop_tex)
       return false;
 
-   return tex->is_shadow;
+   if (!tex->is_shadow)
+      return false;
+
+   return !sampler_in_mask(options->skip_samplers, tex_sampler_binding(tex));
 }
 
 static const struct glsl_type *
@@ -84,17 +103,7 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
    tex->is_shadow = false;
 
    int comp_index = nir_tex_instr_src_index(tex, nir_tex_src_comparator);
-   unsigned sampler_binding = tex->texture_index;
-
-   nir_deref_instr *sampler_deref = NULL;
-   nir_variable *sampler = NULL;
-
-   int sampler_index = nir_tex_instr_src_index(tex, nir_tex_src_sampler_deref);
-   if (sampler_index >= 0) {
-      sampler_deref = nir_def_as_deref(tex->src[sampler_index].src.ssa);
-      sampler = nir_deref_instr_get_variable(sampler_deref);
-      sampler_binding = sampler ? sampler->data.binding : 0;
-   }
+   const unsigned sampler_binding = tex_sampler_binding(tex);
 
    /* NIR expects a vec4 result from the above texture instructions */
    nir_def_init(&tex->instr, &tex->def, 4, 32);
@@ -130,7 +139,10 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *data)
 
    result = nir_vec(b, r, num_components);
 
-   if (sampler_index >= 0) {
+   nir_deref_instr *sampler_deref = nir_get_tex_deref(tex, nir_tex_src_sampler_deref);
+   if (sampler_deref) {
+      nir_variable *sampler = nir_deref_instr_get_variable(sampler_deref);
+
       sampler->type = strip_shadow_with_array(sampler->type);
       sampler_deref->type = sampler->type;
    }
