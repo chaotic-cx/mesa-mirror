@@ -578,12 +578,13 @@ etna_nir_lower_texture(nir_shader *s, struct etna_shader_key *key, const struct 
 
    NIR_PASS(progress, s, nir_lower_tex, &lower_tex_options);
 
-   if (key->has_sample_tex_compare) {
+   if (key->tex_lower_compare) {
       const nir_lower_tex_shadow_options shadow_options = {
-         .n_states = key->num_texture_states,
+         .n_states = ARRAY_SIZE(key->tex_compare_func),
          .compare_func = key->tex_compare_func,
          .tex_swizzles = key->tex_swizzle,
-         .fixed_point_samplers = key->shadow_compare_no_clamp ? 0 : ~0u,
+         .fixed_point_samplers = ~key->tex_compare_no_clamp,
+         .skip_samplers = ~key->tex_lower_compare,
       };
 
       NIR_PASS(progress, s, nir_lower_tex_shadow, &shadow_options);

@@ -54,10 +54,6 @@ struct etna_shader_key
          /* do we need to replace glTexCoord.xy ? */
          unsigned sprite_coord_enable : MAX_TEXTURE_COORD_UNITS;
          unsigned sprite_coord_yinvert : 1;
-         /* do we need to lower sample_tex_compare */
-         unsigned has_sample_tex_compare : 1;
-         /* lowered shadow compare must not clamp the ref (float depth32f) */
-         unsigned shadow_compare_no_clamp : 1;
          /* color varyings should be flat shaded */
          unsigned flatshade : 1;
          unsigned has_128bit_rt : 1;
@@ -67,9 +63,13 @@ struct etna_shader_key
       uint32_t global;
    };
 
-   int num_texture_states;
    nir_lower_tex_shadow_swizzle tex_swizzle[16];
    enum compare_func tex_compare_func[16];
+
+   /* samplers that need nir_lower_tex_shadow(..) */
+   unsigned tex_lower_compare : 16;
+   /* lowered shadow compare must not clamp the ref (float depth32f) */
+   unsigned tex_compare_no_clamp : 16;
 
    unsigned tex_is_128bit : 16;
    unsigned tex_mag_switchover : 16;
@@ -84,7 +84,7 @@ etna_shader_key_equal(const struct etna_shader_key* const a,
                       const struct etna_shader_key* const b)
 {
    /* slow-path if we need to check tex_{swizzle,compare_func} */
-   if (unlikely(a->has_sample_tex_compare || b->has_sample_tex_compare) ||
+   if (unlikely(a->tex_lower_compare || b->tex_lower_compare) ||
        unlikely(a->tex_is_128bit || b->tex_is_128bit) ||
        unlikely(a->tex_mag_switchover || b->tex_mag_switchover) ||
        unlikely(a->rt_is_128bit || b->rt_is_128bit))

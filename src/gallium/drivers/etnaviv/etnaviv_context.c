@@ -247,10 +247,9 @@ etna_get_fs(struct etna_context *ctx, struct etna_shader_key* const key)
          continue;
 
       if (emulated_z32f)
-         key->shadow_compare_no_clamp = 1;
+         key->tex_compare_no_clamp |= BITFIELD_BIT(i);
 
-      key->has_sample_tex_compare = 1;
-      key->num_texture_states = ctx->num_fragment_sampler_views;
+      key->tex_lower_compare |= BITFIELD_BIT(i);
 
       etna_shader_key_set_tex_swizzle(key, i, ctx->sampler_view[i]);
 
