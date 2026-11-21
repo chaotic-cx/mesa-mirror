@@ -91,6 +91,8 @@ struct ir3_sched_ctx {
    int remaining_kills;
    int remaining_tex;
 
+   unsigned visit_gen;
+
    bool error;
 
    unsigned ip;
@@ -154,6 +156,8 @@ struct ir3_sched_node {
     * register pressure (or at least are neutral)
     */
    bool output;
+
+   unsigned visit_gen;
 };
 
 #define foreach_sched_node(__n, __list)                                        \
@@ -470,10 +474,6 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
 }
 
 struct ir3_sched_notes {
-   /* there is at least one kill which could be scheduled, except
-    * for unscheduled bary.f's:
-    */
-   bool blocked_kill;
    /* there is at least one instruction that could be scheduled,
     * except for conflicting address register usage:
     */
@@ -611,46 +611,6 @@ check_instr(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes,
       assert(ctx->addr1 != instr);
       notes->addr1_conflict = true;
       return false;
-   }
-
-   /* if the instruction is a kill, we need to ensure *every*
-    * bary.f is scheduled.  The hw seems unhappy if the thread
-    * gets killed before the end-input (ei) flag is hit.
-    *
-    * TODO: this isn't true anymore on newer gens (probably a5xx+) so we should
-    * evaluate if scheduling kills earlier would be better for performance.
-    *
-    * We could do this by adding each bary.f instruction as
-    * virtual ssa src for the kill instruction.  But we have
-    * fixed length instr->srcs[].
-    *
-    * TODO we could handle this by false-deps now, probably.
-    */
-   if (is_kill_or_demote(instr)) {
-      struct ir3 *ir = ctx->ir;
-
-      for (unsigned i = 0; i < ir->baryfs_count; i++) {
-         struct ir3_instruction *baryf = ir->baryfs[i];
-         if (baryf->block != instr->block) {
-            /* It's impossible to schedule the kill relative to instructions in
-             * a different block so ignore those. This could, in theory, lead to
-             * issues on gens where the hw really wants kills before (ei).
-             * However, this shouldn't happen because we don't support
-             * interpolateAt* there which is the only source of bary.f
-             * instructions that cannot be moved to the first block (see
-             * 1201aa9332a ("ir3: do not move varying inputs that depend on
-             * unmovable instrs")). Just assert that we are new enough.
-             */
-            assert(is_scheduled(baryf) || ctx->compiler->gen >= 5);
-            continue;
-         }
-         if (baryf->flags & IR3_INSTR_UNUSED)
-            continue;
-         if (!is_scheduled(baryf)) {
-            notes->blocked_kill = true;
-            return false;
-         }
-      }
    }
 
    return true;
@@ -1192,6 +1152,72 @@ sched_dag_validate_cb(const struct dag_node *node, void *data)
 }
 #endif
 
+/* Does 'to' depend on 'from'? */
+static bool
+sched_node_reaches(struct ir3_sched_ctx *ctx, struct ir3_sched_node *from,
+                   struct ir3_sched_node *to)
+{
+   if (from == to)
+      return true;
+
+   if (from->visit_gen == ctx->visit_gen)
+      return false;
+   from->visit_gen = ctx->visit_gen;
+
+   util_dynarray_foreach (&from->dag.edges, struct dag_edge, edge) {
+      if (sched_node_reaches(ctx, (struct ir3_sched_node *)edge->child, to))
+         return true;
+   }
+
+   return false;
+}
+
+/* Schedule every bary.f before kills, older gens hang if a kill comes before
+ * (ei), Skip bary.f's that depend on the kill, which is fine on a6xx+ where
+ * (ei) is only a hint.
+ */
+static void
+add_kill_input_deps(struct ir3_sched_ctx *ctx)
+{
+   struct ir3 *ir = ctx->ir;
+
+   foreach_instr (instr, &ctx->unscheduled_list) {
+      if (!is_kill_or_demote(instr))
+         continue;
+
+      struct ir3_sched_node *n = instr->data;
+
+      for (unsigned i = 0; i < ir->baryfs_count; i++) {
+         struct ir3_instruction *baryf = ir->baryfs[i];
+         if (baryf->block != instr->block) {
+            /* Can't order against other blocks. Only interpolateAt* leaves
+             * bary.f's outside the first block, see 1201aa9332a.
+             */
+            if (!is_scheduled(baryf) && ctx->compiler->gen < 5) {
+               mesa_loge("BARY.F in a different block than KILL");
+               ctx->error = true;
+            }
+            continue;
+         }
+         if (baryf->flags & IR3_INSTR_UNUSED)
+            continue;
+
+         struct ir3_sched_node *bn = baryf->data;
+
+         ctx->visit_gen++;
+         if (sched_node_reaches(ctx, n, bn)) {
+            if (ctx->compiler->gen < 6) {
+               mesa_loge("BARY.F depends on KILL");
+               ctx->error = true;
+            }
+            continue;
+         }
+
+         dag_add_edge_max_data(&bn->dag, &n->dag, 0);
+      }
+   }
+}
+
 static void
 sched_dag_init(struct ir3_sched_ctx *ctx)
 {
@@ -1206,6 +1232,8 @@ sched_dag_init(struct ir3_sched_ctx *ctx)
 
    foreach_instr (instr, &ctx->unscheduled_list)
       sched_node_add_deps(ctx, instr);
+
+   add_kill_input_deps(ctx);
 
    dag_traverse_bottom_up(ctx->dag, sched_dag_max_delay_cb, NULL);
 }
