@@ -80,6 +80,12 @@ bool dxil_nir_lower_unsupported_subgroup_scan(nir_shader *s);
 bool dxil_nir_forward_front_face(nir_shader *s);
 bool dxil_nir_move_consts(nir_shader *s);
 bool dxil_nir_lower_fp32_compare_select(nir_shader *s);
+bool dxil_nir_is_ssbo_resource_intrinsic(const nir_intrinsic_instr *intr,
+                                         unsigned *buf_src_idx);
+bool dxil_nir_is_direct_ssbo_desc_use(const nir_src *use_src);
+bool dxil_nir_replace_non_direct_ssbo_desc_uses(nir_builder *b,
+                                                nir_def *desc,
+                                                nir_def *repl);
 
 struct dxil_module;
 bool dxil_nir_analyze_io_dependencies(struct dxil_module *mod, nir_shader *s);

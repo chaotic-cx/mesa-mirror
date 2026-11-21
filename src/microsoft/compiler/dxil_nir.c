@@ -3264,3 +3264,156 @@ dxil_nir_lower_fp32_compare_select(nir_shader *s)
    return nir_shader_alu_pass(s, lower_fp32_compare_select,
                              nir_metadata_control_flow, NULL);
 }
+
+bool
+dxil_nir_is_ssbo_resource_intrinsic(const nir_intrinsic_instr *intr,
+                                    unsigned *buf_src_idx)
+{
+   unsigned idx;
+   switch (intr->intrinsic) {
+   case nir_intrinsic_load_ssbo:
+   case nir_intrinsic_ssbo_atomic:
+   case nir_intrinsic_ssbo_atomic_swap:
+   case nir_intrinsic_get_ssbo_size:
+      idx = 0;
+      break;
+   case nir_intrinsic_store_ssbo:
+      idx = 1;
+      break;
+   default:
+      return false;
+   }
+
+   if (buf_src_idx)
+      *buf_src_idx = idx;
+   return true;
+}
+
+static bool
+is_ssbo_resource_buf_use(const nir_src *use_src)
+{
+   if (nir_src_is_if(use_src) ||
+       nir_src_use_instr(use_src)->type != nir_instr_type_intrinsic)
+      return false;
+
+   const nir_intrinsic_instr *intr =
+      nir_instr_as_intrinsic(nir_src_use_instr(use_src));
+   unsigned buf_src_idx = 0;
+   return dxil_nir_is_ssbo_resource_intrinsic(intr, &buf_src_idx) &&
+          use_src == &intr->src[buf_src_idx];
+}
+
+static unsigned
+alu_src_index(const nir_alu_instr *alu, const nir_src *use_src)
+{
+   for (unsigned i = 0; i < nir_op_infos[alu->op].num_inputs; i++) {
+      if (&alu->src[i].src == use_src)
+         return i;
+   }
+   UNREACHABLE("nir_src does not belong to nir_alu_instr");
+}
+
+/* A load_vulkan_descriptor result is (handle, offset). Uses that only read the
+ * offset channel (e.g. the iadd emitted by nir_lower_explicit_io) are fine, and
+ * so is a scalar mov of the handle channel that only feeds the buffer source of
+ * SSBO accesses. Anything else means the handle would end up in a phi, select,
+ * comparison, etc.
+ */
+bool
+dxil_nir_is_direct_ssbo_desc_use(const nir_src *use_src)
+{
+   if (nir_src_is_if(use_src) ||
+       nir_src_use_instr(use_src)->type != nir_instr_type_alu)
+      return false;
+
+   const nir_alu_instr *alu = nir_instr_as_alu(nir_src_use_instr(use_src));
+   if (!(nir_alu_instr_src_read_mask(alu, alu_src_index(alu, use_src)) & 0x1))
+      return true;
+
+   if (alu->op != nir_op_mov || alu->def.num_components != 1 ||
+       alu->src[0].swizzle[0] != 0)
+      return false;
+
+   nir_foreach_use_including_if(mov_use, &alu->def) {
+      if (!is_ssbo_resource_buf_use(mov_use))
+         return false;
+   }
+   return true;
+}
+
+/* Rewrite every non-direct use of a (handle, offset) SSBO descriptor to repl
+ * while leaving direct SSBO memory accesses on desc. Mixed scalar movs of the
+ * handle channel are split so direct accesses keep the descriptor handle while
+ * non-direct uses get channel 0 of repl. If no direct handle uses remain,
+ * remaining offset-only uses are also rewritten so the descriptor load becomes
+ * dead.
+ */
+bool
+dxil_nir_replace_non_direct_ssbo_desc_uses(nir_builder *b,
+                                           nir_def *desc,
+                                           nir_def *repl)
+{
+   assert(desc != repl);
+   assert(desc->num_components == repl->num_components &&
+          desc->bit_size == repl->bit_size);
+
+   bool progress = false;
+   bool has_direct_handle_use = false;
+
+   nir_foreach_use_including_if_safe(use_src, desc) {
+      if (nir_src_is_if(use_src) ||
+          nir_src_use_instr(use_src)->type != nir_instr_type_alu) {
+         nir_src_rewrite(use_src, repl);
+         progress = true;
+         continue;
+      }
+
+      nir_alu_instr *alu = nir_instr_as_alu(nir_src_use_instr(use_src));
+      unsigned src_idx = alu_src_index(alu, use_src);
+      if (!(nir_alu_instr_src_read_mask(alu, src_idx) & 0x1))
+         continue;
+
+      if (alu->op != nir_op_mov || alu->def.num_components != 1 ||
+          alu->src[0].swizzle[0] != 0) {
+         nir_src_rewrite(use_src, repl);
+         progress = true;
+         continue;
+      }
+
+      bool has_direct = false;
+      bool has_non_direct = false;
+      nir_foreach_use_including_if(mov_use, &alu->def) {
+         if (is_ssbo_resource_buf_use(mov_use))
+            has_direct = true;
+         else
+            has_non_direct = true;
+      }
+
+      if (!has_direct) {
+         nir_src_rewrite(use_src, repl);
+         progress = true;
+         continue;
+      }
+
+      has_direct_handle_use = true;
+      if (!has_non_direct)
+         continue;
+
+      b->cursor = nir_before_instr(&alu->instr);
+      nir_def *repl_x = nir_channel(b, repl, 0);
+      nir_foreach_use_including_if_safe(mov_use, &alu->def) {
+         if (!is_ssbo_resource_buf_use(mov_use))
+            nir_src_rewrite(mov_use, repl_x);
+      }
+      progress = true;
+   }
+
+   if (!has_direct_handle_use) {
+      nir_foreach_use_including_if_safe(use_src, desc) {
+         nir_src_rewrite(use_src, repl);
+         progress = true;
+      }
+   }
+
+   return progress;
+}
