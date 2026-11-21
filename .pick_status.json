@@ -6754,7 +6754,7 @@
         "description": "v3dv: wait for the GPU job of performance queries",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7a65b3f006ad1c77736dd9618c9e8cb2ed12d910",
         "notes": null
