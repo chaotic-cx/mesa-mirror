@@ -234,7 +234,7 @@
         "description": "radv/ci: update Raven restricted trace checksums after guardband fix",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6c2135ab766e44c3d8b35d95c8ff65c9af681255",
         "notes": null
