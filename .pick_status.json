@@ -6744,7 +6744,7 @@
         "description": "v3dv: don't unlock the query mutex twice on a wait timeout",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "00b84fae2df5fb2cc36f513731ed299c9ef3767f",
         "notes": null
