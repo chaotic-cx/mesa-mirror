@@ -27,6 +27,7 @@
 #include "d3d12_common.h"
 
 #include "dxil_nir_lower_int_samplers.h"
+#include "nir_to_dxil.h"
 
 #include "pipe/p_defines.h"
 #include "pipe/p_state.h"
@@ -73,15 +74,15 @@ d3d12_varying_cache_destroy(struct d3d12_screen *ctx);
 
 struct d3d12_varying_info {
    struct {
-      const struct glsl_type *types[4];
-      uint8_t location_frac_mask:4;
+      const struct glsl_type *types[DXIL_IO_ROW_COMPONENTS];
+      uint8_t location_frac_mask:DXIL_IO_ROW_COMPONENTS;
       uint8_t patch:1;
       struct {
          unsigned interpolation:3;   // INTERP_MODE_COUNT = 5
          unsigned driver_location:6; // VARYING_SLOT_MAX = 64
          unsigned compact:1;
          unsigned always_active_io:1;
-      } vars[4];
+      } vars[DXIL_IO_ROW_COMPONENTS];
    } slots[VARYING_SLOT_MAX];
    uint64_t mask;
    uint32_t hash;
@@ -264,8 +265,8 @@ struct d3d12_shader_selector {
    unsigned has_frac_inputs:1;
    unsigned has_frac_outputs:1;
 
-   BITSET_DECLARE(varying_frac_inputs, 64 * 4);
-   BITSET_DECLARE(varying_frac_outputs, 64 * 4);
+   BITSET_DECLARE(varying_frac_inputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
+   BITSET_DECLARE(varying_frac_outputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
 
    bool is_variant;
    union {

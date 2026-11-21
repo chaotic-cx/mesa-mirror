@@ -16904,7 +16904,7 @@
         "description": "d3d12: Use DXIL_IO_ROW_COMPONENTS for I/O vector width",
         "nominated": false,
         "nomination_type": 0,
-        "resolution": 4,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
