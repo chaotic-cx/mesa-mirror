@@ -210,33 +210,6 @@ brw_nir_lower_mesh_primitive_count(nir_shader *nir)
    return true;
 }
 
-static void
-brw_emit_urb_fence(brw_shader &s)
-{
-   const brw_builder bld1 = brw_builder(&s).uniform();
-   brw_reg dst = bld1.vgrf(BRW_TYPE_UD);
-   brw_send_inst *fence = bld1.emit(SHADER_OPCODE_MEMORY_FENCE, dst,
-                                    brw_vec8_grf(0, 0),
-                                    brw_imm_ud(true))->as_send();
-   fence->size_written = REG_SIZE * reg_unit(s.devinfo);
-   fence->sfid = GEN_SFID_URB;
-   /* The logical thing here would likely be a THREADGROUP fence but that's
-    * still failing some tests like in dEQP-VK.mesh_shader.ext.query.*
-    *
-    * Gfx12.5 has a comment about this on BSpec 53533 :
-    *
-    *    "If fence scope is Local or Threadgroup, HW ignores the flush type
-    *     and operates as if it was set to None (no flush)"
-    *
-    * Software workaround from HSD-22014129519 indicates that a GPU fence
-    * resolves the issue.
-    */
-   fence->desc = lsc_fence_msg_desc(s.devinfo, LSC_FENCE_GPU,
-                                    LSC_FLUSH_TYPE_NONE, true);
-
-   bld1.emit(FS_OPCODE_SCHEDULING_FENCE, bld1.null_reg_ud(), &dst, 1);
-}
-
 static bool
 run_task_mesh(brw_shader &s, bool allow_spilling)
 {
@@ -249,8 +222,6 @@ run_task_mesh(brw_shader &s, bool allow_spilling)
 
    if (s.failed)
       return false;
-
-   brw_emit_urb_fence(s);
 
    s.emit_cs_terminate();
 

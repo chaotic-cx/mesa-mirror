@@ -4024,18 +4024,6 @@ jay_emit_cf_list(struct nir_to_jay_state *nj, struct exec_list *list)
 }
 
 static void
-jay_emit_task_mesh_fence_workaround(struct nir_to_jay_state *nj)
-{
-   if (nj->nir->info.stage == MESA_SHADER_MESH ||
-       nj->nir->info.stage == MESA_SHADER_TASK) {
-      /* HSD-22014129519 workaround */
-      jay_emit_barrier(nj, .memory_scope = SCOPE_QUEUE_FAMILY,
-                       .memory_semantics = NIR_MEMORY_RELEASE,
-                       .memory_modes = nir_var_shader_out);
-   }
-}
-
-static void
 jay_emit_eot(struct nir_to_jay_state *nj)
 {
    jay_builder *b = &nj->bld;
@@ -4908,7 +4896,6 @@ jay_from_nir_function(const struct intel_device_info *devinfo,
    jay_block_add_successor(nj.current_block, nj.exit_block, GPR);
 
    list_addtail(&nj.exit_block->link, &f->blocks);
-   jay_emit_task_mesh_fence_workaround(&nj);
    jay_emit_eot(&nj);
    free(nj.zero_inactive);
    util_dynarray_fini(&nj.converge_blocks);

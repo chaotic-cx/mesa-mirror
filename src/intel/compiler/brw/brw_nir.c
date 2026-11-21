@@ -3737,6 +3737,20 @@ brw_nir_lower_int64(brw_pass_tracker *pt)
       brw_nir_optimize(pt, true);
 }
 
+static bool
+brw_nir_lower_wa_22014129519(nir_shader *shader)
+{
+   nir_block *block = nir_impl_last_block(nir_shader_get_entrypoint(shader));
+   nir_builder b = nir_builder_at(nir_after_block_before_jump(block));
+
+   /* Insert the NIR equivelant of a URB fence for Wa_22014129519 */
+   nir_barrier(&b, .memory_scope = SCOPE_QUEUE_FAMILY,
+               .memory_semantics = NIR_MEMORY_RELEASE,
+               .memory_modes = nir_var_shader_out);
+
+   return nir_progress(true, block->impl, nir_metadata_control_flow);
+}
+
 /* Prepare the given shader for codegen
  *
  * This function is intended to be called right before going into the actual
@@ -3782,6 +3796,9 @@ brw_postprocess_nir_opts(brw_pass_tracker *pt)
 
    if (pt->key->use_efficient_64bit)
       OPT(intel_nir_lower_vec2_surface_sampler);
+
+   if (mesa_shader_stage_is_mesh(nir->info.stage))
+      OPT(brw_nir_lower_wa_22014129519);
 
    OPT(nir_opt_combine_barriers, combine_all_memory_barriers, NULL);
 
