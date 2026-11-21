@@ -120,9 +120,10 @@ lower(jay_builder *b, jay_inst *I)
       return true;
 
    case JAY_OPCODE_SWAP:
-      split(b, jay_XOR(b, I->type, I->src[0], I->src[0], I->src[1]));
+      /* Note: keep dst/src1 the same, so in Xe3P they have same stride. */
+      split(b, jay_XOR(b, I->type, I->src[0], I->src[1], I->src[0]));
       split(b, jay_XOR(b, I->type, I->src[1], I->src[0], I->src[1]));
-      split(b, jay_XOR(b, I->type, I->src[0], I->src[0], I->src[1]));
+      split(b, jay_XOR(b, I->type, I->src[0], I->src[1], I->src[0]));
       return true;
 
    case JAY_OPCODE_SEL_ACTIVE: {
