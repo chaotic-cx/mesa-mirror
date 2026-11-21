@@ -85,6 +85,24 @@ r300_should_vectorize_instr(const nir_instr *instr, const void *data)
    if (instr->type != nir_instr_type_alu)
       return 0;
 
+   nir_alu_instr *alu = nir_instr_as_alu(instr);
+
+   /* The hardware computes one component at a time. Packing the results
+    * can add moves when their users need different channels.
+    */
+   switch (alu->op) {
+   case nir_op_frcp:
+   case nir_op_frsq:
+   case nir_op_fexp2:
+   case nir_op_flog2:
+   case nir_op_fsin:
+   case nir_op_fcos:
+   case nir_op_fpow:
+      return 1;
+   default:
+      break;
+   }
+
    /* Vectorization can make the constant layout worse and increase
     * the constant register usage. The worst scenario is vectorization
     * of lowered indirect register access, where we access i-th element
@@ -105,7 +123,6 @@ r300_should_vectorize_instr(const nir_instr *instr, const void *data)
     * So for now just don't vectorize anything that loads constants.
     */
    if (*too_many_ubos) {
-      nir_alu_instr *alu = nir_instr_as_alu(instr);
       unsigned num_srcs = nir_op_infos[alu->op].num_inputs;
       for (unsigned i = 0; i < num_srcs; i++) {
          if (nir_src_is_const(alu->src[i].src)) {
