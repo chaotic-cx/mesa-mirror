@@ -884,26 +884,22 @@ translate_flush_type(nir_memory_semantics semantics)
    }
 }
 
-struct jay_barrier_params {
-   mesa_scope execution_scope;
-   mesa_scope memory_scope;
-   nir_memory_semantics memory_semantics;
-   nir_variable_mode memory_modes;
-};
-
 static void
 emit_lsc_fence(struct nir_to_jay_state *nj,
                enum gen_sfid sfid,
-               const struct jay_barrier_params *params)
+               nir_intrinsic_instr *intrin)
 {
-   enum lsc_fence_scope scope = params->memory_scope >= SCOPE_QUEUE_FAMILY ?
-                                   LSC_FENCE_TILE :
-                                   LSC_FENCE_THREADGROUP;
-   enum lsc_flush_type flushtype =
-      sfid == GEN_SFID_SLM ? LSC_FLUSH_TYPE_NONE :
-                             translate_flush_type(params->memory_semantics);
+   nir_memory_semantics semantics = nir_intrinsic_memory_semantics(intrin);
+   mesa_scope scope = nir_intrinsic_memory_scope(intrin);
 
-   if (params->memory_scope >= SCOPE_WORKGROUP &&
+   enum lsc_fence_scope fence_scope = scope >= SCOPE_QUEUE_FAMILY ?
+                                        LSC_FENCE_TILE :
+                                        LSC_FENCE_THREADGROUP;
+   enum lsc_flush_type flush_type =
+      sfid == GEN_SFID_SLM ? LSC_FLUSH_TYPE_NONE :
+                             translate_flush_type(semantics);
+
+   if (scope >= SCOPE_WORKGROUP &&
        sfid == GEN_SFID_TGM &&
        nj->devinfo->ver >= 20) {
       /* On Xe2 and Xe3 we need the eviction of dirty lines and/or invalidation
@@ -913,11 +909,11 @@ emit_lsc_fence(struct nir_to_jay_state *nj,
        * flush_type to the appropriate value, we also need to upgrade the scope
        * to at least TILE for the flush to actually take effect.
        */
-      scope = LSC_FENCE_TILE;
+      fence_scope = LSC_FENCE_TILE;
    }
 
-   if (!(params->memory_semantics & NIR_MEMORY_RELEASE) &&
-       scope == LSC_FENCE_THREADGROUP) {
+   if (!(semantics & NIR_MEMORY_RELEASE) &&
+       fence_scope == LSC_FENCE_THREADGROUP) {
       /* Acquire fences with threadgroup scope or below are NOP in this case,
        * the release fences in any associated release sequences and schedule
        * barrier we emit before acquire fences should already give us all the
@@ -934,7 +930,8 @@ emit_lsc_fence(struct nir_to_jay_state *nj,
    bool legacy = nj->s->devinfo->ver < 20 && sfid == GEN_SFID_URB;
    uint32_t desc =
       legacy ? brw_urb_fence_desc(nj->s->devinfo) :
-               lsc_fence_msg_desc(nj->s->devinfo, scope, flushtype, false);
+               lsc_fence_msg_desc(nj->s->devinfo, fence_scope, flush_type,
+                                  false);
 
    jay_SEND(&nj->bld, .sfid = sfid, .msg_desc = desc, .srcs = &nj->payload.u0,
             .header = legacy ? nj->payload.u0 : jay_null(),
@@ -944,34 +941,37 @@ emit_lsc_fence(struct nir_to_jay_state *nj,
 
 static void
 jay_emit_memory_barrier(struct nir_to_jay_state *nj,
-                        const struct jay_barrier_params *params)
+                        nir_intrinsic_instr *intrin)
 {
-   if (params->memory_semantics & NIR_MEMORY_ACQUIRE) {
+   nir_memory_semantics semantics = nir_intrinsic_memory_semantics(intrin);
+   nir_variable_mode modes = nir_intrinsic_memory_modes(intrin);
+
+   if (semantics & NIR_MEMORY_ACQUIRE) {
       /* Ensures that prior atomics (including atomic reads) across all shared
        * functions are sequenced before a barrier with acquire semantics.
        */
       jay_SCHEDULE_BARRIER(&nj->bld);
    }
 
-   if (params->memory_modes & nir_var_image) {
-      emit_lsc_fence(nj, GEN_SFID_TGM, params);
+   if (modes & nir_var_image) {
+      emit_lsc_fence(nj, GEN_SFID_TGM, intrin);
       assert(!nj->nir->info.use_lowered_image_to_global && "fix common code");
    }
 
-   if (params->memory_modes & (nir_var_mem_ssbo | nir_var_mem_global)) {
-      emit_lsc_fence(nj, GEN_SFID_UGM, params);
+   if (modes & (nir_var_mem_ssbo | nir_var_mem_global)) {
+      emit_lsc_fence(nj, GEN_SFID_UGM, intrin);
    }
 
-   if (params->memory_modes & (nir_var_shader_out | nir_var_mem_task_payload)) {
-      emit_lsc_fence(nj, GEN_SFID_URB, params);
+   if (modes & (nir_var_shader_out | nir_var_mem_task_payload)) {
+      emit_lsc_fence(nj, GEN_SFID_URB, intrin);
    }
 
-   if ((params->memory_modes & nir_var_mem_shared) &&
+   if ((modes & nir_var_mem_shared) &&
        !jay_workgroup_is_one_subgroup(&nj->bld, nj->nir)) {
-      emit_lsc_fence(nj, GEN_SFID_SLM, params);
+      emit_lsc_fence(nj, GEN_SFID_SLM, intrin);
    }
 
-   if (params->memory_semantics & NIR_MEMORY_RELEASE) {
+   if (semantics & NIR_MEMORY_RELEASE) {
       /* Ensure that control barriers and subsequent atomics (including atomic
        * writes) across all shared functions are sequenced after a barrier with
        * release semantics.
@@ -1019,14 +1019,13 @@ jay_emit_signal_barrier(jay_builder *b, struct nir_to_jay_state *nj)
 }
 
 static void
-jay_emit_barrier_s(struct nir_to_jay_state *nj,
-                   const struct jay_barrier_params *params)
+jay_emit_barrier(struct nir_to_jay_state *nj, nir_intrinsic_instr *intrin)
 {
-   if (params->memory_scope != SCOPE_NONE) {
-      jay_emit_memory_barrier(nj, params);
+   if (nir_intrinsic_memory_scope(intrin) != SCOPE_NONE) {
+      jay_emit_memory_barrier(nj, intrin);
    }
 
-   if (params->execution_scope == SCOPE_WORKGROUP &&
+   if (nir_intrinsic_execution_scope(intrin) == SCOPE_WORKGROUP &&
        ((mesa_shader_stage_uses_workgroup(nj->s->stage) &&
          !jay_workgroup_is_one_subgroup(&nj->bld, nj->nir)) ||
         (nj->s->stage == MESA_SHADER_TESS_CTRL &&
@@ -1034,9 +1033,6 @@ jay_emit_barrier_s(struct nir_to_jay_state *nj,
       jay_emit_signal_barrier(&nj->bld, nj);
    }
 }
-
-#define jay_emit_barrier(nj, ...)                                              \
-   jay_emit_barrier_s((nj), &(struct jay_barrier_params){ 0, __VA_ARGS__ });
 
 static void
 jay_emit_derivative(jay_builder *b,
@@ -2471,11 +2467,7 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
    }
 
    case nir_intrinsic_barrier:
-      jay_emit_barrier(nj,
-                       .execution_scope = nir_intrinsic_execution_scope(intr),
-                       .memory_scope = nir_intrinsic_memory_scope(intr),
-                       .memory_semantics = nir_intrinsic_memory_semantics(intr),
-                       .memory_modes = nir_intrinsic_memory_modes(intr));
+      jay_emit_barrier(nj, intr);
       break;
 
    case nir_intrinsic_begin_invocation_interlock:
