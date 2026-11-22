@@ -807,7 +807,7 @@ struct var_split_var_state {
    struct var_split_subvar_state subvars[4];
 };
 struct var_split_state {
-   struct var_split_var_state vars[2][VARYING_SLOT_MAX];
+   struct var_split_var_state vars[2][VARYING_SLOT_TESS_MAX];
 };
 
 static bool
@@ -826,6 +826,7 @@ split_varying_accesses(nir_builder *b, nir_intrinsic_instr *intr,
    nir_variable *var = nir_deref_instr_get_variable(deref);
    if (!var)
       return false;
+   assert(var->data.location >= 0 && var->data.location < VARYING_SLOT_TESS_MAX);
 
    uint32_t mode_index = deref->modes == nir_var_shader_out ? 0 : 1;
 
@@ -884,6 +885,7 @@ d3d12_split_needed_varyings(nir_shader *s)
 
    bool progress = false;
    nir_foreach_variable_with_modes_safe(var, s, nir_var_shader_out | nir_var_shader_in) {
+      assert(var->data.location >= 0 && var->data.location < VARYING_SLOT_TESS_MAX);
       uint32_t mode_index = var->data.mode == nir_var_shader_out ? 0 : 1;
       struct var_split_var_state *var_state = &state.vars[mode_index][var->data.location];
       struct var_split_subvar_state *subvars = var_state->subvars;

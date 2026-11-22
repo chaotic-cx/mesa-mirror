@@ -4404,7 +4404,7 @@
         "description": "d3d12: Size var_split_state for tessellation patch varyings",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "72341747f48d17a5e17b29ab0d914e29d24d9717",
         "notes": null
