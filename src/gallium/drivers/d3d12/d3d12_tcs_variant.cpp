@@ -34,7 +34,7 @@ hash_tcs_variant_key(const void *key)
    d3d12_tcs_variant_key *v = (d3d12_tcs_variant_key*)key;
    uint32_t hash = _mesa_hash_data(v, offsetof(d3d12_tcs_variant_key, varyings));
    if (v->varyings)
-      hash = _mesa_hash_data_with_seed(v->varyings->slots, sizeof(v->varyings->slots[0]) * v->varyings->max, hash);
+      hash = _mesa_hash_data_with_seed(v->varyings->slots, sizeof(v->varyings->slots[0]) * (v->varyings->max + 1), hash);
    return hash;
 }
 

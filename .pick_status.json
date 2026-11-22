@@ -4414,7 +4414,7 @@
         "description": "d3d12: Fix off-by-one in varying info comparison and hashing",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "56d30bf591272ac3708336bb918ceb35878d1388",
         "notes": null
