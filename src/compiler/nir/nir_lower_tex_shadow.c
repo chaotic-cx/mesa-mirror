@@ -136,7 +136,6 @@ nir_lower_tex_shadow_impl(nir_builder *b, nir_instr *instr, void *options)
       sampler_deref->type = sampler->type;
    }
 
-   tex->is_shadow = false;
    nir_tex_instr_remove_src(tex, comp_index);
 
    return result;
