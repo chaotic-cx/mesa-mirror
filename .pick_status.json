@@ -4424,7 +4424,7 @@
         "description": "d3d12: Fix next-stage varying and patch masks in shader key",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c83476ff13184167abe244e5d91ae9ed29999af6",
         "notes": null
