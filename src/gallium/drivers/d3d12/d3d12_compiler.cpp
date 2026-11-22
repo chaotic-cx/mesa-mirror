@@ -914,10 +914,10 @@ d3d12_fill_shader_key(struct d3d12_selection_context *sel_ctx,
 
    if (next) {
       if (stage == MESA_SHADER_TESS_CTRL)
-         key->hs.next_patch_inputs = next->initial->info.patch_outputs_read;
+         key->hs.next_patch_inputs = next->initial->info.patch_inputs_read;
       key->next_varying_inputs = next->initial->info.inputs_read;
       if (BITSET_TEST(next->initial->info.system_values_read, SYSTEM_VALUE_PRIMITIVE_ID))
-         key->next_varying_inputs |= VARYING_SLOT_PRIMITIVE_ID;
+         key->next_varying_inputs |= VARYING_BIT_PRIMITIVE_ID;
       key->next_has_frac_inputs = next->has_frac_inputs;
       key->next_varying_frac_inputs = next->varying_frac_inputs;
    }
