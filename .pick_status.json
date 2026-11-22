@@ -4804,7 +4804,7 @@
         "description": "intel/mda: Construct the archive directory name directly",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "34198545aab7e88d7355baf34dd47f552ae20f46",
         "notes": null
