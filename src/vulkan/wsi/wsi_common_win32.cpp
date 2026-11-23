@@ -603,7 +603,7 @@ wsi_win32_image_init(VkDevice device_h,
    image->sw.dc = CreateCompatibleDC(chain->chain_dc);
    HBITMAP bmp = NULL;
 
-   BITMAPINFO info = { 0 };
+   BITMAPINFO info = {};
    info.bmiHeader.biSize = sizeof(BITMAPINFO);
    info.bmiHeader.biWidth = create_info->imageExtent.width;
    info.bmiHeader.biHeight = -create_info->imageExtent.height;
