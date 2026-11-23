@@ -39,6 +39,8 @@ struct v3dv_subpass {
    v3dv_subpass_attachment *color_attachments;
    v3dv_subpass_attachment *resolve_attachments;
 
+   uint32_t render_target_count;
+
    v3dv_subpass_attachment ds_attachment;
    v3dv_subpass_attachment ds_resolve_attachment;
    bool resolve_depth, resolve_stencil;
@@ -188,6 +190,21 @@ v3dv_do_double_initial_tile_clear(const struct v3dv_frame_tiling *tiling)
    return tiling->double_buffer &&
           (tiling->draw_tiles_x > 1 || tiling->draw_tiles_y > 1 ||
            tiling->layers > 1);
+}
+
+/* Number of render targets the TLB needs to be configured for. Trailing
+ * VK_ATTACHMENT_UNUSED color attachments don't get TLB writes, so they don't
+ * need TLB storage.
+ */
+static inline uint32_t
+v3dv_subpass_render_target_count(const struct v3dv_subpass *subpass)
+{
+   uint32_t count = subpass->color_count;
+   while (count > 0 &&
+          subpass->color_attachments[count - 1] == VK_ATTACHMENT_UNUSED) {
+      count--;
+   }
+   return count;
 }
 
 VK_DEFINE_NONDISP_HANDLE_CASTS(v3dv_framebuffer, base, VkFramebuffer,

@@ -979,7 +979,7 @@ v3dX(cmd_buffer_emit_render_pass_rcl)(struct v3dv_cmd_buffer *cmd_buffer)
    cl_emit(rcl, TILE_RENDERING_MODE_CFG_COMMON, config) {
       config.image_width_pixels = framebuffer->width;
       config.image_height_pixels = framebuffer->height;
-      config.number_of_render_targets = MAX2(subpass->color_count, 1);
+      config.number_of_render_targets = MAX2(subpass->render_target_count, 1);
       config.multisample_mode_4x = tiling->msaa;
       config.double_buffer_in_non_ms_mode = tiling->double_buffer;
 #if V3D_VERSION == 42
@@ -1096,7 +1096,7 @@ v3dX(cmd_buffer_emit_render_pass_rcl)(struct v3dv_cmd_buffer *cmd_buffer)
 #if V3D_VERSION >= 71
    uint32_t base_addr = 0;
 #endif
-   for (uint32_t i = 0; i < subpass->color_count; i++) {
+   for (uint32_t i = 0; i < subpass->render_target_count; i++) {
       uint32_t attachment_idx = subpass->color_attachments[i];
       if (attachment_idx == VK_ATTACHMENT_UNUSED) {
 #if V3D_VERSION >= 71
@@ -1204,7 +1204,7 @@ v3dX(cmd_buffer_emit_render_pass_rcl)(struct v3dv_cmd_buffer *cmd_buffer)
    /* If we don't have any color RTs, we still need to emit one and flag
     * it as not used using stride = 1.
     */
-   if (subpass->color_count == 0) {
+   if (!subpass->render_target_count) {
       cl_emit(rcl, TILE_RENDERING_MODE_CFG_RENDER_TARGET_PART1, rt) {
          rt.stride = 1;
       }

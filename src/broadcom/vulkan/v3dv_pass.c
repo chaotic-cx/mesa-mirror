@@ -341,6 +341,10 @@ pass_compute_subpass_config(struct v3dv_device *device,
       subpass->view_layers = util_last_bit(subpass->view_mask);
       subpass->msaa = false;
 
+      /* Programming more render targets than the TLB has hangs the GPU. */
+      assert(subpass->render_target_count <=
+             device->devinfo.max_render_targets);
+
       subpass->max_internal_bpp = V3D_INTERNAL_BPP_32;
       subpass->total_color_bpp = 0;
 
@@ -387,7 +391,7 @@ pass_compute_subpass_config(struct v3dv_device *device,
       /* Attachmentless subpasses get their sample mode from the pipeline. */
       for (uint32_t msaa = 0; msaa < 2; msaa++) {
          v3d_choose_tile_size(&device->devinfo,
-                              subpass->color_count,
+                              subpass->render_target_count,
                               subpass->max_internal_bpp,
                               subpass->total_color_bpp, msaa, false,
                               &subpass->tile_size[msaa].width,
@@ -400,7 +404,7 @@ pass_compute_subpass_config(struct v3dv_device *device,
          MAX2(pass->granularity.height, subpass->tile_size[subpass->msaa].height);
 
       v3d_choose_tile_size(&device->devinfo,
-                           subpass->color_count,
+                           subpass->render_target_count,
                            subpass->max_internal_bpp, subpass->total_color_bpp,
                            false, true,
                            &subpass->double_buffer_tile_size.width,
@@ -493,6 +497,8 @@ v3dv_CreateRenderPass2(VkDevice _device,
          for (uint32_t j = 0; j < desc->colorAttachmentCount; j++)
             subpass->color_attachments[j] = desc->pColorAttachments[j].attachment;
       }
+
+      subpass->render_target_count = v3dv_subpass_render_target_count(subpass);
 
       if (desc->pResolveAttachments) {
          subpass->resolve_attachments = p;
@@ -790,6 +796,8 @@ v3dv_setup_dynamic_render_pass(struct v3dv_cmd_buffer *cmd_buffer,
       }
    }
 
+   subpass->render_target_count = v3dv_subpass_render_target_count(subpass);
+
    bool has_depth = info->pDepthAttachment &&
                     info->pDepthAttachment->imageView != VK_NULL_HANDLE;
    bool has_stencil = info->pStencilAttachment &&
@@ -910,6 +918,8 @@ v3dv_setup_dynamic_render_pass_inheritance(struct v3dv_cmd_buffer *cmd_buffer,
       att->desc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
       subpass->color_attachments[i] = a++;
    }
+
+   subpass->render_target_count = v3dv_subpass_render_target_count(subpass);
 
    if (info->depthAttachmentFormat != VK_FORMAT_UNDEFINED ||
        info->stencilAttachmentFormat != VK_FORMAT_UNDEFINED) {
