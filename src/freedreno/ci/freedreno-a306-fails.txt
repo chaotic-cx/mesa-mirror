@@ -463,19 +463,13 @@ spec@arb_texture_buffer_object@texture-buffer-size-clamp@rgba8ui_texture_buffer_
 
 # uprev Piglit in Mesa
 glx@glx-front-flush-after-swap,Fail
-spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
-spec@!opengl 1.0@rasterpos,Fail
-spec@!opengl 1.0@rasterpos@glsl_vs_fs_inputs_linked,Fail
-spec@!opengl 1.0@rasterpos@glsl_vs_fs_linked,Fail
 spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@arb_texture_rg@fbo-blending-formats,Fail
 spec@arb_texture_rg@fbo-blending-formats@GL_R8,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-refcount,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr1555,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616f,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr2101010,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr4444,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr8888,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb1555,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb2101010,Fail
@@ -483,9 +477,7 @@ spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb4444,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr1616,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr88,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_rgb565,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616f,Fail
-spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr2101010,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr8888,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xrgb2101010,Fail
 spec@ext_transform_feedback2@draw-auto offset,Fail

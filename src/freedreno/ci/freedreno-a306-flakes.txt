@@ -15,6 +15,7 @@ glx@glx_arb_sync_control@swapbuffersmsc-divisor-zero
 glx@glx_arb_sync_control@waitformsc
 glx@glx_ext_no_config_context@no fbconfig
 
+spec@!opengl 1.0@gl-1.0-read-front-after-swap
 spec@arb_map_buffer_alignment@arb_map_buffer_alignment-map-invalidate-range
 spec@arb_vertex_buffer_object@vbo-subdata-many drawelements
 spec@arb_vertex_buffer_object@vbo-subdata-many drawrangeelements
