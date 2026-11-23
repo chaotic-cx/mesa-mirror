@@ -354,6 +354,19 @@ is_i420_as_r8_g8_b8_420_supported(struct pipe_screen *screen,
    return false;
 }
 
+static enum pipe_chroma_siting
+yuv_chroma_siting_to_pipe(unsigned siting)
+{
+   switch (siting) {
+   case __DRI_YUV_CHROMA_SITING_0:
+      return PIPE_CHROMA_SITING_0;
+   case __DRI_YUV_CHROMA_SITING_0_5:
+      return PIPE_CHROMA_SITING_0_5;
+   default:
+      return PIPE_CHROMA_SITING_DEFAULT;
+   }
+}
+
 /* whether the screen can use an EGLImage, natively or through lowering */
 static bool
 is_egl_image_supported(struct pipe_screen *screen, struct st_egl_image *out,
@@ -725,6 +738,11 @@ st_bind_egl_image(struct gl_context *ctx,
 
    if (stimg->yuv_range == __DRI_YUV_FULL_RANGE)
       texObj->yuv_full_range = true;
+
+   texObj->yuv_chroma_siting_x =
+      yuv_chroma_siting_to_pipe(stimg->yuv_chroma_siting_x);
+   texObj->yuv_chroma_siting_y =
+      yuv_chroma_siting_to_pipe(stimg->yuv_chroma_siting_y);
 
    texObj->CompressionRate = stimg->texture->compression_rate;
 

@@ -1049,6 +1049,12 @@ struct gl_texture_object
    enum gl_texture_yuv_color_space yuv_color_space;
    bool yuv_full_range;
 
+   /* If surface_based is true and surface_format is a subsampled YUV format,
+    * this is the location of the chroma samples relative to the luma samples.
+    */
+   enum pipe_chroma_siting yuv_chroma_siting_x;
+   enum pipe_chroma_siting yuv_chroma_siting_y;
+
    /* When non-negative, samplers should use this level instead of the level
     * range specified by the GL state.
     *

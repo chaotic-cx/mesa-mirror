@@ -554,6 +554,8 @@ dri_get_egl_image(struct pipe_frontend_screen *fscreen,
 
    stimg->yuv_color_space = img->yuv_color_space;
    stimg->yuv_range = img->sample_range;
+   stimg->yuv_chroma_siting_x = img->horizontal_siting;
+   stimg->yuv_chroma_siting_y = img->vertical_siting;
 
    return true;
 }

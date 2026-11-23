@@ -521,6 +521,11 @@ st_create_texture_sampler_view_from_stobj(struct st_context *st,
    templ.astc_decode_format =
       gl_astc_decode_precision_to_pipe(texObj->AstcDecodePrecision);
 
+   if (texObj->surface_based) {
+      templ.chroma_siting_x = texObj->yuv_chroma_siting_x;
+      templ.chroma_siting_y = texObj->yuv_chroma_siting_y;
+   }
+
    return st->pipe->create_sampler_view(st->pipe, texObj->pt, &templ);
 }
 

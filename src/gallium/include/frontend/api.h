@@ -141,6 +141,10 @@ struct st_egl_image
    /* one of __DRI_YUV_RANGE_* */
    unsigned yuv_range;
 
+   /* one of __DRI_YUV_CHROMA_SITING_* */
+   unsigned yuv_chroma_siting_x;
+   unsigned yuv_chroma_siting_y;
+
    bool imported_dmabuf;
 };
 
