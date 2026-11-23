@@ -271,7 +271,7 @@ vlVaCreateContext(VADriverContextP ctx, VAConfigID config_id, int picture_width,
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   config = handle_table_get(drv->htab, config_id);
+   config = vlVaLookupConfig(drv, config_id);
    mtx_unlock(&drv->mutex);
 
    if (!config)
@@ -309,6 +309,7 @@ vlVaCreateContext(VADriverContextP ctx, VAConfigID config_id, int picture_width,
    if (!context)
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
 
+   context->b.type = VL_VA_OBJECT_CONTEXT;
    context->templat.profile = config->profile;
    context->templat.entrypoint = config->entrypoint;
    context->templat.width = picture_width;
@@ -442,7 +443,7 @@ vlVaDestroyContext(VADriverContextP ctx, VAContextID context_id)
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   context = handle_table_get(drv->htab, context_id);
+   context = vlVaLookupContext(drv, context_id);
    if (!context) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -457,7 +458,7 @@ vlVaDestroyContext(VADriverContextP ctx, VAContextID context_id)
          for (uint32_t i = 0; i < ARRAY_SIZE(context->desc.h264enc.dpb); i++) {
             uint32_t id = context->desc.h264enc.dpb[i].id;
             if (id) {
-               vlVaSurface *surf = handle_table_get(drv->htab, id);
+               vlVaSurface *surf = vlVaLookupSurface(drv, id);
                assert(surf);
                surf->dpb_id = NULL;
                surf->dpb_buffer = NULL;
@@ -481,7 +482,7 @@ vlVaDestroyContext(VADriverContextP ctx, VAContextID context_id)
          for (uint32_t i = 0; i < ARRAY_SIZE(context->desc.h265enc.dpb); i++) {
             uint32_t id = context->desc.h265enc.dpb[i].id;
             if (id) {
-               vlVaSurface *surf = handle_table_get(drv->htab, id);
+               vlVaSurface *surf = vlVaLookupSurface(drv, id);
                assert(surf);
                surf->dpb_id = NULL;
                surf->dpb_buffer = NULL;
@@ -503,7 +504,7 @@ vlVaDestroyContext(VADriverContextP ctx, VAContextID context_id)
          for (uint32_t i = 0; i < ARRAY_SIZE(context->desc.av1enc.dpb); i++) {
             uint32_t id = context->desc.av1enc.dpb[i].id;
             if (id) {
-               vlVaSurface *surf = handle_table_get(drv->htab, id);
+               vlVaSurface *surf = vlVaLookupSurface(drv, id);
                assert(surf);
                surf->dpb_id = NULL;
                surf->dpb_buffer = NULL;
@@ -553,4 +554,49 @@ vlVaTerminate(VADriverContextP ctx)
    FREE(drv);
 
    return VA_STATUS_SUCCESS;
+}
+
+static inline void *
+vlVaLookupObject(vlVaDriver *drv, unsigned type, unsigned id)
+{
+   vlVaBase *b = handle_table_get(drv->htab, id);
+   if (b && b->type == type)
+      return b;
+   return NULL;
+}
+
+vlVaConfig *
+vlVaLookupConfig(vlVaDriver *drv, VAConfigID config_id)
+{
+   return vlVaLookupObject(drv, VL_VA_OBJECT_CONFIG, config_id);
+}
+
+vlVaContext *
+vlVaLookupContext(vlVaDriver *drv, VAContextID context_id)
+{
+   return vlVaLookupObject(drv, VL_VA_OBJECT_CONTEXT, context_id);
+}
+
+vlVaImage *
+vlVaLookupImage(vlVaDriver *drv, VAImageID image_id)
+{
+   return vlVaLookupObject(drv, VL_VA_OBJECT_IMAGE, image_id);
+}
+
+vlVaBuffer *
+vlVaLookupBuffer(vlVaDriver *drv, VABufferID buffer_id)
+{
+   return vlVaLookupObject(drv, VL_VA_OBJECT_BUFFER, buffer_id);
+}
+
+vlVaSurface *
+vlVaLookupSurface(vlVaDriver *drv, VASurfaceID surface_id)
+{
+   return vlVaLookupObject(drv, VL_VA_OBJECT_SURFACE, surface_id);
+}
+
+vlVaSubpicture *
+vlVaLookupSubpicture(vlVaDriver *drv, VASubpictureID subpicture_id)
+{
+   return vlVaLookupObject(drv, VL_VA_OBJECT_SUBPICTURE, subpicture_id);
 }

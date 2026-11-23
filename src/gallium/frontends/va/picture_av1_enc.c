@@ -222,7 +222,7 @@ VAStatus vlVaHandleVAEncPictureParameterBufferTypeAV1(vlVaDriver *drv, vlVaConte
             break;
       }
       if (j == ARRAY_SIZE(av1->reference_frames)) {
-         surf = handle_table_get(drv->htab, dpb->id);
+         surf = vlVaLookupSurface(drv, dpb->id);
          assert(surf);
          surf->dpb_id = NULL;
          surf->dpb_buffer = NULL;
@@ -232,7 +232,7 @@ VAStatus vlVaHandleVAEncPictureParameterBufferTypeAV1(vlVaDriver *drv, vlVaConte
       }
    }
 
-   surf = handle_table_get(drv->htab, av1->reconstructed_frame);
+   surf = vlVaLookupSurface(drv, av1->reconstructed_frame);
    if (!surf)
       return VA_STATUS_ERROR_INVALID_PARAMETER;
 
@@ -295,7 +295,7 @@ VAStatus vlVaHandleVAEncPictureParameterBufferTypeAV1(vlVaDriver *drv, vlVaConte
          return VA_STATUS_ERROR_INVALID_PARAMETER;
    }
 
-   coded_buf = handle_table_get(drv->htab, av1->coded_buf);
+   coded_buf = vlVaLookupBuffer(drv, av1->coded_buf);
    if (!coded_buf)
       return VA_STATUS_ERROR_INVALID_BUFFER;
 

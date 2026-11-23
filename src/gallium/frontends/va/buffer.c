@@ -61,6 +61,7 @@ vlVaCreateBuffer(VADriverContextP ctx, VAContextID context, VABufferType type,
    if (!buf)
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
 
+   buf->b.type = VL_VA_OBJECT_BUFFER;
    buf->type = type;
    buf->size = size;
    buf->num_elements = num_elements;
@@ -98,7 +99,7 @@ vlVaBufferSetNumElements(VADriverContextP ctx, VABufferID buf_id,
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    mtx_unlock(&drv->mutex);
    if (!buf)
       return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -140,7 +141,7 @@ VAStatus vlVaMapBuffer2(VADriverContextP ctx, VABufferID buf_id,
       return VA_STATUS_ERROR_INVALID_PARAMETER;
 
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    if (!buf || buf->export_refcount > 0) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -275,7 +276,7 @@ vlVaUnmapBuffer(VADriverContextP ctx, VABufferID buf_id)
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    if (!buf || buf->export_refcount > 0) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -318,7 +319,7 @@ vlVaDestroyBuffer(VADriverContextP ctx, VABufferID buf_id)
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    if (!buf) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -368,7 +369,7 @@ vlVaBufferInfo(VADriverContextP ctx, VABufferID buf_id, VABufferType *type,
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    mtx_unlock(&drv->mutex);
    if (!buf)
       return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -407,7 +408,7 @@ vlVaAcquireBufferHandle(VADriverContextP ctx, VABufferID buf_id,
    drv = VL_VA_DRIVER(ctx);
    screen = VL_VA_PSCREEN(ctx);
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(VL_VA_DRIVER(ctx)->htab, buf_id);
+   buf = vlVaLookupBuffer(VL_VA_DRIVER(ctx), buf_id);
    mtx_unlock(&drv->mutex);
 
    if (!buf)
@@ -506,7 +507,7 @@ vlVaReleaseBufferHandle(VADriverContextP ctx, VABufferID buf_id)
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    mtx_unlock(&drv->mutex);
 
    if (!buf)
@@ -556,7 +557,7 @@ vlVaSyncBuffer(VADriverContextP ctx, VABufferID buf_id, uint64_t timeout_ns)
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   buf = handle_table_get(drv->htab, buf_id);
+   buf = vlVaLookupBuffer(drv, buf_id);
    if (!buf) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;

@@ -159,7 +159,7 @@ vlVaQueryVideoProcPipelineCaps(VADriverContextP ctx, VAContextID context,
 
    mtx_lock(&drv->mutex);
    for (i = 0; i < num_filters; i++) {
-      vlVaBuffer *buf = handle_table_get(drv->htab, filters[i]);
+      vlVaBuffer *buf = vlVaLookupBuffer(drv, filters[i]);
       VAProcFilterParameterBufferBase *filter;
 
       if (!buf || buf->type != VAProcFilterParameterBufferType) {
@@ -209,7 +209,7 @@ vlVaQueryVideoProcFilters(VADriverContextP ctx, VAContextID context_id,
    drv = VL_VA_DRIVER(ctx);
 
    mtx_lock(&drv->mutex);
-   context = handle_table_get(drv->htab, context_id);
+   context = vlVaLookupContext(drv, context_id);
    if (!context) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -252,7 +252,7 @@ vlVaQueryVideoProcFilterCaps(VADriverContextP ctx, VAContextID context_id,
    drv = VL_VA_DRIVER(ctx);
 
    mtx_lock(&drv->mutex);
-   context = handle_table_get(drv->htab, context_id);
+   context = vlVaLookupContext(drv, context_id);
    if (!context) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -436,9 +436,9 @@ vlVaApplyDeint(vlVaDriver *drv, vlVaContext *context,
        param->num_backward_references < 1)
       return current;
 
-   prevprev = handle_table_get(drv->htab, param->forward_references[1]);
-   prev = handle_table_get(drv->htab, param->forward_references[0]);
-   next = handle_table_get(drv->htab, param->backward_references[0]);
+   prevprev = vlVaLookupSurface(drv, param->forward_references[1]);
+   prev = vlVaLookupSurface(drv, param->forward_references[0]);
+   next = vlVaLookupSurface(drv, param->backward_references[0]);
 
    if (!prevprev || !prev || !next)
       return current;
@@ -523,8 +523,8 @@ vlVaHandleVAProcPipelineParameterBufferType(vlVaDriver *drv, vlVaContext *contex
 
    param = buf->data;
 
-   src_surface = handle_table_get(drv->htab, param->surface);
-   dst_surface = handle_table_get(drv->htab, context->target_id);
+   src_surface = vlVaLookupSurface(drv, param->surface);
+   dst_surface = vlVaLookupSurface(drv, context->target_id);
    if (!src_surface || !dst_surface)
       return VA_STATUS_ERROR_INVALID_SURFACE;
 
@@ -534,7 +534,7 @@ vlVaHandleVAProcPipelineParameterBufferType(vlVaDriver *drv, vlVaContext *contex
       if (param->num_additional_outputs < 1 || !param->additional_outputs)
          return VA_STATUS_ERROR_INVALID_PARAMETER;
 
-      dst_surface = handle_table_get(drv->htab, param->additional_outputs[0]);
+      dst_surface = vlVaLookupSurface(drv, param->additional_outputs[0]);
       if (!dst_surface)
          return VA_STATUS_ERROR_INVALID_SURFACE;
    }
@@ -548,7 +548,7 @@ vlVaHandleVAProcPipelineParameterBufferType(vlVaDriver *drv, vlVaContext *contex
       return VA_STATUS_ERROR_INVALID_SURFACE;
 
    for (i = 0; i < param->num_filters; i++) {
-      vlVaBuffer *buf = handle_table_get(drv->htab, param->filters[i]);
+      vlVaBuffer *buf = vlVaLookupBuffer(drv, param->filters[i]);
       VAProcFilterParameterBufferBase *filter;
 
       if (!buf || buf->type != VAProcFilterParameterBufferType)

@@ -212,7 +212,7 @@ VAStatus vlVaHandlePictureParameterBufferAV1(vlVaDriver *drv, vlVaContext *conte
    context->desc.av1.picture_parameter.order_hint = av1->order_hint;
    context->desc.av1.picture_parameter.primary_ref_frame = av1->primary_ref_frame;
 
-   surf = handle_table_get(drv->htab, av1->current_frame);
+   surf = vlVaLookupSurface(drv, av1->current_frame);
    if (!surf)
       return VA_STATUS_ERROR_INVALID_SURFACE;
 

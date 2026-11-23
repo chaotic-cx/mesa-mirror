@@ -64,7 +64,7 @@ vlVaHandleVAEncPictureParameterBufferTypeHEVC(vlVaDriver *drv, vlVaContext *cont
       }
       if (j == ARRAY_SIZE(h265->reference_frames)) {
          if (dpb->evict) {
-            surf = handle_table_get(drv->htab, dpb->id);
+            surf = vlVaLookupSurface(drv, dpb->id);
             assert(surf);
             surf->dpb_id = NULL;
             surf->dpb_buffer = NULL;
@@ -76,7 +76,7 @@ vlVaHandleVAEncPictureParameterBufferTypeHEVC(vlVaDriver *drv, vlVaContext *cont
       }
    }
 
-   surf = handle_table_get(drv->htab, h265->decoded_curr_pic.picture_id);
+   surf = vlVaLookupSurface(drv, h265->decoded_curr_pic.picture_id);
    if (!surf)
       return VA_STATUS_ERROR_INVALID_PARAMETER;
 
@@ -124,7 +124,7 @@ vlVaHandleVAEncPictureParameterBufferTypeHEVC(vlVaDriver *drv, vlVaContext *cont
    context->desc.h265enc.dpb[i].evict = false;
 
    context->desc.h265enc.pic_order_cnt = h265->decoded_curr_pic.pic_order_cnt;
-   coded_buf = handle_table_get(drv->htab, h265->coded_buf);
+   coded_buf = vlVaLookupBuffer(drv, h265->coded_buf);
    if (!coded_buf)
       return VA_STATUS_ERROR_INVALID_BUFFER;
 

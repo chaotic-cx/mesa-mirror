@@ -80,7 +80,7 @@ vlVaPutSubpictures(vlVaSurface *surf, vlVaDriver *drv,
       if (!sub)
          continue;
 
-      buf = handle_table_get(drv->htab, sub->image->buf);
+      buf = vlVaLookupBuffer(drv, sub->image->buf);
       if (!buf || !sub->surf)
          return VA_STATUS_ERROR_INVALID_IMAGE;
 
@@ -154,7 +154,7 @@ vlVaPutSurface(VADriverContextP ctx, VASurfaceID surface_id, void* draw, short s
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   surf = handle_table_get(drv->htab, surface_id);
+   surf = vlVaLookupSurface(drv, surface_id);
    if (!surf || !surf->buffer) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SURFACE;
@@ -254,7 +254,7 @@ vlVaCreateSubpicture(VADriverContextP ctx, VAImageID image,
 {
    vlVaDriver *drv;
    vlVaSubpicture *sub;
-   VAImage *img;
+   vlVaImage *img;
    vlVaBuffer *img_buf;
    enum pipe_format format;
 
@@ -263,7 +263,7 @@ vlVaCreateSubpicture(VADriverContextP ctx, VAImageID image,
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   img = handle_table_get(drv->htab, image);
+   img = vlVaLookupImage(drv, image);
    if (!img) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_IMAGE;
@@ -274,15 +274,16 @@ vlVaCreateSubpicture(VADriverContextP ctx, VAImageID image,
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
    }
+   sub->b.type = VL_VA_OBJECT_SUBPICTURE;
 
-   format = VaFourccToPipeFormat(img->format.fourcc);
+   format = VaFourccToPipeFormat(img->image.format.fourcc);
    if (format == PIPE_FORMAT_NONE) {
       FREE(sub);
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
    }
 
-   img_buf = handle_table_get(drv->htab, img->buf);
+   img_buf = vlVaLookupBuffer(drv, img->image.buf);
    if (!img_buf) {
       FREE(sub);
       mtx_unlock(&drv->mutex);
@@ -297,8 +298,8 @@ vlVaCreateSubpicture(VADriverContextP ctx, VAImageID image,
    }
 
    sub->surf->templat.buffer_format = format;
-   sub->surf->templat.width = img->width;
-   sub->surf->templat.height = img->height;
+   sub->surf->templat.width = img->image.width;
+   sub->surf->templat.height = img->image.height;
 
    if (vlVaHandleSurfaceAllocate(drv, sub->surf, NULL, 0) != VA_STATUS_SUCCESS) {
       FREE(sub->surf);
@@ -307,7 +308,7 @@ vlVaCreateSubpicture(VADriverContextP ctx, VAImageID image,
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
    }
 
-   sub->image = img;
+   sub->image = &img->image;
    *subpicture = handle_table_add(VL_VA_DRIVER(ctx)->htab, sub);
    mtx_unlock(&drv->mutex);
 
@@ -326,7 +327,7 @@ vlVaDestroySubpicture(VADriverContextP ctx, VASubpictureID subpicture)
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
 
-   sub = handle_table_get(drv->htab, subpicture);
+   sub = vlVaLookupSubpicture(drv, subpicture);
    if (!sub) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SUBPICTURE;
@@ -347,7 +348,7 @@ vlVaSubpictureImage(VADriverContextP ctx, VASubpictureID subpicture, VAImageID i
 {
    vlVaDriver *drv;
    vlVaSubpicture *sub;
-   VAImage *img;
+   vlVaImage *img;
    vlVaBuffer *img_buf;
    enum pipe_format format;
 
@@ -357,25 +358,25 @@ vlVaSubpictureImage(VADriverContextP ctx, VASubpictureID subpicture, VAImageID i
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
 
-   img = handle_table_get(drv->htab, image);
+   img = vlVaLookupImage(drv, image);
    if (!img) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_IMAGE;
    }
 
-   sub = handle_table_get(drv->htab, subpicture);
+   sub = vlVaLookupSubpicture(drv, subpicture);
    if (!sub) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SUBPICTURE;
    }
 
-   format = VaFourccToPipeFormat(img->format.fourcc);
+   format = VaFourccToPipeFormat(img->image.format.fourcc);
    if (format == PIPE_FORMAT_NONE) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
    }
 
-   img_buf = handle_table_get(drv->htab, img->buf);
+   img_buf = vlVaLookupBuffer(drv, img->image.buf);
    if (!img_buf) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -391,8 +392,8 @@ vlVaSubpictureImage(VADriverContextP ctx, VASubpictureID subpicture, VAImageID i
    }
 
    sub->surf->templat.buffer_format = format;
-   sub->surf->templat.width = img->width;
-   sub->surf->templat.height = img->height;
+   sub->surf->templat.width = img->image.width;
+   sub->surf->templat.height = img->image.height;
 
    if (vlVaHandleSurfaceAllocate(drv, sub->surf, NULL, 0) != VA_STATUS_SUCCESS) {
       FREE(sub->surf);
@@ -401,7 +402,7 @@ vlVaSubpictureImage(VADriverContextP ctx, VASubpictureID subpicture, VAImageID i
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
    }
 
-   sub->image = img;
+   sub->image = &img->image;
    mtx_unlock(&drv->mutex);
 
    return VA_STATUS_SUCCESS;
@@ -446,14 +447,14 @@ vlVaAssociateSubpicture(VADriverContextP ctx, VASubpictureID subpicture,
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
 
-   sub = handle_table_get(drv->htab, subpicture);
+   sub = vlVaLookupSubpicture(drv, subpicture);
    if (!sub) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SUBPICTURE;
    }
 
    for (i = 0; i < num_surfaces; i++) {
-      surf = handle_table_get(drv->htab, target_surfaces[i]);
+      surf = vlVaLookupSurface(drv, target_surfaces[i]);
       if (!surf) {
          mtx_unlock(&drv->mutex);
          return VA_STATUS_ERROR_INVALID_SURFACE;
@@ -464,7 +465,7 @@ vlVaAssociateSubpicture(VADriverContextP ctx, VASubpictureID subpicture,
    sub->dst_rect = dst_rect;
 
    for (i = 0; i < num_surfaces; i++) {
-      surf = handle_table_get(drv->htab, target_surfaces[i]);
+      surf = vlVaLookupSurface(drv, target_surfaces[i]);
       if (!surf) {
          mtx_unlock(&drv->mutex);
          return VA_STATUS_ERROR_INVALID_SURFACE;
@@ -491,14 +492,14 @@ vlVaDeassociateSubpicture(VADriverContextP ctx, VASubpictureID subpicture,
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
 
-   sub = handle_table_get(drv->htab, subpicture);
+   sub = vlVaLookupSubpicture(drv, subpicture);
    if (!sub) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SUBPICTURE;
    }
 
    for (i = 0; i < num_surfaces; i++) {
-      surf = handle_table_get(drv->htab, target_surfaces[i]);
+      surf = vlVaLookupSurface(drv, target_surfaces[i]);
       if (!surf) {
          mtx_unlock(&drv->mutex);
          return VA_STATUS_ERROR_INVALID_SURFACE;

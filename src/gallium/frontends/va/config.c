@@ -653,6 +653,8 @@ vlVaCreateConfig(VADriverContextP ctx, VAProfile profile, VAEntrypoint entrypoin
    if (!config)
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
 
+   config->b.type = VL_VA_OBJECT_CONFIG;
+
    if (profile == VAProfileNone) {
       if (!vl_vpp_supported(pscreen)) {
          FREE(config);
@@ -799,7 +801,7 @@ vlVaDestroyConfig(VADriverContextP ctx, VAConfigID config_id)
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   config = handle_table_get(drv->htab, config_id);
+   config = vlVaLookupConfig(drv, config_id);
 
    if (!config) {
       mtx_unlock(&drv->mutex);
@@ -829,7 +831,7 @@ vlVaQueryConfigAttributes(VADriverContextP ctx, VAConfigID config_id, VAProfile 
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   config = handle_table_get(drv->htab, config_id);
+   config = vlVaLookupConfig(drv, config_id);
    mtx_unlock(&drv->mutex);
 
    if (!config)

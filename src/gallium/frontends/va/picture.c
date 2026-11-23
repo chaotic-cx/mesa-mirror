@@ -52,7 +52,7 @@ vlVaBeginPicture(VADriverContextP ctx, VAContextID context_id, VASurfaceID rende
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   context = handle_table_get(drv->htab, context_id);
+   context = vlVaLookupContext(drv, context_id);
    if (!context) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -63,7 +63,7 @@ vlVaBeginPicture(VADriverContextP ctx, VAContextID context_id, VASurfaceID rende
       context->desc.mpeg12.non_intra_matrix = NULL;
    }
 
-   surf = handle_table_get(drv->htab, render_target);
+   surf = vlVaLookupSurface(drv, render_target);
    vlVaGetSurfaceBuffer(drv, surf);
    if (!surf || !surf->buffer) {
       mtx_unlock(&drv->mutex);
@@ -114,7 +114,7 @@ void
 vlVaGetReferenceFrame(vlVaDriver *drv, VASurfaceID surface_id,
                       struct pipe_video_buffer **ref_frame)
 {
-   vlVaSurface *surf = handle_table_get(drv->htab, surface_id);
+   vlVaSurface *surf = vlVaLookupSurface(drv, surface_id);
    if (surf)
       *ref_frame = vlVaGetSurfaceBuffer(drv, surf);
    else
@@ -138,7 +138,7 @@ vlVaRenderPicture(VADriverContextP ctx, VAContextID context_id, VABufferID *buff
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   context = handle_table_get(drv->htab, context_id);
+   context = vlVaLookupContext(drv, context_id);
    if (!context) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -150,7 +150,7 @@ vlVaRenderPicture(VADriverContextP ctx, VAContextID context_id, VABufferID *buff
    }
 
    for (i = 0; i < num_buffers && vaStatus == VA_STATUS_SUCCESS; ++i) {
-      vlVaBuffer *buf = handle_table_get(drv->htab, buffers[i]);
+      vlVaBuffer *buf = vlVaLookupBuffer(drv, buffers[i]);
       if (!buf) {
          mtx_unlock(&drv->mutex);
          return VA_STATUS_ERROR_INVALID_BUFFER;
@@ -245,7 +245,7 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   context = handle_table_get(drv->htab, context_id);
+   context = vlVaLookupContext(drv, context_id);
    if (!context || !context->decoder) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -267,7 +267,7 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
    out_target = &context->target;
    apply_av1_fg = vlVaQueryApplyFilmGrainAV1(context, &output_id, &out_target);
 
-   surf = handle_table_get(drv->htab, output_id);
+   surf = vlVaLookupSurface(drv, output_id);
    vlVaGetSurfaceBuffer(drv, surf);
    if (!surf || !surf->buffer) {
       mtx_unlock(&drv->mutex);

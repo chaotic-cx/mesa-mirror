@@ -65,7 +65,7 @@ vlVaHandleVAEncPictureParameterBufferTypeH264(vlVaDriver *drv, vlVaContext *cont
       }
       if (j == ARRAY_SIZE(h264->ReferenceFrames)) {
          if (dpb->evict) {
-            surf = handle_table_get(drv->htab, dpb->id);
+            surf = vlVaLookupSurface(drv, dpb->id);
             assert(surf);
             surf->dpb_id = NULL;
             surf->dpb_buffer = NULL;
@@ -77,7 +77,7 @@ vlVaHandleVAEncPictureParameterBufferTypeH264(vlVaDriver *drv, vlVaContext *cont
       }
    }
 
-   surf = handle_table_get(drv->htab, h264->CurrPic.picture_id);
+   surf = vlVaLookupSurface(drv, h264->CurrPic.picture_id);
    if (!surf)
       return VA_STATUS_ERROR_INVALID_PARAMETER;
 
@@ -127,7 +127,7 @@ vlVaHandleVAEncPictureParameterBufferTypeH264(vlVaDriver *drv, vlVaContext *cont
 
    context->desc.h264enc.p_remain = context->desc.h264enc.gop_size - context->desc.h264enc.gop_cnt - context->desc.h264enc.i_remain;
 
-   coded_buf = handle_table_get(drv->htab, h264->coded_buf);
+   coded_buf = vlVaLookupBuffer(drv, h264->coded_buf);
    if (!coded_buf)
       return VA_STATUS_ERROR_INVALID_BUFFER;
 

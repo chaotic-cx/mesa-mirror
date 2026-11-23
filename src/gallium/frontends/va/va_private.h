@@ -335,6 +335,13 @@ ProfileToPipe(VAProfile profile)
    }
 }
 
+#define VL_VA_OBJECT_CONFIG     1
+#define VL_VA_OBJECT_CONTEXT    2
+#define VL_VA_OBJECT_IMAGE      3
+#define VL_VA_OBJECT_BUFFER     4
+#define VL_VA_OBJECT_SURFACE    5
+#define VL_VA_OBJECT_SUBPICTURE 6
+
 typedef struct {
    struct vl_screen *vscreen;
    struct pipe_context *pipe;
@@ -347,6 +354,11 @@ typedef struct {
 } vlVaDriver;
 
 typedef struct {
+   unsigned type;
+} vlVaBase;
+
+typedef struct {
+   vlVaBase b;
    VAImage *image;
 
    struct u_rect src_rect;
@@ -356,6 +368,7 @@ typedef struct {
 } vlVaSubpicture;
 
 typedef struct {
+   vlVaBase b;
    VABufferType type;
    unsigned int size;
    unsigned int num_elements;
@@ -376,6 +389,7 @@ typedef struct {
 } vlVaBuffer;
 
 typedef struct vlVaContext {
+   vlVaBase b;
    struct pipe_video_codec templat, *decoder;
    struct pipe_video_buffer *target;
    union {
@@ -419,12 +433,14 @@ typedef struct vlVaContext {
 } vlVaContext;
 
 typedef struct {
+   vlVaBase b;
    enum pipe_video_profile profile;
    enum pipe_video_entrypoint entrypoint;
    enum pipe_h2645_enc_rate_control_method rc;
 } vlVaConfig;
 
 typedef struct vlVaSurface {
+   vlVaBase b;
    struct pipe_video_buffer templat, *buffer;
    struct util_dynarray subpics; /* vlVaSubpicture */
    vlVaBuffer *coded_buf;
@@ -439,6 +455,11 @@ typedef struct vlVaSurface {
    enum pipe_video_entrypoint entrypoint;
    bool field_pic; /* the last H.264 decode to this surface was a field picture */
 } vlVaSurface;
+
+typedef struct {
+   vlVaBase b;
+   VAImage image;
+} vlVaImage;
 
 typedef struct {
    union {
@@ -556,6 +577,12 @@ VAStatus vlVaSyncBuffer(VADriverContextP ctx, VABufferID buf_id, uint64_t timeou
 VAStatus vlVaMapBuffer2(VADriverContextP ctx, VABufferID buf_id, void **pbuf, uint32_t flags);
 
 // internal functions
+vlVaConfig *vlVaLookupConfig(vlVaDriver *drv, VAConfigID config_id);
+vlVaContext *vlVaLookupContext(vlVaDriver *drv, VAContextID context_id);
+vlVaImage *vlVaLookupImage(vlVaDriver *drv, VAImageID image_id);
+vlVaBuffer *vlVaLookupBuffer(vlVaDriver *drv, VABufferID buffer_id);
+vlVaSurface *vlVaLookupSurface(vlVaDriver *drv, VASurfaceID surface_id);
+vlVaSubpicture *vlVaLookupSubpicture(vlVaDriver *drv, VASubpictureID subpicture_id);
 MESAPROC VAStatus vlVaHandleVAProcPipelineParameterBufferType(vlVaDriver *drv, vlVaContext *context, vlVaBuffer *buf) TAIL;
 VAStatus vlVaHandleSurfaceAllocate(vlVaDriver *drv, vlVaSurface *surface, const uint64_t *modifiers, unsigned modifiers_count);
 struct pipe_video_buffer *vlVaGetSurfaceBuffer(vlVaDriver *drv, vlVaSurface *surface);

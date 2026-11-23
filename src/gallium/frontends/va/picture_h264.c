@@ -135,7 +135,7 @@ void vlVaHandlePictureParameterBufferH264(vlVaDriver *drv, vlVaContext *context,
 
       vlVaGetReferenceFrame(drv, h264->ReferenceFrames[i].picture_id, &context->desc.h264.ref[i]);
       /* VA only flags a field when the other one isn't referenced, so frames and field pairs look the same */
-      vlVaSurface *ref_surf = handle_table_get(drv->htab, h264->ReferenceFrames[i].picture_id);
+      vlVaSurface *ref_surf = vlVaLookupSurface(drv, h264->ReferenceFrames[i].picture_id);
       context->desc.h264.is_field[i] = ref_surf && ref_surf->field_pic;
       context->desc.h264.frame_num_list[i] = h264->ReferenceFrames[i].frame_idx;
 
@@ -161,7 +161,7 @@ void vlVaHandlePictureParameterBufferH264(vlVaDriver *drv, vlVaContext *context,
    for (; i < 16; ++i)
       resetReferencePictureDesc(&context->desc.h264, i);
 
-   vlVaSurface *surf = handle_table_get(drv->htab, context->target_id);
+   vlVaSurface *surf = vlVaLookupSurface(drv, context->target_id);
    if (surf)
       surf->field_pic = context->desc.h264.field_pic_flag;
 

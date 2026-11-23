@@ -124,6 +124,7 @@ vlVaCreateImage(VADriverContextP ctx, VAImageFormat *format, int width, int heig
    VAStatus status;
    vlVaDriver *drv;
    VAImage *img;
+   vlVaImage *img_obj;
    int w, h;
 
    if (!ctx)
@@ -134,11 +135,13 @@ vlVaCreateImage(VADriverContextP ctx, VAImageFormat *format, int width, int heig
 
    drv = VL_VA_DRIVER(ctx);
 
-   img = CALLOC(1, sizeof(VAImage));
-   if (!img)
+   img_obj = CALLOC(1, sizeof(vlVaImage));
+   if (!img_obj)
       return VA_STATUS_ERROR_ALLOCATION_FAILED;
+   img_obj->b.type = VL_VA_OBJECT_IMAGE;
+   img = &img_obj->image;
    mtx_lock(&drv->mutex);
-   img->image_id = handle_table_add(drv->htab, img);
+   img->image_id = handle_table_add(drv->htab, img_obj);
    mtx_unlock(&drv->mutex);
 
    img->format = *format;
@@ -274,6 +277,7 @@ vlVaDeriveImage(VADriverContextP ctx, VASurfaceID surface, VAImage *image)
    vlVaSurface *surf;
    vlVaBuffer *img_buf;
    VAImage *img = NULL;
+   vlVaImage *img_obj = NULL;
    VAStatus status;
    struct pipe_screen *screen;
    struct pipe_resource *buf_resources[VL_NUM_COMPONENTS];
@@ -293,7 +297,7 @@ vlVaDeriveImage(VADriverContextP ctx, VASurfaceID surface, VAImage *image)
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   surf = handle_table_get(drv->htab, surface);
+   surf = vlVaLookupSurface(drv, surface);
    vlVaGetSurfaceBuffer(drv, surf);
    if (!surf || !surf->buffer) {
       status = VA_STATUS_ERROR_INVALID_SURFACE;
@@ -322,11 +326,13 @@ vlVaDeriveImage(VADriverContextP ctx, VASurfaceID surface, VAImage *image)
       goto exit_on_error;
    }
 
-   img = CALLOC(1, sizeof(VAImage));
-   if (!img) {
+   img_obj = CALLOC(1, sizeof(vlVaImage));
+   if (!img_obj) {
       status = VA_STATUS_ERROR_ALLOCATION_FAILED;
       goto exit_on_error;
    }
+   img_obj->b.type = VL_VA_OBJECT_IMAGE;
+   img = &img_obj->image;
 
    img->format.fourcc = PipeFormatToVaFourcc(surf->buffer->buffer_format);
    img->buf = VA_INVALID_ID;
@@ -382,8 +388,9 @@ vlVaDeriveImage(VADriverContextP ctx, VASurfaceID surface, VAImage *image)
       status = VA_STATUS_ERROR_ALLOCATION_FAILED;
       goto exit_on_error;
    }
+   img_buf->b.type = VL_VA_OBJECT_BUFFER;
 
-   img->image_id = handle_table_add(drv->htab, img);
+   img->image_id = handle_table_add(drv->htab, img_obj);
 
    img_buf->type = VAImageBufferType;
    img_buf->size = img->data_size;
@@ -400,7 +407,7 @@ vlVaDeriveImage(VADriverContextP ctx, VASurfaceID surface, VAImage *image)
    return VA_STATUS_SUCCESS;
 
 exit_on_error:
-   FREE(img);
+   FREE(img_obj);
    mtx_unlock(&drv->mutex);
    return status;
 }
@@ -409,7 +416,7 @@ VAStatus
 vlVaDestroyImage(VADriverContextP ctx, VAImageID image)
 {
    vlVaDriver *drv;
-   VAImage  *vaimage;
+   vlVaImage  *vaimage;
    VAStatus status;
 
    if (!ctx)
@@ -417,7 +424,7 @@ vlVaDestroyImage(VADriverContextP ctx, VAImageID image)
 
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
-   vaimage = handle_table_get(drv->htab, image);
+   vaimage = vlVaLookupImage(drv, image);
    if (!vaimage) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_IMAGE;
@@ -425,7 +432,7 @@ vlVaDestroyImage(VADriverContextP ctx, VAImageID image)
 
    handle_table_remove(VL_VA_DRIVER(ctx)->htab, image);
    mtx_unlock(&drv->mutex);
-   status = vlVaDestroyBuffer(ctx, vaimage->buf);
+   status = vlVaDestroyBuffer(ctx, vaimage->image.buf);
    FREE(vaimage);
    return status;
 }
@@ -446,7 +453,7 @@ vlVaGetImage(VADriverContextP ctx, VASurfaceID surface, int x, int y,
    vlVaDriver *drv;
    vlVaSurface *surf, *tmp_surf = NULL;
    vlVaBuffer *img_buf;
-   VAImage *vaimage;
+   vlVaImage *vaimage;
    struct pipe_resource *view_resources[VL_NUM_COMPONENTS];
    enum pipe_format format;
    uint8_t *data[3];
@@ -458,14 +465,14 @@ vlVaGetImage(VADriverContextP ctx, VASurfaceID surface, int x, int y,
    drv = VL_VA_DRIVER(ctx);
 
    mtx_lock(&drv->mutex);
-   surf = handle_table_get(drv->htab, surface);
+   surf = vlVaLookupSurface(drv, surface);
    vlVaGetSurfaceBuffer(drv, surf);
    if (!surf || !surf->buffer) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SURFACE;
    }
 
-   vaimage = handle_table_get(drv->htab, image);
+   vaimage = vlVaLookupImage(drv, image);
    if (!vaimage) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_IMAGE;
@@ -482,19 +489,19 @@ vlVaGetImage(VADriverContextP ctx, VASurfaceID surface, int x, int y,
       return VA_STATUS_ERROR_INVALID_PARAMETER;
    }
 
-   if (width > vaimage->width ||
-       height > vaimage->height) {
+   if (width > vaimage->image.width ||
+       height > vaimage->image.height) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_PARAMETER;
    }
 
-   img_buf = handle_table_get(drv->htab, vaimage->buf);
+   img_buf = vlVaLookupBuffer(drv, vaimage->image.buf);
    if (!img_buf) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;
    }
 
-   format = VaFourccToPipeFormat(vaimage->format.fourcc);
+   format = VaFourccToPipeFormat(vaimage->image.format.fourcc);
    if (format == PIPE_FORMAT_NONE) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
@@ -508,8 +515,8 @@ vlVaGetImage(VADriverContextP ctx, VASurfaceID surface, int x, int y,
       }
       tmp_surf->templat = (struct pipe_video_buffer){
          .buffer_format = format,
-         .width = vaimage->width,
-         .height = vaimage->height,
+         .width = vaimage->image.width,
+         .height = vaimage->image.height,
       };
       VAStatus ret =
          vlVaHandleSurfaceAllocate(drv, tmp_surf, NULL, 0);
@@ -531,8 +538,8 @@ vlVaGetImage(VADriverContextP ctx, VASurfaceID surface, int x, int y,
          .dst_region = {
             .x0 = 0,
             .y0 = 0,
-            .x1 = vaimage->width,
-            .y1 = vaimage->height,
+            .x1 = vaimage->image.width,
+            .y1 = vaimage->image.height,
          },
          .in_color_range = util_format_is_yuv(surf->buffer->buffer_format) ?
             PIPE_VIDEO_VPP_CHROMA_COLOR_RANGE_REDUCED : PIPE_VIDEO_VPP_CHROMA_COLOR_RANGE_FULL,
@@ -553,12 +560,12 @@ vlVaGetImage(VADriverContextP ctx, VASurfaceID surface, int x, int y,
    memset(view_resources, 0, sizeof(view_resources));
    surf->buffer->get_resources(surf->buffer, view_resources);
 
-   for (i = 0; i < MIN2(vaimage->num_planes, 3); i++) {
-      data[i] = ((uint8_t*)img_buf->data) + vaimage->offsets[i];
-      pitches[i] = vaimage->pitches[i];
+   for (i = 0; i < MIN2(vaimage->image.num_planes, 3); i++) {
+      data[i] = ((uint8_t*)img_buf->data) + vaimage->image.offsets[i];
+      pitches[i] = vaimage->image.pitches[i];
    }
 
-   for (i = 0; i < vaimage->num_planes; i++) {
+   for (i = 0; i < vaimage->image.num_planes; i++) {
       unsigned box_w = align(width, 2);
       unsigned box_h = align(height, 2);
       unsigned box_x = x & ~1;
@@ -657,7 +664,7 @@ vlVaPutImage(VADriverContextP ctx, VASurfaceID surface, VAImageID image,
    vlVaDriver *drv;
    vlVaSurface *surf;
    vlVaBuffer *img_buf;
-   VAImage *vaimage;
+   vlVaImage *vaimage;
    enum pipe_format format;
    VAStatus ret;
 
@@ -667,26 +674,26 @@ vlVaPutImage(VADriverContextP ctx, VASurfaceID surface, VAImageID image,
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
 
-   surf = handle_table_get(drv->htab, surface);
+   surf = vlVaLookupSurface(drv, surface);
    vlVaGetSurfaceBuffer(drv, surf);
    if (!surf || !surf->buffer) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SURFACE;
    }
 
-   vaimage = handle_table_get(drv->htab, image);
+   vaimage = vlVaLookupImage(drv, image);
    if (!vaimage) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_IMAGE;
    }
 
-   img_buf = handle_table_get(drv->htab, vaimage->buf);
+   img_buf = vlVaLookupBuffer(drv, vaimage->image.buf);
    if (!img_buf) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_BUFFER;
    }
 
-   format = VaFourccToPipeFormat(vaimage->format.fourcc);
+   format = VaFourccToPipeFormat(vaimage->image.format.fourcc);
    if (format == PIPE_FORMAT_NONE) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
@@ -704,8 +711,8 @@ vlVaPutImage(VADriverContextP ctx, VASurfaceID surface, VAImageID image,
       }
       tmp_surf->templat = (struct pipe_video_buffer){
          .buffer_format = format,
-         .width = vaimage->width,
-         .height = vaimage->height,
+         .width = vaimage->image.width,
+         .height = vaimage->image.height,
       };
       ret = vlVaHandleSurfaceAllocate(drv, tmp_surf, NULL, 0);
       if (ret != VA_STATUS_SUCCESS) {
@@ -713,7 +720,7 @@ vlVaPutImage(VADriverContextP ctx, VASurfaceID surface, VAImageID image,
          mtx_unlock(&drv->mutex);
          return ret;
       }
-      ret = vlVaUploadImage(drv, tmp_surf, img_buf, vaimage);
+      ret = vlVaUploadImage(drv, tmp_surf, img_buf, &vaimage->image);
       if (ret != VA_STATUS_SUCCESS) {
          vlVaDestroySurface(drv, tmp_surf);
          mtx_unlock(&drv->mutex);
@@ -751,7 +758,7 @@ vlVaPutImage(VADriverContextP ctx, VASurfaceID surface, VAImageID image,
       return ret;
    }
 
-   ret = vlVaUploadImage(drv, surf, img_buf, vaimage);
+   ret = vlVaUploadImage(drv, surf, img_buf, &vaimage->image);
    mtx_unlock(&drv->mutex);
 
    return ret;

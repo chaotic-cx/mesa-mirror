@@ -99,7 +99,7 @@ vlVaDestroySurfaces(VADriverContextP ctx, VASurfaceID *surface_list, int num_sur
    drv = VL_VA_DRIVER(ctx);
    mtx_lock(&drv->mutex);
    for (i = 0; i < num_surfaces; ++i) {
-      vlVaSurface *surf = handle_table_get(drv->htab, surface_list[i]);
+      vlVaSurface *surf = vlVaLookupSurface(drv, surface_list[i]);
       if (!surf) {
          mtx_unlock(&drv->mutex);
          return VA_STATUS_ERROR_INVALID_SURFACE;
@@ -128,7 +128,7 @@ _vlVaSyncSurface(VADriverContextP ctx, VASurfaceID render_target, uint64_t timeo
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   surf = handle_table_get(drv->htab, render_target);
+   surf = vlVaLookupSurface(drv, render_target);
    if (!surf) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_SURFACE;
@@ -279,7 +279,7 @@ vlVaQuerySurfaceAttributes(VADriverContextP ctx, VAConfigID config_id,
       return VA_STATUS_ERROR_INVALID_CONTEXT;
 
    mtx_lock(&drv->mutex);
-   config = handle_table_get(drv->htab, config_id);
+   config = vlVaLookupConfig(drv, config_id);
    mtx_unlock(&drv->mutex);
 
    if (!config)
@@ -1004,6 +1004,7 @@ vlVaCreateSurfaces2(VADriverContextP ctx, unsigned int format,
          goto no_res;
       }
 
+      surf->b.type = VL_VA_OBJECT_SURFACE;
       surf->templat = templat;
 
       switch (memory_type) {
@@ -1159,7 +1160,7 @@ vlVaExportSurfaceHandle(VADriverContextP ctx,
    screen = VL_VA_PSCREEN(ctx);
    mtx_lock(&drv->mutex);
 
-   surf = handle_table_get(drv->htab, surface_id);
+   surf = vlVaLookupSurface(drv, surface_id);
    vlVaGetSurfaceBuffer(drv, surf);
    if (!surf || !surf->buffer) {
       mtx_unlock(&drv->mutex);
