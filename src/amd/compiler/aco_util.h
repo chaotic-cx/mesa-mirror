@@ -1108,7 +1108,7 @@ public:
    using const_iterator = const_pointer;
    using reverse_iterator = std::reverse_iterator<iterator>;
    using const_reverse_iterator = std::reverse_iterator<const_iterator>;
-   using size_type = uint16_t;
+   using size_type = uint32_t;
    using difference_type = std::ptrdiff_t;
 
    constexpr small_vec() = default;
