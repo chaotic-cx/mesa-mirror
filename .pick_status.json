@@ -844,7 +844,7 @@
         "description": "iris: Fix logic typo on iris_init_compute_context",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "2971460987ab7d37ebf4b473dcfb4d7d5f2180d5",
         "notes": null
