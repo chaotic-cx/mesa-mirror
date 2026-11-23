@@ -264,7 +264,7 @@
         "description": "tu: Track heap budget across instances",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "8dd54778fa0f2b27f453df56c2f62c17dfadd7e4",
         "notes": null
