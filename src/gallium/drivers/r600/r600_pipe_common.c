@@ -1135,6 +1135,14 @@ bool r600_common_screen_init(struct r600_common_screen *rscreen,
 		.io_options = nir_io_mediump_is_32bit,
 		.vertex_id_zero_based = rscreen->info.gfx_level >= EVERGREEN,
 		.avoid_ternary_with_fabs = 1,
+		.lower_pack_snorm_2x16 = true,
+		.lower_pack_unorm_2x16 = true,
+		.lower_unpack_snorm_2x16 = true,
+		.lower_unpack_unorm_2x16 = true,
+		.lower_pack_snorm_4x8 = true,
+		.lower_pack_unorm_4x8 = true,
+		.lower_unpack_snorm_4x8 = true,
+		.lower_unpack_unorm_4x8 = true,
 	};
 
 	rscreen->nir_options = nir_options;
