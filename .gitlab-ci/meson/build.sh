@@ -170,6 +170,7 @@ fi
 # shellcheck disable=2206
 meson_subprojects=(
   perfetto-sdk
+  devdriver
   syn-2-rs
   paste-1-rs
   pest-2-rs

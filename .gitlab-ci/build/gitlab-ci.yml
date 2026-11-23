@@ -663,6 +663,7 @@ debian-clang:
       -D imagination-srv=true
       -D teflon=true
       -D apitrace=true
+      -D amd-options=use-llvm,rdp
     CC: clang-${LLVM_VERSION}
     CXX: clang++-${LLVM_VERSION}
 
@@ -742,6 +743,7 @@ debian-vulkan:
       -D intel-rt=disabled
       -D imagination-srv=true
       -D apitrace=true
+      -D amd-options=use-llvm,rdp
 
 debian-x86_32:
   extends:
