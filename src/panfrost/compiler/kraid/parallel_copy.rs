@@ -24,6 +24,24 @@ fn copy_regs(b: &mut impl Builder, dst_b: Range<u16>, src_b: Range<u16>) {
     });
 }
 
+fn mkvec_v2i16(
+    b: &mut impl Builder,
+    dst_b: Range<u16>,
+    src_lo_b: Range<u16>,
+    src_hi_b: Range<u16>,
+) {
+    debug_assert!(dst_b.len() == 4 && dst_b.start % 4 == 0);
+    debug_assert!(src_lo_b.len() == 2 && src_hi_b.len() == 2);
+
+    b.push_op(OpMkVecV2I16 {
+        dst: RegRef::from_byte_range(dst_b).unwrap().into(),
+        srcs: [
+            RegRef::from_byte_range(src_lo_b).unwrap().into(),
+            RegRef::from_byte_range(src_hi_b).unwrap().into(),
+        ],
+    });
+}
+
 fn imm_u8(b: &mut impl Builder, shift: u8) -> Src {
     for sc in &b.model().fau().small_constants {
         for b in 0..4 {
@@ -496,14 +514,39 @@ impl ParallelCopy<'_> {
                     progress = true;
                     bytes.mark_copied(&mut ready, &mut needed, &dst, &src);
 
-                    if self.is_mem {
-                        let ssa_alloc = ssa_alloc.as_mut().unwrap();
-                        copy_mem::<A>(&mut b, ssa_alloc, dst, src);
-                    } else {
-                        copy_regs(&mut b, dst, src);
-                    }
+                    // Two 16-bit copies into the two halves of one register
+                    // are a single MKVEC.v2i16.
+                    let hi_dst = dst.end..(dst.end + 2);
+                    if !self.is_mem
+                        && copy_size == 2
+                        && dst.start % 4 == 0
+                        && ready.all_set_in_range(
+                            hi_dst.start.into()..hi_dst.end.into(),
+                        )
+                        && bytes[hi_dst.start].max_copy_size == 2
+                    {
+                        let hi_src_b = bytes[hi_dst.start].src_byte;
+                        let hi_src = hi_src_b..(hi_src_b + 2);
 
-                    dst_b += u16::from(copy_size);
+                        bytes.mark_copied(
+                            &mut ready,
+                            &mut needed,
+                            &hi_dst,
+                            &hi_src,
+                        );
+                        mkvec_v2i16(&mut b, dst.start..hi_dst.end, src, hi_src);
+
+                        dst_b = hi_dst.end;
+                    } else {
+                        if self.is_mem {
+                            let ssa_alloc = ssa_alloc.as_mut().unwrap();
+                            copy_mem::<A>(&mut b, ssa_alloc, dst, src);
+                        } else {
+                            copy_regs(&mut b, dst, src);
+                        }
+
+                        dst_b += u16::from(copy_size);
+                    }
                 }
             }
 
@@ -677,22 +720,30 @@ mod tests {
         assert_eq!(histogram, expected);
     }
 
+    fn assert_single_mkvec_v2i16(copies: &[(Range<u16>, Range<u16>)]) {
+        let instrs: Vec<Instr> = run_copy(copies).collect();
+        assert_eq!(instrs.len(), 1);
+        assert!(matches!(instrs[0].op, Op::MkVecV2I16(_)));
+    }
+
     #[test]
-    fn test_mkvec_missed() {
+    fn test_mkvec() {
         let h = |i: u16, h: u16| i * 4 + h * 2..i * 4 + h * 2 + 2;
 
-        let copies = [
+        assert_single_mkvec_v2i16(&[
             (h(0, 0), h(1, 0)), // r0.h0 <- r1.h0
             (h(0, 1), h(2, 0)), // r0.h1 <- r2.h0
-        ];
-        let histogram = count_copy_len(&copies);
-        // TODO: this could be done with a single MKVEC.v2u16 (Issue 16908)
-        let expected = CopyLenHistogram {
-            c64: 0,
-            c32: 0,
-            c16: 2,
-            c8: 0,
-        };
-        assert_eq!(histogram, expected);
+        ]);
+    }
+
+    #[test]
+    fn test_mkvec_unblocked_hi() {
+        let h = |i: u16, h: u16| i * 4 + h * 2..i * 4 + h * 2 + 2;
+
+        // r0.h1 only becomes ready once r0.h0 has read it
+        assert_single_mkvec_v2i16(&[
+            (h(0, 0), h(0, 1)), // r0.h0 <- r0.h1
+            (h(0, 1), h(1, 0)), // r0.h1 <- r1.h0
+        ]);
     }
 }

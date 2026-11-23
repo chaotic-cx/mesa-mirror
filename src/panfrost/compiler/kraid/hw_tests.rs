@@ -1147,6 +1147,88 @@ fn test_parallel_copy() {
     }
 }
 
+#[test]
+fn test_parallel_copy_mkvec() {
+    let run = RunSingleton::get();
+
+    const INIT: [u32; 4] = [0x89ABCDEF, 0x41424344, 0xDEFDEFDE, 0xDEFDEFDE];
+
+    // Each case is a list of (dst half, src half) copies. The halves are
+    // numbered across two registers:
+    //   dst 0..3 = r4.h0, r4.h1, r5.h0, r5.h1
+    //   src 0..3 = r2.h0, r2.h1, r3.h0, r3.h1
+    let mut cases: Vec<Vec<(u8, u8)>> = Vec::new();
+    for lo in 0..4 {
+        for hi in 0..4 {
+            cases.push(vec![(0, lo), (1, hi)]);
+        }
+    }
+    cases.push(vec![(0, 1), (1, 2), (2, 3), (3, 0)]);
+    cases.push(vec![(0, 3), (1, 0), (2, 1), (3, 1)]);
+
+    for case in cases {
+        let bin = {
+            let mut b = RawTestShaderBuilder::new(&*run.model);
+
+            for i in 0..4 {
+                let reg = RegRef::new(2 + i, RegRange::Regs(1));
+                b.ld_test_data_to(reg.into(), u16::from(i) * 4, 32);
+            }
+
+            let mut pcopy = ParallelCopy::new(&*run.model, false);
+            for &(dst_h, src_h) in &case {
+                let dst_b = (4 * 4) + u16::from(dst_h) * 2;
+                let src_b = (2 * 4) + u16::from(src_h) * 2;
+                pcopy.add_copy(
+                    RegRef::from_byte_range(dst_b..dst_b + 2).unwrap().into(),
+                    RegRef::from_byte_range(src_b..src_b + 2).unwrap().into(),
+                );
+            }
+
+            for instr in pcopy.into_instrs::<SSAValueAllocator>(None) {
+                if let Op::Copy(copy) = &instr.op {
+                    assert_ne!(copy.dst_type, DataType::I16, "{case:?}");
+                }
+                b.push_instr(instr);
+            }
+
+            b.st_test_data(8, RegRef::new(4, RegRange::Regs(1)));
+            b.st_test_data(12, RegRef::new(5, RegRange::Regs(1)));
+
+            b.compile_with(|s| s.lower_copy())
+        };
+
+        let mut data = [INIT; 1];
+        let exec = bin.with_data(&mut data);
+        run.execute(exec);
+
+        let src_half = |h: u8| {
+            let word = INIT[usize::from(h / 2)];
+            if h % 2 == 0 {
+                word & 0xffff
+            } else {
+                word >> 16
+            }
+        };
+        let mut expected = INIT;
+        for &(dst_h, src_h) in &case {
+            let w = 2 + usize::from(dst_h / 2);
+            let src = src_half(src_h);
+            if dst_h % 2 == 0 {
+                expected[w] = (expected[w] & 0xffff0000) | src;
+            } else {
+                expected[w] = (expected[w] & 0x0000ffff) | (src << 16);
+            }
+        }
+
+        assert_eq!(
+            expected[2..4],
+            data[0][2..4],
+            "copies (dst half, src half) {case:?}"
+        );
+    }
+}
+
 fn parse_folded(folded: &mut [u64], words: &[u32], types: DataTypeIter) {
     let mut offset = 0;
     for (comp, dtype) in folded.iter_mut().zip(types) {
