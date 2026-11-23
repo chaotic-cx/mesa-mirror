@@ -20,7 +20,7 @@
 #include <vulkan/vulkan.h>
 
 /* MESA: A hack to avoid #ifdefs in driver code. */
-#if defined(ANDROID)
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
 #include <cutils/native_handle.h>
 
 #if ANDROID_API_LEVEL < 28
