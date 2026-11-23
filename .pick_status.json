@@ -994,7 +994,7 @@
         "description": "vulkan/frame_pacer: use the time any queue is busy as the frame time",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6854f77017cf383ca0fb0348e533a7fdd292a507",
         "notes": null
