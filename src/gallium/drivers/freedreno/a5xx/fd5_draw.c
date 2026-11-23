@@ -48,6 +48,11 @@ draw_impl(struct fd_context *ctx, struct fd_ringbuffer *ring,
    if (fd5_emit_get_fp(emit)->fb_read && !emit->binning_pass) {
       struct fd5_context *fd5_ctx = fd5_context(ctx);
 
+      /* CP_COND_EXEC skips dwords within the current IB, so make sure the
+       * growable ring doesn't move on to a new chunk between it and the
+       * packets it conditionally executes.
+       */
+      BEGIN_RING(ring, 7 + 6);
       OUT_PKT7(ring, CP_COND_EXEC, 6);
       OUT_RELOC(ring, fd5_ctx->fb_read_params,
                 offsetof(struct fd5_fb_read_params, sysmem), 0, 0);
