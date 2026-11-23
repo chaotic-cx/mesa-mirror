@@ -1724,6 +1724,52 @@ panfrost_get_tex_desc(struct panfrost_batch *batch,
 }
 #endif
 
+#if PAN_ARCH >= 7
+static void
+panfrost_set_yuv_cr_siting(struct pan_image_view *iview,
+                           const struct pipe_sampler_view *pview)
+{
+   if (!pan_format_is_yuv(iview->format))
+      return;
+
+   const struct util_format_description *desc =
+      util_format_description(iview->format);
+   bool x_co_sited = pview->chroma_siting_x == PIPE_CHROMA_SITING_0;
+   bool y_co_sited = pview->chroma_siting_y == PIPE_CHROMA_SITING_0;
+
+   if (desc->subsampling == PIPE_VIDEO_CHROMA_FORMAT_420) {
+      /* Use a chroma location centered between the luma samples by
+       * default. Most codecs use co-siting (top-left) but using the center
+       * keeps the behavior expected by importers not setting the EGL dma-buf
+       * siting attribs. */
+      if (!x_co_sited && !y_co_sited)
+         return;
+
+      iview->yuv.override_cr_siting = true;
+      if (x_co_sited && y_co_sited) {
+         /* Chroma location is at the top-left luma sample. */
+         iview->yuv.cr_siting = MALI_YUV_CR_SITING_CO_SITED;
+      } else if (x_co_sited) {
+         /* Chroma location is vertically centered between the left luma
+          * samples. */
+         iview->yuv.cr_siting = MALI_YUV_CR_SITING_CENTER_Y;
+      } else {
+         /* Chroma location is horizontally centered between the top luma
+          * samples. */
+         iview->yuv.cr_siting = MALI_YUV_CR_SITING_CENTER_X;
+      }
+   } else if (desc->subsampling == PIPE_VIDEO_CHROMA_FORMAT_422) {
+      /* The horizontal chroma resolution is halved for YUV 4:2:2 so we can
+       * ignore the Y chroma siting hint. */
+      if (!x_co_sited)
+         return;
+
+      iview->yuv.override_cr_siting = true;
+      iview->yuv.cr_siting = MALI_YUV_CR_SITING_CO_SITED;
+   }
+}
+#endif
+
 static void
 panfrost_create_sampler_view_bo(struct panfrost_sampler_view *so,
                                 struct pipe_context *pctx,
@@ -1859,6 +1905,10 @@ panfrost_create_sampler_view_bo(struct panfrost_sampler_view *so,
 #endif
 
    panfrost_set_image_view_planes(&iview, texture);
+
+#if PAN_ARCH >= 7
+   panfrost_set_yuv_cr_siting(&iview, &so->base);
+#endif
 
    unsigned size = (PAN_ARCH <= 5 ? pan_size(TEXTURE) : 0) +
                    GENX(pan_texture_estimate_payload_size)(&iview);
