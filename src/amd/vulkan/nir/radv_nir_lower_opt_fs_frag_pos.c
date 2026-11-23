@@ -46,7 +46,6 @@
 #include "nir_builder.h"
 #include "nir_range_analysis.h"
 #include "radv_nir.h"
-#include "radv_shader_info.h"
 
 typedef struct {
    /* gather_fs_frag_pos */

@@ -566,6 +566,13 @@ emit_attachment_compute_clear(struct radv_cmd_buffer *cmd_buffer, const struct r
    return true;
 }
 
+enum radv_fast_clear_support {
+   FAST_CLEAR_VALID,
+   FAST_CLEAR_INVALID_OTHER,
+   FAST_CLEAR_INVALID_SPLIT_LEVEL_RANGE,
+   FAST_CLEAR_INVALID_SPLIT_ZS_ASPECTS,
+};
+
 static enum radv_fast_clear_support
 radv_can_fast_clear_depth(struct radv_cmd_buffer *cmd_buffer, const struct radv_image_view *iview,
                           VkImageLayout image_layout, VkImageAspectFlags aspects, const VkClearRect *clear_rect,
@@ -1041,13 +1048,6 @@ radv_is_fast_clear_stencil_allowed(VkClearDepthStencilValue value)
 {
    return value.stencil == 0;
 }
-
-enum radv_fast_clear_support {
-   FAST_CLEAR_VALID,
-   FAST_CLEAR_INVALID_OTHER,
-   FAST_CLEAR_INVALID_SPLIT_LEVEL_RANGE,
-   FAST_CLEAR_INVALID_SPLIT_ZS_ASPECTS,
-};
 
 /* If FAST_CLEAR_INVALID_SPLIT_LEVEL_RANGE is returned, only "max_levels" number of levels can be fast-cleared.
  * If FAST_CLEAR_INVALID_SPLIT_ZS_ASPECTS is returned, only "valid_aspect" can be fast-cleared.

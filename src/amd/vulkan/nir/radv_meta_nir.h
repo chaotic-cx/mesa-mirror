@@ -10,6 +10,7 @@
 #ifndef RADV_META_NIR_H
 #define RADV_META_NIR_H
 
+#include "amd_family.h"
 #include "compiler/shader_enums.h"
 #include "vulkan/vulkan_core.h"
 #include "nir_defines.h"
@@ -19,7 +20,6 @@ extern "C" {
 #endif
 
 struct radeon_surf;
-enum amd_gfx_level;
 
 struct radv_meta_nir_htile_options {
    bool masked_clear;

@@ -25,6 +25,7 @@
 namespace aco {
 namespace {
 
+#if !defined(_WIN32) || AMD_LLVM_AVAILABLE
 struct referenced_block {
    uint32_t index;
    uint32_t offset;
@@ -96,6 +97,7 @@ print_constant_data(FILE* output, Program* program)
       fputc('\n', output);
    }
 }
+#endif
 
 #ifndef _WIN32
 /**
