@@ -16,12 +16,31 @@
 
 namespace aco {
 
+template <typename T> class relative_pointer {
+public:
+   relative_pointer() = default;
+   relative_pointer(const void* ptr)
+   {
+      ptrdiff_t off = (const uint8_t*)ptr - (const uint8_t*)this;
+      offset = off;
+   }
+   relative_pointer(const relative_pointer&) = delete;
+   relative_pointer(relative_pointer&&) = delete;
+
+   relative_pointer& operator=(const relative_pointer&) = delete;
+
+   template <typename U> operator U*() const { return (U*)((uintptr_t)this + offset); }
+
+private:
+   T offset = 0;
+};
+
 /*! \brief      Definition of a span object
  *
  *   \details    A "span" is an "array view" type for holding a view of contiguous
  *               data. The "span" object does not own the data itself.
  */
-template <typename T> class span {
+template <typename T, typename Size = size_t, typename Ptr = T*> class span {
 public:
    using value_type = T;
    using pointer = value_type*;
@@ -32,7 +51,7 @@ public:
    using const_iterator = const_pointer;
    using reverse_iterator = std::reverse_iterator<iterator>;
    using const_reverse_iterator = std::reverse_iterator<const_iterator>;
-   using size_type = uint16_t;
+   using size_type = Size;
    using difference_type = std::ptrdiff_t;
 
    /*! \brief                  Compiler generated default constructor
@@ -43,20 +62,22 @@ public:
     *  \param[in]   data      Pointer to the underlying data array
     *  \param[in]   length    The size of the span
     */
-   constexpr span(uint16_t offset_, const size_type length_) : offset{offset_}, length{length_} {}
+   constexpr span(pointer ptr_, size_type length_) : ptr(ptr_), length(length_) {}
+
+   template <typename U>
+   constexpr span(U& container, size_type start, size_type length_)
+       : span(container.data() + start, length_)
+   {}
 
    /*! \brief                 Returns an iterator to the begin of the span
     *  \return                data
     */
-   constexpr iterator begin() noexcept { return (pointer)((uintptr_t)this + offset); }
+   constexpr iterator begin() noexcept { return ptr; }
 
    /*! \brief                 Returns a const_iterator to the begin of the span
     *  \return                data
     */
-   constexpr const_iterator begin() const noexcept
-   {
-      return (const_pointer)((uintptr_t)this + offset);
-   }
+   constexpr const_iterator begin() const noexcept { return ptr; }
 
    /*! \brief                 Returns an iterator to the end of the span
     *  \return                data + length
@@ -202,9 +223,13 @@ public:
     */
    constexpr void clear() noexcept { length = 0; }
 
+   constexpr pointer data() noexcept { return begin(); }
+
+   constexpr const_pointer data() const noexcept { return begin(); }
+
 private:
-   uint16_t offset{0};  //!> Byte offset from span to data
-   size_type length{0}; //!> Size of the span
+   Ptr ptr{};
+   size_type length{0};
 };
 
 } // namespace aco

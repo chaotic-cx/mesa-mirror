@@ -1247,8 +1247,8 @@ struct Instruction {
       RegisterDemand register_demand;
    };
 
-   aco::span<Operand> operands;
-   aco::span<Definition> definitions;
+   span<Operand, uint16_t, relative_pointer<uint16_t>> operands;
+   span<Definition, uint16_t, relative_pointer<uint16_t>> definitions;
 
    constexpr bool usesModifiers() const noexcept;
 
