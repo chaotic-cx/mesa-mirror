@@ -6,6 +6,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <memory>
 #include <optional>
 #include <unordered_map>
 
@@ -28,7 +29,9 @@ namespace vk {
 
 using GoldfishAddressSpaceBlockPtr = std::shared_ptr<GoldfishAddressSpaceBlock>;
 
-class CoherentMemory {
+class CoherentMemorySuballocation;
+
+class CoherentMemory : public std::enable_shared_from_this<CoherentMemory> {
    public:
     CoherentMemory(VirtGpuResourceMappingPtr blobMapping, uint64_t size, VkDevice device,
                    VkDeviceMemory memory);
@@ -41,11 +44,15 @@ class CoherentMemory {
     ~CoherentMemory();
 
     VkDeviceMemory getDeviceMemory() const;
+    uint64_t getSize() const { return mSize; }
     void setAllocator(const VkAllocationCallbacks* pAllocator);
     void detachDeviceMemory();
 
-    bool subAllocate(uint64_t size, uint8_t** ptr, uint64_t& offset);
-    bool release(uint64_t offset);
+    // Reserves |size| bytes of this block for a guest VkDeviceMemory. A |dedicated| suballocation
+    // is the only one in this block and reserves all of it. Returns an empty suballocation on
+    // failure.
+    CoherentMemorySuballocation subAllocate(uint64_t size, bool dedicated);
+    bool release(const CoherentMemorySuballocation& suballocation);
 
    private:
     CoherentMemory(CoherentMemory const&);
@@ -64,6 +71,36 @@ class CoherentMemory {
 };
 
 using CoherentMemoryPtr = std::shared_ptr<CoherentMemory>;
+
+// The part of a CoherentMemory block that backs a guest VkDeviceMemory.
+class CoherentMemorySuballocation {
+   public:
+    CoherentMemorySuballocation() = default;
+    // References |coherentMemory|, keeping it alive, without reserving any of it.
+    explicit CoherentMemorySuballocation(CoherentMemoryPtr coherentMemory)
+        : mCoherentMemory(std::move(coherentMemory)) {}
+
+    explicit operator bool() const { return mCoherentMemory != nullptr; }
+    const CoherentMemoryPtr& getCoherentMemory() const { return mCoherentMemory; }
+    uint8_t* getPtr() const { return mPtr; }
+
+    // Translates a range of the guest VkDeviceMemory to the host VkDeviceMemory backing it. The
+    // host size of a range ending at the end of the guest allocation is grown to a multiple of
+    // |nonCoherentAtomSize|, but never past the range reserved for this suballocation.
+    void transformToHost(VkDeviceSize nonCoherentAtomSize, VkDeviceMemory* memory,
+                         VkDeviceSize* offset, VkDeviceSize* size) const;
+
+   private:
+    friend class CoherentMemory;
+
+    CoherentMemoryPtr mCoherentMemory;
+    uint8_t* mPtr = nullptr;
+    // The guest allocation is [mOffset, mOffset + mSize) of |mCoherentMemory|, within the
+    // reserved [mOffset, mOffset + mReservedSize).
+    uint64_t mOffset = 0;
+    uint64_t mSize = 0;
+    uint64_t mReservedSize = 0;
+};
 
 }  // namespace vk
 }  // namespace gfxstream

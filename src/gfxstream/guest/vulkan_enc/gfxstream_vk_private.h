@@ -466,10 +466,8 @@ struct gfxstream_vk_device_memory {
     uint8_t* ptr;
     uint64_t blobId;
     uint64_t coherentMemorySize;
-    uint64_t coherentMemoryOffset;
     zx_handle_t vmoHandle;
     int importedFd;
-    bool dedicated;
     bool imported;
 #ifdef VK_USE_PLATFORM_ANDROID_KHR
     AHardwareBuffer* ahw;
@@ -477,7 +475,7 @@ struct gfxstream_vk_device_memory {
 #if DETECT_OS_ANDROID
     gfxstream::vk::GoldfishAddressSpaceBlockPtr goldfishBlock;
 #endif
-    gfxstream::vk::CoherentMemoryPtr coherentMemory;
+    gfxstream::vk::CoherentMemorySuballocation coherentSuballocation;
     VirtGpuResourcePtr blobPtr;
 };
 VK_DEFINE_NONDISP_HANDLE_CASTS(gfxstream_vk_device_memory, base.base, VkDeviceMemory,

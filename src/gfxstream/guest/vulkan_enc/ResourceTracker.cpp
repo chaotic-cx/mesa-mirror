@@ -753,37 +753,40 @@ void ResourceTracker::transformImageMemoryRequirementsForGuest(VkImage image,
 CoherentMemoryPtr ResourceTracker::freeCoherentMemory(VkDevice device, VkDeviceMemory memory,
                                                       const VkAllocationCallbacks* pAllocator) {
     VK_FROM_HANDLE(gfxstream_vk_device_memory, info, memory);
-    if (!info || !info->coherentMemory) {
+    if (!info || !info->coherentSuballocation) {
         return nullptr;
     }
 
     VkDevice effectiveDevice = (device != VK_NULL_HANDLE) ? device : info->device;
     VK_FROM_HANDLE(gfxstream_vk_device, dev, effectiveDevice);
 
+    CoherentMemorySuballocation suballocation;
     CoherentMemoryPtr coherentMemory;
     bool isSuballocatedAlias = false;
 
     if (dev) {
         simple_mtx_lock(&dev->memory_mtx);
-        coherentMemory = std::move(info->coherentMemory);
+        suballocation = std::move(info->coherentSuballocation);
+        coherentMemory = suballocation.getCoherentMemory();
         isSuballocatedAlias = (coherentMemory->getDeviceMemory() != memory);
         if (!isSuballocatedAlias) {
             coherentMemory->setAllocator(pAllocator);
         }
         if (info->ptr) {
-            coherentMemory->release(info->coherentMemoryOffset);
+            coherentMemory->release(suballocation);
             info->ptr = nullptr;
         }
         simple_mtx_unlock(&dev->memory_mtx);
     } else {
         std::lock_guard<std::recursive_mutex> lock(mLock);
-        coherentMemory = std::move(info->coherentMemory);
+        suballocation = std::move(info->coherentSuballocation);
+        coherentMemory = suballocation.getCoherentMemory();
         isSuballocatedAlias = (coherentMemory->getDeviceMemory() != memory);
         if (!isSuballocatedAlias) {
             coherentMemory->setAllocator(pAllocator);
         }
         if (info->ptr) {
-            coherentMemory->release(info->coherentMemoryOffset);
+            coherentMemory->release(suballocation);
             info->ptr = nullptr;
         }
     }
@@ -1560,17 +1563,16 @@ void ResourceTracker::deviceMemoryTransform_tohost(VkDeviceMemory* memory, uint3
                 return;
             }
             VK_FROM_HANDLE(gfxstream_vk_device_memory, info, mem);
-            if (!info->coherentMemory) continue;
+            if (!info->coherentSuballocation) continue;
 
-            memory[i] = info->coherentMemory->getDeviceMemory();
-
-            if (offset) {
-                offset[i] = info->coherentMemoryOffset + offset[i];
+            VkDeviceSize nonCoherentAtomSize = 1;
+            VK_FROM_HANDLE(gfxstream_vk_device, dev, info->device);
+            if (dev) {
+                nonCoherentAtomSize = dev->props.limits.nonCoherentAtomSize;
             }
-
-            if (size && size[i] == VK_WHOLE_SIZE) {
-                size[i] = info->base.size;
-            }
+            info->coherentSuballocation.transformToHost(nonCoherentAtomSize, &memory[i],
+                                                        offset ? &offset[i] : nullptr,
+                                                        size ? &size[i] : nullptr);
         }
     }
 }
@@ -2383,9 +2385,9 @@ void ResourceTracker::on_vkDestroyDevice_pre(void* context, VkDevice device,
 
     for (VkDeviceMemory mem : leakedMemories) {
         VK_FROM_HANDLE(gfxstream_vk_device_memory, memObj, mem);
-        if (memObj->coherentMemory) {
-            memObj->coherentMemory->detachDeviceMemory();
-            memObj->coherentMemory = nullptr;
+        if (memObj->coherentSuballocation) {
+            memObj->coherentSuballocation.getCoherentMemory()->detachDeviceMemory();
+            memObj->coherentSuballocation = CoherentMemorySuballocation();
         }
         if (memObj->importedFd >= 0) {
             close(memObj->importedFd);
@@ -3088,8 +3090,6 @@ VkResult ResourceTracker::allocateCoherentMemory(VkDevice device,
                                                  const VkMemoryAllocateInfo* pAllocateInfo,
                                                  const VkAllocationCallbacks* pAllocator,
                                                  VkEncoder* enc, VkDeviceMemory* pMemory) {
-    uint64_t offset = 0;
-    uint8_t* ptr = nullptr;
     VkMemoryAllocateFlagsInfo allocFlagsInfo;
     VkMemoryOpaqueCaptureAddressAllocateInfo opaqueCaptureAddressAllocInfo;
     VkCreateBlobGOOGLE createBlobInfo;
@@ -3198,7 +3198,6 @@ VkResult ResourceTracker::allocateCoherentMemory(VkDevice device,
     memObj->coherentMemorySize = hostAllocationInfo.allocationSize;
     memObj->base.memory_type_index = hostAllocationInfo.memoryTypeIndex;
     memObj->device = device;
-    memObj->dedicated = dedicated;
 
     // With deferred mapping, the coherent memory is created on the first vkMapMemory().
     if (mCaps.vulkanCapset.deferredMapping && !mCaps.params[kParamCreateGuestHandle]) {
@@ -3214,7 +3213,9 @@ VkResult ResourceTracker::allocateCoherentMemory(VkDevice device,
     }
     coherentMemory->setAllocator(hostHandleAlloc);
 
-    if (!coherentMemory->subAllocate(pAllocateInfo->allocationSize, &ptr, offset)) {
+    CoherentMemorySuballocation suballocation =
+        coherentMemory->subAllocate(pAllocateInfo->allocationSize, dedicated);
+    if (!suballocation) {
         mesa_loge(
             "Failed to allocate coherent memory: failed to sub-allocate %llu bytes from %llu-byte "
             "block.",
@@ -3226,29 +3227,25 @@ VkResult ResourceTracker::allocateCoherentMemory(VkDevice device,
     }
 
     if (dedicated) {
-        memObj->coherentMemoryOffset = offset;
-        memObj->coherentMemory = coherentMemory;
-        memObj->ptr = ptr;
+        memObj->ptr = suballocation.getPtr();
+        memObj->coherentSuballocation = std::move(suballocation);
         *pMemory = mem;
         return VK_SUCCESS;
     }
 
     VkDeviceMemory appMem = create_gfxstream_vk_device_memory(device, pAllocator, 0);
     if (!appMem) {
-        coherentMemory->release(offset);
-        coherentMemory = nullptr;
+        coherentMemory->release(suballocation);
         return VK_ERROR_OUT_OF_HOST_MEMORY;
     }
 
     VK_FROM_HANDLE(gfxstream_vk_device_memory, appMemObj, appMem);
     appMemObj->base.size = pAllocateInfo->allocationSize;
     appMemObj->coherentMemorySize = hostAllocationInfo.allocationSize;
-    appMemObj->coherentMemoryOffset = offset;
     appMemObj->base.memory_type_index = hostAllocationInfo.memoryTypeIndex;
-    appMemObj->coherentMemory = coherentMemory;
-    appMemObj->ptr = ptr;
+    appMemObj->ptr = suballocation.getPtr();
+    appMemObj->coherentSuballocation = std::move(suballocation);
     appMemObj->device = device;
-    appMemObj->dedicated = false;
 
     VK_FROM_HANDLE(gfxstream_vk_device, dev, device);
     if (dev) {
@@ -3279,9 +3276,7 @@ VkResult ResourceTracker::getCoherentMemory(const VkMemoryAllocateInfo* pAllocat
         dedicated = true;
 
     if (!dedicated) {
-        CoherentMemoryPtr coherentMemory = nullptr;
-        uint8_t* ptr = nullptr;
-        uint64_t offset = 0;
+        CoherentMemorySuballocation suballocation;
 
         VK_FROM_HANDLE(gfxstream_vk_device, dev, device);
         auto trySubAllocFromPools =
@@ -3293,10 +3288,9 @@ VkResult ResourceTracker::getCoherentMemory(const VkMemoryAllocateInfo* pAllocat
                         continue;
                     }
                     pools[writeIdx++] = pools[i];
-                    if (!coherentMemory && pools[i].first == pAllocateInfo->memoryTypeIndex) {
-                        if (locked->subAllocate(pAllocateInfo->allocationSize, &ptr, offset)) {
-                            coherentMemory = std::move(locked);
-                        }
+                    if (!suballocation && pools[i].first == pAllocateInfo->memoryTypeIndex) {
+                        suballocation = locked->subAllocate(pAllocateInfo->allocationSize,
+                                                            /*dedicated=*/false);
                     }
                 }
                 pools.resize(writeIdx);
@@ -3311,25 +3305,24 @@ VkResult ResourceTracker::getCoherentMemory(const VkMemoryAllocateInfo* pAllocat
             trySubAllocFromPools(mAuxCoherentPools);
         }
 
-        if (coherentMemory) {
+        if (suballocation) {
             auto mem = create_gfxstream_vk_device_memory(device, pAllocator, 0);
             if (!mem) {
                 if (dev) {
                     simple_mtx_lock(&dev->memory_mtx);
-                    coherentMemory->release(offset);
+                    suballocation.getCoherentMemory()->release(suballocation);
                     simple_mtx_unlock(&dev->memory_mtx);
                 } else {
                     std::lock_guard<std::recursive_mutex> lock(mLock);
-                    coherentMemory->release(offset);
+                    suballocation.getCoherentMemory()->release(suballocation);
                 }
                 return VK_ERROR_OUT_OF_HOST_MEMORY;
             }
             VK_FROM_HANDLE(gfxstream_vk_device_memory, info, mem);
-            info->coherentMemoryOffset = offset;
-            info->ptr = ptr;
+            info->ptr = suballocation.getPtr();
             info->base.memory_type_index = pAllocateInfo->memoryTypeIndex;
             info->base.size = pAllocateInfo->allocationSize;
-            info->coherentMemory = std::move(coherentMemory);
+            info->coherentSuballocation = std::move(suballocation);
             info->device = device;
             *pMemory = mem;
             return VK_SUCCESS;
@@ -4178,7 +4171,7 @@ void ResourceTracker::on_vkFreeMemory(void* context, VkDevice device, VkDeviceMe
     }
 #endif
 
-    if (!info->coherentMemory) {
+    if (!info->coherentSuballocation) {
         VkEncoder* enc = (VkEncoder*)context;
         enc->vkFreeMemory(device, memory, pAllocateInfo, true /* do lock */);
         return;
@@ -4202,7 +4195,7 @@ VkResult ResourceTracker::on_vkMapMemory(void* context, VkResult host_result, Vk
         return VK_ERROR_MEMORY_MAP_FAILED;
     }
 
-    if (deviceMemoryInfo->blobId && !deviceMemoryInfo->coherentMemory &&
+    if (deviceMemoryInfo->blobId && !deviceMemoryInfo->coherentSuballocation &&
         !mCaps.params[kParamCreateGuestHandle]) {
         VkEncoder* enc = (VkEncoder*)context;
         VkResult vkResult = enc->vkGetBlobGOOGLE(device, memory, /*doLock*/ false);
@@ -4232,21 +4225,20 @@ VkResult ResourceTracker::on_vkMapMemory(void* context, VkResult host_result, Vk
         auto coherentMemory =
             std::make_shared<CoherentMemory>(mapping, createBlob.size, device, memory);
 
-        // |coherentMemory| owns |memory| and frees it on destruction, so keep it even if the
-        // sub-allocation fails; it is released when the application frees |memory|.
-        deviceMemoryInfo->coherentMemory = coherentMemory;
-
-        uint8_t* ptr = nullptr;
-        uint64_t subAllocOffset = 0;
-        if (!coherentMemory->subAllocate(deviceMemoryInfo->base.size, &ptr, subAllocOffset)) {
+        CoherentMemorySuballocation suballocation =
+            coherentMemory->subAllocate(deviceMemoryInfo->base.size, /*dedicated=*/true);
+        if (!suballocation) {
             mesa_loge("%s: Failed to sub-allocate %llu bytes from %llu-byte coherent memory block.",
                       __func__, static_cast<unsigned long long>(deviceMemoryInfo->base.size),
                       static_cast<unsigned long long>(createBlob.size));
+            // |coherentMemory| owns |memory| and frees it on destruction, so keep it even if the
+            // sub-allocation fails; it is released when the application frees |memory|.
+            deviceMemoryInfo->coherentSuballocation = CoherentMemorySuballocation(coherentMemory);
             return VK_ERROR_MEMORY_MAP_FAILED;
         }
 
-        deviceMemoryInfo->coherentMemoryOffset = subAllocOffset;
-        deviceMemoryInfo->ptr = ptr;
+        deviceMemoryInfo->ptr = suballocation.getPtr();
+        deviceMemoryInfo->coherentSuballocation = std::move(suballocation);
     }
 
     if (!deviceMemoryInfo->ptr) {
