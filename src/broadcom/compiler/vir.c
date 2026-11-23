@@ -2104,6 +2104,23 @@ v3d_attempt_compile(struct v3d_compile *c)
         NIR_PASS(_, c->s, nir_opt_uadd_carry, 32);
 
         NIR_PASS(_, c->s, nir_lower_bool_to_int32);
+
+        /* The lanes can leave a loop in different iterations, so a value
+         * that is the same for all of them inside the loop can be different
+         * in each lane after it. The divergence analysis only tells this at
+         * the use of the value, which is lost when out-of-SSA turns the
+         * value into a register. With the shader in LCSSA form every use
+         * after the loop goes through a phi at the exit of the loop, which
+         * is divergent on its own, and so is its register.
+         *
+         * Nothing that removes these phis can run between this and
+         * nir_convert_from_ssa().
+         */
+        bool lcssa_progress = false;
+        NIR_PASS(lcssa_progress, c->s, nir_convert_to_lcssa, true, true);
+        if (lcssa_progress)
+                NIR_PASS(_, c->s, nir_lower_all_phis_to_scalar);
+
         nir_divergence_analysis(c->s);
 
         if (c->s->info.stage == MESA_SHADER_FRAGMENT) {
