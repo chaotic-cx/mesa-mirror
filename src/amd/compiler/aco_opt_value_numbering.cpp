@@ -5,7 +5,8 @@
  */
 
 #include "aco_ir.h"
-#include "aco_util.h"
+
+#include "util/aco_util.h"
 
 #include <unordered_map>
 #include <vector>

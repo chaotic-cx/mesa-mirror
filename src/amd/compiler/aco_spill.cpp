@@ -7,7 +7,8 @@
 
 #include "aco_builder.h"
 #include "aco_ir.h"
-#include "aco_util.h"
+
+#include "util/aco_util.h"
 
 #include <algorithm>
 #include <cstring>

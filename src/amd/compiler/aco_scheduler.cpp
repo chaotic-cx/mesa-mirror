@@ -5,9 +5,10 @@
  */
 
 #include "aco_ir.h"
-#include "aco_util.h"
 
 #include "common/amdgfxregs.h"
+
+#include "util/aco_util.h"
 
 #include <algorithm>
 #include <vector>
