@@ -288,16 +288,63 @@ VkSamplerYcbcrRange resolveYcbcrRange(int32_t ahbDataspace) {
     }
 }
 
+struct ChromaSupport {
+    bool supports_midpoint = true;
+    bool supports_cosited = false;
+};
+
+ChromaSupport resolveHostChromaSupport(
+    const std::vector<std::pair<VkFormat, VkFormatProperties>>* yuvFormatProperties,
+    const ResolvedFormat& resolvedFormat) {
+    ChromaSupport support;
+    if (yuvFormatProperties == nullptr || resolvedFormat.vk_format != VK_FORMAT_UNDEFINED ||
+        resolvedFormat.external_drm_format == DRM_FORMAT_INVALID) {
+        return support;
+    }
+
+    const VkFormat hostVkFormat =
+        vk_format_from_fourcc(static_cast<unsigned>(resolvedFormat.external_drm_format));
+    if (hostVkFormat == VK_FORMAT_UNDEFINED) {
+        return support;
+    }
+
+    const VkFormatProperties* cachedProps = nullptr;
+    for (const auto& [format, props] : *yuvFormatProperties) {
+        if (format == hostVkFormat) {
+            cachedProps = &props;
+            break;
+        }
+    }
+    if (cachedProps == nullptr) {
+        return support;
+    }
+
+    const VkFormatFeatureFlags features = cachedProps->optimalTilingFeatures;
+    const bool supportsMidpoint = (features & VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT) != 0;
+    const bool supportsCosited = (features & VK_FORMAT_FEATURE_COSITED_CHROMA_SAMPLES_BIT) != 0;
+    if (supportsMidpoint || supportsCosited) {
+        support.supports_midpoint = supportsMidpoint;
+        support.supports_cosited = supportsCosited;
+    }
+    return support;
+}
+
 void populateAndroidHardwareBufferFormatProperties(
-    gfxstream::Gralloc* grallocHelper, const AHardwareBuffer* buffer,
-    VkAndroidHardwareBufferFormatPropertiesANDROID* ahbProps,
+    gfxstream::Gralloc* grallocHelper,
+    const std::vector<std::pair<VkFormat, VkFormatProperties>>* yuvFormatProperties,
+    const AHardwareBuffer* buffer, VkAndroidHardwareBufferFormatPropertiesANDROID* ahbProps,
     VkAndroidHardwareBufferFormatProperties2ANDROID* ahbProps2) {
     if (ahbProps == nullptr && ahbProps2 == nullptr) {
         return;
     }
 
     const auto format = grallocHelper->getFormat(buffer);
-    const ResolvedFormat resolvedFormat = resolveAhbFormat(format);
+    const bool isYuv = android_format_is_yuv(format);
+    ResolvedFormat resolvedFormat = resolveAhbFormat(format);
+    if (isYuv) {
+        resolvedFormat.external_drm_format =
+            static_cast<uint64_t>(grallocHelper->getFormatDrmFourcc(buffer));
+    }
     if (ahbProps != nullptr) {
         ahbProps->format = resolvedFormat.vk_format;
         ahbProps->externalFormat = resolvedFormat.external_drm_format;
@@ -320,17 +367,37 @@ void populateAndroidHardwareBufferFormatProperties(
     // VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
     if (ahbProps != nullptr) {
         ahbProps->formatFeatures =
-            VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT |
-            VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT |
-            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+            VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+            VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
     }
     if (ahbProps2 != nullptr) {
         ahbProps2->formatFeatures =
-            VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT |
-            VK_FORMAT_FEATURE_2_MIDPOINT_CHROMA_SAMPLES_BIT |
-            VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT |
-            VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BIT;
+            VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT |
+            VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BIT;
     }
+
+    const ChromaSupport chromaSupport =
+        resolveHostChromaSupport(yuvFormatProperties, resolvedFormat);
+    if (chromaSupport.supports_midpoint) {
+        if (ahbProps != nullptr) {
+            ahbProps->formatFeatures |= VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT;
+        }
+        if (ahbProps2 != nullptr) {
+            ahbProps2->formatFeatures |= VK_FORMAT_FEATURE_2_MIDPOINT_CHROMA_SAMPLES_BIT;
+        }
+    }
+    if (chromaSupport.supports_cosited) {
+        if (ahbProps != nullptr) {
+            ahbProps->formatFeatures |= VK_FORMAT_FEATURE_COSITED_CHROMA_SAMPLES_BIT;
+        }
+        if (ahbProps2 != nullptr) {
+            ahbProps2->formatFeatures |= VK_FORMAT_FEATURE_2_COSITED_CHROMA_SAMPLES_BIT;
+        }
+    }
+
+    const VkChromaLocation suggestedChromaOffset = chromaSupport.supports_midpoint
+                                                       ? VK_CHROMA_LOCATION_MIDPOINT
+                                                       : VK_CHROMA_LOCATION_COSITED_EVEN;
 
     // "Implementations may not always be able to determine the color model,
     // numerical range, or chroma offsets of the image contents, so the values in
@@ -346,8 +413,8 @@ void populateAndroidHardwareBufferFormatProperties(
 
         ahbProps->suggestedYcbcrModel = VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY;
         ahbProps->suggestedYcbcrRange = VK_SAMPLER_YCBCR_RANGE_ITU_NARROW;
-        ahbProps->suggestedXChromaOffset = VK_CHROMA_LOCATION_MIDPOINT;
-        ahbProps->suggestedYChromaOffset = VK_CHROMA_LOCATION_MIDPOINT;
+        ahbProps->suggestedXChromaOffset = suggestedChromaOffset;
+        ahbProps->suggestedYChromaOffset = suggestedChromaOffset;
     }
     if (ahbProps2 != nullptr) {
         ahbProps2->samplerYcbcrConversionComponents.r = VK_COMPONENT_SWIZZLE_IDENTITY;
@@ -357,20 +424,14 @@ void populateAndroidHardwareBufferFormatProperties(
 
         ahbProps2->suggestedYcbcrModel = VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY;
         ahbProps2->suggestedYcbcrRange = VK_SAMPLER_YCBCR_RANGE_ITU_NARROW;
-        ahbProps2->suggestedXChromaOffset = VK_CHROMA_LOCATION_MIDPOINT;
-        ahbProps2->suggestedYChromaOffset = VK_CHROMA_LOCATION_MIDPOINT;
+        ahbProps2->suggestedXChromaOffset = suggestedChromaOffset;
+        ahbProps2->suggestedYChromaOffset = suggestedChromaOffset;
     }
 
-    if (android_format_is_yuv(format)) {
-        uint32_t drmFormat = grallocHelper->getFormatDrmFourcc(buffer);
-        if (ahbProps != nullptr) {
-            ahbProps->externalFormat = static_cast<uint64_t>(drmFormat);
-        }
-        if (ahbProps2 != nullptr) {
-            ahbProps2->externalFormat = static_cast<uint64_t>(drmFormat);
-        }
-        if (drmFormat) {
-            VkComponentMapping components = resolveYcbcrComponentMapping(drmFormat);
+    if (isYuv) {
+        if (resolvedFormat.external_drm_format != DRM_FORMAT_INVALID) {
+            VkComponentMapping components = resolveYcbcrComponentMapping(
+                static_cast<uint32_t>(resolvedFormat.external_drm_format));
             if (ahbProps != nullptr) {
                 ahbProps->samplerYcbcrConversionComponents = components;
             }
@@ -402,19 +463,20 @@ void populateAndroidHardwareBufferFormatProperties(
 }  // namespace
 
 VkResult getAndroidHardwareBufferPropertiesANDROID(
-    gfxstream::Gralloc* grallocHelper, const AHardwareBuffer* buffer,
-    VkAndroidHardwareBufferPropertiesANDROID* pProperties) {
-    VkAndroidHardwareBufferFormatPropertiesANDROID* ahbFormatProps =
-        vk_find_struct(pProperties, ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID);
-    VkAndroidHardwareBufferFormatProperties2ANDROID* ahbFormatProps2 =
-        vk_find_struct(pProperties, ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_2_ANDROID);
-    populateAndroidHardwareBufferFormatProperties(grallocHelper, buffer, ahbFormatProps,
-                                                  ahbFormatProps2);
-
+    gfxstream::Gralloc* grallocHelper,
+    const std::vector<std::pair<VkFormat, VkFormatProperties>>* yuvFormatProperties,
+    const AHardwareBuffer* buffer, VkAndroidHardwareBufferPropertiesANDROID* pProperties) {
     uint32_t colorBufferHandle = grallocHelper->getHostHandle(buffer);
     if (!colorBufferHandle) {
         return VK_ERROR_INVALID_EXTERNAL_HANDLE;
     }
+
+    VkAndroidHardwareBufferFormatPropertiesANDROID* ahbFormatProps =
+        vk_find_struct(pProperties, ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID);
+    VkAndroidHardwareBufferFormatProperties2ANDROID* ahbFormatProps2 =
+        vk_find_struct(pProperties, ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_2_ANDROID);
+    populateAndroidHardwareBufferFormatProperties(grallocHelper, yuvFormatProperties, buffer,
+                                                  ahbFormatProps, ahbFormatProps2);
 
     pProperties->allocationSize = grallocHelper->getAllocatedSize(buffer);
 

@@ -294,6 +294,7 @@ struct gfxstream_vk_physical_device {
     struct wsi_device wsi_device;
     const struct vk_sync_type* sync_types[2];
     bool doImageDrmFormatModifierEmulation;
+    std::vector<std::pair<VkFormat, VkFormatProperties>> yuv_format_properties;
 };
 VK_DEFINE_HANDLE_CASTS(gfxstream_vk_physical_device, base.base, VkPhysicalDevice,
                        VK_OBJECT_TYPE_PHYSICAL_DEVICE)

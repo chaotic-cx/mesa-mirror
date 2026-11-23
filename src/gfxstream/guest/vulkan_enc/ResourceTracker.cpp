@@ -2414,7 +2414,12 @@ VkResult ResourceTracker::on_vkGetAndroidHardwareBufferPropertiesANDROID(
 
     updateMemoryTypeBits(&pProperties->memoryTypeBits, mCaps.vulkanCapset.colorBufferMemoryIndex);
 
-    return getAndroidHardwareBufferPropertiesANDROID(mGralloc.get(), buffer, pProperties);
+    VK_FROM_HANDLE(gfxstream_vk_device, dev, device);
+    const auto* yuvFormatProperties =
+        (dev && dev->physical_device) ? &dev->physical_device->yuv_format_properties : nullptr;
+
+    return getAndroidHardwareBufferPropertiesANDROID(mGralloc.get(), yuvFormatProperties, buffer,
+                                                     pProperties);
 }
 
 VkResult ResourceTracker::on_vkGetMemoryAndroidHardwareBufferANDROID(

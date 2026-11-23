@@ -212,6 +212,25 @@ static void get_device_extensions(VkPhysicalDevice physDevInternal,
     }
 }
 
+static void get_yuv_format_properties(
+    VkPhysicalDevice physDevInternal,
+    std::vector<std::pair<VkFormat, VkFormatProperties>>& yuvFormatProps) {
+    static constexpr VkFormat kYuvFormats[] = {
+        VK_FORMAT_G8_B8R8_2PLANE_420_UNORM,
+        VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM,
+        VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16,
+        VK_FORMAT_G10X6_B10X6R10X6_2PLANE_422_UNORM_3PACK16,
+    };
+    auto vkEnc = gfxstream::vk::ResourceTracker::getThreadLocalEncoder();
+    yuvFormatProps.reserve(ARRAY_SIZE(kYuvFormats));
+    for (VkFormat format : kYuvFormats) {
+        VkFormatProperties props = {};
+        vkEnc->vkGetPhysicalDeviceFormatProperties(physDevInternal, format, &props,
+                                                   true /* do lock */);
+        yuvFormatProps.emplace_back(format, props);
+    }
+}
+
 static VkResult gfxstream_vk_physical_device_init(
     struct gfxstream_vk_physical_device* physical_device, struct gfxstream_vk_instance* instance) {
     struct vk_physical_device_dispatch_table dispatch_table;
@@ -230,8 +249,19 @@ static VkResult gfxstream_vk_physical_device_init(
         return result;
     }
 
-    get_device_extensions(gfxstream_vk_physical_device_to_handle(physical_device),
-                          &physical_device->base.supported_extensions);
+    VkPhysicalDevice physDevHandle = gfxstream_vk_physical_device_to_handle(physical_device);
+    get_device_extensions(physDevHandle, &physical_device->base.supported_extensions);
+
+    bool supportsYcbcr = physical_device->base.supported_extensions.KHR_sampler_ycbcr_conversion;
+    if (!supportsYcbcr && instance->api_version >= VK_API_VERSION_1_1) {
+        VkPhysicalDeviceProperties props = {};
+        auto vkEnc = gfxstream::vk::ResourceTracker::getThreadLocalEncoder();
+        vkEnc->vkGetPhysicalDeviceProperties(physDevHandle, &props, true /* do lock */);
+        supportsYcbcr = props.apiVersion >= VK_API_VERSION_1_1;
+    }
+    if (supportsYcbcr) {
+        get_yuv_format_properties(physDevHandle, physical_device->yuv_format_properties);
+    }
 
     // VK_EXT_image_drm_format_modifier support is either emulated, or passthrough using
     // host functionality
