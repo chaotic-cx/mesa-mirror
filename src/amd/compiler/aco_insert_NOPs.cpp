@@ -445,35 +445,6 @@ static auto handle_valu_then_read_hazard = handle_raw_hazard<true, true, false>;
 static auto handle_vintrp_then_read_hazard = handle_raw_hazard<false, true, false>;
 static auto handle_valu_salu_then_read_hazard = handle_raw_hazard<true, true, true>;
 
-template <unsigned N>
-void
-set_bitset_range(bitset<N>& words, unsigned start, unsigned size)
-{
-   unsigned end = start + size - 1;
-   unsigned start_mod = start % BITSET_WORDBITS;
-   if (start_mod + size <= BITSET_WORDBITS) {
-      words.set_range_inside_word(start, end);
-   } else {
-      unsigned first_size = BITSET_WORDBITS - start_mod;
-      words.set_range(start, BITSET_WORDBITS - start_mod);
-      words.set_range(start + first_size, size - first_size);
-   }
-}
-
-template <unsigned N>
-bool
-test_bitset_range(bitset<N>& words, unsigned start, unsigned size)
-{
-   unsigned start_mod = start % BITSET_WORDBITS;
-   if (start_mod + size <= BITSET_WORDBITS) {
-      return words.test_count(start, size);
-   } else {
-      unsigned first_size = BITSET_WORDBITS - start_mod;
-      return words.test_range(start, BITSET_WORDBITS - start_mod) ||
-             words.test_range(start + first_size, size - first_size);
-   }
-}
-
 /* A SMEM clause is any group of consecutive SMEM instructions. The
  * instructions in this group may return out of order and/or may be replayed.
  *
@@ -498,15 +469,14 @@ handle_smem_clause_hazards(Program* program, NOP_ctx_gfx6& ctx, aco_ptr<Instruct
          *NOPs = 1;
       } else if (program->dev.xnack_enabled) {
          for (Operand op : instr->operands) {
-            if (!op.isConstant() &&
-                test_bitset_range(ctx.smem_clause_write, op.physReg(), op.size())) {
+            if (!op.isConstant() && ctx.smem_clause_write.test_count(op.physReg(), op.size())) {
                *NOPs = 1;
                break;
             }
          }
 
          Definition def = instr->definitions[0];
-         if (!*NOPs && test_bitset_range(ctx.smem_clause_read_write, def.physReg(), def.size()))
+         if (!*NOPs && ctx.smem_clause_read_write.test_count(def.physReg(), def.size()))
             *NOPs = 1;
       }
    }
@@ -647,13 +617,13 @@ handle_instruction_gfx6(State& state, NOP_ctx_gfx6& ctx, aco_ptr<Instruction>& i
          if (state.program->dev.xnack_enabled) {
             for (Operand op : instr->operands) {
                if (!op.isConstant()) {
-                  set_bitset_range(ctx.smem_clause_read_write, op.physReg(), op.size());
+                  ctx.smem_clause_read_write.set_count(op.physReg(), op.size());
                }
             }
 
             Definition def = instr->definitions[0];
-            set_bitset_range(ctx.smem_clause_read_write, def.physReg(), def.size());
-            set_bitset_range(ctx.smem_clause_write, def.physReg(), def.size());
+            ctx.smem_clause_read_write.set_count(def.physReg(), def.size());
+            ctx.smem_clause_write.set_count(def.physReg(), def.size());
          }
       }
    } else if (instr->isVALU()) {
