@@ -200,11 +200,7 @@ public:
 
    /*! \brief                 Clears the span
     */
-   constexpr void clear() noexcept
-   {
-      offset = 0;
-      length = 0;
-   }
+   constexpr void clear() noexcept { length = 0; }
 
 private:
    uint16_t offset{0};  //!> Byte offset from span to data
