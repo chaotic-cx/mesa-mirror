@@ -520,6 +520,8 @@ struct pipe_sampler_view
    unsigned swizzle_g:3;         /**< PIPE_SWIZZLE_x for green component */
    unsigned swizzle_b:3;         /**< PIPE_SWIZZLE_x for blue component */
    unsigned swizzle_a:3;         /**< PIPE_SWIZZLE_x for alpha component */
+   unsigned chroma_siting_x:2;   /**< PIPE_CHROMA_SITING_x for subsampled YUV */
+   unsigned chroma_siting_y:2;   /**< PIPE_CHROMA_SITING_x for subsampled YUV */
    struct pipe_resource *texture; /**< texture into which this is a view  */
    struct pipe_context *context; /**< context this view belongs to */
    union {

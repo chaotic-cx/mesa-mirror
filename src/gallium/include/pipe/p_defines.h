@@ -1493,6 +1493,17 @@ enum pipe_perf_counter_data_type
 #define PIPE_ASTC_DECODE_FORMAT_UNORM8  1
 #define PIPE_ASTC_DECODE_FORMAT_RGB9E5  2
 
+/**
+ * Location of the chroma samples of a subsampled YUV format relative to the
+ * luma samples, along one axis.
+ */
+enum pipe_chroma_siting
+{
+   PIPE_CHROMA_SITING_DEFAULT,
+   PIPE_CHROMA_SITING_0,
+   PIPE_CHROMA_SITING_0_5,
+};
+
 #define PIPE_UUID_SIZE 16
 #define PIPE_LUID_SIZE 8
 
