@@ -49,6 +49,13 @@ def is_dequantize(node) -> bool:
     )
 
 
+def is_dequantize_per_channel(node) -> bool:
+    return isinstance(node, torch.fx.Node) and node.target in (
+        DEQUANT_PER_CHANNEL_OP,
+        torch.ops.quantized_decomposed.dequantize_per_channel.default,
+    )
+
+
 class QuantArgs(NamedTuple):
     scale: list[float] | float
     zp: list[int] | int

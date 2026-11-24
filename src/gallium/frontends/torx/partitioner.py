@@ -26,7 +26,11 @@ from .exir_to_gallium import (
     is_torx_supported,
     max_pool_values,
 )
-from .fold_qdq_with_annotated_qparams_pass import is_dequantize, is_quantize
+from .fold_qdq_with_annotated_qparams_pass import (
+    is_dequantize,
+    is_dequantize_per_channel,
+    is_quantize,
+)
 
 
 def _is_partitioned(node: torch.fx.Node, tag: str) -> bool:
@@ -69,6 +73,37 @@ class TorxSupportedOperators(OperatorSupportBase):
     def _is_frozen_param(node: torch.fx.Node) -> bool:
         """A placeholder carrying constant weights or biases (not a user input)."""
         return node.op == "placeholder" and "from_node" in node.meta
+
+    @staticmethod
+    def _is_integer(node: torch.fx.Node) -> bool:
+        dtype = node_tensor_dtype(node)
+        return dtype is not None and not dtype.is_floating_point
+
+    @staticmethod
+    def _writes_quantised(node: torch.fx.Node) -> bool:
+        """Whether every reader of node's output quantises it."""
+        if TorxSupportedOperators._is_integer(node):
+            return True
+        activation = fused_activation(node)
+        values = max_pool_values(node)
+        for user in node.users:
+            if is_quantize(user):
+                continue
+            if user is activation or user is values:
+                if all(is_quantize(reader) for reader in user.users):
+                    continue
+            return False
+        return True
+
+    @staticmethod
+    def _is_quantised(node: torch.fx.Node) -> bool:
+        for input_node in node.all_input_nodes:
+            if not (is_dequantize(input_node) or
+                    is_dequantize_per_channel(input_node) or
+                    TorxSupportedOperators._is_frozen_param(input_node) or
+                    TorxSupportedOperators._is_integer(input_node)):
+                return False
+        return TorxSupportedOperators._writes_quantised(node)
 
     def is_node_supported(self, submodules, node: torch.fx.Node) -> bool:
 
@@ -119,7 +154,8 @@ class TorxSupportedOperators(OperatorSupportBase):
             return True
 
         ml_device = get_ml_device()
-        return is_torx_supported(node, ml_device)
+        return (is_torx_supported(node, ml_device) and
+                self._is_quantised(node))
 
 class TorxPartitioner(Partitioner):
     def __init__(self) -> None:
