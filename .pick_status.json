@@ -15554,7 +15554,7 @@
         "description": "lavapipe: look up queue family pNext structs per element",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "55260d7729e10bc5f1073fda422db14206c8bd9d",
         "notes": null
