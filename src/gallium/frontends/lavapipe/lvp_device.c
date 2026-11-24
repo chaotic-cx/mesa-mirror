@@ -1753,25 +1753,25 @@ VKAPI_ATTR void VKAPI_CALL lvp_GetPhysicalDeviceQueueFamilyProperties2(
 {
    VK_OUTARRAY_MAKE_TYPED(VkQueueFamilyProperties2, out, pQueueFamilyProperties, pCount);
 
-   VkQueueFamilyGlobalPriorityPropertiesKHR *prio = vk_find_struct(pQueueFamilyProperties, QUEUE_FAMILY_GLOBAL_PRIORITY_PROPERTIES_KHR);
-   if (prio) {
-      prio->priorityCount = 4;
-      prio->priorities[0] = VK_QUEUE_GLOBAL_PRIORITY_LOW_KHR;
-      prio->priorities[1] = VK_QUEUE_GLOBAL_PRIORITY_MEDIUM_KHR;
-      prio->priorities[2] = VK_QUEUE_GLOBAL_PRIORITY_HIGH_KHR;
-      prio->priorities[3] = VK_QUEUE_GLOBAL_PRIORITY_REALTIME_KHR;
-   }
-   VkQueueFamilyOptimalImageTransferGranularityPropertiesKHR *gran = vk_find_struct(pQueueFamilyProperties, QUEUE_FAMILY_OPTIMAL_IMAGE_TRANSFER_GRANULARITY_PROPERTIES_KHR);
-   if (gran) {
-      gran->optimalImageTransferGranularity.width = 1;
-      gran->optimalImageTransferGranularity.height = 1;
-      gran->optimalImageTransferGranularity.depth = 1;
-   }
-   VkQueueFamilyOwnershipTransferPropertiesKHR *prop = vk_find_struct(pQueueFamilyProperties, QUEUE_FAMILY_OWNERSHIP_TRANSFER_PROPERTIES_KHR);
-   if (prop)
-      prop->optimalImageTransferToQueueFamilies = ~0;
-
    vk_outarray_append_typed(VkQueueFamilyProperties2, &out, p) {
+      VkQueueFamilyGlobalPriorityPropertiesKHR *prio = vk_find_struct(p, QUEUE_FAMILY_GLOBAL_PRIORITY_PROPERTIES_KHR);
+      if (prio) {
+         prio->priorityCount = 4;
+         prio->priorities[0] = VK_QUEUE_GLOBAL_PRIORITY_LOW_KHR;
+         prio->priorities[1] = VK_QUEUE_GLOBAL_PRIORITY_MEDIUM_KHR;
+         prio->priorities[2] = VK_QUEUE_GLOBAL_PRIORITY_HIGH_KHR;
+         prio->priorities[3] = VK_QUEUE_GLOBAL_PRIORITY_REALTIME_KHR;
+      }
+      VkQueueFamilyOptimalImageTransferGranularityPropertiesKHR *gran = vk_find_struct(p, QUEUE_FAMILY_OPTIMAL_IMAGE_TRANSFER_GRANULARITY_PROPERTIES_KHR);
+      if (gran) {
+         gran->optimalImageTransferGranularity.width = 1;
+         gran->optimalImageTransferGranularity.height = 1;
+         gran->optimalImageTransferGranularity.depth = 1;
+      }
+      VkQueueFamilyOwnershipTransferPropertiesKHR *prop = vk_find_struct(p, QUEUE_FAMILY_OWNERSHIP_TRANSFER_PROPERTIES_KHR);
+      if (prop)
+         prop->optimalImageTransferToQueueFamilies = ~0;
+
       p->queueFamilyProperties = (VkQueueFamilyProperties) {
          .queueFlags = VK_QUEUE_GRAPHICS_BIT |
          VK_QUEUE_COMPUTE_BIT |
