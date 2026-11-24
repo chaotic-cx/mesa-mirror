@@ -256,6 +256,23 @@ impl ByteArr {
         });
         ByteArr(vec)
     }
+
+    fn mark_copied(
+        &mut self,
+        ready: &mut BitSet,
+        needed: &mut BitSet,
+        dst: &Range<u16>,
+        src: &Range<u16>,
+    ) {
+        ready.unset_range(dst.start.into()..dst.end.into());
+        needed.unset_range(dst.start.into()..dst.end.into());
+        for b in src.clone() {
+            self[b].read_count -= 1;
+            if self[b].read_count == 0 && self[b].is_dst() {
+                ready.insert(usize::from(b));
+            }
+        }
+    }
 }
 
 impl std::ops::Index<u16> for ByteArr {
@@ -477,14 +494,7 @@ impl ParallelCopy<'_> {
                     let src = src_b..(src_b + u16::from(copy_size));
 
                     progress = true;
-                    ready.unset_range(dst.start.into()..dst.end.into());
-                    needed.unset_range(dst.start.into()..dst.end.into());
-                    for b in src.clone() {
-                        bytes[b].read_count -= 1;
-                        if bytes[b].read_count == 0 && bytes[b].is_dst() {
-                            ready.insert(usize::from(b));
-                        }
-                    }
+                    bytes.mark_copied(&mut ready, &mut needed, &dst, &src);
 
                     if self.is_mem {
                         let ssa_alloc = ssa_alloc.as_mut().unwrap();
