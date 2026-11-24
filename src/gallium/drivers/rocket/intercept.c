@@ -164,7 +164,6 @@ handle_submit(struct rknpu_submit *args, uint32_t *output_address)
       dump_buffer(name, tasks[i].regcmd_addr + tasks[i].regcfg_offset, size);
 
       uint32_t input_address = 0x0;
-      *output_address = 0x0;
       uint32_t weights_address = 0x0;
       uint32_t biases_address = 0x0;
       uint32_t eltwise_address = 0x0;
