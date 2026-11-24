@@ -162,6 +162,7 @@ static const struct spirv_capabilities implemented_capabilities = {
    .SampleRateShading = true,
    .Shader = true,
    .ShaderClockKHR = true,
+   .ShaderEarlyAndLateFragmentTestsEXT = true,
    .ShaderEnqueueAMDX = true,
    .ShaderLayer = true,
    .ShaderNonUniformEXT = true,
@@ -5567,6 +5568,7 @@ vtn_handle_execution_mode(struct vtn_builder *b, struct vtn_value *entry_point,
       break;
 
    case SpvExecutionModeEarlyAndLateFragmentTestsAMD:
+   case SpvExecutionModeEarlyAndLateFragmentTestsEXT:
       vtn_assert(b->shader->info.stage == MESA_SHADER_FRAGMENT);
       b->shader->info.fs.early_and_late_fragment_tests = true;
       break;
