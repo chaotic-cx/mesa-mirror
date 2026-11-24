@@ -323,9 +323,6 @@ ioctl(int fd, ioctl_req request, ...)
    case DRM_IOCTL_RKNPU_MEM_SYNC:
       // handle_mem_sync(ptr_);
       break;
-   case DRM_IOCTL_RKNPU_ACTION:
-      // handle_action(ptr_);
-      break;
    }
 
    ret = real_ioctl(fd, request, ptr_);
@@ -338,6 +335,10 @@ ioctl(int fd, ioctl_req request, ...)
 
       break;
    }
+   case DRM_IOCTL_RKNPU_ACTION:
+      if (ret == 0)
+         handle_action(ptr_);
+      break;
    case DRM_IOCTL_RKNPU_MEM_CREATE:
    case IOCTL_RKNPU_MEM_CREATE:
    case 0xc0286442:
