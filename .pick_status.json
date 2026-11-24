@@ -15544,7 +15544,7 @@
         "description": "lavapipe: use the aspect's format for depth/stencil copies to memory",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9e9d90c6c3814710b47001865967f27fcb68c4e4",
         "notes": null
