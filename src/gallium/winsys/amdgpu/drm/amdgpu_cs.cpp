@@ -1180,7 +1180,7 @@ static void amdgpu_add_fences_to_dependencies(struct amdgpu_winsys *ws,
                             bo->fences.seq_no[other_queue_idx]);
       }
 
-      if (bo->alt_fence)
+      if (bo->alt_fence && !amdgpu_fence_is_signalled_fast(bo->alt_fence))
          add_fence_to_list(&csc->syncobj_dependencies, (struct amdgpu_fence*)bo->alt_fence, 0);
    }
 }
