@@ -174,7 +174,7 @@ pan_afbc_superblock_size(uint64_t modifier)
    }
 }
 
-/* Same as pan_afbc_superblock_size_el() but counted in block elements
+/* Same as pan_afbc_superblock_size() but counted in block elements
  * instead of pixels. For anything non-YUV this is the same. */
 static inline struct pan_image_block_size
 pan_afbc_superblock_size_el(enum pipe_format format, uint64_t modifier)
@@ -188,6 +188,41 @@ pan_afbc_superblock_size_el(enum pipe_format format, uint64_t modifier)
       .width = sb_size_px.width / util_format_get_blockwidth(format),
       .height = sb_size_px.height / util_format_get_blockheight(format),
    };
+}
+
+/* Same as pan_afbc_superblock_size_el() but counted in bytes
+ * instead of pixels. This could involve some alignment
+ * padding for some YUV formats; we also need to know the plane
+ * we're dealing with to know the blocksize */
+static inline uint32_t
+pan_afbc_superblock_size_B(enum pipe_format format, uint64_t modifier,
+                           unsigned plane_idx)
+{
+   struct pan_image_block_size sb_size_el =
+      pan_afbc_superblock_size_el(format, modifier);
+   uint32_t size_B = sb_size_el.width * sb_size_el.height *
+      pan_format_get_plane_blocksize(format, plane_idx);
+
+   /* For sparse or tiled formats, each superblock payload must be
+    * rounded up to a multiple of 128 bytes. For most formats this
+    * will happen naturally, but for a few 10 bit ones it won't.
+    * Add an assert so we see if anything unexpected happens.
+    */
+   switch (format) {
+   case PIPE_FORMAT_R10G10B10_420_UNORM_PACKED:
+   case PIPE_FORMAT_R10_G10B10_420_UNORM:
+   case PIPE_FORMAT_R10_G10B10_422_UNORM:
+      /* expected not to already be aligned */
+      break;
+   default:
+      /* verify that they are aligned */
+      assert(size_B % 128 == 0);
+      break;
+   }
+   if (modifier & (AFBC_FORMAT_MOD_SPARSE | AFBC_FORMAT_MOD_TILED))
+      size_B = ALIGN_POT(size_B, 128);
+
+   return size_B;
 }
 
 /*

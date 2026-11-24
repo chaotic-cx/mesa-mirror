@@ -610,6 +610,19 @@ format_can_do_mod(unsigned arch, enum pipe_format format, unsigned plane_idx,
    }
 }
 
+static bool
+format_is_yuv10bit(enum pipe_format format)
+{
+   switch (format) {
+   case PIPE_FORMAT_R10G10B10_420_UNORM_PACKED:
+   case PIPE_FORMAT_R10_G10B10_420_UNORM:
+   case PIPE_FORMAT_R10_G10B10_422_UNORM:
+      return true;
+   default:
+      return false;
+   }
+}
+
 static unsigned
 offset_align_for_mod(unsigned arch, const struct pan_image_props *iprops,
                      unsigned plane_idx)
@@ -630,6 +643,25 @@ offset_align_for_mod(unsigned arch, const struct pan_image_props *iprops,
 }
 
 static unsigned
+afbc_sb_size_bytes(enum pipe_format format, uint64_t modifier, unsigned plane_idx)
+{
+   unsigned fmt_blksz_B = pan_format_get_plane_blocksize(format, plane_idx);
+   unsigned sb_width_el = pan_afbc_superblock_width(modifier) /
+      util_format_get_blockwidth(format);
+   unsigned sb_height_el = pan_afbc_superblock_height(modifier) /
+      util_format_get_blockheight(format);
+   unsigned sb_el_sz = sb_width_el * sb_height_el * fmt_blksz_B;
+
+   /* need to explicitly round up 10 bit yuv;
+    * other formats should already be 128 byte aligned */
+   if (format_is_yuv10bit(format))
+      sb_el_sz = (sb_el_sz + 127U) & ~127U;
+   else
+      assert(sb_el_sz % 128 == 0);
+   return sb_el_sz;
+}
+
+static unsigned
 row_align_for_mod(unsigned arch, const struct pan_image_props *iprops,
                   unsigned plane_idx)
 {
@@ -640,14 +672,14 @@ row_align_for_mod(unsigned arch, const struct pan_image_props *iprops,
       unsigned hdr_row_align =
          pan_afbc_header_row_stride_align(arch, format, modifier);
       unsigned ntiles = hdr_row_align / AFBC_HEADER_BYTES_PER_TILE;
-      unsigned sb_width_el = pan_afbc_superblock_width(modifier) /
-                             util_format_get_blockwidth(format);
+      unsigned sb_size_B = afbc_sb_size_bytes(
+         iprops->format, iprops->modifier, plane_idx);
+      unsigned sb_height_el = pan_afbc_superblock_height(modifier);
 
       assert(pan_afbc_superblock_width(modifier) %
                 util_format_get_blockwidth(format) ==
              0);
-      return ntiles * sb_width_el *
-             pan_format_get_plane_blocksize(format, plane_idx);
+      return ntiles * sb_size_B / sb_height_el;
    } else if (drm_is_afrc(modifier)) {
       unsigned row_align = pan_afrc_buffer_alignment_from_modifier(modifier);
       struct pan_image_block_size tile_size_px =
@@ -681,14 +713,10 @@ default_wsi_row_pitch(unsigned arch, const struct pan_image_props *iprops,
    assert(width_px % util_format_get_blockwidth(format) == 0);
 
    if (drm_is_afbc(modifier)) {
-      unsigned sb_width_el = pan_afbc_superblock_width(modifier) /
-                             util_format_get_blockwidth(format);
-      unsigned sb_height_el = pan_afbc_superblock_height(modifier) /
-                              util_format_get_blockheight(format);
       unsigned ntiles =
          DIV_ROUND_UP(width_px, pan_afbc_superblock_width(modifier));
-      unsigned tile_row_size_B =
-         sb_width_el * sb_height_el * fmt_blksz_B * ntiles;
+      unsigned tile_row_size_B = ntiles *
+         afbc_sb_size_bytes(format, modifier, plane_idx);;
 
       assert(pan_afbc_superblock_width(modifier) %
                 util_format_get_blockwidth(format) ==
@@ -750,7 +778,6 @@ TEST(WSI, Import)
               fmt++) {
             if (!(ftable[fmt].bind & IMAGE_FORMAT))
                continue;
-
 
             struct pan_image_props iprops = {
                .modifier = mods[m],
@@ -829,7 +856,6 @@ TEST(WSI, Import)
 
                EXPECT_IMPORT_SUCCESS(arch, &iprops, p, &wsi_layout, &layout,
                                      "tightly packed lines");
-
                wsi_layout.wsi_row_pitch_B =
                   default_row_pitch_B + row_align_req_B;
                EXPECT_IMPORT_SUCCESS(arch, &iprops, p, &wsi_layout, &layout,
