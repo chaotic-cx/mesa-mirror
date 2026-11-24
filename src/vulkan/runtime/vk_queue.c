@@ -142,6 +142,33 @@ _vk_queue_set_lost(struct vk_queue *queue,
    return VK_ERROR_DEVICE_LOST;
 }
 
+/* A submit can use COMMAND scope only if it is guaranteed to be executed and
+ * freed before vkQueueSubmit*() returns.  That is the case when the queue is
+ * in IMMEDIATE mode, the call has a single batch and that batch has no waits:
+ * with no waits, vk_queue_submit() cannot start the submit thread.
+ *
+ * Internally synchronized queues are excluded: another thread can submit to
+ * the same queue at the same time and start the submit thread, which would
+ * then get our submit.
+ *
+ * With several batches, each one is allocated before the previous one is
+ * submitted, and a pending wait in an earlier batch can start the submit
+ * thread, which would then get a submit allocated with COMMAND scope.
+ *
+ * Anything else uses DEVICE scope, which is always allowed.
+ */
+static VkSystemAllocationScope
+vk_queue_submit_scope(const struct vk_queue *queue, bool single_batch,
+                      uint32_t wait_count)
+{
+   if (queue->submit.mode == VK_QUEUE_SUBMIT_MODE_IMMEDIATE &&
+       !queue->internally_synchronized &&
+       single_batch && wait_count == 0)
+      return VK_SYSTEM_ALLOCATION_SCOPE_COMMAND;
+
+   return VK_SYSTEM_ALLOCATION_SCOPE_DEVICE;
+}
+
 static struct vk_queue_submit *
 vk_queue_submit_alloc(struct vk_queue *queue,
                       uint32_t wait_count,
@@ -152,7 +179,8 @@ vk_queue_submit_alloc(struct vk_queue *queue,
                       uint32_t bind_entry_count,
                       uint32_t image_bind_entry_count,
                       uint32_t signal_count,
-                      bool is_protected)
+                      bool is_protected,
+                      VkSystemAllocationScope scope)
 {
    VK_MULTIALLOC(ma);
    VK_MULTIALLOC_DECL(&ma, struct vk_queue_submit, submit, 1);
@@ -180,8 +208,7 @@ vk_queue_submit_alloc(struct vk_queue *queue,
                         struct vk_sync_timeline_point *, signal_count);
    }
 
-   if (!vk_multialloc_zalloc(&ma, &queue->base.device->alloc,
-                             VK_SYSTEM_ALLOCATION_SCOPE_DEVICE))
+   if (!vk_multialloc_zalloc(&ma, &queue->base.device->alloc, scope))
       return NULL;
 
    submit->waits           = waits;
@@ -475,7 +502,8 @@ vk_queue_submits_merge(struct vk_queue *queue,
       first->_bind_entry_count + second->_bind_entry_count,
       first->_image_bind_entry_count + second->_image_bind_entry_count,
       first->signal_count + second->signal_count,
-      first->is_protected);
+      first->is_protected,
+      VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
    if (merged == NULL)
       return NULL;
 
@@ -873,6 +901,9 @@ struct vulkan_submit_info {
    struct vk_fence *fence;
 
    bool is_protected;
+
+   /* This is the only batch of the vkQueueSubmit2/vkQueueBindSparse call */
+   bool single_batch;
 };
 
 static VkResult
@@ -905,7 +936,9 @@ vk_queue_submit_create(struct vk_queue *queue,
                             sparse_memory_bind_entry_count,
                             sparse_memory_image_bind_entry_count,
                             signal_count,
-                            info->is_protected);
+                            info->is_protected,
+                            vk_queue_submit_scope(queue, info->single_batch,
+                                                  info->wait_count));
    if (unlikely(submit == NULL))
       return vk_error(queue, VK_ERROR_OUT_OF_HOST_MEMORY);
 
@@ -1196,8 +1229,9 @@ vk_queue_signal_sync(struct vk_queue *queue,
                      struct vk_sync *sync,
                      uint32_t signal_value)
 {
-   struct vk_queue_submit *submit = vk_queue_submit_alloc(queue, 0, 0, 0, 0, 0,
-                                                          0, 0, 1, false);
+   struct vk_queue_submit *submit =
+      vk_queue_submit_alloc(queue, 0, 0, 0, 0, 0, 0, 0, 1, false,
+                            vk_queue_submit_scope(queue, true, 0));
    if (unlikely(submit == NULL))
       return vk_error(queue, VK_ERROR_OUT_OF_HOST_MEMORY);
 
@@ -1310,6 +1344,7 @@ vk_common_QueueSubmit2(VkQueue _queue,
          .signals = pSubmits[i].pSignalSemaphoreInfos,
          .fence = i == submitCount - 1 ? fence : NULL,
          .is_protected = !!(pSubmits[i].flags & VK_SUBMIT_PROTECTED_BIT),
+         .single_batch = submitCount == 1,
       };
       struct vk_queue_submit *submit;
       result = vk_queue_submit_create(queue, &info, &submit);
@@ -1428,7 +1463,8 @@ vk_common_QueueBindSparse(VkQueue _queue,
          .image_opaque_binds = pBindInfo[i].pImageOpaqueBinds,
          .image_bind_count = pBindInfo[i].imageBindCount,
          .image_binds = pBindInfo[i].pImageBinds,
-         .fence = i == bindInfoCount - 1 ? fence : NULL
+         .fence = i == bindInfoCount - 1 ? fence : NULL,
+         .single_batch = bindInfoCount == 1,
       };
       struct vk_queue_submit *submit;
       result = vk_queue_submit_create(queue, &info, &submit);
