@@ -2077,8 +2077,10 @@ static void handle_end_rendering(struct vk_cmd_queue_entry *cmd,
       lvp_image_decompress(state, image, level, &box);
    }
 
-   if (!state->poison_mem)
+   if (!state->poison_mem) {
+      state->framebuffer.viewmask = 0;
       return;
+   }
 
    /* ensure that textures are correctly framebuffer-referenced in llvmpipe */
    if (state->fb_remapped) {
@@ -2132,6 +2134,7 @@ static void handle_end_rendering(struct vk_cmd_queue_entry *cmd,
                                           false);
       }
    }
+   state->framebuffer.viewmask = 0;
 }
 
 static void
