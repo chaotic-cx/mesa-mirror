@@ -392,6 +392,39 @@ static void ac_parse_packet3(FILE *f, uint32_t header, struct ac_ib_parser *ib,
       }
       print_named_value(f, "POLL_INTERVAL", ac_ib_get(ib), 16);
       break;
+   case PKT3_EVENT_WRITE: {
+      if (ib->gfx_level >= GFX11) {
+         ac_cp_print_packet_generated(ib, op, count);
+         break;
+      }
+      /* GFX6-10 */
+      uint32_t event_dw = ac_ib_get(ib);
+      ac_dump_reg(f, ib->gfx_level, ib->family, R_028A90_VGT_EVENT_INITIATOR, event_dw,
+                  S_028A90_EVENT_TYPE(~0));
+      print_named_value(f, "EVENT_INDEX", (event_dw >> 8) & 0xf, 4);
+      print_named_value(f, "INV_L2", (event_dw >> 20) & 0x1, 1);
+      if (count > 0)
+         print_addr(ib, "ADDR", ac_ib_get64(ib), 0);
+      break;
+   }
+   case PKT3_ACQUIRE_MEM: {
+      if (ib->gfx_level >= GFX11) {
+         ac_cp_print_packet_generated(ib, op, count);
+         break;
+      }
+      /* GFX6-10 */
+      uint32_t tmp = ac_ib_get(ib);
+      ac_dump_reg(f, ib->gfx_level, ib->family, R_0301F0_CP_COHER_CNTL, tmp, 0x7fffffff);
+      print_string_value(f, "ENGINE_SEL", tmp & 0x80000000 ? "ME" : "PFP");
+      ac_dump_reg(f, ib->gfx_level, ib->family, R_0301F4_CP_COHER_SIZE, ac_ib_get(ib), ~0);
+      ac_dump_reg(f, ib->gfx_level, ib->family, R_030230_CP_COHER_SIZE_HI, ac_ib_get(ib), ~0);
+      ac_dump_reg(f, ib->gfx_level, ib->family, R_0301F8_CP_COHER_BASE, ac_ib_get(ib), ~0);
+      ac_dump_reg(f, ib->gfx_level, ib->family, R_0301E4_CP_COHER_BASE_HI, ac_ib_get(ib), ~0);
+      print_named_value(f, "POLL_INTERVAL", ac_ib_get(ib), 16);
+      if (ib->gfx_level >= GFX10)
+         ac_dump_reg(f, ib->gfx_level, ib->family, R_587_GCR_CNTL, ac_ib_get(ib), ~0);
+      break;
+   }
    case PKT3_EVENT_WRITE_EOP: {
       /* GFX6-8 */
       uint32_t event_dw = ac_ib_get(ib);
@@ -577,6 +610,13 @@ static void ac_parse_packet3(FILE *f, uint32_t header, struct ac_ib_parser *ib,
          while (ib->cur_dw <= first_dw + count)
              print_data_dword(f, ac_ib_get(ib), "unused");
       }
+      break;
+   case PKT3_COND_EXEC:
+   case PKT3_SET_PREDICATION:
+   case PKT3_STRMOUT_BUFFER_UPDATE:
+      if (ib->gfx_level >= GFX11)
+         ac_cp_print_packet_generated(ib, op, count);
+      /* GFX6-10: the loop at the end prints the dwords as raw hex */
       break;
    default:
       ac_cp_print_packet_generated(ib, op, count);
