@@ -30,11 +30,8 @@ pan_mod_afbc_get_wsi_row_pitch(const struct pan_image *image,
    const struct pan_image_layout *layout = &image->planes[plane_idx]->layout;
    const unsigned header_row_stride_B =
       layout->slices[mip_level].afbc.header.row_stride_B;
-   const struct pan_image_block_size tile_extent_el =
-      pan_afbc_superblock_size_el(props->format, props->modifier);
    const unsigned tile_payload_size_B =
-      tile_extent_el.width * tile_extent_el.height *
-      pan_format_get_plane_blocksize(props->format, plane_idx);
+      pan_afbc_superblock_size_B(props->format, props->modifier, plane_idx);
    const unsigned tile_row_payload_size_B =
       pan_afbc_stride_blocks(props->format,
                              props->modifier, header_row_stride_B) *
@@ -74,11 +71,8 @@ pan_mod_afbc_init_slice_layout(
    unsigned row_align_mask = pan_afbc_header_row_stride_align(
                                 PAN_ARCH, props->format, props->modifier) -
                              1;
-   struct pan_image_block_size afbc_tile_extent_el =
-      pan_afbc_superblock_size_el(props->format, props->modifier);
    unsigned afbc_tile_payload_size_B =
-      afbc_tile_extent_el.width * afbc_tile_extent_el.height *
-      pan_format_get_plane_blocksize(props->format, plane_idx);
+      pan_afbc_superblock_size_B(props->format, props->modifier, plane_idx);
 
    struct pan_image_block_size align_px =
       pan_afbc_renderblock_size(props->modifier);
