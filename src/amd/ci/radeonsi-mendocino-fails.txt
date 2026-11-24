@@ -408,9 +408,3 @@ spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
 spec@ext_transform_feedback@render-to-texture-with-xfb-varyings,Fail
 spec@ext_transform_feedback2@draw-auto offset,Fail
 
-# https://gitlab.freedesktop.org/mesa/piglit/-/merge_requests/1309
-spec@arb_shading_language_packing@execution@built-in-functions@fs-packunorm2x16,Fail
-spec@arb_shading_language_packing@execution@built-in-functions@vs-packunorm2x16,Fail
-spec@glsl-es-3.00@execution@built-in-functions@fs-packunorm2x16,Fail
-spec@glsl-es-3.00@execution@built-in-functions@vs-packunorm2x16,Fail
-

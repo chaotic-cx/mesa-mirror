@@ -1028,7 +1028,6 @@ spec@arb_sample_shading@samplemask 8 all@0.500000 mask_in_one,Fail
 spec@arb_sample_shading@samplemask 8 all@1.000000 mask_in_one,Fail
 spec@arb_sample_shading@samplemask 8 all@noms mask_in_one,Fail
 spec@arb_sample_shading@samplemask 8 all@sample mask_in_one,Fail
-spec@arb_tessellation_shader@execution@tcs-input@tcs-input-gl_clipdistance,Fail
 spec@arb_texture_cube_map@copyteximage cube samples=2,Fail
 spec@arb_texture_cube_map@copyteximage cube samples=4,Fail
 spec@arb_texture_cube_map@copyteximage cube samples=6,Fail
@@ -1047,6 +1046,10 @@ spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr2101010,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr8888,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb1555,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr1616,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p010-csc-bt709-full,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p010-csc-bt709-narrow,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012-csc-bt709-full,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012-csc-bt709-narrow,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_rgb565,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-tex-modifier,Fail
 spec@ext_packed_depth_stencil@fbo-blit-d24s8,Fail
@@ -1062,7 +1065,6 @@ spec@ext_texture_integer@fbo-integer-attachments,Fail
 spec@ext_transform_feedback@primgen-clear scissor-clear,Fail
 spec@ext_transform_feedback@primgen-clear scissor-clear@scissored clear during primgen query,Fail
 spec@ext_transform_feedback2@draw-auto offset,Fail
-spec@glsl-1.30@execution@clipping@vs-clip-distance-primitives,Fail
 spec@glsl-1.30@execution@glsl-packed-colors-clamping,Fail
-spec@glsl-1.50@execution@interface-vs-named-to-gs-array,Fail
+spec@glsl-1.50@execution@geometry@max-input-components,Fail
 

@@ -272,6 +272,10 @@ spec@!opengl 2.0@stencil-twoside
 spec@arb_clear_texture@arb_clear_texture-simple
 spec@arb_depth_texture@fbo-generatemipmap-formats
 spec@arb_depth_texture@fbo-generatemipmap-formats@GL_DEPTH_COMPONENT32 NPOT
+spec@arb_depth_texture@texwrap formats
+spec@arb_depth_texture@texwrap formats@GL_DEPTH_COMPONENT16
+spec@arb_depth_texture@texwrap formats@GL_DEPTH_COMPONENT16- swizzled
+spec@arb_depth_texture@texwrap formats@GL_DEPTH_COMPONENT24- NPOT
 spec@arb_fragment_program_shadow@masked
 spec@arb_fragment_program_shadow@tex-shadow2drect
 spec@arb_fragment_program@fog-modes
@@ -308,6 +312,20 @@ spec@ext_framebuffer_object@fbo-readpixels-depth-formats@GL_DEPTH_COMPONENT32/GL
 spec@ext_framebuffer_object@fbo-readpixels-depth-formats@GL_DEPTH_STENCIL/GL_UNSIGNED_BYTE
 spec@ext_framebuffer_object@fbo-readpixels-depth-formats@GL_DEPTH_STENCIL/GL_UNSIGNED_SHORT
 spec@ext_framebuffer_object@fbo-scissor-bitmap
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-export
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr16161616
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_abgr4444
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb2101010
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr1616
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p010
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p016
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616f
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y210
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y212
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y216
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y412
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_y416
 spec@ext_packed_depth_stencil@fbo-clear-formats
 spec@ext_packed_depth_stencil@fbo-clear-formats@GL_DEPTH24_STENCIL8
 spec@ext_packed_depth_stencil@fbo-depthstencil-gl_depth24_stencil8-drawpixels-float-and-ushort

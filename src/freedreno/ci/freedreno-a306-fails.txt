@@ -88,12 +88,8 @@ dEQP-GLES3.functional.shaders.derivate.fwidth.nicest.fbo_float.vec4_highp,Fail
 dEQP-GLES3.functional.state_query.rbo.renderbuffer_component_size_color,Fail
 dEQP-GLES3.functional.texture.mipmap.cube.max_level.linear_nearest,Fail
 
-spec@arb_shading_language_packing@execution@built-in-functions@fs-packunorm2x16,Fail
-spec@arb_shading_language_packing@execution@built-in-functions@fs-packunorm4x8,Fail
 spec@arb_shading_language_packing@execution@built-in-functions@fs-unpacksnorm4x8,Fail
 spec@arb_shading_language_packing@execution@built-in-functions@fs-unpackunorm2x16,Fail
-spec@arb_shading_language_packing@execution@built-in-functions@vs-packunorm2x16,Fail
-spec@arb_shading_language_packing@execution@built-in-functions@vs-packunorm4x8,Fail
 spec@arb_shading_language_packing@execution@built-in-functions@vs-unpacksnorm4x8,Fail
 spec@arb_shading_language_packing@execution@built-in-functions@vs-unpackunorm2x16,Fail
 spec@ext_gpu_shader4@execution@open-coded-bitfieldreverse,Fail
@@ -104,9 +100,7 @@ spec@glsl-1.30@execution@fs-large-local-array-vec4,Fail
 spec@glsl-1.30@execution@fs-texturegrad-miplevels,Fail
 spec@glsl-1.30@execution@open-coded-bitfieldreverse,Fail
 spec@glsl-1.30@execution@varying-packing-mixed-types,Fail
-spec@glsl-es-3.00@execution@built-in-functions@fs-packunorm2x16,Fail
 spec@glsl-es-3.00@execution@built-in-functions@fs-unpackunorm2x16,Fail
-spec@glsl-es-3.00@execution@built-in-functions@vs-packunorm2x16,Fail
 spec@glsl-es-3.00@execution@built-in-functions@vs-unpackunorm2x16,Fail
 
 # Needs investigation, the remainder of these tests (lots) pass.
@@ -472,11 +466,19 @@ spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb2101010,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_argb4444,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr1616,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_gr88,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p010-csc-bt709-full,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p010-csc-bt709-narrow,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012-csc-bt709-full,Fail
+spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_p012-csc-bt709-narrow,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_rgb565,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616f,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr8888,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xrgb2101010,Fail
 spec@ext_transform_feedback2@draw-auto offset,Fail
+spec@mesa_shader_integer_functions@execution@built-in-functions@fs-findlsb,Fail
+spec@mesa_shader_integer_functions@execution@built-in-functions@fs-findmsb,Fail
+spec@mesa_shader_integer_functions@execution@built-in-functions@vs-findlsb,Fail
+spec@mesa_shader_integer_functions@execution@built-in-functions@vs-findmsb,Fail
 
 # new failures since 2023/02/08 (CTS uprevs, regressions etc.)
 spec@!opengl 1.1@teximage-colors gl_alpha16@Exact upload-download of GL_ALPHA16,Fail

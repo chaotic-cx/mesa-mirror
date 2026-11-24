@@ -971,7 +971,6 @@ spec@arb_depth_texture@texwrap formats@GL_DEPTH_COMPONENT32- NPOT,Fail
 
 spec@arb_direct_state_access@gettextureimage-formats,Crash
 spec@arb_direct_state_access@texture-buffer,Fail
-spec@arb_enhanced_layouts@arb_enhanced_layouts-transform-feedback-layout-qualifiers_gs_max,Crash
 spec@arb_enhanced_layouts@arb_enhanced_layouts-transform-feedback-layout-qualifiers_vs,Crash
 
 spec@arb_es2_compatibility@texwrap formats,Fail
@@ -1230,6 +1229,8 @@ spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_DEPTH,
 spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_HEIGHT,Fail
 spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_LAYERS,Fail
 spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_WIDTH,Fail
+spec@ext_transform_feedback@primgen-clear conditional-draw,Fail
+spec@ext_transform_feedback@primgen-clear conditional-draw@conditional clear and draw during primgen query,Fail
 spec@ext_transform_feedback@primgen-clear draw,Fail
 spec@ext_transform_feedback@primgen-clear draw@clear and draw during primgen query,Fail
 spec@glsl-1.50@execution@primitive-id-no-gs-varying,Fail

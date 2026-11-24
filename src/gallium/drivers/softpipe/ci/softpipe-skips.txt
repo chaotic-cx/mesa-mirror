@@ -61,6 +61,7 @@ spec@arb_separate_shader_objects@xfb-explicit-location-array_vs
 
 # uprev Piglit in Mesa
 shaders@glsl-bug-110796
+spec@!opengl 1.1@ppgtt_memory_alignment
 spec@!opengl 3.0@viewport-clamp
 spec@egl 1.4@egl-copy-buffers
 spec@egl_khr_gl_colorspace@linear
