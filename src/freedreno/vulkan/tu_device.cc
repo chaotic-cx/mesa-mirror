@@ -1744,7 +1744,7 @@ tu_physical_device_init(struct tu_physical_device *device,
    } else {
       device->name = vk_asprintf(&instance->vk.alloc,
                                  VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE,
-                                 "%s%s", fd_name, rt_suffix);
+                                 "Turnip %s%s", fd_name, rt_suffix);
 
    }
    if (!device->name) {
