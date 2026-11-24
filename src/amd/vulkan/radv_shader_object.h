@@ -20,6 +20,9 @@ struct radv_shader_object {
 
    VkShaderCodeTypeEXT code_type;
 
+   /* Whether the fragment shader uses a VRS attachment */
+   bool uses_vrs_attachment;
+
    /* Main shader */
    struct radv_shader *shader;
 

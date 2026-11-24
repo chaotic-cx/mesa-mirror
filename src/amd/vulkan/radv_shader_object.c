@@ -326,6 +326,8 @@ radv_shader_object_init(struct radv_shader_object *shader_obj, struct radv_devic
 
    shader_obj->stage = vk_to_mesa_shader_stage(pCreateInfo->stage);
    shader_obj->code_type = pCreateInfo->codeType;
+   shader_obj->uses_vrs_attachment = pCreateInfo->stage == VK_SHADER_STAGE_FRAGMENT_BIT &&
+                                     (pCreateInfo->flags & VK_SHADER_CREATE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_EXT);
 
    if (pCreateInfo->codeType == VK_SHADER_CODE_TYPE_BINARY_EXT) {
       struct blob_reader blob;
@@ -552,6 +554,9 @@ radv_shader_object_create_linked(VkDevice _device, uint32_t createInfoCount, con
 
       shader_obj->stage = s;
       shader_obj->code_type = pCreateInfo->codeType;
+      shader_obj->uses_vrs_attachment =
+         pCreateInfo->stage == VK_SHADER_STAGE_FRAGMENT_BIT &&
+         (pCreateInfo->flags & VK_SHADER_CREATE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_EXT);
 
       if (s == MESA_SHADER_VERTEX) {
          if (stages[s].next_stage == MESA_SHADER_TESS_CTRL) {
