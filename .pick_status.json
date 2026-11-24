@@ -17644,7 +17644,7 @@
         "description": "lavapipe: clear viewmask at end of rendering",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "2bd2c03b0ee6c877df5a088eebad5e32f8048213",
         "notes": null
