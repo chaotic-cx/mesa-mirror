@@ -5436,6 +5436,10 @@ vtn_handle_execution_mode(struct vtn_builder *b, struct vtn_value *entry_point,
 
    case SpvExecutionModeStencilRefReplacingEXT:
       vtn_assert(b->shader->info.stage == MESA_SHADER_FRAGMENT);
+      if (b->shader->info.fs.stencil_front_layout == FRAG_STENCIL_LAYOUT_NONE)
+         b->shader->info.fs.stencil_front_layout = FRAG_STENCIL_LAYOUT_ANY;
+      if (b->shader->info.fs.stencil_back_layout == FRAG_STENCIL_LAYOUT_NONE)
+         b->shader->info.fs.stencil_back_layout = FRAG_STENCIL_LAYOUT_ANY;
       break;
 
    case SpvExecutionModeDerivativeGroupQuadsKHR:
