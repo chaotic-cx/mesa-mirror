@@ -65,7 +65,7 @@ proc_end_frame(struct pipe_video_codec *codec,
 {
    struct vl_proc *proc = (struct vl_proc *)codec;
    struct pipe_video_codec *current = proc->main;
-   int ret = 0;
+   int ret = 0, end_ret;
 
    if (!proc->frames.size)
       return ret;
@@ -94,8 +94,8 @@ proc_end_frame(struct pipe_video_codec *codec,
    }
 
 out:
-   current->end_frame(current, target, picture);
-   return ret;
+   end_ret = current->end_frame(current, target, picture);
+   return ret ? ret : end_ret;
 }
 
 static void
