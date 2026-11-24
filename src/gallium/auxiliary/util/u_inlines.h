@@ -1010,13 +1010,11 @@ util_writes_depth_stencil(const struct pipe_depth_stencil_alpha_state *zsa)
 }
 
 static inline struct pipe_context *
-pipe_create_multimedia_context(struct pipe_screen *screen, bool compute_only)
+pipe_create_multimedia_context(struct pipe_screen *screen, unsigned flags)
 {
-   unsigned flags = 0;
-
    if (!screen->caps.graphics && !screen->caps.compute)
       flags |= PIPE_CONTEXT_MEDIA_ONLY;
-   else if (compute_only || !screen->caps.graphics)
+   else if (!screen->caps.graphics)
       flags |= PIPE_CONTEXT_COMPUTE_ONLY;
 
    return screen->context_create(screen, NULL, flags);

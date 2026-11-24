@@ -407,7 +407,7 @@ CMFD3DManager::xOnSetD3DManager( ULONG_PTR ulParam )
    CHECKNULL_GOTO( m_pVlScreen = vl_win32_screen_create_from_d3d12_device( m_spDevice.Get(), m_pWinsys ),
                    MF_E_DXGI_DEVICE_NOT_INITIALIZED,
                    done );
-   CHECKNULL_GOTO( m_pPipeContext = pipe_create_multimedia_context( m_pVlScreen->pscreen, false ),
+   CHECKNULL_GOTO( m_pPipeContext = pipe_create_multimedia_context( m_pVlScreen->pscreen, 0 ),
                    MF_E_DXGI_DEVICE_NOT_INITIALIZED,
                    done );
 

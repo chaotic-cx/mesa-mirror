@@ -838,7 +838,7 @@ vl_dri3_screen_create(Display *display, int screen)
    if (!scrn->base.pscreen)
       goto release_pipe;
 
-   scrn->pipe = pipe_create_multimedia_context(scrn->base.pscreen, false);
+   scrn->pipe = pipe_create_multimedia_context(scrn->base.pscreen, 0);
    if (!scrn->pipe)
        goto no_context;
 

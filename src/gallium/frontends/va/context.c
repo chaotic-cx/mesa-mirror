@@ -207,8 +207,10 @@ VA_DRIVER_INIT_FUNC(VADriverContextP ctx)
    if (!drv->vscreen->pscreen->get_video_param || !drv->vscreen->pscreen->is_video_format_supported)
       goto error_pipe;
 
-   bool compute_only = drv->vscreen->pscreen->caps.prefer_compute_for_multimedia;
-   drv->pipe = pipe_create_multimedia_context(drv->vscreen->pscreen, compute_only);
+   unsigned flags = 0;
+   if (drv->vscreen->pscreen->caps.prefer_compute_for_multimedia && drv->vscreen->pscreen->caps.compute)
+      flags |= PIPE_CONTEXT_COMPUTE_ONLY;
+   drv->pipe = pipe_create_multimedia_context(drv->vscreen->pscreen, flags);
    if (!drv->pipe)
       goto error_pipe;
 
