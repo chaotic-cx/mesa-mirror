@@ -351,6 +351,7 @@ typedef struct {
    char vendor_string[256];
 
    bool has_external_handles;
+   enum pipe_reset_status reset_status;
 } vlVaDriver;
 
 typedef struct {
@@ -425,6 +426,7 @@ typedef struct vlVaContext {
    bool packed_header_emulation_bytes;
    unsigned slice_data_offset;
    bool have_slice_params;
+   bool lost;
 
    struct {
       struct util_dynarray buffers;
@@ -583,6 +585,7 @@ vlVaImage *vlVaLookupImage(vlVaDriver *drv, VAImageID image_id);
 vlVaBuffer *vlVaLookupBuffer(vlVaDriver *drv, VABufferID buffer_id);
 vlVaSurface *vlVaLookupSurface(vlVaDriver *drv, VASurfaceID surface_id);
 vlVaSubpicture *vlVaLookupSubpicture(vlVaDriver *drv, VASubpictureID subpicture_id);
+void vlVaHandleDeviceReset(vlVaDriver *drv);
 MESAPROC VAStatus vlVaHandleVAProcPipelineParameterBufferType(vlVaDriver *drv, vlVaContext *context, vlVaBuffer *buf) TAIL;
 VAStatus vlVaHandleSurfaceAllocate(vlVaDriver *drv, vlVaSurface *surface, const uint64_t *modifiers, unsigned modifiers_count);
 struct pipe_video_buffer *vlVaGetSurfaceBuffer(vlVaDriver *drv, vlVaSurface *surface);

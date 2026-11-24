@@ -53,7 +53,7 @@ vlVaBeginPicture(VADriverContextP ctx, VAContextID context_id, VASurfaceID rende
 
    mtx_lock(&drv->mutex);
    context = vlVaLookupContext(drv, context_id);
-   if (!context) {
+   if (!context || context->lost) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
    }
@@ -139,7 +139,7 @@ vlVaRenderPicture(VADriverContextP ctx, VAContextID context_id, VABufferID *buff
 
    mtx_lock(&drv->mutex);
    context = vlVaLookupContext(drv, context_id);
-   if (!context) {
+   if (!context || context->lost) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
    }
@@ -236,6 +236,7 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
    bool apply_av1_fg = false;
    struct pipe_video_buffer **out_target;
    int output_id;
+   VAStatus ret = VA_STATUS_SUCCESS;
 
    if (!ctx)
       return VA_STATUS_ERROR_INVALID_CONTEXT;
@@ -246,7 +247,7 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
 
    mtx_lock(&drv->mutex);
    context = vlVaLookupContext(drv, context_id);
-   if (!context || !context->decoder) {
+   if (!context || !context->decoder || context->lost) {
       mtx_unlock(&drv->mutex);
       return VA_STATUS_ERROR_INVALID_CONTEXT;
    }
@@ -312,12 +313,9 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
       if (context->proc.dst_surface) {
          if (!context->decoder->process_frame ||
              context->decoder->process_frame(context->decoder, context->target, &context->proc.vpp) != 0) {
-            VAStatus ret =
-               vlVaPostProc(drv, NULL, context->target, context->proc.vpp.dst, &context->proc.vpp);
-            if (ret != VA_STATUS_SUCCESS) {
-               mtx_unlock(&drv->mutex);
-               return ret;
-            }
+            ret = vlVaPostProc(drv, NULL, context->target, context->proc.vpp.dst, &context->proc.vpp);
+            if (ret != VA_STATUS_SUCCESS)
+               goto out;
          }
          context->target = context->proc.vpp.dst;
       }
@@ -341,8 +339,8 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
                                                      context->target->buffer_format,
                                                      context->decoder->profile,
                                                      context->decoder->entrypoint)) {
-      mtx_unlock(&drv->mutex);
-      return VA_STATUS_ERROR_INVALID_SURFACE;
+      ret = VA_STATUS_ERROR_INVALID_SURFACE;
+      goto out;
    }
 
    /* when there are external handles, we can't set PIPE_FLUSH_ASYNC */
@@ -350,8 +348,8 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
       context->desc.base.flush_flags = drv->has_external_handles ? 0 : PIPE_FLUSH_ASYNC;
 
    if (context->decoder->end_frame(context->decoder, context->target, &context->desc.base) != 0) {
-      mtx_unlock(&drv->mutex);
-      return VA_STATUS_ERROR_OPERATION_FAILED;
+      ret = VA_STATUS_ERROR_OPERATION_FAILED;
+      goto out;
    }
 
    if (drv->pipe->screen->get_video_param(drv->pipe->screen,
@@ -365,12 +363,9 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
       if (context->proc.dst_surface) {
          if (!context->decoder->process_frame ||
              context->decoder->process_frame(context->decoder, context->target, &context->proc.vpp) != 0) {
-            VAStatus ret =
-               vlVaPostProc(drv, NULL, context->target, context->proc.vpp.dst, &context->proc.vpp);
-            if (ret != VA_STATUS_SUCCESS) {
-               mtx_unlock(&drv->mutex);
-               return ret;
-            }
+            ret = vlVaPostProc(drv, NULL, context->target, context->proc.vpp.dst, &context->proc.vpp);
+            if (ret != VA_STATUS_SUCCESS)
+               goto out;
          }
       }
    } else if (context->decoder->entrypoint == PIPE_VIDEO_ENTRYPOINT_ENCODE) {
@@ -393,8 +388,13 @@ vlVaEndPicture(VADriverContextP ctx, VAContextID context_id)
       }
    }
 
+out:
+   if (drv->reset_status != PIPE_NO_RESET) {
+      vlVaHandleDeviceReset(drv);
+      ret = VA_STATUS_ERROR_INVALID_CONTEXT;
+   }
    mtx_unlock(&drv->mutex);
-   return VA_STATUS_SUCCESS;
+   return ret;
 }
 
 void
