@@ -5774,7 +5774,7 @@
         "description": "pan/csf: fix num_instrs count in cs_function_end()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a502841fec8ba9ad01f23f211343922aa8212d45",
         "notes": null
