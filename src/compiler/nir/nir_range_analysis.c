@@ -1489,13 +1489,22 @@ mul_clamp(uint32_t a, uint32_t b)
       return a * b;
 }
 
+static uint32_t
+get_phi_scalar_key(nir_scalar scalar)
+{
+   /* search_phi_bcsel() must distinguish components, including those of constants. */
+   unsigned shift_amount = ffs(NIR_MAX_VEC_COMPONENTS) - 1;
+   return ((scalar.def->index + 1) << shift_amount) | scalar.comp;
+}
+
 /* recursively gather at most "buf_size" phi/bcsel sources */
 static unsigned
 search_phi_bcsel(nir_scalar scalar, nir_scalar *buf, unsigned buf_size, struct set *visited)
 {
-   if (_mesa_set_search(visited, scalar.def))
+   bool found = true;
+   _mesa_set_search_or_add(visited, (const void *)(uintptr_t)get_phi_scalar_key(scalar), &found);
+   if (found)
       return 0;
-   _mesa_set_add(visited, scalar.def);
 
    if (nir_def_instr_type(scalar.def) == nir_instr_type_phi) {
       nir_phi_instr *phi = nir_def_as_phi(scalar.def);
