@@ -2085,10 +2085,19 @@ get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *resul
    case nir_op_ishr: {
       nir_scalar src1_scalar = nir_scalar_chase_alu_src(q.scalar, 1);
       uint32_t mask = q.scalar.def->bit_size - 1u;
-      if (src[0] <= bitmask(mask) && nir_scalar_is_const(src1_scalar))
-         *result = src[0] >> (nir_scalar_as_uint(src1_scalar) & mask);
-      else
-         *result = src[0];
+      if (src[0] <= bitmask(mask)) {
+         /* Non-negative sources behave the same as ushr. */
+         if (nir_scalar_is_const(src1_scalar))
+            *result = src[0] >> (nir_scalar_as_uint(src1_scalar) & mask);
+         else
+            *result = src[0];
+      } else {
+         /* Sign extension can increase the unsigned value
+          * (0xfc000000 >> 26 = 0xffffffff)
+          */
+         unsigned shift = MIN2(src[1],  mask);
+         *result = (uint32_t)(util_sign_extend(src[0], q.scalar.def->bit_size) >> shift) & max;
+      }
       break;
    }
    case nir_op_iadd:
