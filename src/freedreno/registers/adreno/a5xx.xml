@@ -2487,6 +2487,12 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		<bitfield name="B_OFF" low="14" high="22" shr="2" type="uint"/>
 		<bitfield name="B_EN" pos="23" type="boolean"/>
 	</reg32>
+	<!--
+	Where a WRITE_PRIMITIVE_COUNTS event writes the primitives written and
+	needed for each of the 4 streams (u64 pairs), as on a6xx.  From the
+	a530 GL blob's GL_TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN queries.
+	-->
+	<reg64 offset="0xe2a5" name="VPC_SO_QUERY_BASE" type="waddress" align="32"/>
 	<array offset="0xe2a7" name="VPC_SO" stride="7" length="4">
 		<reg64 offset="0" name="BUFFER_BASE" type="waddress"/>
 		<reg32 offset="2" name="BUFFER_SIZE"/>
