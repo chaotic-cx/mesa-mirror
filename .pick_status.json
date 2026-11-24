@@ -4944,7 +4944,7 @@
         "description": "glx/apple: Work around SkyLight placing an OpenGL surface at the window bottom",
         "nominated": true,
         "nomination_type": 4,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
