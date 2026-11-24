@@ -5024,7 +5024,7 @@
         "description": "nak: Lower 64-bit sustga to 32-bit",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "e5d4c4934d772fc6c37cbf764fda1c075a05b923",
         "notes": null
