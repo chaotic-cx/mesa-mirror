@@ -9146,6 +9146,18 @@ radv_bind_ignore_ds_state(struct radv_cmd_buffer *cmd_buffer, bool ignore_ds_sta
    cmd_buffer->state.ignore_ds_state = ignore_ds_state;
 }
 
+static void
+radv_bind_vrs_attachment(struct radv_cmd_buffer *cmd_buffer, bool uses_vrs_attachment)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+
+   if (pdev->info.gfx_level >= GFX11 && cmd_buffer->state.uses_vrs_attachment != uses_vrs_attachment) {
+      cmd_buffer->state.uses_vrs_attachment = uses_vrs_attachment;
+      cmd_buffer->state.dirty |= RADV_CMD_DIRTY_RAST_SAMPLES_STATE;
+   }
+}
+
 static bool
 radv_can_enable_rbplus_depth_only(const struct radv_cmd_buffer *cmd_buffer, const struct radv_shader *ps,
                                   uint32_t col_format, uint32_t custom_blend_mode)
@@ -9738,12 +9750,10 @@ radv_bind_graphics_pipeline(struct radv_cmd_buffer *cmd_buffer, struct radv_grap
    radv_bind_custom_blend_mode(cmd_buffer, graphics_pipeline->custom_blend_mode);
 
    radv_bind_ignore_ds_state(cmd_buffer, graphics_pipeline->ignore_ds_state);
+   radv_bind_vrs_attachment(cmd_buffer, graphics_pipeline->uses_vrs_attachment);
 
-   if (cmd_buffer->state.uses_out_of_order_rast != graphics_pipeline->uses_out_of_order_rast ||
-       (pdev->info.gfx_level >= GFX11 &&
-        cmd_buffer->state.uses_vrs_attachment != graphics_pipeline->uses_vrs_attachment)) {
+   if (cmd_buffer->state.uses_out_of_order_rast != graphics_pipeline->uses_out_of_order_rast) {
       cmd_buffer->state.uses_out_of_order_rast = graphics_pipeline->uses_out_of_order_rast;
-      cmd_buffer->state.uses_vrs_attachment = graphics_pipeline->uses_vrs_attachment;
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY_RAST_SAMPLES_STATE;
    }
 
@@ -14605,6 +14615,9 @@ radv_bind_graphics_shaders(struct radv_cmd_buffer *cmd_buffer)
    if (!device->vk.enabled_features.depthClipEnable &&
        cmd_buffer->state.dynamic.vk.rs.depth_clip_enable != VK_MESA_DEPTH_CLIP_ENABLE_NOT_CLAMP)
       radv_cmd_set_depth_clip_enable(cmd_buffer, VK_MESA_DEPTH_CLIP_ENABLE_NOT_CLAMP);
+
+   const struct radv_shader_object *ps_obj = cmd_buffer->state.shader_objs[MESA_SHADER_FRAGMENT];
+   radv_bind_vrs_attachment(cmd_buffer, ps_obj && ps_obj->uses_vrs_attachment);
 }
 
 /* MUST inline this function to avoid massive perf loss in drawoverhead */
@@ -17820,7 +17833,6 @@ radv_reset_pipeline_state(struct radv_cmd_buffer *cmd_buffer, VkPipelineBindPoin
          cmd_buffer->state.ms.sample_shading_enable = false;
          cmd_buffer->state.ms.min_sample_shading = 1.0f;
          cmd_buffer->state.uses_out_of_order_rast = false;
-         cmd_buffer->state.uses_vrs_attachment = false;
          cmd_buffer->state.force_vrs_per_vertex = false;
 
          radv_bind_custom_blend_mode(cmd_buffer, 0);
