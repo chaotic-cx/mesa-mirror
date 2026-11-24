@@ -937,6 +937,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device 
       .EXT_shader_atomic_float = true,
       .EXT_shader_atomic_float2 = true,
       .EXT_shader_demote_to_helper_invocation = true,
+      .EXT_shader_early_and_late_fragment_tests = true,
       .EXT_shader_float8 = pdev->info.gfx_level >= GFX11_7 && !pdev->use_llvm,
       .EXT_shader_image_atomic_int64 = true,
       .EXT_shader_module_identifier = true,
@@ -1715,6 +1716,9 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
 
       /* VK_EXT_vertex_address_binding_unrestricted */
       .vertexAddressBindingUnrestricted = true,
+
+      /* VK_EXT_shader_early_and_late_fragment_tests */
+      .shaderEarlyAndLateFragmentTests = true,
    };
 }
 
