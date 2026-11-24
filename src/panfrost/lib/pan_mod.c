@@ -120,7 +120,12 @@ pan_mod_afbc_init_slice_layout(
          (afbc_tile_payload_row_stride_B / afbc_tile_payload_size_B) *
          pan_afbc_superblock_width(props->modifier);
 
-      if (width_from_wsi_row_stride < mip_extent_px.width) {
+      /* allow the user to skip this check with the driconf
+       *  pan_relax_afbc_yuv_imports=true
+       * this shouldn't be necessary, but allows recovery from
+       * software that miscalculates pitches */
+      if (layout_constraints->strict &&
+          width_from_wsi_row_stride < mip_extent_px.width) {
          mesa_loge("WSI pitch too small");
          return false;
       }
