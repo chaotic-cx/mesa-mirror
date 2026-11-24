@@ -2454,19 +2454,31 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 		which point we can't calculate the offset on the CPU.
 	</doc>
 	<reg32 offset="0xe2a1" name="VPC_SO_BUF_CNTL">
-		<bitfield name="BUF0" pos="0" type="boolean"/>
-		<bitfield name="BUF1" pos="3" type="boolean"/>
-		<bitfield name="BUF2" pos="6" type="boolean"/>
-		<bitfield name="BUF3" pos="9" type="boolean"/>
-		<bitfield name="ENABLE" pos="15" type="boolean"/>
+		<!--
+		Like a6xx's VPC_SO_CNTL: each buffer's stream, offset by 1 so
+		that 0 means "disabled", and the mask of streams written.
+		-->
+		<bitfield name="BUF0_STREAM" low="0" high="2" type="uint"/>
+		<bitfield name="BUF1_STREAM" low="3" high="5" type="uint"/>
+		<bitfield name="BUF2_STREAM" low="6" high="8" type="uint"/>
+		<bitfield name="BUF3_STREAM" low="9" high="11" type="uint"/>
+		<bitfield name="STREAM_ENABLE" low="15" high="18" type="hex"/>
 	</reg32>
 	<reg32 offset="0xe2a2" name="VPC_SO_OVERRIDE">
 		<bitfield name="SO_DISABLE" pos="0" type="boolean"/>
 	</reg32>
-	<reg32 offset="0xe2a3" name="VPC_SO_CNTL">
-		<!-- always 0x10000 when SO enabled.. -->
-		<bitfield name="ENABLE" pos="16" type="boolean"/>
+	<reg32 offset="0xe2a3" name="VPC_SO_MAPPING_WPTR">
+		<!--
+		Like a6xx's: which DWORD of the stream out program the
+		VPC_SO_PROG writes start at, auto-incremented by each write.
+		Stream N's program is the 64 DWORDs from 64 * N, each covering
+		two VPC locations.
+		-->
+		<bitfield name="ADDR" low="0" high="7" type="hex"/>
+		<!-- clear all A_EN and B_EN bits for all DWORD's -->
+		<bitfield name="RESET" pos="16" type="boolean"/>
 	</reg32>
+	<!-- the VPC_SO_MAPPING_WPTR data port, a6xx's VPC_SO_MAPPING_PORT -->
 	<reg32 offset="0xe2a4" name="VPC_SO_PROG">
 		<bitfield name="A_BUF" low="0" high="1" type="uint"/>
 		<bitfield name="A_OFF" low="2" high="10" shr="2" type="uint"/>

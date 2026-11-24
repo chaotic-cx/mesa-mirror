@@ -1043,7 +1043,7 @@ fd5_emit_state(struct fd_context *ctx, struct fd_ringbuffer *ring,
 
    if (!emit->streamout_mask && info->num_outputs) {
       OUT_PKT7(ring, CP_CONTEXT_REG_BUNCH, 4);
-      OUT_RING(ring, REG_A5XX_VPC_SO_CNTL);
+      OUT_RING(ring, REG_A5XX_VPC_SO_MAPPING_WPTR);
       OUT_RING(ring, 0);
       OUT_RING(ring, REG_A5XX_VPC_SO_BUF_CNTL);
       OUT_RING(ring, 0);
