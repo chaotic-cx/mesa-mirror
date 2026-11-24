@@ -2016,8 +2016,63 @@ ntq_emit_alu(struct v3d_compile *c, nir_alu_instr *instr)
 /* Stencil is a single 32-bit write. */
 #define TLB_TYPE_STENCIL_ALPHA     ((2 << 6) | (1 << 4))
 
+static uint8_t
+vir_tlb_color_specifier(struct v3d_compile *c, unsigned rt)
+{
+        nir_variable *var = c->output_color_var[rt];
+        int num_components = glsl_get_vector_elements(var->type);
+        uint8_t spec = 0;
+
+        spec |= c->msaa_per_sample_output ? TLB_SAMPLE_MODE_PER_SAMPLE :
+                                            TLB_SAMPLE_MODE_PER_PIXEL;
+        spec |= (7 - rt) << TLB_RENDER_TARGET_SHIFT;
+
+        if (c->fs_key->swap_color_rb & (1 << rt))
+                num_components = MAX2(num_components, 3);
+        assert(num_components != 0);
+
+        if (c->fs_key->f32_color_rb & (1 << rt)) {
+                spec |= TLB_TYPE_F32_COLOR;
+                spec |= ((num_components - 1) << TLB_VEC_SIZE_MINUS_1_SHIFT);
+        } else {
+                spec |= TLB_TYPE_F16_COLOR;
+                spec |= TLB_F16_SWAP_HI_LO;
+                if (num_components >= 3)
+                        spec |= TLB_VEC_SIZE_4_F16;
+                else
+                        spec |= TLB_VEC_SIZE_2_F16;
+        }
+
+        return spec;
+}
+
+static bool
+vir_tlb_next_uniform(const uint8_t *specs, int num_specs,
+                     int *spec_idx, uint32_t *tlb_reg_state,
+                     uint32_t *out_uniform)
+{
+        int idx = *spec_idx;
+        assert(idx < num_specs);
+
+        bool need_tlbu = ((*tlb_reg_state & 0xff) != specs[idx]);
+        if (need_tlbu) {
+                uint32_t packed = 0xffffffff;
+                for (int j = 0; j < 4 && (idx + j) < num_specs; j++) {
+                        packed &= ~(0xffu << (j * 8));
+                        packed |= ((uint32_t)specs[idx + j]) << (j * 8);
+                }
+                *tlb_reg_state = packed;
+                *out_uniform = packed;
+        }
+
+        *tlb_reg_state = (*tlb_reg_state >> 8) | 0xff000000;
+        *spec_idx = idx + 1;
+        return need_tlbu;
+}
+
 static void
-vir_emit_tlb_color_write(struct v3d_compile *c, unsigned rt)
+vir_emit_tlb_color_write(struct v3d_compile *c, unsigned rt,
+                         bool use_tlbu, uint32_t packed_uniform)
 {
         if (!(c->fs_key->cbufs & (1 << rt)) || !c->output_color_var[rt])
                 return;
@@ -2027,28 +2082,11 @@ vir_emit_tlb_color_write(struct v3d_compile *c, unsigned rt)
 
         nir_variable *var = c->output_color_var[rt];
         int num_components = glsl_get_vector_elements(var->type);
-        uint32_t conf = 0xffffff00;
         struct qinst *inst;
-
-        conf |= c->msaa_per_sample_output ? TLB_SAMPLE_MODE_PER_SAMPLE :
-                                            TLB_SAMPLE_MODE_PER_PIXEL;
-        conf |= (7 - rt) << TLB_RENDER_TARGET_SHIFT;
 
         if (c->fs_key->swap_color_rb & (1 << rt))
                 num_components = MAX2(num_components, 3);
         assert(num_components != 0);
-
-        if (c->fs_key->f32_color_rb & (1 << rt)) {
-                conf |= TLB_TYPE_F32_COLOR;
-                conf |= ((num_components - 1) << TLB_VEC_SIZE_MINUS_1_SHIFT);
-        } else {
-                conf |= TLB_TYPE_F16_COLOR;
-                conf |= TLB_F16_SWAP_HI_LO;
-                if (num_components >= 3)
-                        conf |= TLB_VEC_SIZE_4_F16;
-                else
-                        conf |= TLB_VEC_SIZE_2_F16;
-        }
 
         int num_samples = c->msaa_per_sample_output ? V3D_MAX_SAMPLES : 1;
         for (int i = 0; i < num_samples; i++) {
@@ -2061,7 +2099,7 @@ vir_emit_tlb_color_write(struct v3d_compile *c, unsigned rt)
                 struct qreg b = color[2];
                 struct qreg a = color[3];
 
-                if (c->fs_key->swap_color_rb & (1 << rt))  {
+                if (c->fs_key->swap_color_rb & (1 << rt)) {
                         r = color[2];
                         b = color[0];
                 }
@@ -2070,12 +2108,12 @@ vir_emit_tlb_color_write(struct v3d_compile *c, unsigned rt)
                         a = vir_uniform_f(c, 1.0);
 
                 if (c->fs_key->f32_color_rb & (1 << rt)) {
-                        if (i == 0) {
+                        if (i == 0 && use_tlbu) {
                                 inst = vir_MOV_dest(c, tlbu_reg, r);
                                 inst->uniform =
                                         vir_get_uniform_index(c,
                                                               QUNIFORM_CONSTANT,
-                                                              conf);
+                                                              packed_uniform);
                         } else {
                                 vir_MOV_dest(c, tlb_reg, r);
                         }
@@ -2088,12 +2126,12 @@ vir_emit_tlb_color_write(struct v3d_compile *c, unsigned rt)
                                 vir_MOV_dest(c, tlb_reg, a);
                 } else {
                         inst = vir_VFPACK_dest(c, tlb_reg, r, g);
-                        if (conf != ~0 && i == 0) {
+                        if (i == 0 && use_tlbu) {
                                 inst->dst = tlbu_reg;
                                 inst->uniform =
                                         vir_get_uniform_index(c,
                                                               QUNIFORM_CONSTANT,
-                                                              conf);
+                                                              packed_uniform);
                         }
 
                         if (num_components >= 3)
@@ -2129,6 +2167,7 @@ emit_frag_end(struct v3d_compile *c)
                                         vir_FTOC(c, color[3])));
         }
 
+        struct qreg tlb_reg = vir_magic_reg(V3D_QPU_WADDR_TLB);
         struct qreg tlbu_reg = vir_magic_reg(V3D_QPU_WADDR_TLBU);
 
         /* If the shader has no non-TLB side effects and doesn't write Z
@@ -2161,30 +2200,22 @@ emit_frag_end(struct v3d_compile *c)
          * So if c->reads_z is set we always need to write Z, even if it is
          * a passthrough from the Z value produced from FEP.
          */
-        if (!c->s->info.fs.early_fragment_tests || c->reads_z) {
+        bool has_z_write = (!c->s->info.fs.early_fragment_tests || c->reads_z);
+        uint8_t z_specifier = TLB_TYPE_DEPTH;
+
+        if (has_z_write) {
                 c->writes_z = true;
-                uint8_t tlb_specifier = TLB_TYPE_DEPTH;
-                struct qinst *inst;
-
                 if (c->output_position_index != -1) {
-                        /* Shader writes to gl_FragDepth, use that */
-                        inst = vir_MOV_dest(c, tlbu_reg,
-                                            c->outputs[c->output_position_index]);
-
-                        tlb_specifier |= (TLB_V42_DEPTH_TYPE_PER_PIXEL |
-                                          TLB_SAMPLE_MODE_PER_PIXEL);
+                        z_specifier |= (TLB_V42_DEPTH_TYPE_PER_PIXEL |
+                                        TLB_SAMPLE_MODE_PER_PIXEL);
                 } else {
-                        /* Shader doesn't write to gl_FragDepth, take Z from
-                         * FEP.
-                         */
                         c->writes_z_from_fep = true;
-                        inst = vir_MOV_dest(c, tlbu_reg, vir_nop_reg());
 
                         /* The spec says the PER_PIXEL flag is ignored for
                          * invariant writes, but the simulator demands it.
                          */
-                        tlb_specifier |= (TLB_V42_DEPTH_TYPE_INVARIANT |
-                                          TLB_SAMPLE_MODE_PER_PIXEL);
+                        z_specifier |= (TLB_V42_DEPTH_TYPE_INVARIANT |
+                                        TLB_SAMPLE_MODE_PER_PIXEL);
 
                         /* Since (single-threaded) fragment shaders always need
                          * a TLB write, if we dond't have any we emit a
@@ -2194,18 +2225,53 @@ emit_frag_end(struct v3d_compile *c)
                         if (!has_any_tlb_color_write)
                                 c->s->info.fs.uses_discard = true;
                 }
+        }
 
-                inst->uniform = vir_get_uniform_index(c, QUNIFORM_CONSTANT,
-                                                      tlb_specifier |
-                                                      0xffffff00);
+        uint8_t specs[1 + V3D_MAX_DRAW_BUFFERS];
+        int num_specs = 0;
+
+        if (has_z_write)
+                specs[num_specs++] = z_specifier;
+
+        for (int rt = 0; rt < V3D_MAX_DRAW_BUFFERS; rt++) {
+                if ((c->fs_key->cbufs & (1 << rt)) && c->output_color_var[rt])
+                        specs[num_specs++] = vir_tlb_color_specifier(c, rt);
+        }
+
+        uint32_t tlb_reg_state = 0xffffffff;
+        int spec_idx = 0;
+        if (has_z_write) {
+                uint32_t packed = 0;
+                bool use_tlbu = vir_tlb_next_uniform(specs, num_specs,
+                                                     &spec_idx, &tlb_reg_state,
+                                                     &packed);
+                struct qreg dst = use_tlbu ? tlbu_reg : tlb_reg;
+                struct qinst *inst;
+                if (c->output_position_index != -1) {
+                        inst = vir_MOV_dest(c, dst,
+                                            c->outputs[c->output_position_index]);
+                } else {
+                        inst = vir_MOV_dest(c, dst, vir_nop_reg());
+                }
+
+                if (use_tlbu) {
+                        inst->uniform =
+                                vir_get_uniform_index(c, QUNIFORM_CONSTANT,
+                                                      packed);
+                }
                 inst->is_tlb_z_write = true;
         }
 
-        /* XXX: Performance improvement: Merge Z write and color writes TLB
-         * uniform setup
-         */
-        for (int rt = 0; rt < V3D_MAX_DRAW_BUFFERS; rt++)
-                vir_emit_tlb_color_write(c, rt);
+        for (int rt = 0; rt < V3D_MAX_DRAW_BUFFERS; rt++) {
+                if (!(c->fs_key->cbufs & (1 << rt)) || !c->output_color_var[rt])
+                        continue;
+
+                uint32_t packed = 0;
+                bool use_tlbu = vir_tlb_next_uniform(specs, num_specs,
+                                                     &spec_idx, &tlb_reg_state,
+                                                     &packed);
+                vir_emit_tlb_color_write(c, rt, use_tlbu, packed);
+        }
 }
 
 static inline void
