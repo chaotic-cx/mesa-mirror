@@ -6024,7 +6024,7 @@
         "description": "st/mesa: don't minify the layers when guessing the texture size",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "42624ea837e8f422f1cd04403af915bd7f218b8d",
         "notes": null
