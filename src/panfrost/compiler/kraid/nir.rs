@@ -236,19 +236,6 @@ impl<'a> ShaderFromNir<'a> {
         self.get_swiz_src(src.src.as_def(), &src.swizzle[..usize::from(comps)])
     }
 
-    fn get_src_add_imm(
-        &self,
-        src: &nir_src,
-        imm_bits: u8,
-        imm_sign: bool,
-    ) -> (Src, i64) {
-        unsafe {
-            let add_imm = pan_nir_def_as_add_imm(src.ssa, imm_bits, imm_sign);
-            let src = self.get_swiz_src(&*add_imm.def, &[add_imm.def_comp]);
-            (src, add_imm.imm)
-        }
-    }
-
     fn preload(&mut self, b: &mut impl SSABuilder, reg: PreloadReg) -> SSARef {
         let reg_ref = self.model.preload_reg(reg).expect("Unsupported preload");
         // Must be register-aligned
@@ -2089,8 +2076,9 @@ impl<'a> ShaderFromNir<'a> {
                     });
                 }
             }
-            nir_intrinsic_global_atomic_swap => {
-                let (addr, offset) = self.get_src_add_imm(&srcs[0], 8, false);
+            nir_intrinsic_global_atomic_swap_pan => {
+                let addr = self.get_src(&srcs[0]);
+                let offset = intrin.base();
                 let cmpr = self.get_src_ssa(&srcs[1]);
                 let data = self.get_src_ssa(&srcs[2]);
                 let data = SSARef::from_iter(
