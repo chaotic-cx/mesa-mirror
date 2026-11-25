@@ -5274,7 +5274,7 @@
         "description": "pvr: clear attachments when starting a new hardware render",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "672a1a9021e01ec14a68cfef5b872db79e0618c9",
         "notes": null
