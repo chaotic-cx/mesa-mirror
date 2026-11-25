@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <math.h>
+
+#include "util/macros.h"
+
 #include "rkt_regcmd.h"
 #include "rkt_ml.h"
 #include "rkt_registers.h"
@@ -497,6 +501,126 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
                    PC_OPERATION_ENABLE_OP_EN(1));
 }
 
+static void
+scale_to_fixed_point(double ratio, unsigned *scale, unsigned *shift)
+{
+   int exponent;
+
+   *scale = round(frexp(ratio, &exponent) * (1 << 15));
+   *shift = 15 - exponent;
+
+   /* The multipliers are signed 16-bit, so 0x8000 would be read as -32768. */
+   if (*scale == (1 << 15)) {
+      *scale >>= 1;
+      (*shift)--;
+   }
+}
+
+static void
+emit_eltwise(struct rkt_ml_subgraph *subgraph,
+             const struct rkt_operation *operation,
+             struct util_dynarray *regs, unsigned task_num)
+{
+   struct split_task *task =
+      util_dynarray_element(&operation->tasks, struct split_task, task_num);
+   unsigned num_tasks =
+      util_dynarray_num_elements(&operation->tasks, struct split_task);
+   const struct rkt_feature_map *input = &operation->input;
+   const struct rkt_feature_map *input2 = &operation->input2;
+   const struct rkt_feature_map *output = &operation->output;
+   double max_scale = MAX2(input->scale, input2->scale);
+   unsigned bs_mul_scale, bs_mul_shift;
+   unsigned ew_cvt_scale, ew_cvt_shift;
+   unsigned out_cvt_scale, out_cvt_shift;
+
+   /* Each input is brought to the larger of the two input scales and enters
+    * the adder multiplied by 2^14, and the output conversion takes the sum to the
+    * output scale.
+    */
+   scale_to_fixed_point(input->scale / max_scale, &bs_mul_scale,
+                        &bs_mul_shift);
+   scale_to_fixed_point(input2->scale / max_scale, &ew_cvt_scale,
+                        &ew_cvt_shift);
+   scale_to_fixed_point(max_scale / output->scale, &out_cvt_scale,
+                        &out_cvt_shift);
+   bs_mul_shift -= 14;
+   ew_cvt_shift -= 14;
+   out_cvt_shift += 14;
+
+   EMIT(REG_DPU_S_POINTER, DPU_S_POINTER_POINTER_PP_MODE(1) |
+                              DPU_S_POINTER_EXECUTER_PP_EN(1) |
+                              DPU_S_POINTER_POINTER_PP_EN(1));
+   EMIT(REG_DPU_RDMA_RDMA_S_POINTER,
+        DPU_RDMA_RDMA_S_POINTER_POINTER_PP_MODE(1) |
+           DPU_RDMA_RDMA_S_POINTER_EXECUTER_PP_EN(1) |
+           DPU_RDMA_RDMA_S_POINTER_POINTER_PP_EN(1));
+   EMIT(REG_DPU_FEATURE_MODE_CFG, DPU_FEATURE_MODE_CFG_BURST_LEN(15) |
+                                     DPU_FEATURE_MODE_CFG_OUTPUT_MODE(2) |
+                                     DPU_FEATURE_MODE_CFG_FLYING_MODE(1));
+   EMIT(REG_DPU_DATA_FORMAT,
+        DPU_DATA_FORMAT_BS_MUL_SHIFT_VALUE_NEG(bs_mul_shift));
+   EMIT(REG_DPU_OFFSET_PEND, 0);
+   emit_dpu_cube(regs,
+                 rkt_get_tensor(subgraph, output->index)->phys_addr +
+                    task->output_offset,
+                 task->output_surface_stride, task->output_width,
+                 task->output_height, task->output_channels,
+                 task->output_channels);
+   EMIT(REG_DPU_BS_CFG,
+        DPU_BS_CFG_BS_ALU_ALGO(2) | DPU_BS_CFG_BS_RELU_BYPASS(1));
+   EMIT(REG_DPU_BS_ALU_CFG, 0x80 - input->zero_point);
+   EMIT(REG_DPU_BS_MUL_CFG,
+        DPU_BS_MUL_CFG_BS_MUL_OPERAND(bs_mul_scale) |
+           DPU_BS_MUL_CFG_BS_MUL_SHIFT_VALUE(bs_mul_shift));
+   EMIT(REG_DPU_BS_RELUX_CMP_VALUE, 0);
+   EMIT(REG_DPU_BS_OW_CFG, DPU_BS_OW_CFG_OD_BYPASS(1));
+   EMIT(REG_DPU_BS_OW_OP, 0);
+   emit_wdma_size(regs, task->output_width, task->output_height,
+                  task->output_channels);
+   emit_bn_bypass(regs);
+   EMIT(REG_DPU_EW_CFG,
+        DPU_EW_CFG_EW_CVT_TYPE(1) | DPU_EW_CFG_EW_DATA_MODE(1) |
+           DPU_EW_CFG_EDATA_SIZE(1) | DPU_EW_CFG_EW_ALU_ALGO(2) |
+           DPU_EW_CFG_EW_RELU_BYPASS(1) | DPU_EW_CFG_EW_LUT_BYPASS(1) |
+           DPU_EW_CFG_EW_OP_SRC(1));
+   EMIT(REG_DPU_EW_CVT_OFFSET_VALUE, 0x80 - input2->zero_point);
+   EMIT(REG_DPU_EW_CVT_SCALE_VALUE,
+        DPU_EW_CVT_SCALE_VALUE_EW_OP_CVT_SHIFT(ew_cvt_shift) |
+           DPU_EW_CVT_SCALE_VALUE_EW_OP_CVT_SCALE(ew_cvt_scale));
+   EMIT(REG_DPU_EW_RELUX_CMP_VALUE, 0);
+   emit_out_cvt(regs, output->zero_point - 0x80, out_cvt_scale,
+                out_cvt_shift);
+   emit_surface_add_and_lut(regs, task->output_surface_stride);
+   emit_rdma_cube(regs, task->output_width, task->output_height,
+                  task->output_channels);
+   EMIT(REG_DPU_RDMA_RDMA_SRC_BASE_ADDR,
+        rkt_get_tensor(subgraph, input->index)->phys_addr);
+   EMIT(REG_DPU_RDMA_RDMA_BRDMA_CFG, 0);
+   EMIT(REG_DPU_RDMA_RDMA_BS_BASE_ADDR, 0);
+   EMIT(REG_DPU_RDMA_RDMA_NRDMA_CFG, 0);
+   EMIT(REG_DPU_RDMA_RDMA_BN_BASE_ADDR, 0);
+   EMIT(REG_DPU_RDMA_RDMA_ERDMA_CFG,
+        DPU_RDMA_RDMA_ERDMA_CFG_ERDMA_DATA_MODE(1) |
+           DPU_RDMA_RDMA_ERDMA_CFG_ERDMA_DATA_SIZE(1));
+   EMIT(REG_DPU_RDMA_RDMA_EW_BASE_ADDR,
+        rkt_get_tensor(subgraph, input2->index)->phys_addr);
+   EMIT(REG_DPU_RDMA_RDMA_EW_SURF_STRIDE,
+        DPU_RDMA_RDMA_EW_SURF_STRIDE_EW_SURF_STRIDE(
+           task->output_surface_stride));
+   EMIT(REG_DPU_RDMA_RDMA_FEATURE_MODE_CFG,
+        DPU_RDMA_RDMA_FEATURE_MODE_CFG_BURST_LEN(15) |
+           DPU_RDMA_RDMA_FEATURE_MODE_CFG_FLYING_MODE(1));
+   EMIT(REG_DPU_RDMA_RDMA_SRC_DMA_CFG, 0);
+   EMIT(REG_DPU_RDMA_RDMA_SURF_NOTCH, 0);
+   EMIT(REG_DPU_RDMA_RDMA_PAD_CFG, 0);
+   EMIT(REG_DPU_RDMA_RDMA_WEIGHT,
+        DPU_RDMA_RDMA_WEIGHT_E_WEIGHT(1) | DPU_RDMA_RDMA_WEIGHT_N_WEIGHT(1) |
+           DPU_RDMA_RDMA_WEIGHT_B_WEIGHT(1) |
+           DPU_RDMA_RDMA_WEIGHT_M_WEIGHT(1));
+   EMIT(REG_DPU_RDMA_RDMA_EW_SURF_NOTCH, 0);
+   emit_pc_tail(regs, num_tasks, PC_OPERATION_ENABLE_RESERVED_0(12));
+}
+
 void
 rkt_fill_regcmd(struct rkt_ml_subgraph *subgraph,
                 const struct rkt_operation *operation,
@@ -510,5 +634,10 @@ rkt_fill_regcmd(struct rkt_ml_subgraph *subgraph,
    case RKT_OPERATION_TYPE_CONVOLUTION:
       emit_convolution(subgraph, operation, regs, task_num);
       break;
+   case RKT_OPERATION_TYPE_ELTWISE:
+      emit_eltwise(subgraph, operation, regs, task_num);
+      break;
+   default:
+      UNREACHABLE("Unsupported operation type");
    }
 }

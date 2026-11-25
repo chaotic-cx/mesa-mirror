@@ -83,6 +83,11 @@ struct rkt_feature_map {
 
 enum rkt_operation_type {
    RKT_OPERATION_TYPE_CONVOLUTION,
+   RKT_OPERATION_TYPE_ELTWISE,
+};
+
+enum rkt_eltwise_type {
+   RKT_ELTWISE_TYPE_ADD,
 };
 
 struct rkt_operation {
@@ -116,6 +121,9 @@ struct rkt_operation {
          uint8_t weights_zero_point;
          float weights_scale;
       } conv;
+      struct {
+         enum rkt_eltwise_type type;
+      } eltwise;
    };
 
    struct util_dynarray tasks; /* struct split_task */

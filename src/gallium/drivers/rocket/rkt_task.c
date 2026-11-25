@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "util/macros.h"
+
 #include "rkt_task.h"
 #include "rkt_ml.h"
 
@@ -330,6 +332,26 @@ split_convolution(struct rkt_ml_subgraph *subgraph,
    }
 }
 
+static void
+split_eltwise(struct rkt_ml_subgraph *subgraph,
+              struct rkt_operation *operation)
+{
+   struct split_task task = {0};
+
+   task.output_width = operation->output.width;
+   task.output_height = operation->output.height;
+   task.output_channels_real = operation->output.channels;
+   task.output_channels =
+      align(operation->output.channels, FEATURE_ATOMIC_SIZE);
+   task.output_zero_point = operation->output.zero_point;
+   task.output_scale = operation->output.scale;
+   task.output_surface_stride =
+      calc_line_stride(operation->output.width) * task.output_height /
+      FEATURE_ATOMIC_SIZE;
+
+   util_dynarray_append(&operation->tasks, task);
+}
+
 void
 rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
                 struct rkt_operation *operation)
@@ -338,5 +360,10 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
    case RKT_OPERATION_TYPE_CONVOLUTION:
       split_convolution(subgraph, operation);
       break;
+   case RKT_OPERATION_TYPE_ELTWISE:
+      split_eltwise(subgraph, operation);
+      break;
+   default:
+      UNREACHABLE("Unsupported operation type");
    }
 }

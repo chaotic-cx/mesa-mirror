@@ -587,6 +587,10 @@ free_operation(struct rkt_operation *operation)
       pipe_resource_reference(&operation->conv.weights, NULL);
       pipe_resource_reference(&operation->conv.biases, NULL);
       break;
+   case RKT_OPERATION_TYPE_ELTWISE:
+      break;
+   default:
+      UNREACHABLE("Unsupported operation type");
    }
 }
 
