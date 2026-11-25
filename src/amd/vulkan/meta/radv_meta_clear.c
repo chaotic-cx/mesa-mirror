@@ -620,8 +620,8 @@ get_depth_stencil_pipeline(struct radv_device *device, int samples, VkImageAspec
 }
 
 static void
-emit_depthstencil_clear(struct radv_cmd_buffer *cmd_buffer, VkClearDepthStencilValue clear_value,
-                        VkImageAspectFlags aspects, const VkClearRect *clear_rect, uint32_t view_mask)
+emit_render_ds_clear(struct radv_cmd_buffer *cmd_buffer, VkClearDepthStencilValue clear_value,
+                     VkImageAspectFlags aspects, const VkClearRect *clear_rect, uint32_t view_mask)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_rendering_state *render = &cmd_buffer->state.render;
@@ -1862,8 +1862,8 @@ emit_clear(struct radv_cmd_buffer *cmd_buffer, const VkClearAttachment *clear_at
          if (sync_info)
             sync_for_clears(cmd_buffer, sync_info, att_id, true, clear_rect->baseArrayLayer, conservative_layer_count);
 
-         emit_depthstencil_clear(cmd_buffer, clear_att->clearValue.depthStencil, slow_clear_aspects, clear_rect,
-                                 view_mask);
+         emit_render_ds_clear(cmd_buffer, clear_att->clearValue.depthStencil, slow_clear_aspects, clear_rect,
+                              view_mask);
 
          /* Track pending draws for any future compute/CP DMA clear. */
          if (sync_info && ds_att->iview) {
