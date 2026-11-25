@@ -14,7 +14,7 @@
         "description": "llvmpipe: reject framebuffer fetch / output reads on the linear NIR path",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "34379a937fff7f0edf784ec58877122b611d0892",
         "notes": null
