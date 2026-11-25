@@ -5814,7 +5814,7 @@
         "description": "aco/optimizer: clean up use counts when replacing a vector split with a copy",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
