@@ -204,7 +204,7 @@ bi_lower_txf_buf(nir_builder *b, nir_tex_instr *tex, unsigned arch)
 
    nir_def *val = nir_load_global_cvt_pan(b, tex->def.num_components,
                                           tex->def.bit_size, addr, cvt,
-                                          tex->dest_type);
+                                          .dest_type = tex->dest_type);
 
    nir_def_replace(&tex->def, val);
    return true;
@@ -727,7 +727,7 @@ va_lower_txf_buf(nir_builder *b, nir_tex_instr *tex, unsigned arch)
    nir_def *cvt = pan_nir_load_va_buf_cvt(b, srcs.tex_h);
    nir_def *val = nir_load_global_cvt_pan(b, tex->def.num_components,
                                           tex->def.bit_size, addr, cvt,
-                                          tex->dest_type);
+                                          .dest_type = tex->dest_type);
 
    nir_def_replace(&tex->def, val);
    return true;
