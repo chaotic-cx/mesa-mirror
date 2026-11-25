@@ -145,6 +145,155 @@ TEST(wgl, basic_create)
    ASSERT_NE(strstr(version, "Mesa"), nullptr);
 }
 
+#ifndef WGL_CONTEXT_MAJOR_VERSION_ARB
+#define WGL_CONTEXT_MAJOR_VERSION_ARB               0x2091
+#endif
+#ifndef WGL_CONTEXT_MINOR_VERSION_ARB
+#define WGL_CONTEXT_MINOR_VERSION_ARB               0x2092
+#endif
+#ifndef WGL_CONTEXT_FLAGS_ARB
+#define WGL_CONTEXT_FLAGS_ARB                       0x2094
+#endif
+#ifndef WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB
+#define WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB      0x00000002
+#endif
+#ifndef WGL_CONTEXT_PROFILE_MASK_ARB
+#define WGL_CONTEXT_PROFILE_MASK_ARB                0x9126
+#endif
+#ifndef WGL_CONTEXT_CORE_PROFILE_BIT_ARB
+#define WGL_CONTEXT_CORE_PROFILE_BIT_ARB            0x00000001
+#endif
+#ifndef WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB
+#define WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB   0x00000002
+#endif
+#ifndef GL_MAJOR_VERSION
+#define GL_MAJOR_VERSION                            0x821B
+#endif
+#ifndef GL_MINOR_VERSION
+#define GL_MINOR_VERSION                            0x821C
+#endif
+#ifndef GL_NUM_EXTENSIONS
+#define GL_NUM_EXTENSIONS                           0x821D
+#endif
+#ifndef GL_CONTEXT_FLAGS
+#define GL_CONTEXT_FLAGS                            0x821E
+#endif
+#ifndef GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT
+#define GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT      0x00000001
+#endif
+#ifndef GL_CONTEXT_PROFILE_MASK
+#define GL_CONTEXT_PROFILE_MASK                     0x9126
+#endif
+#ifndef GL_CONTEXT_CORE_PROFILE_BIT
+#define GL_CONTEXT_CORE_PROFILE_BIT                 0x00000001
+#endif
+#ifndef GL_CONTEXT_COMPATIBILITY_PROFILE_BIT
+#define GL_CONTEXT_COMPATIBILITY_PROFILE_BIT        0x00000002
+#endif
+
+static bool
+has_gl_extension(const char *ext)
+{
+   using pglGetStringi = const GLubyte *(APIENTRY *)(GLenum, GLuint);
+   auto glGetStringi = (pglGetStringi)wglGetProcAddress("glGetStringi");
+   if (!glGetStringi)
+      return false;
+
+   GLint num_exts = 0;
+   glGetIntegerv(GL_NUM_EXTENSIONS, &num_exts);
+   for (GLint i = 0; i < num_exts; ++i) {
+      const char *name = (const char *)glGetStringi(GL_EXTENSIONS, (GLuint)i);
+      if (name && strcmp(name, ext) == 0)
+         return true;
+   }
+   return false;
+}
+
+TEST(wgl, forward_compatible_profile)
+{
+   struct {
+      int attribs[10];
+      bool expect_fc;
+      bool expect_core;
+   } cases[] = {
+      {
+         {
+            WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+            WGL_CONTEXT_MINOR_VERSION_ARB, 1,
+            WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB,
+            0,
+         },
+         true,
+         true,
+      },
+      {
+         {
+            WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+            WGL_CONTEXT_MINOR_VERSION_ARB, 1,
+            WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB,
+            WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
+            0,
+         },
+         true,
+         true,
+      },
+      {
+         {
+            WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+            WGL_CONTEXT_MINOR_VERSION_ARB, 0,
+            WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB,
+            0,
+         },
+         true,
+         true,
+      },
+      {
+         {
+            WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+            WGL_CONTEXT_MINOR_VERSION_ARB, 1,
+            0,
+         },
+         false,
+         false,
+      },
+      {
+         {
+            WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+            WGL_CONTEXT_MINOR_VERSION_ARB, 2,
+            WGL_CONTEXT_FLAGS_ARB, WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB,
+            WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
+            0,
+         },
+         true,
+         false,
+      },
+   };
+
+   window wnd;
+   ASSERT_TRUE(wnd.valid());
+
+   for (const auto &c : cases) {
+      wnd.recreate_attribs(c.attribs);
+      ASSERT_TRUE(wnd.valid());
+
+      GLint major = 0, minor = 0, flags = 0;
+      glGetIntegerv(GL_MAJOR_VERSION, &major);
+      glGetIntegerv(GL_MINOR_VERSION, &minor);
+      glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
+      EXPECT_EQ(glGetError(), (GLenum)GL_NO_ERROR);
+
+      EXPECT_EQ((flags & GL_CONTEXT_FLAG_FORWARD_COMPATIBLE_BIT) != 0, c.expect_fc);
+      EXPECT_EQ(has_gl_extension("GL_ARB_compatibility"), !c.expect_core);
+      if (major * 10 + minor >= 32) {
+         GLint profile = 0;
+         glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
+         EXPECT_EQ(glGetError(), (GLenum)GL_NO_ERROR);
+         EXPECT_EQ(profile, c.expect_core ? GL_CONTEXT_CORE_PROFILE_BIT
+                                          : GL_CONTEXT_COMPATIBILITY_PROFILE_BIT);
+      }
+   }
+}
+
 #ifdef GALLIUM_D3D12
 /* Fixture for tests for the d3d12 backend. Will be skipped if
  * the environment isn't set up to run them.

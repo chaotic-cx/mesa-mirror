@@ -11084,7 +11084,7 @@
         "description": "wgl: use core profile for forward-compatible OpenGL 3.0/3.1 contexts",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "eee9247018d710659f14678715a85e4ad6f54366",
         "notes": null
