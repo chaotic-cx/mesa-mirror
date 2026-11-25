@@ -12824,7 +12824,7 @@
         "description": "ac/spm: compute the SPM wire from the block's wires per module",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "11c6a327599357b0a8c031f7bd2147165b923ee1",
         "notes": null
