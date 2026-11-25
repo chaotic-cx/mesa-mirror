@@ -7004,7 +7004,7 @@
         "description": "nouveau/winsys: Early error out if no video decode class is found",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d967121a16974aee70f0d7abeb624283a09e0bea",
         "notes": null
