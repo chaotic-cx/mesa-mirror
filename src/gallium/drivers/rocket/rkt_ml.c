@@ -266,10 +266,16 @@ rkt_ml_operation_supported(struct pipe_ml_device *pdevice,
 
       break;
    }
-   case PIPE_ML_OPERATION_TYPE_ADD:
-      supported = operation->input_tensors[0]->data == NULL &&
-                  operation->input_tensors[1]->data == NULL;
+   case PIPE_ML_OPERATION_TYPE_ADD: {
+      struct pipe_tensor *input_tensor = operation->input_tensors[0];
+      struct pipe_tensor *input2_tensor = operation->input_tensors[1];
+
+      supported = input_tensor->data == NULL &&
+                  input2_tensor->data == NULL &&
+                  !memcmp(input_tensor->dims, input2_tensor->dims,
+                          sizeof(input_tensor->dims));
       break;
+   }
    case PIPE_ML_OPERATION_TYPE_POOLING: {
       struct pipe_tensor *input_tensor = operation->input_tensors[0];
       struct pipe_tensor *output_tensor = operation->output_tensors[0];
