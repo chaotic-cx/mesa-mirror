@@ -1656,6 +1656,46 @@ private:
    void
    instruction_restrictions()
    {
+      if (inst->opcode == GEN_OP_MOV) {
+         /* BSpec 47429 (r47787) and BSpec 56798 (r77364). */
+         static const struct {
+            int min_verx10;
+            uint32_t dst, src0;
+         } type_combinations[] = {
+            {  90, B | UB | W | UW | D | UD,     B | UB | W | UW | D | UD          },
+            {  90, F | HF,                       B | UB | W | UW | D | UD          },
+            {  90, B | UB | W | UW | D | UD,     F | HF                            },
+            {  90, F | HF,                       F | HF                            },
+            {  90, DF,                           DF | F | Q | UQ | W | UW | D | UD },
+            {  90, F | Q | UQ | W | UW | D | UD, DF                                },
+            {  90, Q | UQ,                       Q | UQ | F | W | UW | D | UD      },
+            {  90, F | W | UW | D | UD,          Q | UQ                            },
+            { 125, BF,                           F                                 },
+            /* Mixed mode rules in BSpec 47273 (r72079) and 56640 (r72078)
+             * allow this.
+             */
+            { 125, F,                            BF                                },
+            { 350, BF,                           BF                                },
+         };
+
+         const gen_reg_type dst_type = inst->dst.type;
+         /* Use the scalar type for vector immediates. */
+         const gen_reg_type src_type =
+            (gen_reg_type)(inst->src[0].type & ~GEN_TYPE_VECTOR);
+         bool valid_types = false;
+         for (const auto &types : type_combinations) {
+            if (devinfo->verx10 >= types.min_verx10 &&
+                (types.dst & BITFIELD_BIT(dst_type)) &&
+                (types.src0 & BITFIELD_BIT(src_type))) {
+               valid_types = true;
+               break;
+            }
+         }
+         ERROR_IF(!valid_types, "Unsupported MOV type combination: dst=%s, src0=%s.",
+                  gen_reg_type_to_string(dst_type),
+                  gen_reg_type_to_string(inst->src[0].type));
+      }
+
       if (inst->opcode == GEN_OP_MUL) {
          const gen_reg_type src0_type = inst->src[0].type;
          const gen_reg_type src1_type = inst->src[1].type;
