@@ -258,6 +258,11 @@ struct pipe_video_buffer
     */
    struct pipe_surface *(*get_surfaces)(struct pipe_video_buffer *buffer);
 
+   /**
+    * update pipe context (called after device reset with new context)
+    */
+   void (*update_context)(struct pipe_video_buffer *buffer, struct pipe_context *context);
+
    /*
     * auxiliary associated data
     */
