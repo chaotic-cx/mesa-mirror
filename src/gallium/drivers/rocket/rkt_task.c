@@ -12,14 +12,14 @@ calc_entries_per_slice(struct rkt_operation *operation)
    unsigned bpe = sizeof(uint8_t);
    unsigned atomics_per_entry = CBUF_ENTRY_SIZE / FEATURE_ATOMIC_SIZE;
    unsigned total_c_atomics =
-      DIV_ROUND_UP(operation->input_channels * bpe, FEATURE_ATOMIC_SIZE);
+      DIV_ROUND_UP(operation->input.channels * bpe, FEATURE_ATOMIC_SIZE);
    unsigned last_c_atomics = total_c_atomics % atomics_per_entry;
    unsigned int_c_entries =
-      (total_c_atomics / atomics_per_entry) * operation->input_width;
+      (total_c_atomics / atomics_per_entry) * operation->input.width;
    unsigned frac_c_entries =
       (last_c_atomics == 3)
-         ? operation->input_width
-         : DIV_ROUND_UP(last_c_atomics * operation->input_width,
+         ? operation->input.width
+         : DIV_ROUND_UP(last_c_atomics * operation->input.width,
                         atomics_per_entry);
 
    return int_c_entries + frac_c_entries;
@@ -29,7 +29,7 @@ static unsigned
 calc_input_banks(struct rkt_operation *operation)
 {
    unsigned entries_per_slice = calc_entries_per_slice(operation);
-   return DIV_ROUND_UP(entries_per_slice * operation->input_height,
+   return DIV_ROUND_UP(entries_per_slice * operation->input.height,
                        CBUF_ENTRIES_PER_BANK);
 }
 
@@ -38,12 +38,12 @@ calc_weights_banks(struct rkt_operation *operation)
 {
    unsigned bpe = sizeof(uint8_t);
    unsigned bytes = operation->weights_width * operation->weights_height *
-                    operation->input_channels * bpe;
+                    operation->input.channels * bpe;
    unsigned entries;
    unsigned banks;
 
    if (!operation->depthwise)
-      bytes *= operation->output_channels;
+      bytes *= operation->output.channels;
    entries = DIV_ROUND_UP(bytes, CBUF_ENTRY_SIZE);
    banks = DIV_ROUND_UP(entries, CBUF_ENTRIES_PER_BANK);
 
@@ -67,42 +67,42 @@ fill_task(struct rkt_ml_subgraph *subgraph,
    task->stride_x = operation->stride;
    task->stride_y = operation->stride;
 
-   task->input_width = operation->input_width;
+   task->input_width = operation->input.width;
    if (task->input_width == 8 &&
-       (operation->addition_input || operation->add_tensor != -1))
+       (operation->addition_input || operation->input2.index != -1))
       task->input_width *= 2;
 
-   task->input_height = operation->input_height;
+   task->input_height = operation->input.height;
    task->input_channels =
-      align(MAX2(operation->input_channels, FEATURE_ATOMIC_SIZE),
+      align(MAX2(operation->input.channels, FEATURE_ATOMIC_SIZE),
             FEATURE_ATOMIC_SIZE);
-   task->input_channels_real = operation->input_channels;
-   task->input_zero_point = operation->input_zero_point;
-   task->input_scale = operation->input_scale;
+   task->input_channels_real = operation->input.channels;
+   task->input_zero_point = operation->input.zero_point;
+   task->input_scale = operation->input.scale;
 
-   task->output_width = operation->output_width;
-   task->output_height = operation->output_height;
+   task->output_width = operation->output.width;
+   task->output_height = operation->output.height;
 
-   task->output_channels_real = operation->output_channels;
-   task->output_channels = align(MAX2(operation->output_channels, 32), 32);
+   task->output_channels_real = operation->output.channels;
+   task->output_channels = align(MAX2(operation->output.channels, 32), 32);
    if (operation->depthwise) {
       if (task->output_channels_real <= 32)
          task->output_channels *= 2;
       task->output_channels = align(task->output_channels, 64);
    }
 
-   task->output_zero_point = operation->output_zero_point;
-   task->output_scale = operation->output_scale;
+   task->output_zero_point = operation->output.zero_point;
+   task->output_scale = operation->output.scale;
 
    if (task->input_channels_real == 1 &&
        (task->output_channels_real > 1 ||
-        (operation->addition_input || operation->add_tensor != -1))) {
+        (operation->addition_input || operation->input2.index != -1))) {
       task->input_width = MAX2(task->input_width, FEATURE_ATOMIC_SIZE);
       task->input_line_stride =
-         MAX2(calc_line_stride(operation->input_width) / FEATURE_ATOMIC_SIZE,
+         MAX2(calc_line_stride(operation->input.width) / FEATURE_ATOMIC_SIZE,
               FEATURE_ATOMIC_SIZE);
 
-      if (operation->input_channels == 32 && operation->input_width == 80) {
+      if (operation->input.channels == 32 && operation->input.width == 80) {
          task->input_line_stride *= 4;
          task->input_surface_stride = (float)task->input_line_stride *
                                       (((float)task->input_height / 4) - 1);
@@ -110,18 +110,18 @@ fill_task(struct rkt_ml_subgraph *subgraph,
          task->input_surface_stride =
             (float)task->input_line_stride * (((float)task->input_height) - 1);
    } else {
-      task->input_line_stride = calc_line_stride(operation->input_width) / 4;
+      task->input_line_stride = calc_line_stride(operation->input.width) / 4;
       task->input_surface_stride =
          (float)task->input_line_stride * (((float)task->input_height / 4) - 1);
    }
 
    if (task->input_width == 8 &&
-       (operation->addition_input || operation->add_tensor != -1)) {
+       (operation->addition_input || operation->input2.index != -1)) {
       task->input_line_stride /= 2;
       task->input_surface_stride = 112;
    }
 
-   int output_line_stride = calc_line_stride(operation->output_width);
+   int output_line_stride = calc_line_stride(operation->output.width);
    task->output_surface_stride = output_line_stride * task->output_height;
    task->output_surface_stride /= FEATURE_ATOMIC_SIZE;
 
@@ -143,7 +143,7 @@ fill_task(struct rkt_ml_subgraph *subgraph,
    if (operation->depthwise)
       task->weights_kernels = 1;
    else
-      task->weights_kernels = align(operation->output_channels, 2);
+      task->weights_kernels = align(operation->output.channels, 2);
 
    task->surfaces_per_row = task->output_width * task->output_height * 2;
    if (operation->depthwise)
@@ -189,7 +189,7 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
       fill_task(subgraph, operation, &task);
       task.input_banks = input_banks_required;
       task.weights_banks = CBUF_BANKS - task.input_banks;
-      task.input_height = operation->input_height;
+      task.input_height = operation->input.height;
 
       task.pad_top = pad_top;
       task.pad_bottom = pad_bottom;
@@ -222,7 +222,7 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
    util_dynarray_append(&operation->tasks, task);
 
    for (unsigned slice = operation->weights_height - pad_top - 1;
-        slice < operation->input_height;) {
+        slice < operation->input.height;) {
       memset(&task, 0, sizeof(task));
 
       struct split_task *prev_task = util_dynarray_element(
@@ -245,8 +245,8 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
       task.pad_right = pad_right;
 
       // check if current task is the last one
-      if (task.bottom_slice >= operation->input_height - 1) {
-         task.bottom_slice = operation->input_height - 1;
+      if (task.bottom_slice >= operation->input.height - 1) {
+         task.bottom_slice = operation->input.height - 1;
          task.pad_bottom = pad_bottom;
          util_dynarray_append(&operation->tasks, task);
          break;
@@ -259,8 +259,8 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
    struct split_task *last_task = util_dynarray_element(
       &operation->tasks, struct split_task,
       util_dynarray_num_elements(&operation->tasks, struct split_task) - 1);
-   if (last_task->top_slice >= operation->input_height ||
-       last_task->bottom_slice >= (operation->input_height + pad_bottom)) {
+   if (last_task->top_slice >= operation->input.height ||
+       last_task->bottom_slice >= (operation->input.height + pad_bottom)) {
       (void)util_dynarray_pop_ptr(&operation->tasks, struct split_task);
    }
 
@@ -299,7 +299,7 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
       }
 
       cur_task->bottom_slice =
-         MIN2(cur_task->bottom_slice, operation->input_height - 1);
+         MIN2(cur_task->bottom_slice, operation->input.height - 1);
 
       cur_task->input_height = cur_task->bottom_slice - cur_task->top_slice + 1;
 
@@ -315,9 +315,9 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
       cur_task->atomic_count = cur_task->output_width * cur_task->output_height;
 
       cur_task->input_offset =
-         calc_line_stride(operation->input_width) * cur_task->top_slice;
+         calc_line_stride(operation->input.width) * cur_task->top_slice;
       cur_task->output_offset =
-         calc_line_stride(operation->output_width) * output_height_processed;
+         calc_line_stride(operation->output.width) * output_height_processed;
 
       cur_task->input_banks = available_input_banks;
       cur_task->weights_banks = available_weights_banks;

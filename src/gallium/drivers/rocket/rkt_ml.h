@@ -40,7 +40,7 @@ struct split_task {
    unsigned input_height;
    unsigned input_channels;
    unsigned input_channels_real;
-   unsigned input_zero_point;
+   uint8_t input_zero_point;
    float input_scale;
    unsigned input_data_entries;
    int input_line_stride;
@@ -51,7 +51,7 @@ struct split_task {
    unsigned output_height;
    unsigned output_channels;
    unsigned output_channels_real;
-   unsigned output_zero_point;
+   uint8_t output_zero_point;
    float output_scale;
    int output_surface_stride;
    unsigned output_offset;
@@ -72,6 +72,15 @@ struct split_task {
    uint32_t regcfg_addr;
 };
 
+struct rkt_feature_map {
+   int index;
+   unsigned width;
+   unsigned height;
+   unsigned channels;
+   int zero_point;
+   float scale;
+};
+
 struct rkt_operation {
    struct pipe_resource *regcmd;
    struct pipe_resource *weights;
@@ -87,29 +96,15 @@ struct rkt_operation {
    unsigned stride;
 
    bool addition_input;
-   int addition_offset;
-   float addition_scale;
 
-   unsigned input_index;
-   unsigned input_width;
-   unsigned input_height;
-   unsigned input_channels;
-   uint8_t input_zero_point;
-   float input_scale;
-
-   unsigned output_index;
-   unsigned output_width;
-   unsigned output_height;
-   unsigned output_channels;
-   uint8_t output_zero_point;
-   float output_scale;
+   struct rkt_feature_map input;
+   struct rkt_feature_map input2;
+   struct rkt_feature_map output;
 
    unsigned weights_width;
    unsigned weights_height;
    uint8_t weights_zero_point;
    float weights_scale;
-
-   int add_tensor;
 
    struct util_dynarray tasks; /* struct split_task */
 };

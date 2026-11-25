@@ -103,7 +103,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
       unsigned scale = 16384;
       unsigned offset = 65408;
 
-      if (operation->addition_input || operation->add_tensor != -1) {
+      if (operation->addition_input || operation->input2.index != -1) {
          truncate = 15;
          scale = 32388;
       }
@@ -135,7 +135,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_CNA_PAD_CON0, CNA_PAD_CON0_PAD_LEFT(task->pad_left) |
                              CNA_PAD_CON0_PAD_TOP(task->pad_top));
    EMIT(REG_CNA_FEATURE_DATA_ADDR,
-        rkt_get_tensor(subgraph, operation->input_index)->phys_addr +
+        rkt_get_tensor(subgraph, operation->input.index)->phys_addr +
            task->input_offset);
    EMIT(REG_CNA_FC_CON2, 0);
    EMIT(REG_CNA_DMA_CON0,
@@ -144,7 +144,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_CNA_DMA_CON2, CNA_DMA_CON2_SURF_STRIDE(task->input_surface_stride));
 
    EMIT(REG_CNA_FC_DATA_SIZE0,
-        CNA_FC_DATA_SIZE0_DMA_WIDTH(operation->input_width) |
+        CNA_FC_DATA_SIZE0_DMA_WIDTH(operation->input.width) |
            CNA_FC_DATA_SIZE0_DMA_HEIGHT(task->input_height));
 
    EMIT(REG_CNA_FC_DATA_SIZE1,
@@ -181,7 +181,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    else
       pad_con1 = task->input_zero_point - 0x80;
 
-   if (operation->addition_input || operation->add_tensor != -1)
+   if (operation->addition_input || operation->input2.index != -1)
       pad_con1 = 0xffffff80;
 
    if (operation->depthwise && task->input_zero_point == 0x8b)
@@ -212,7 +212,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_DPU_DATA_FORMAT, 0);
    EMIT(REG_DPU_OFFSET_PEND, 0);
    EMIT(REG_DPU_DST_BASE_ADDR,
-        rkt_get_tensor(subgraph, operation->output_index)->phys_addr +
+        rkt_get_tensor(subgraph, operation->output.index)->phys_addr +
            task->output_offset);
    EMIT(REG_DPU_DST_SURF_STRIDE,
         DPU_DST_SURF_STRIDE_DST_SURF_STRIDE(task->output_surface_stride));
@@ -255,7 +255,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_DPU_BN_MUL_CFG, 0);
    EMIT(REG_DPU_BN_RELUX_CMP_VALUE, 0);
 
-   if (operation->add_tensor != -1) {
+   if (operation->input2.index != -1) {
       EMIT(REG_DPU_EW_CFG,
            DPU_EW_CFG_EW_CVT_TYPE(1) | DPU_EW_CFG_EW_DATA_MODE(1) |
               DPU_EW_CFG_EDATA_SIZE(1) | DPU_EW_CFG_EW_ALU_ALGO(2) |
@@ -263,10 +263,10 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
               DPU_EW_CFG_EW_OP_SRC(1));
 
       /* See http://nvdla.org/hw/v1/ias/precision.html#element-wise */
-      EMIT(REG_DPU_EW_CVT_OFFSET_VALUE, operation->addition_offset);
+      EMIT(REG_DPU_EW_CVT_OFFSET_VALUE, 0x80 - operation->input2.zero_point);
 
       float add_scale =
-         operation->addition_scale / (task->input_scale * task->weights_scale);
+         operation->input2.scale / (task->input_scale * task->weights_scale);
 
       uint32_t add_scale_bits = fui(add_scale);
       /* Taken from
@@ -356,9 +356,9 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_CHANNEL,
         DPU_RDMA_RDMA_DATA_CUBE_CHANNEL_CHANNEL(task->output_channels - 1));
 
-   if (operation->add_tensor != -1) {
+   if (operation->input2.index != -1) {
       EMIT(REG_DPU_RDMA_RDMA_SRC_BASE_ADDR,
-           rkt_get_tensor(subgraph, operation->add_tensor)->phys_addr +
+           rkt_get_tensor(subgraph, operation->input2.index)->phys_addr +
               task->output_offset);
    } else {
       EMIT(REG_DPU_RDMA_RDMA_SRC_BASE_ADDR, 0);
@@ -371,16 +371,16 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_DPU_RDMA_RDMA_BN_BASE_ADDR, 0);
 
    unsigned ew_stride =
-      MAX2(operation->output_width * operation->output_height, 12);
+      MAX2(operation->output.width * operation->output.height, 12);
 
-   if (operation->add_tensor != -1) {
+   if (operation->input2.index != -1) {
       EMIT(REG_DPU_RDMA_RDMA_ERDMA_CFG,
            DPU_RDMA_RDMA_ERDMA_CFG_ERDMA_DATA_MODE(1) |
               DPU_RDMA_RDMA_ERDMA_CFG_ERDMA_DATA_SIZE(1));
       unsigned ew_base_offset =
-         operation->output_width * operation->output_height * ATOMIC_K_SIZE;
+         operation->output.width * operation->output.height * ATOMIC_K_SIZE;
       EMIT(REG_DPU_RDMA_RDMA_EW_BASE_ADDR,
-           rkt_get_tensor(subgraph, operation->add_tensor)->phys_addr +
+           rkt_get_tensor(subgraph, operation->input2.index)->phys_addr +
               task->output_offset + ew_base_offset);
       EMIT(REG_DPU_RDMA_RDMA_EW_SURF_STRIDE,
            DPU_RDMA_RDMA_EW_SURF_STRIDE_EW_SURF_STRIDE(ew_stride));
@@ -392,7 +392,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
 
    uint32_t rdma_feat_mode_cfg = 0x0;
 
-   if (operation->add_tensor != -1) {
+   if (operation->input2.index != -1) {
       rdma_feat_mode_cfg |= DPU_RDMA_RDMA_FEATURE_MODE_CFG_BURST_LEN(15) |
                             DPU_RDMA_RDMA_FEATURE_MODE_CFG_COMB_USE(5);
    } else {
@@ -408,13 +408,13 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
 
    unsigned surf_notch =
       ew_stride +
-      task->output_width * (operation->output_height - task->output_height);
+      task->output_width * (operation->output.height - task->output_height);
 
-   if (operation->input_width == 3) {
+   if (operation->input.width == 3) {
       surf_notch = 15;
    }
 
-   if (operation->add_tensor != -1) {
+   if (operation->input2.index != -1) {
       EMIT(REG_DPU_RDMA_RDMA_SURF_NOTCH,
            DPU_RDMA_RDMA_SURF_NOTCH_SURF_NOTCH_ADDR(surf_notch));
    } else {
@@ -426,7 +426,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
         DPU_RDMA_RDMA_WEIGHT_E_WEIGHT(1) | DPU_RDMA_RDMA_WEIGHT_N_WEIGHT(1) |
            DPU_RDMA_RDMA_WEIGHT_B_WEIGHT(1) | DPU_RDMA_RDMA_WEIGHT_M_WEIGHT(1));
 
-   if (operation->add_tensor != -1) {
+   if (operation->input2.index != -1) {
       EMIT(REG_DPU_RDMA_RDMA_EW_SURF_NOTCH,
            DPU_RDMA_RDMA_EW_SURF_NOTCH_EW_SURF_NOTCH(surf_notch));
    } else {
