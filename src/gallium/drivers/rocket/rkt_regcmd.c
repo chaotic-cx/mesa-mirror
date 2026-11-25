@@ -29,9 +29,9 @@ emit(struct util_dynarray *regs, uint32_t reg, uint32_t value)
 #define EMIT(offset, value) emit(regs, offset, value);
 
 static void
-fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
-                  const struct rkt_operation *operation,
-                  struct util_dynarray *regs, unsigned task_num)
+emit_convolution(struct rkt_ml_subgraph *subgraph,
+                 const struct rkt_operation *operation,
+                 struct util_dynarray *regs, unsigned task_num)
 {
    struct split_task *task =
       util_dynarray_element(&operation->tasks, struct split_task, task_num);
@@ -458,5 +458,9 @@ rkt_fill_regcmd(struct rkt_ml_subgraph *subgraph,
     * TODO: We should only need to set all the registers on the regcmd for the first
     * task in an operation, but for now set them all to be sure.
     */
-   fill_first_regcmd(subgraph, operation, regs, task_num);
+   switch (operation->type) {
+   case RKT_OPERATION_TYPE_CONVOLUTION:
+      emit_convolution(subgraph, operation, regs, task_num);
+      break;
+   }
 }
