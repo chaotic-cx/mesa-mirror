@@ -1126,7 +1126,7 @@ v3dv_queue_driver_submit(struct vk_queue *vk_queue,
 
       cmd_buffer->trace_queue_mask = 0;
    }
-   struct v3dv_barrier_state pending_barrier = { 0 };
+   struct v3dv_barrier_state pending_barrier = queue->pending_barrier;
    struct v3dv_job *first_suspend_job = NULL;
    struct v3dv_job *current_suspend_job = NULL;
    bool has_jobs = false;
@@ -1238,6 +1238,8 @@ v3dv_queue_driver_submit(struct vk_queue *vk_queue,
             return result;
       }
    }
+
+   queue->pending_barrier = pending_barrier;
 
    return VK_SUCCESS;
 }
