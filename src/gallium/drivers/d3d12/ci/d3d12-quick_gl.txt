@@ -17,16 +17,11 @@ spec@!opengl 1.1@polygon-mode-offset@config 4: Expected white pixel on top edge,
 spec@!opengl 1.1@polygon-offset,Fail
 spec@!opengl 1.1@windowoverlap,Missing
 spec@!opengl 3.0@sampler-cube-shadow,Fail
-spec@!opengl 3.1@default-vao,Fail
-spec@!opengl 3.1@genned-names,Fail
-spec@!opengl 3.1@gl-3.1-enable-vertex-array,Fail
-spec@!opengl 3.1@gl-3.1-link-empty-prog-core,Fail
 spec@!opengl 3.2@gl-3.2-adj-prims cull-back pv-last,Fail
 spec@!opengl 3.2@gl-3.2-adj-prims cull-front pv-last,Fail
 spec@!opengl 3.2@gl-3.2-adj-prims line cull-back pv-last,Fail
 spec@!opengl 3.2@gl-3.2-adj-prims line cull-front pv-last,Fail
 spec@!opengl 3.2@gl-3.2-adj-prims pv-last,Fail
-spec@arb_draw_indirect@arb_draw_indirect-api-errors,Crash
 spec@arb_framebuffer_object@fbo-blit-scaled-linear,Fail
 spec@arb_get_program_binary@restore-sso-program,Fail
 spec@arb_program_interface_query@arb_program_interface_query-getprogramresourceindex,Fail

@@ -243,7 +243,20 @@ stw_create_context_attribs(HDC hdc, INT iLayerPlane, struct stw_context *shareCt
       FALLTHROUGH;
    case WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB:
       /*
-       * The spec also says:
+       * The WGL_ARB_create_context spec says:
+       *
+       *     "If the WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB is set in
+       *     WGL_CONTEXT_FLAGS_ARB, then a <forward-compatible> context will be
+       *     created. Forward-compatible contexts are defined only for OpenGL
+       *     versions 3.0 and later. They must not support functionality marked
+       *     as <deprecated> by that version of the API"
+       *
+       * For OpenGL 3.0 and 3.1 (before profiles existed in 3.2), a
+       * forward-compatible context cannot expose deprecated functionality
+       * (including GL_ARB_compatibility), so use the core profile.
+       *
+       * When forward compatibility is not requested, the spec allows a 3.1
+       * context to implement GL_ARB_compatibility:
        *
        *     "If version 3.1 is requested, the context returned may implement
        *     any of the following versions:
@@ -252,13 +265,17 @@ stw_create_context_attribs(HDC hdc, INT iLayerPlane, struct stw_context *shareCt
        *         be implemented, as determined by the implementation.
        *       * The core profile of version 3.2 or greater."
        *
-       * But Mesa doesn't support GL_ARB_compatibility, while most prevalent
-       * Windows OpenGL implementations do, and unfortunately many Windows
-       * applications don't check whether they receive or not a context with
-       * GL_ARB_compatibility, so returning a core profile here does more harm
-       * than good.
+       * Most prevalent Windows OpenGL implementations expose
+       * GL_ARB_compatibility here, and many Windows applications assume they
+       * receive one without checking, so keep returning API_OPENGL_COMPAT when
+       * forward compatibility is not requested.
        */
-      attribs.profile = API_OPENGL_COMPAT;
+      if (majorVersion == 3 && (minorVersion == 0 || minorVersion == 1) &&
+          (contextFlags & WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB)) {
+         attribs.profile = API_OPENGL_CORE;
+      } else {
+         attribs.profile = API_OPENGL_COMPAT;
+      }
       break;
    case WGL_CONTEXT_ES_PROFILE_BIT_EXT:
       if (majorVersion >= 2) {
