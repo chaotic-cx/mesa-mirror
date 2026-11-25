@@ -3302,6 +3302,15 @@ isl_calc_final_size(const struct isl_device *dev,
        !isl_surf_usage_is_depth_or_stencil(info->usage))
       remove_tile_padding = false;
 
+   /* Display surfaces may be shared with other processes as dma-bufs, and
+    * the linux-dmabuf protocol requires the buffer to hold at least
+    * offset + stride * height bytes for plane 0. Aux and clear color planes
+    * are placed right after the main surface, so without the padding the
+    * buffer can end up smaller than that.
+    */
+   if (info->usage & ISL_SURF_USAGE_DISPLAY_BIT)
+      remove_tile_padding = false;
+
    /* If padding is needed and the surface is linearly tiled or sampler
     * padding has changed the total image height, avoid removing any tiles.
     * We could optimize this further, but we expect this to affect an
