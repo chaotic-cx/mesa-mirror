@@ -340,8 +340,13 @@ bi_optimize_late(nir_shader *nir, unsigned arch,
                .arch = arch,
             });
 
-   if (use_kraid)
+   if (use_kraid) {
       NIR_PASS(_, nir, pan_nir_lower_trig);
+      NIR_PASS(_, nir, pan_nir_lower_global_base);
+
+      const nir_opt_offsets_options offset_options = {0};
+      NIR_PASS(_, nir, nir_opt_offsets, &offset_options);
+   }
 
    /* We need to cleanup after each iteration of late algebraic
     * optimizations, since otherwise NIR can produce weird edge cases
