@@ -1039,6 +1039,7 @@ nir_get_io_offset_src_number(const nir_intrinsic_instr *instr)
    case nir_intrinsic_global_atomic_swap:
    case nir_intrinsic_global_atomic_swap_2x32:
    case nir_intrinsic_global_atomic_swap_nv:
+   case nir_intrinsic_global_atomic_swap_pan:
    case nir_intrinsic_load_coefficients_agx:
    case nir_intrinsic_load_shared_block_intel:
    case nir_intrinsic_load_global_block_intel:
@@ -1294,6 +1295,7 @@ nir_get_io_data_src_number(const nir_intrinsic_instr *intr)
    case nir_intrinsic_global_atomic_amd:
    case nir_intrinsic_global_atomic_swap:
    case nir_intrinsic_global_atomic_pan:
+   case nir_intrinsic_global_atomic_swap_pan:
       return 1;
 
    case nir_intrinsic_ssbo_atomic:

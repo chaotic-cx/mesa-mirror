@@ -414,6 +414,7 @@ process_instr(nir_builder *b, nir_instr *instr, void *s)
    case nir_intrinsic_store_global_cvt_pan:
       return try_fold_load_store(b, intrin, state, 1, 0, UINT8_MAX, false);
    case nir_intrinsic_global_atomic_pan:
+   case nir_intrinsic_global_atomic_swap_pan:
       return try_fold_load_store(b, intrin, state, 0, 0, UINT8_MAX, false);
 
    default:
