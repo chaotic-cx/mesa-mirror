@@ -1177,6 +1177,15 @@ static void radeon_vcn_enc_get_param(struct radeon_encoder *enc, struct pipe_pic
 static int flush(struct radeon_encoder *enc, unsigned flags, struct pipe_fence_handle **fence)
 {
    struct si_screen *sscreen = (struct si_screen *)enc->screen;
+   struct si_context *main_sctx = (struct si_context *)enc->main_ctx;
+
+   /* Reset is reported on main context, but need to query submission context. */
+   if (main_sctx->device_reset_callback.reset) {
+      struct si_context *sctx = (struct si_context *)enc->base.context;
+      enum pipe_reset_status status = enc->ws->ctx_query_reset_status(sctx->ctx, true, NULL, NULL);
+      if (status != PIPE_NO_RESET)
+         main_sctx->device_reset_callback.reset(main_sctx->device_reset_callback.data, status);
+   }
 
    if (sscreen->debug_flags & DBG(IB)) {
       struct ac_ib_parser ib_parser = {
@@ -2255,6 +2264,7 @@ struct pipe_video_codec *radeon_create_encoder(struct pipe_context *context,
    enc->get_buffer = get_buffer;
    enc->screen = context->screen;
    enc->ws = ws;
+   enc->main_ctx = context;
 
    if (!ws->cs_create(&enc->cs,
        (sctx->vcn_has_ctx) ? ((struct si_context *)enc->ectx)->ctx : sctx->ctx,

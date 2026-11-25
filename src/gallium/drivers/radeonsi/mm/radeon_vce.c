@@ -704,6 +704,14 @@ static unsigned int write_pps(struct rvce_encoder *enc, uint8_t nal_byte, uint8_
  */
 static void flush(struct rvce_encoder *enc, unsigned flags, struct pipe_fence_handle **fence)
 {
+   struct si_context *sctx = (struct si_context *)enc->base.context;
+
+   if (sctx->device_reset_callback.reset) {
+      enum pipe_reset_status status = enc->ws->ctx_query_reset_status(sctx->ctx, true, NULL, NULL);
+      if (status != PIPE_NO_RESET)
+         sctx->device_reset_callback.reset(sctx->device_reset_callback.data, status);
+   }
+
    enc->ws->cs_flush(&enc->cs, flags, fence);
 }
 

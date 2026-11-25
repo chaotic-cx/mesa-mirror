@@ -266,6 +266,7 @@ struct radeon_encoder {
    } dpb_type;
 
    struct pipe_context *ectx;
+   struct pipe_context *main_ctx;
 };
 
 struct rvcn_enc_output_unit_segment {

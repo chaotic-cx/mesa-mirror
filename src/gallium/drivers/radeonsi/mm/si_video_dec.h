@@ -21,6 +21,7 @@ struct si_video_dec {
    struct radeon_cmdbuf cs;
    struct radeon_cmdbuf *cs_sdma;
    struct pipe_context *ectx;
+   struct pipe_context *main_ctx;
 
    bool error;
    struct ac_video_dec *dec;

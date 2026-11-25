@@ -89,6 +89,15 @@ static void si_dec_decode_bitstream(struct pipe_video_codec *decoder, struct pip
 static int si_dec_flush(struct si_video_dec *vid, unsigned flags, struct pipe_fence_handle **fence)
 {
    struct si_screen *sscreen = (struct si_screen *)vid->screen;
+   struct si_context *main_sctx = (struct si_context *)vid->main_ctx;
+
+   /* Reset is reported on main context, but need to query submission context. */
+   if (main_sctx->device_reset_callback.reset) {
+      struct si_context *sctx = (struct si_context *)vid->base.context;
+      enum pipe_reset_status status = vid->ws->ctx_query_reset_status(sctx->ctx, true, NULL, NULL);
+      if (status != PIPE_NO_RESET)
+         main_sctx->device_reset_callback.reset(main_sctx->device_reset_callback.data, status);
+   }
 
    if (sscreen->debug_flags & DBG(IB)) {
       struct ac_ib_parser ib_parser = {
@@ -1507,6 +1516,7 @@ static struct pipe_video_codec *create_decoder(struct pipe_context *context,
    dec->base.destroy_fence = si_dec_destroy_fence;
    dec->screen = context->screen;
    dec->ws = sctx->ws;
+   dec->main_ctx = context;
 
    return &dec->base;
 }

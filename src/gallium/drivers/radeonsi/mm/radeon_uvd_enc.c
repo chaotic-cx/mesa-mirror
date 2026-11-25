@@ -833,6 +833,14 @@ static void radeon_uvd_enc_get_param(struct radeon_uvd_encoder *enc,
 
 static int flush(struct radeon_uvd_encoder *enc, unsigned flags, struct pipe_fence_handle **fence)
 {
+   struct si_context *sctx = (struct si_context *)enc->base.context;
+
+   if (sctx->device_reset_callback.reset) {
+      enum pipe_reset_status status = enc->ws->ctx_query_reset_status(sctx->ctx, true, NULL, NULL);
+      if (status != PIPE_NO_RESET)
+         sctx->device_reset_callback.reset(sctx->device_reset_callback.data, status);
+   }
+
    return enc->ws->cs_flush(&enc->cs, flags, fence);
 }
 

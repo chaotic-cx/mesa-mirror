@@ -1988,6 +1988,13 @@ si_vpe_processor_end_frame(struct pipe_video_codec *codec,
    struct vpe_video_processor *vpeproc = (struct vpe_video_processor *)codec;
    assert(codec);
 
+   struct si_context *sctx = (struct si_context *)vpeproc->base.context;
+   if (sctx->device_reset_callback.reset) {
+      enum pipe_reset_status status = vpeproc->ws->ctx_query_reset_status(sctx->ctx, true, NULL, NULL);
+      if (status != PIPE_NO_RESET)
+         sctx->device_reset_callback.reset(sctx->device_reset_callback.data, status);
+   }
+
    if (picture->out_fence)
       vpeproc->ws->fence_reference(vpeproc->ws, picture->out_fence, vpeproc->last_fence);
 
