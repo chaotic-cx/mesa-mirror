@@ -10014,6 +10014,11 @@ void PVR_PER_ARCH(CmdNextSubpass2)(VkCommandBuffer commandBuffer,
        * ROGUE_CR_ISP_CTL::upass_start.
        */
       rp_info->isp_userpass = 0;
+      rp_info->subpass_idx++;
+
+      pvr_perform_start_of_render_clears(cmd_buffer, false);
+   } else {
+      rp_info->subpass_idx++;
    }
 
    hw_subpass = &next_hw_render->subpasses[next_map->subpass];
@@ -10045,8 +10050,6 @@ void PVR_PER_ARCH(CmdNextSubpass2)(VkCommandBuffer commandBuffer,
        !hw_subpass_load_op) {
       pvr_insert_transparent_obj(cmd_buffer, &state->current_sub_cmd->gfx);
    }
-
-   rp_info->subpass_idx++;
 
    rp_info->isp_userpass = pass->subpasses[rp_info->subpass_idx].isp_userpass;
    state->dirty.isp_userpass = true;
