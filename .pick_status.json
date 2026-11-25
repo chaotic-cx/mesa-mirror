@@ -4964,7 +4964,7 @@
         "description": "d3d12: Avoid recursion when accumulating full query heaps",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9ef621ec2ebc61ce89b6cb05608fb7961b5f67bc",
         "notes": null
