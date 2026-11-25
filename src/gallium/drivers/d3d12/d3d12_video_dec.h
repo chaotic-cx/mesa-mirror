@@ -130,6 +130,20 @@ struct d3d12_video_decoder
    d3d12_video_decode_profile_type        m_d3d12DecProfileType        = {};
    uint                                   m_ConfigDecoderSpecificFlags = 0u;
 
+   struct DecodeConversionSupportCache
+   {
+      bool                             valid            = false;
+      bool                             supported        = false;
+      D3D12_VIDEO_DECODE_CONFIGURATION configuration    = {};
+      uint32_t                         decodeWidth      = 0u;
+      uint32_t                         decodeHeight     = 0u;
+      DXGI_FORMAT                      decodeFormat     = DXGI_FORMAT_UNKNOWN;
+      DXGI_COLOR_SPACE_TYPE            decodeColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+      DXGI_FORMAT                      outputFormat     = DXGI_FORMAT_UNKNOWN;
+      DXGI_COLOR_SPACE_TYPE            outputColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+   };
+   DecodeConversionSupportCache m_decodeConversionSupportCache;
+
    ///
    /// Current frame tracked state
    ///
