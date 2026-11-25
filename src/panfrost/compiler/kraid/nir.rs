@@ -2216,6 +2216,20 @@ impl<'a> ShaderFromNir<'a> {
                     offset: offset.try_into().unwrap(),
                 });
             }
+            nir_intrinsic_load_global_pan => {
+                let bits = intrin.def.bit_size * intrin.def.num_components;
+                let addr = self.get_src(&srcs[0]);
+                let offset = intrin.base();
+                let dst = self.alloc_ssa(b, &intrin.def).into();
+                b.push_op(OpLoad {
+                    dst,
+                    dst_type: DataType::i(bits),
+                    is_tls: (intrin.access() & ACCESS_INCLUDE_HELPERS) != 0,
+                    access: mem_access_from_nir(intrin),
+                    addr,
+                    offset: offset.try_into().unwrap(),
+                });
+            }
             nir_intrinsic_load_constant_base_ptr => {
                 assert_eq!(intrin.def.bit_size, 64);
                 assert_eq!(intrin.def.num_components, 1);
@@ -2344,6 +2358,26 @@ impl<'a> ShaderFromNir<'a> {
                     src_type: DataType::i(bits),
                     is_tls: (intrin.access() & ACCESS_INCLUDE_HELPERS) != 0,
                     is_psiz,
+                    access: mem_access_from_nir(intrin),
+                    data,
+                    addr,
+                    offset: offset.try_into().unwrap(),
+                });
+            }
+            nir_intrinsic_store_global_pan => {
+                let bits = srcs[0].bit_size() * srcs[0].num_components();
+                let mut data = self.get_src(&srcs[0]);
+                if bits == 8 {
+                    data = data.byte(0);
+                } else if bits == 16 {
+                    data = data.half(0);
+                }
+                let addr = self.get_src(&srcs[1]);
+                let offset = intrin.base();
+                b.push_op(OpStore {
+                    src_type: DataType::i(bits),
+                    is_tls: (intrin.access() & ACCESS_INCLUDE_HELPERS) != 0,
+                    is_psiz: false,
                     access: mem_access_from_nir(intrin),
                     data,
                     addr,
