@@ -203,20 +203,22 @@ static void si_parse_current_ib(FILE *f, struct radeon_cmdbuf *cs, unsigned begi
    fprintf(f, "------------------- %s end (dw = %u) -------------------\n\n", ip_name, orig_end);
 }
 
-void si_print_current_ib(struct si_context *sctx, FILE *f)
+void si_print_current_ib(struct si_context *sctx, struct radeon_cmdbuf *cs,
+                         enum amd_ip_type ip_type, FILE *f)
 {
    simple_mtx_lock(&sctx->screen->print_ib_mutex);
 
-   si_parse_current_ib(f, &sctx->gfx_cs, 0, sctx->gfx_cs.prev_dw + sctx->gfx_cs.current.cdw,
-                       NULL, 0, si_get_context_ip_type(sctx), sctx->gfx_level,
-                       sctx->family);
+   si_parse_current_ib(f, cs, 0, cs->prev_dw + cs->current.cdw, NULL, 0, ip_type,
+                       sctx->gfx_level, sctx->family);
 
-   struct radeon_cmdbuf *gang_cs = sctx->gfx_cs.gang_cs;
-   if (gang_cs) {
-      unsigned end = gang_cs->prev_dw + gang_cs->current.cdw;
-      if (end)
-         si_parse_current_ib(f, gang_cs, 0, end, NULL, 0, AMD_IP_COMPUTE,
-                             sctx->gfx_level, sctx->family);
+   if (ip_type == AMD_IP_GFX) {
+      struct radeon_cmdbuf *gang_cs = cs->gang_cs;
+      if (gang_cs) {
+         unsigned end = gang_cs->prev_dw + gang_cs->current.cdw;
+         if (end)
+            si_parse_current_ib(f, gang_cs, 0, end, NULL, 0, AMD_IP_COMPUTE,
+                                sctx->gfx_level, sctx->family);
+      }
    }
 
    simple_mtx_unlock(&sctx->screen->print_ib_mutex);

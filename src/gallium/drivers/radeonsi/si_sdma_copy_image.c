@@ -451,5 +451,8 @@ bool si_sdma_copy_image(struct si_context *sctx, struct si_texture *dst, struct 
       }
    }
 
+   if (sctx->screen->debug_flags & DBG(IB))
+      si_print_current_ib(sctx, sctx->sdma_cs, AMD_IP_SDMA, stderr);
+
    return ws->cs_flush(sctx->sdma_cs, flags, NULL) == 0;
 }

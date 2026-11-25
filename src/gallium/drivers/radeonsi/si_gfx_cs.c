@@ -184,7 +184,7 @@ void si_flush_gfx_cs(struct si_context *ctx, unsigned flags, struct pipe_fence_h
    }
 
    if (sscreen->debug_flags & DBG(IB))
-      si_print_current_ib(ctx, stderr);
+      si_print_current_ib(ctx, cs, ctx->is_gfx_queue ? AMD_IP_GFX : AMD_IP_COMPUTE, stderr);
 
    if (sscreen->context_roll_log_filename)
       si_gather_context_rolls(ctx);

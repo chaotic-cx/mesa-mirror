@@ -1519,7 +1519,8 @@ void si_auto_log_cs(void *data, struct u_log_context *log);
 void si_log_hw_flush(struct si_context *sctx);
 void si_init_debug_functions(struct si_context *sctx);
 void si_check_vm_faults(struct si_context *sctx, struct radeon_saved_cs *saved);
-void si_print_current_ib(struct si_context *sctx, FILE *f);
+void si_print_current_ib(struct si_context *sctx, struct radeon_cmdbuf *cs,
+                         enum amd_ip_type ip_type, FILE *f);
 
 /* si_debug_gfx_compute.c */
 MESAPROC bool si_replace_shader(unsigned num, struct si_shader_binary *binary) TAILB;
