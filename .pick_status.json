@@ -5134,7 +5134,7 @@
         "description": "microsoft/compiler: Avoid duplicating TCS atomics across HS split",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f511354a643464b668b15586d9c56aa0c5ef9371",
         "notes": null
