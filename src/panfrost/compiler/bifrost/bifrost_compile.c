@@ -1851,10 +1851,12 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
       break;
 
    case nir_intrinsic_load_global_cvt_pan:
+      assert(nir_intrinsic_base(instr) == 0);
       bi_emit_load_cvt(b, dst, instr, va_memory_access_from_nir(instr));
       break;
 
    case nir_intrinsic_store_global_cvt_pan:
+      assert(nir_intrinsic_base(instr) == 0);
       bi_emit_store_cvt(b, instr, va_memory_access_from_nir(instr));
       break;
 
