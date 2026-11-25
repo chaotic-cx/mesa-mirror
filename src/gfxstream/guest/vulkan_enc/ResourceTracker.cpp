@@ -3858,6 +3858,24 @@ VkResult ResourceTracker::on_vkAllocateMemory(void* context, VkResult input_resu
             mesa_loge("%s: Failed to import colorBuffer resource\n", __func__);
             return VK_ERROR_OUT_OF_DEVICE_MEMORY;
         }
+
+        struct VirtGpuExecBuffer exec = {};
+        struct gfxstreamPlaceholderCommandVk placeholderCmd = {};
+        placeholderCmd.hdr.opCode = GFXSTREAM_PLACEHOLDER_COMMAND_VK;
+        exec.command = static_cast<void*>(&placeholderCmd);
+        exec.command_size = sizeof(placeholderCmd);
+        exec.flags = kRingIdx;
+        exec.ring_idx = 1;
+        if (instance->execBuffer(exec, bufferBlob.get())) {
+            mesa_loge("Failed to execbuffer placeholder command.");
+            return VK_ERROR_OUT_OF_HOST_MEMORY;
+        }
+
+        if (bufferBlob->wait()) {
+            mesa_loge("Failed to wait for imported blob.");
+            return VK_ERROR_OUT_OF_HOST_MEMORY;
+        }
+
         // As per the Vulkan spec, the ownership of this FD has been transferred
         // to the implementation
         importedFd = importFdInfoPtr->fd;
