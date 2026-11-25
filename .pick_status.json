@@ -1,5 +1,865 @@
 [
     {
+        "sha": "ce19b2e1875bd70e1f2c335d3806ca71200609c2",
+        "description": "freedreno: Add chip-id support for Adreno 812",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b3f74d47c018a809ed7ffdcc97377fbbfdd59f80",
+        "description": "llvmpipe: reject framebuffer fetch / output reads on the linear NIR path",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "34379a937fff7f0edf784ec58877122b611d0892",
+        "notes": null
+    },
+    {
+        "sha": "7918498b88e647f66cf1253c78bd3db6a7652e49",
+        "description": "aco: don't reorder LDS spills with other LDS spills",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "133ef9f94b561ff3b0e8ed0dbb85a9e2fa024ac3",
+        "notes": null
+    },
+    {
+        "sha": "92c4f9603bab5019ef8c3f8653bcd300649a5e74",
+        "description": "nir/algebraic: Fix a syntax error with Python < 3.12",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "1b09d63994e4d03eb8b084695d26a205045c0a84",
+        "notes": null
+    },
+    {
+        "sha": "98ee99dced1be3e63694129787d418ad8664585e",
+        "description": "radv/ci: skip invalid image<->image copy tests with MSAA Z/S",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e1957b8df758c22b94ed8ca7ba847a1fd2f989dd",
+        "description": "radv/ci: skip WSI tests on POLARIS10",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e4b6b1e53e20e4049dbfddac0ee91e643cef083a",
+        "description": "pvr: Advertise EXT_external_memory_acquire_unmodified",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9e285a37f9952d8d473c15e8ffad95e772fea4de",
+        "description": "ir3/sched: allow a0.x/a1.x writes to be scheduled earlier",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f8f832edda3c4fbd9cd1557185f93a932d019596",
+        "description": "ir3/sched: add ir to ctx",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9fe3d908e7f0e460975fcf0725b252cc78084e48",
+        "description": "ir3/sched: fix check for ready addr users",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fb38354364de88cde3f5f96ce17be7471dad1397",
+        "description": "ir3/sched: move some common code into split_addr",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "944d5eccf8845d8155bcb122ca45064b5ee4065d",
+        "description": "ir3/sched: move split_addr up in its file",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4c26c74aa490c19d5fe2d8c08a38023a006dca3e",
+        "description": "ir3/sched: print some more debug info",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d0a176967a7c449be6fa9d07b2222e0dba9be7c4",
+        "description": "ir3/sched: remove references to predicate registers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2790a65528c4c760fe0879f05dd4e52aa094db99",
+        "description": "ir3: fix printing of mova/mova1",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6a25f45fb35a1683f240a7c83a154a840d76b810",
+        "description": "ir3/validate: no instruction should be both (ss) and (sy) producer",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dad0b94da6026299e9d4c61e60321922ae20ccc1",
+        "description": "ir3/legalize: use is_{ss,sy}_producer instead of custom logic",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5d986098594c590e831c22b5096c7d5c2b6dce1a",
+        "description": "ir3: fix is_ss_producer for non-ALU instruction writing uGPR",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "923686d15f183d333788ed370f6ee7fd2d27e789",
+        "description": "ir3: fix is_ss_producer for resinfo/resbase",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "046f0aea54fa97700344af8eb4cf80b47d05bc02",
+        "description": "ir3: fix is_{ss,sy}_producer for local atomics",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "ce5c0c21c4416e99103be538afd400eff5b44c17",
+        "notes": null
+    },
+    {
+        "sha": "3fb7bed416d3b871a0ab9e3bcae29b9acf56fa14",
+        "description": "ir3: run late algebraic to a fixed point in ir3_context_init",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b5578b09a8bde14b3ad534b0df2280c152bacbe2",
+        "description": "vulkan/runtime: Return both aspects in DS feedback loops helper",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "ea3bfc00a4913146697318816fde2dc8bd23820e",
+        "notes": null
+    },
+    {
+        "sha": "125a0af8012322579154abd2becb66664cd2cf78",
+        "description": "etnaviv: Use tg4pcf for shadow gathers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4758148b683203eddb2a9853bffa573906eee648",
+        "description": "etnaviv/isa: Add tg4pcf instruction",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "568f9e56fb96a8f612085fc2d53bbfc273419677",
+        "description": "anv: Use common vk_memory_budget helpers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "79e749533b45adeb32f4db0013d716e08367429b",
+        "description": "panvk: Use common vk_memory_budget helpers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a5b7ecdf7974c7b03d42e67e8fcb61b869de14a6",
+        "description": "tu: Track heap budget across instances",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "8dd54778fa0f2b27f453df56c2f62c17dfadd7e4",
+        "notes": null
+    },
+    {
+        "sha": "515a6b045b37f3f533e4094b46a2ca51d277df2d",
+        "description": "vulkan: Add vk_memory_budget helpers",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1756a2fc170832c264006b35184e1e32c02debd0",
+        "description": "anv: Don't program CS_CHICKEN on Gfx9",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "3a9157a10b827e07ac728e320640babe8b81bdfe",
+        "notes": null
+    },
+    {
+        "sha": "4896ec787a28150f43caec7abe1755482180d08d",
+        "description": "radv: fix WoW water rendering with DXVK and vkd3d-proton",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b1c40e4255695f511c0a68b0ac5a4d0a83c0d15e",
+        "description": "anv: add missing reset of color & input attachment at CmdBeginRendering()",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "334b1c959bdf2f25cee36fafab26a915fcd88b13",
+        "description": "radv: fix a missing sync for rendering clears with draws in flight",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "545c8f6c2d292b01b3353480f84fa02b954f116e",
+        "notes": null
+    },
+    {
+        "sha": "029c6f7ddf2845dcadce336a9074ff771432248f",
+        "description": "r300: reassociate vertex shader arithmetic for multiply-adds",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f70afd9ef9f2f19326cfca9acbd2a239bc9439b6",
+        "description": "r300: prefer scheduling R500 RGB/alpha pairs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0529d216926d4f7551bd546fc48f41f8905623ef",
+        "description": "r300: share identical relative vertex sources",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b204ce5b558c38b1478e6cfd4bd198afd239751f",
+        "description": "r300: pack constants in all R500 fragment shaders",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "cb435a824e923c484fee7189b78370f0ca9ed3fb",
+        "description": "r300: reuse the comparison in nested selects",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ee689b8f261cfd33756d082e21c65f63dcb17664",
+        "description": "r300: fold multiplies into selects that return zero or one",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "83d176496d0cc7fc0b3cb7b1ce20fcc4df29aec4",
+        "description": "r300: simplify vertex shader equality tests against zero",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "cce9c5e688a0a82eb84a0d89a4873a5dac8c218f",
+        "description": "dri: set up error code in dri_create_image_from_winsys",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ffb5da1b93551a848b0a05a1ffa7357a339347a0",
+        "description": "bin/drm-shim.py: take the adreno targets from the device table",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f1cf7ad1cc41b5d2e489b40c23b6be6f7022fd89",
+        "description": "freedreno/drm-shim: take the device list from the device table",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a959556e64968aa495c58ce25f03b44a254c62aa",
+        "description": "freedreno: warn where the device table and the kernel disagree on GMEM",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3c1e29e06096694c9bfbaa4395dba161016d66eb",
+        "description": "freedreno: record each part's GMEM size in the device info",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6326417d251a10a2d8d6f4df2ed024a3c1e28d93",
+        "description": "freedreno: give a2xx, a3xx and a4xx their own GPUInfo subclass",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "712e23c1b302709ac8cca4fc1cfa6868eb694beb",
+        "description": "freedreno: name the a830 drm/msm reports \"Adreno (TM) 830\"",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7402450823ff11a129509d3881bba3a682cafbdb",
+        "description": "freedreno: give a201 and a307 the chip ids they report",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "4e28dfe58e83141d8bea1942f42227545e8ed492",
+        "notes": null
+    },
+    {
+        "sha": "85dea57e567b9326ef3579f784664588a5ed979d",
+        "description": "freedreno: prefer the entry that names a chip id exactly",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "4e28dfe58e83141d8bea1942f42227545e8ed492",
+        "notes": null
+    },
+    {
+        "sha": "3fcb2d58fe340f87731da9bbf8a7b97cd53b90a0",
+        "description": "freedreno/drm-shim: report the a540's chip id as 0x05040001",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c1e7c1f4224789f0bc4cc847cecde350e2c6d2f2",
+        "notes": null
+    },
+    {
+        "sha": "5d3d17fc78694b6716c629e32e794be49007c9c9",
+        "description": "freedreno/drm-shim: report the chip ids the parts really have",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "63feb84b01c87541c9c30d2ab1e90fd20ff0c24b",
+        "description": "freedreno/drm-shim: report the a830 chip id drm/msm reports",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "d786b6ad3eb3e28653793db346513f21f1a8b382",
+        "notes": null
+    },
+    {
+        "sha": "9a10382cecd54b1188b305275aa0d62b8387cb92",
+        "description": "freedreno/drm-shim: fill in the fuse bits of the chip ids",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "4db0b15c34c1568ddb4c0d58366aff77489ddc03",
+        "notes": null
+    },
+    {
+        "sha": "d320d478fc860f3123b57e207aaad618d92595be",
+        "description": "freedreno/drm-shim: report the a702's chip id with the right digits",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "a8b27a125b4e71108da46399dbeefff90d9feec9",
+        "notes": null
+    },
+    {
+        "sha": "fcbf42449cbc1d19153431b082c69023da9e1366",
+        "description": "nvk: add driconf to zero vram for s&box",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4f29b71712ecfd92d73f280a710e8b0496e505c7",
+        "description": "d3d12: Handle NULL fence in fence_finish",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ea15cd661c8355e8e35624eba0bf10cbcd57f61",
+        "notes": null
+    },
+    {
+        "sha": "fdae82f0e23f21a649e27f296b623be6304a87ef",
+        "description": "microsoft/compiler: Handle DXIL_TEX_WRAP_CLAMP as clamp-to-edge for int samplers",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "b9c61379ab4c5065d624fb9403c1df9d5589b313",
+        "notes": null
+    },
+    {
+        "sha": "e175081251f7d61f6c7790db08d7c3e6f6e77ae3",
+        "description": "dzn: Use D3D12_OPTIONS19 limits for descriptor heap sizes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "03d3c304679964879a663bc5225aa4310a8b1046",
+        "description": "d3d12: Support R8G8B8X8_SRGB and B8G8R8X8_SRGB formats",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6469795b0993d20fe39bbcea2f80bfbb56469937",
+        "description": "d3d12: Check blit view formats in resolve_supported()",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ea15cd661c8355e8e35624eba0bf10cbcd57f61",
+        "notes": null
+    },
+    {
+        "sha": "7a320c19fdb0bb0cc06330137e10cf07d03fadb3",
+        "description": "winsys/gdi: Support sRGB display target formats",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9e08235c91f2a05919f8e849b7c044b449a175d5",
+        "description": "util/primconvert: Fix converted index count for primitive restart draws",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "583070748cb103560b173b5789998302d517b587",
+        "notes": null
+    },
+    {
+        "sha": "be909f5694db1ac2fd6dcef6bc80f5d56c9922b3",
+        "description": "d3d12/video_proc: Use get_resources() instead of casting pipe_video_buffer",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "db5d42d4374b2ecafcfe20fbe29f7cdb5f67e275",
+        "notes": null
+    },
+    {
+        "sha": "9af70221b4737560e842867d0843fa4b7166f987",
+        "description": "vl/proc,va/postproc: Wire flush on vl_proc and flush in vlVaPostProc",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "46b6e332d2ea2b9c955581307085d4574b6bf305",
+        "notes": null
+    },
+    {
+        "sha": "af67aa1abde0c4779fbbdda59f56c1cda961f08f",
+        "description": "wgl: create drop-in wglCreateContextAttribsARB() contexts directly",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "3194fe93629100b3f370a8a789f70a2a168253de",
+        "notes": null
+    },
+    {
+        "sha": "6c1030248afd7ed6549b3f121195f2a6604ee97a",
+        "description": "freedreno: Fix num_ccu for A623/A621",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "d94d15249863dc95070a5a6bafddcbddd2d0d71c",
+        "notes": null
+    },
+    {
+        "sha": "5aa9bd489de15b69bececd73f50fc0e3fc0d21ef",
+        "description": "etnaviv/ci: Sync expectations for EfficientDet-Lite3x",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9a403b7f258bacf3b09d5c11a8c369fb0d363807",
+        "description": "rocket/ci: Sync expectations for EfficientDet-Lite3x",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a8da68034bb10b134bdde3c3087680a879b2369b",
+        "description": "torx/tests: Pass the zoo's float modules config to the test suite",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a1bd08fa40c36e16ec425a49703d4badb3c338fb",
+        "description": "torx: Allow skipping quantization of submodules",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4a2ba77bb9ac621e0ac7ad915af558a8d4d9bb4e",
+        "description": "torx/tests: Use inputs from the zoo for whole models",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f612c002569937bd3965f3d834632770bb332c0c",
+        "description": "subprojects: Uprev the NPU model zoo for the processed model inputs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6e0a76433d950172d7e7543499b7b16b856c3242",
+        "description": "torx/tests: Add an output check specific to YOLOX",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6d71decb60a8b7fac5de2ba6a27957720bea6292",
+        "description": "torx/tests: Add specialized validation for whole models with logits",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ed09d38c88462318560dcd2f4a4b1183986bd66c",
+        "description": "d3d12: Skip redundant sampler table updates for texture-only shaders",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f8281cfa33e2e752d37b0d619ca53111bbe765de",
+        "description": "nvk: VK_EXT_attachment_feedback_loop_dynamic_state",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "14d600c7b21b7fb69cbca21e0a82348e825ab913",
+        "description": "ethosu: Allocate feature maps in SRAM",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e8623a889e5f9426567422a055b531e03106a214",
+        "description": "ethosu: Double-buffer staged coefficients in SRAM",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6bdb78cb4f46b9595c152e8c67c2232e8b83d4a5",
+        "description": "ethosu: Reserve SRAM for staged coefficients",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9bfbc18af13197fc035d647ceae0b58e8762cffc",
+        "description": "ethosu: Reuse one-to-one feature map allocations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7574854b1c165ea448f8aa12254651bfb0b926e4",
+        "description": "ethosu: Reuse IO buffer allocations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "caea48e75f610abfe80dc9d03f988491740a72aa",
+        "description": "ethosu: Move ethosu_is_feature_map_in_io()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ce080797ad39e778f8089e208754e6c051b21c66",
+        "description": "ethosu: Add detailed memory usage debug logging",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d15bf1ce9a7319a1e7c372f29a9f91c00b3d840b",
+        "description": "ethosu: Split feature map allocation from lowering",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bb59ce45785e8adf76678d3e170a8c44d1715ed1",
+        "description": "hermetic/android: Don't disable zstd, re-enable zlib for reference drivers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e06d79b8dd9e93f475ef7e86835bcc2f5d4d2b73",
+        "description": "iris: Fix logic typo on iris_init_compute_context",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2971460987ab7d37ebf4b473dcfb4d7d5f2180d5",
+        "notes": null
+    },
+    {
+        "sha": "02b7be4a14c587e35f90245deece661fdfb8da1b",
+        "description": "util: Only warn about missing shader stats validators on failure",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "13ebbc00adb3d7c8bfd9502c1d87d82c8407bad7",
         "description": "pan: avoid 0/0 with null texel buffer sizes",
         "nominated": true,
