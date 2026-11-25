@@ -222,23 +222,35 @@ vl_video_buffer_template(struct pipe_resource *templ,
    templ->height0 = height;
 }
 
-void
-vl_video_buffer_destroy(struct pipe_video_buffer *buffer)
+static void
+vl_video_buffer_update_context(struct pipe_video_buffer *buffer,
+                               struct pipe_context *context)
 {
    struct vl_video_buffer *buf = (struct vl_video_buffer *)buffer;
    unsigned i;
-
-   assert(buf);
 
    for (i = 0; i < VL_NUM_COMPONENTS; ++i) {
       if (buf->sampler_view_planes[i])
          buf->base.context->sampler_view_release(buf->base.context, buf->sampler_view_planes[i]);
       if (i < buf->num_sampler_view_components)
          buf->base.context->sampler_view_release(buf->base.context, buf->sampler_view_components[i]);
-      pipe_resource_reference(&buf->resources[i], NULL);
+      buf->sampler_view_planes[i] = NULL;
+      buf->sampler_view_components[i] = NULL;
    }
 
    vl_video_buffer_set_associated_data(buffer, NULL, NULL, NULL);
+   buf->num_sampler_view_components = 0;
+   buf->base.context = context;
+}
+
+void
+vl_video_buffer_destroy(struct pipe_video_buffer *buffer)
+{
+   struct vl_video_buffer *buf = (struct vl_video_buffer *)buffer;
+
+   assert(buf);
+
+   vl_video_buffer_update_context(buffer, NULL);
 
    FREE(buffer);
 }
@@ -490,6 +502,7 @@ vl_video_buffer_create_ex2(struct pipe_context *pipe,
    buffer->base.get_sampler_view_planes = vl_video_buffer_sampler_view_planes;
    buffer->base.get_sampler_view_components = vl_video_buffer_sampler_view_components;
    buffer->base.get_surfaces = vl_video_buffer_get_surfaces;
+   buffer->base.update_context = vl_video_buffer_update_context;
 
    for (i = 0; i < num_planes; ++i)
       buffer->resources[i] = resources[i];
