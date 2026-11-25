@@ -2235,7 +2235,7 @@ struct pipe_video_codec *radeon_create_encoder(struct pipe_context *context,
       return NULL;
 
    if (sctx->vcn_has_ctx) {
-      enc->ectx = context->screen->context_create(context->screen, NULL, PIPE_CONTEXT_COMPUTE_ONLY);
+      enc->ectx = context->screen->context_create(context->screen, NULL, sctx->context_flags);
       if (!enc->ectx)
          sctx->vcn_has_ctx = false;
    }
