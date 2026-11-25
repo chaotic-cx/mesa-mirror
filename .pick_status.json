@@ -1774,7 +1774,7 @@
         "description": "anv: ensure correct update of surface/sampler offsets in push constant data",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ff111fa82917991b42b48a9660572e7a1f0953b4",
         "notes": null
