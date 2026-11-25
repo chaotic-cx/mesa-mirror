@@ -5014,7 +5014,7 @@
         "description": "nvk: 64-bit float atomics are Turing+",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "825df24023a3cf1af2758786f6e18f1d712e1470",
         "notes": null
