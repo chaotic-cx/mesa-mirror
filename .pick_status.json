@@ -11074,7 +11074,7 @@
         "description": "gfxstream: wait for imported dma-buf attachment before vkAllocateMemory",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7b50e62179f201279d75700f8c53ad4d28fd4b32",
         "notes": null
