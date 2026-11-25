@@ -12,6 +12,7 @@ rocket_registers = custom_target(
 files_rocket = files(
   'rkt_coefs.c',
   'rkt_device.c',
+  'rkt_lower.c',
   'rkt_ml.c',
   'rkt_regcmd.c',
   'rkt_task.c',

@@ -154,6 +154,9 @@ void rkt_ml_subgraph_destroy(struct pipe_ml_device *pdevice,
 struct rkt_resource *rkt_get_tensor(struct rkt_ml_subgraph *subgraph,
                                     unsigned idx);
 
+struct rkt_operation *rkt_find_producer(struct rkt_ml_subgraph *subgraph,
+                                        unsigned tensor_index);
+
 bool rkt_is_depthwise(const struct pipe_ml_operation *poperation);
 
 void rkt_dump_buffer(const uint8_t *ptr, char *name, int operation_nr,
