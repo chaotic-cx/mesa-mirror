@@ -68,6 +68,9 @@ bool radv_sdma_supports_image(const struct radv_cmd_buffer *cmd_buffer, const st
 
 void radv_sdma_emit_nop(const struct radv_device *device, struct radv_cmd_stream *cs);
 
+void radv_sdma_clear_hiz(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                         const VkImageSubresourceRange *range, uint32_t value);
+
 #ifdef __cplusplus
 }
 #endif

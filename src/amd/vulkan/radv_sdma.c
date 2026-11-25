@@ -703,3 +703,24 @@ radv_sdma_supports_image(const struct radv_cmd_buffer *cmd_buffer, const struct 
 
    return true;
 }
+
+void
+radv_sdma_clear_hiz(const struct radv_device *device, struct radv_cmd_stream *cs, struct radv_image *image,
+                    const VkImageSubresourceRange *range, uint32_t value)
+{
+   const struct gfx12_hiz_layout *hiz = &image->planes[0].surface.u.gfx9.zs.hiz;
+   const uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
+   const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
+   const uint32_t last_level = range->baseMipLevel + level_count - 1;
+   const uint64_t clear_offset = hiz->mip_levels[range->baseMipLevel].offset;
+   const uint64_t clear_end = hiz->mip_levels[last_level].offset + hiz->mip_levels[last_level].size;
+
+   radv_cs_add_buffer(device->ws, cs->b, image->bindings[0].bo);
+
+   for (uint32_t layer = 0; layer < layer_count; layer++) {
+      const uint64_t va = image->bindings[0].addr + hiz->offset +
+                          (uint64_t)(range->baseArrayLayer + layer) * hiz->slice_size + clear_offset;
+
+      radv_sdma_fill_memory(device, cs, va, clear_end - clear_offset, value);
+   }
+}
