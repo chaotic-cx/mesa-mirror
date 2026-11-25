@@ -2175,25 +2175,6 @@ impl<'a> ShaderFromNir<'a> {
                     conversion,
                 });
             }
-            nir_intrinsic_load_global | nir_intrinsic_load_global_constant => {
-                let bits = intrin.def.bit_size * intrin.def.num_components;
-                let (addr, offset) = self.get_src_add_imm(&srcs[0], 16, true);
-                let is_const =
-                    intrin.intrinsic == nir_intrinsic_load_global_constant;
-                let dst = self.alloc_ssa(b, &intrin.def).into();
-                b.push_op(OpLoad {
-                    dst,
-                    dst_type: DataType::i(bits),
-                    is_tls: (intrin.access() & ACCESS_INCLUDE_HELPERS) != 0,
-                    access: if is_const {
-                        MemAccess::Const
-                    } else {
-                        mem_access_from_nir(intrin)
-                    },
-                    addr,
-                    offset: offset.try_into().unwrap(),
-                });
-            }
             nir_intrinsic_load_global_cvt_pan => {
                 assert_eq!(intrin.def.bit_size, intrin.dest_type().bit_size());
                 assert_eq!(intrin.def.num_components, intrin.num_components);
@@ -2342,8 +2323,7 @@ impl<'a> ShaderFromNir<'a> {
                 });
                 self.info.has_ld_gclk = true;
             }
-            nir_intrinsic_store_global
-            | nir_intrinsic_store_global_psiz_pan => {
+            nir_intrinsic_store_global_psiz_pan => {
                 let bits = srcs[0].bit_size() * srcs[0].num_components();
                 let mut data = self.get_src(&srcs[0]);
                 if bits == 8 {
@@ -2352,12 +2332,10 @@ impl<'a> ShaderFromNir<'a> {
                     data = data.half(0);
                 }
                 let (addr, offset) = self.get_src_add_imm(&srcs[1], 16, true);
-                let is_psiz =
-                    intrin.intrinsic == nir_intrinsic_store_global_psiz_pan;
                 b.push_op(OpStore {
                     src_type: DataType::i(bits),
                     is_tls: (intrin.access() & ACCESS_INCLUDE_HELPERS) != 0,
-                    is_psiz,
+                    is_psiz: true,
                     access: mem_access_from_nir(intrin),
                     data,
                     addr,
