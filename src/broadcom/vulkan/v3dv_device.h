@@ -25,6 +25,7 @@
 
 #include "v3dv_common.h"
 #include "v3dv_bo.h"
+#include "v3dv_cmd_buffer.h"
 #include "v3dv_limits.h"
 #include "v3dv_pipeline.h"
 #include "vk_device.h"
@@ -163,6 +164,11 @@ struct v3dv_queue {
    struct v3dv_device *device;
 
    struct v3dv_last_job_sync last_job_syncs;
+
+   /* If a driver submit finishes with a barrier this is used to merge it at
+    * the start of the next driver submit, so we don't lose the barrier.
+    */
+   struct v3dv_barrier_state pending_barrier;
 };
 
 VkResult v3dv_queue_driver_submit(struct vk_queue *vk_queue,
