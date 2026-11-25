@@ -1637,6 +1637,7 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
 
    case nir_intrinsic_store_global:
    case nir_intrinsic_store_global_psiz_pan: {
+      assert(!nir_intrinsic_has_base(instr) || nir_intrinsic_base(instr) == 0);
       bi_instr *I = bi_emit_store(b, instr, BI_SEG_NONE,
                                   va_memory_access_from_nir(instr));
       I->is_psiz_write = instr->intrinsic == nir_intrinsic_store_global_psiz_pan;
