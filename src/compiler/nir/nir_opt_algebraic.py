@@ -3981,6 +3981,9 @@ late_optimizations.extend([
    (('iadd', a, ('ineg', 'b')), ('isub', 'a', 'b'), 'options->has_isub || options->lower_ineg'),
    (('ineg', a), ('isub', 0, a), 'options->lower_ineg'),
    (('iabs', a), ('imax', a, ('ineg', a)), 'options->lower_iabs'),
+
+   (('~fsub(is_only_used_as_float)', ('fadd', a, b), a), b),
+   (('~fadd(is_only_used_as_float)', a, ('fsub', b, a)), b),
 ])
 
 for s in [8, 16, 32, 64]:
