@@ -11054,7 +11054,7 @@
         "description": "st/mesa: let textures fall back to a sampler-only format again",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0f66589c2a461524f324655ffc62503f259cb79b",
         "notes": null
