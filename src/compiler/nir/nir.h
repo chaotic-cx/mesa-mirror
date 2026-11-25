@@ -3976,6 +3976,8 @@ typedef struct nir_loop {
     */
    bool divergent_continue;
    bool divergent_break;
+
+   uint8_t pass_flags;
 } nir_loop;
 
 static inline bool
@@ -5306,6 +5308,8 @@ nir_if *nir_block_get_following_if(nir_block *block);
 nir_loop *nir_block_get_following_loop(nir_block *block);
 
 nir_block **nir_block_get_predecessors_sorted(const nir_block *block, void *mem_ctx);
+
+nir_loop *nir_get_loop_from_first_loop_block(nir_block *block);
 
 void nir_index_ssa_defs(nir_function_impl *impl);
 unsigned nir_index_instrs(nir_function_impl *impl);

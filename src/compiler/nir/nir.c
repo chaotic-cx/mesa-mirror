@@ -2250,6 +2250,16 @@ nir_index_instrs(nir_function_impl *impl)
    return index;
 }
 
+nir_loop *
+nir_get_loop_from_first_loop_block(nir_block *block)
+{
+   nir_cf_node *parent = block->cf_node.parent;
+
+   return parent->type == nir_cf_node_loop &&
+          block == nir_loop_first_block(nir_cf_node_as_loop(parent)) ?
+            nir_cf_node_as_loop(parent) : NULL;
+}
+
 void
 nir_shader_clear_pass_flags(nir_shader *shader)
 {
@@ -2258,6 +2268,11 @@ nir_shader_clear_pass_flags(nir_shader *shader)
          nir_foreach_instr(instr, block) {
             instr->pass_flags = 0;
          }
+
+         nir_loop *loop = nir_get_loop_from_first_loop_block(block);
+
+         if (loop)
+            loop->pass_flags = 0;
       }
    }
 }
