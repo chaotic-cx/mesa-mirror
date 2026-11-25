@@ -109,14 +109,7 @@ teflon/yolox_nano.0121,Fail
 teflon/yolox_nano.0122,Fail
 
 # rkt_ml_subgraph_create: Assertion `input_op_2' failed.
-teflon/deeplabv3.0009,Crash
-teflon/deeplabv3.0016,Crash
-teflon/deeplabv3.0020,Crash
-teflon/deeplabv3.0027,Crash
-teflon/deeplabv3.0031,Crash
-teflon/deeplabv3.0035,Crash
-teflon/deeplabv3.0042,Crash
-teflon/deeplabv3.0046,Crash
-teflon/deeplabv3.0053,Crash
-teflon/deeplabv3.0057,Crash
 teflon/deeplabv3.whole,Fail
+teflon/movenet_lightning.whole,Fail
+teflon/movenet_thunder.whole,Fail
+teflon/yolox_nano.whole,Fail

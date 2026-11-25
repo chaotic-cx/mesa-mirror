@@ -108,26 +108,87 @@ lower_pooling(struct rkt_ml_subgraph *subgraph,
    free(biases);
 }
 
-static void
-lower_add(struct rkt_ml_subgraph *subgraph,
-          const struct pipe_ml_operation *poperation)
+static unsigned
+count_readers(const struct pipe_ml_operation *poperations, unsigned count,
+              unsigned tensor_index)
 {
-   /* Fuse tensor addition into convolution*/
-   struct rkt_operation *input_op_1 =
-      rkt_find_producer(subgraph, poperation->input_tensors[1]->index);
-   struct rkt_operation *input_op_2 =
-      rkt_find_producer(subgraph, poperation->input_tensors[0]->index);
+   unsigned readers = 0;
 
-   assert(input_op_2);
+   for (unsigned i = 0; i < count; i++) {
+      for (unsigned j = 0; j < poperations[i].input_count; j++) {
+         if (poperations[i].input_tensors[j]->index == tensor_index)
+            readers++;
+      }
+   }
 
-   if (input_op_1 != NULL)
-      input_op_1->conv.addition_input = true;
+   return readers;
+}
 
-   fill_feature_map(&input_op_2->input2, poperation->input_tensors[1]);
+static bool
+can_fuse_add(const struct pipe_ml_operation *poperations, unsigned count,
+             const struct pipe_tensor *fused_input,
+             const struct pipe_tensor *other_input,
+             const struct rkt_operation *producer,
+             const struct rkt_operation *other_producer)
+{
+   if (producer == NULL)
+      return false;
 
-   input_op_2->output.index = poperation->output_tensors[0]->index;
-   input_op_2->output.scale = poperation->output_tensors[0]->scale;
-   input_op_2->output.zero_point = poperation->output_tensors[0]->zero_point;
+   bool other_input_ready =
+      other_producer == NULL || other_producer < producer;
+   bool other_input_is_own_input =
+      other_input->index == producer->input.index;
+
+   return producer->type == RKT_OPERATION_TYPE_CONVOLUTION &&
+          producer->input2.index == -1 &&
+          other_input_ready &&
+          !other_input_is_own_input &&
+          !fused_input->is_external_output &&
+          count_readers(poperations, count, fused_input->index) == 1;
+}
+
+static bool
+lower_add(struct rkt_ml_subgraph *subgraph,
+          const struct pipe_ml_operation *poperations, unsigned count,
+          const struct pipe_ml_operation *poperation,
+          struct rkt_operation *operation)
+{
+   for (unsigned i = 0; i < 2; i++) {
+      const struct pipe_tensor *fused_input = poperation->input_tensors[i];
+      const struct pipe_tensor *other_input =
+         poperation->input_tensors[1 - i];
+      struct rkt_operation *producer =
+         rkt_find_producer(subgraph, fused_input->index);
+      struct rkt_operation *other_producer =
+         rkt_find_producer(subgraph, other_input->index);
+
+      if (!can_fuse_add(poperations, count, fused_input, other_input,
+                        producer, other_producer))
+         continue;
+
+      /* Fuse tensor addition into convolution*/
+      if (other_producer != NULL &&
+          other_producer->type == RKT_OPERATION_TYPE_CONVOLUTION)
+         other_producer->conv.addition_input = true;
+
+      fill_feature_map(&producer->input2, other_input);
+
+      producer->output.index = poperation->output_tensors[0]->index;
+      producer->output.scale = poperation->output_tensors[0]->scale;
+      producer->output.zero_point = poperation->output_tensors[0]->zero_point;
+
+      return false;
+   }
+
+   operation->type = RKT_OPERATION_TYPE_ELTWISE;
+   operation->tasks = UTIL_DYNARRAY_INIT;
+   operation->eltwise.type = RKT_ELTWISE_TYPE_ADD;
+
+   fill_feature_map(&operation->input, poperation->input_tensors[0]);
+   fill_feature_map(&operation->input2, poperation->input_tensors[1]);
+   fill_feature_map(&operation->output, poperation->output_tensors[0]);
+
+   return true;
 }
 
 void
@@ -148,7 +209,9 @@ rkt_lower_graph(struct rkt_ml_subgraph *subgraph,
          util_dynarray_append(&subgraph->operations, operation);
          break;
       case PIPE_ML_OPERATION_TYPE_ADD:
-         lower_add(subgraph, &poperations[i]);
+         if (lower_add(subgraph, poperations, count, &poperations[i],
+                       &operation))
+            util_dynarray_append(&subgraph->operations, operation);
          break;
       default:
          DBG("poperation->type %d\n", poperations[i].type);
