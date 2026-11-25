@@ -61,15 +61,25 @@ insert_spill_fill(jay_builder *b,
             .type = JAY_TYPE_U32, .ex_desc = ADDRESS_REG, .bindless = true);
 }
 
-static void
-lower_mem_copy_swap(jay_function *f)
+static unsigned
+calculate_nr_mem(jay_function *f)
 {
    unsigned nr_mem = 0;
+
    jay_foreach_inst_in_func(f, block, I) {
       if (I->dst.file == MEM) {
          nr_mem = MAX2(nr_mem, I->dst.reg + 1);
       }
    }
+
+   assert(nr_mem > 0);
+   return nr_mem;
+}
+
+static void
+lower_mem_copy_swap(jay_function *f)
+{
+   unsigned nr_mem = calculate_nr_mem(f);
 
    jay_foreach_inst_in_func_safe(f, block, I) {
       jay_builder b = jay_init_builder(f, jay_before_inst(I));
@@ -126,16 +136,8 @@ jay_lower_spill(jay_function *func)
    jay_def sp =
       jay_bare_regs(UGPR, 32, ugpr_reservation, func->shader->dispatch_width);
 
-   /* Calculate how much stack space we need */
-   unsigned nr_mem = 0;
-   jay_foreach_inst_in_func(func, block, I) {
-      if (I->op == JAY_OPCODE_MOV && jay_is_send_like(I)) {
-         jay_def mem = I->dst.file == MEM ? I->dst : I->src[0];
-         nr_mem = MAX2(nr_mem, mem.reg + 1);
-      }
-   }
-
-   assert(nr_mem > 0);
+   /* Calculate how much stack space we need up front */
+   unsigned nr_mem = calculate_nr_mem(func);
 
    /* We burn the address & stack pointer registers for all spills/fills in a
     * shader. Preinitialize at the top using a scratch register.
