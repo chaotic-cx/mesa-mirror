@@ -7824,7 +7824,7 @@
         "description": "lavapipe: map MEMORY_PLANE_*_BIT_EXT aspects to image planes",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
