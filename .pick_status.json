@@ -4504,7 +4504,7 @@
         "description": "intel/executor: Fix autoswsb validation",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "54f88c7ca6b133283c214901d35e309cb72f70b9",
         "notes": null
