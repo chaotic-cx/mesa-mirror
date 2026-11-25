@@ -5306,6 +5306,20 @@ nir_loop_successor_block(nir_loop *loop)
 nir_if *nir_block_get_following_if(nir_block *block);
 
 nir_loop *nir_block_get_following_loop(nir_block *block);
+nir_loop *nir_find_next_loop(nir_block *block);
+
+/* Macros for visiting loops. */
+
+#define nir_foreach_loop(loop, impl)                                \
+   for (nir_loop *loop = nir_find_next_loop(nir_start_block(impl)); \
+        loop != NULL;                                               \
+        loop = nir_find_next_loop(nir_loop_first_block(loop)))
+
+/* This skips nested loops. */
+#define nir_foreach_outermost_loop(loop, impl)                      \
+   for (nir_loop *loop = nir_find_next_loop(nir_start_block(impl)); \
+        loop != NULL;                                               \
+        loop = nir_find_next_loop(nir_loop_successor_block(loop)))
 
 nir_block **nir_block_get_predecessors_sorted(const nir_block *block, void *mem_ctx);
 

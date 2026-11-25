@@ -2159,6 +2159,18 @@ nir_block_get_following_loop(nir_block *block)
    return nir_cf_node_as_loop(next_node);
 }
 
+nir_loop *
+nir_find_next_loop(nir_block *block)
+{
+   for (; block; block = nir_block_cf_tree_next(block)) {
+      nir_loop *loop = nir_block_get_following_loop(block);
+      if (loop)
+         return loop;
+   }
+
+   return NULL;
+}
+
 static int
 compare_block_index(const void *p1, const void *p2)
 {
