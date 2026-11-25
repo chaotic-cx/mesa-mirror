@@ -2040,7 +2040,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
       .filterMinmaxImageComponentMapping = pdev->info.gfx_level >= GFX9,
       .filterMinmaxSingleComponentFormats = true,
       .maxTimelineSemaphoreValueDifference = UINT64_MAX,
-      .framebufferIntegerColorSampleCounts = VK_SAMPLE_COUNT_1_BIT,
+      .framebufferIntegerColorSampleCounts = sample_counts,
 
       /* Vulkan 1.3 */
       .minSubgroupSize = pdev->info.gfx_level >= GFX10 ? 32 : 64,
