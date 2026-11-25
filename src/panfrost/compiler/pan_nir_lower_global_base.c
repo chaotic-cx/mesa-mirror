@@ -38,6 +38,20 @@ lower_global_base(nir_builder *b, nir_intrinsic_instr *intr, void *cb_data)
                            .access = nir_intrinsic_access(intr));
       return true;
 
+   case nir_intrinsic_global_atomic: {
+      b->cursor = nir_before_instr(&intr->instr);
+      nir_def *def = nir_global_atomic_pan(b, intr->def.bit_size,
+                                          intr->src[0].ssa, intr->src[1].ssa,
+                                          .base = 0,
+                                          .access = nir_intrinsic_access(intr),
+                                          .atomic_op = nir_intrinsic_atomic_op(intr));
+      def->divergent = intr->def.divergent;
+      def->loop_invariant = intr->def.loop_invariant;
+      nir_def_replace(&intr->def, def);
+
+      return true;
+   }
+
    default:
       return false;
    }

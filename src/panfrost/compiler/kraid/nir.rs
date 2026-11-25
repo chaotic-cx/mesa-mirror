@@ -2042,7 +2042,7 @@ impl<'a> ShaderFromNir<'a> {
                 );
                 self.set_ssa(&intrin.def, vec![ssa]);
             }
-            nir_intrinsic_global_atomic => {
+            nir_intrinsic_global_atomic_pan => {
                 let atom_op = match intrin.atomic_op() {
                     nir_atomic_op_iadd => AtomOp::IAdd,
                     nir_atomic_op_imin => AtomOp::SMin,
@@ -2065,7 +2065,8 @@ impl<'a> ShaderFromNir<'a> {
                     self.alloc_ssa(b, &intrin.def).into()
                 };
 
-                let (addr, offset) = self.get_src_add_imm(&srcs[0], 8, false);
+                let addr = self.get_src(&srcs[0]);
+                let offset = intrin.base();
                 let data = self.get_src(&srcs[1]);
                 if let Some(atom1_op) =
                     srcs[1].as_int().and_then(|data| atom_op.as_atom1(data))
