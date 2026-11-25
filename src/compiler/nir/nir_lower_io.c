@@ -1078,6 +1078,7 @@ nir_get_io_offset_src_number(const nir_intrinsic_instr *instr)
    case nir_intrinsic_store_global_etna:
    case nir_intrinsic_store_global_nv:
    case nir_intrinsic_store_global_pan:
+   case nir_intrinsic_store_global_psiz_pan:
    case nir_intrinsic_store_urb_lsc_intel:
    case nir_intrinsic_store_scratch:
    case nir_intrinsic_store_scratch_nv:

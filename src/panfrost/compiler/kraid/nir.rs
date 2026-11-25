@@ -2331,7 +2331,8 @@ impl<'a> ShaderFromNir<'a> {
                 } else if bits == 16 {
                     data = data.half(0);
                 }
-                let (addr, offset) = self.get_src_add_imm(&srcs[1], 16, true);
+                let addr = self.get_src(&srcs[1]);
+                let offset = intrin.base();
                 b.push_op(OpStore {
                     src_type: DataType::i(bits),
                     is_tls: (intrin.access() & ACCESS_INCLUDE_HELPERS) != 0,

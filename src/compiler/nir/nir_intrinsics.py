@@ -1912,7 +1912,7 @@ store("global_cvt_pan", [1, 1], indices=[SRC_TYPE, ACCESS])
 # Same exact opcode as store_global, but used to tag a gl_PointSize write.
 # This is needed to later mask out the write in the backend.
 # src[] = { value, address }
-store("global_psiz_pan", [1], indices=[WRITE_MASK, ACCESS])
+store("global_psiz_pan", [1], indices=[BASE, WRITE_MASK, ACCESS])
 
 # Base index of the output buffer passed into the IDVS on Valhall.
 system_value("idvs_output_buf_index_pan", 1, bit_sizes=[32])

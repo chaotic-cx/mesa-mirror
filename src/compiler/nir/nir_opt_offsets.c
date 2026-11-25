@@ -407,6 +407,7 @@ process_instr(nir_builder *b, nir_instr *instr, void *s)
    case nir_intrinsic_load_global_pan:
       return try_fold_load_store(b, intrin, state, 0, INT16_MIN, INT16_MAX, false);
    case nir_intrinsic_store_global_pan:
+   case nir_intrinsic_store_global_psiz_pan:
       return try_fold_load_store(b, intrin, state, 1, INT16_MIN, INT16_MAX, false);
 
    default:
