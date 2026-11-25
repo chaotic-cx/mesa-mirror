@@ -272,6 +272,8 @@ rkt_ml_operation_supported(struct pipe_ml_device *pdevice,
 
       supported = input_tensor->data == NULL &&
                   input2_tensor->data == NULL &&
+                  !input_tensor->is_signed &&
+                  !input2_tensor->is_signed &&
                   !memcmp(input_tensor->dims, input2_tensor->dims,
                           sizeof(input_tensor->dims));
       break;
