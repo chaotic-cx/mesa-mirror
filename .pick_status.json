@@ -6034,7 +6034,7 @@
         "description": "st/mesa: generate mipmaps when the texture has no resource yet",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "85dfed93fe2a6aace7dd2e08f97760e7062e6eb3",
         "notes": null
