@@ -21,6 +21,9 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
+#include <cstdlib>
+#include <cstring>
+
 #include <gtest/gtest.h>
 
 #include <windows.h>
@@ -34,7 +37,7 @@
 class window
 {
 public:
-   window(UINT width = 64, UINT height = 64);
+   window(UINT width = 64, UINT height = 64, int pixel_format = 0);
    ~window();
 
    HWND get_hwnd() const { return _window; };
@@ -52,7 +55,7 @@ private:
    HGLRC _hglrc = nullptr;
 };
 
-window::window(uint32_t width, uint32_t height)
+window::window(uint32_t width, uint32_t height, int pixel_format)
 {
    _window = CreateWindowW(
       L"STATIC",
@@ -95,9 +98,13 @@ window::window(uint32_t width, uint32_t height)
        0,                              /* reserved */
        0, 0, 0,                        /* no layer, visible, damage masks */
    };
-   int pixel_format = ChoosePixelFormat(_hdc, &pfd);
-   if (pixel_format == 0)
+   if (pixel_format == 0) {
+      pixel_format = ChoosePixelFormat(_hdc, &pfd);
+      if (pixel_format == 0)
+         return;
+   } else if (!DescribePixelFormat(_hdc, pixel_format, sizeof(pfd), &pfd)) {
       return;
+   }
    if (!SetPixelFormat(_hdc, pixel_format, &pfd))
       return;
 
@@ -291,6 +298,256 @@ TEST(wgl, forward_compatible_profile)
          EXPECT_EQ(profile, c.expect_core ? GL_CONTEXT_CORE_PROFILE_BIT
                                           : GL_CONTEXT_COMPATIBILITY_PROFILE_BIT);
       }
+   }
+}
+
+static bool
+has_wgl_extension(const char *exts, const char *name)
+{
+   if (!exts)
+      return false;
+   const size_t len = strlen(name);
+   const char *p = exts;
+   while ((p = strstr(p, name)) != nullptr) {
+      if ((p == exts || p[-1] == ' ') && (p[len] == '\0' || p[len] == ' '))
+         return true;
+      p += len;
+   }
+   return false;
+}
+
+#define WGL_NUMBER_PIXEL_FORMATS_ARB      0x2000
+#define WGL_DRAW_TO_WINDOW_ARB            0x2001
+#define WGL_DOUBLE_BUFFER_ARB             0x2011
+#define WGL_PIXEL_TYPE_ARB                0x2013
+#define WGL_RED_BITS_ARB                  0x2015
+#define WGL_GREEN_BITS_ARB                0x2017
+#define WGL_BLUE_BITS_ARB                 0x2019
+#define WGL_ALPHA_BITS_ARB                0x201B
+#define WGL_TYPE_RGBA_ARB                 0x202B
+#define WGL_SAMPLES_ARB                   0x2042
+#define WGL_TYPE_RGBA_FLOAT_ARB           0x21A0
+#define WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB  0x20A9
+#define GL_FRAMEBUFFER                    0x8D40
+#define GL_FRAMEBUFFER_SRGB               0x8DB9
+#define GL_FRAMEBUFFER_SRGB_CAPABLE_EXT   0x8DBA
+#define GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING 0x8210
+#define GL_SRGB                           0x8C40
+
+TEST(wgl, framebuffer_srgb)
+{
+   int srgb_pf = 0;
+   int non_srgb_pf = 0;
+
+   {
+      window wnd;
+      ASSERT_TRUE(wnd.valid());
+      HDC hdc = wnd.get_hdc();
+
+      using pwglGetExtensionsStringARB = const char *(WINAPI *)(HDC);
+      using pwglGetExtensionsStringEXT = const char *(WINAPI *)(void);
+      using pwglGetPixelFormatAttribivARB = BOOL(WINAPI *)(HDC, int, int, UINT, const int *, int *);
+      using pwglGetPixelFormatAttribfvARB = BOOL(WINAPI *)(HDC, int, int, UINT, const int *, FLOAT *);
+      using pwglChoosePixelFormatARB = BOOL(WINAPI *)(HDC, const int *, const FLOAT *, UINT, int *, UINT *);
+
+      auto wglGetExtensionsStringARB =
+         (pwglGetExtensionsStringARB)wglGetProcAddress("wglGetExtensionsStringARB");
+      auto wglGetExtensionsStringEXT =
+         (pwglGetExtensionsStringEXT)wglGetProcAddress("wglGetExtensionsStringEXT");
+      auto wglGetPixelFormatAttribivARB =
+         (pwglGetPixelFormatAttribivARB)wglGetProcAddress("wglGetPixelFormatAttribivARB");
+      auto wglGetPixelFormatAttribfvARB =
+         (pwglGetPixelFormatAttribfvARB)wglGetProcAddress("wglGetPixelFormatAttribfvARB");
+      auto wglChoosePixelFormatARB =
+         (pwglChoosePixelFormatARB)wglGetProcAddress("wglChoosePixelFormatARB");
+
+      ASSERT_NE(wglGetExtensionsStringARB, nullptr);
+      ASSERT_NE(wglGetExtensionsStringEXT, nullptr);
+      ASSERT_NE(wglGetPixelFormatAttribivARB, nullptr);
+      ASSERT_NE(wglGetPixelFormatAttribfvARB, nullptr);
+      ASSERT_NE(wglChoosePixelFormatARB, nullptr);
+
+      EXPECT_EQ(wglGetExtensionsStringARB(nullptr), nullptr);
+      const char *ext_arb = wglGetExtensionsStringARB(hdc);
+      const char *ext_ext = wglGetExtensionsStringEXT();
+      const char *gl_exts = (const char *)glGetString(GL_EXTENSIONS);
+      if (!has_wgl_extension(gl_exts, "GL_EXT_framebuffer_sRGB")) {
+         EXPECT_FALSE(has_wgl_extension(ext_arb, "WGL_ARB_framebuffer_sRGB"));
+         EXPECT_FALSE(has_wgl_extension(ext_arb, "WGL_EXT_framebuffer_sRGB"));
+         EXPECT_FALSE(has_wgl_extension(ext_ext, "WGL_ARB_framebuffer_sRGB"));
+         EXPECT_FALSE(has_wgl_extension(ext_ext, "WGL_EXT_framebuffer_sRGB"));
+         GTEST_SKIP() << "Driver does not support GL_EXT_framebuffer_sRGB";
+      }
+
+      EXPECT_TRUE(has_wgl_extension(ext_arb, "WGL_ARB_framebuffer_sRGB"));
+      EXPECT_TRUE(has_wgl_extension(ext_arb, "WGL_EXT_framebuffer_sRGB"));
+      EXPECT_TRUE(has_wgl_extension(ext_ext, "WGL_ARB_framebuffer_sRGB"));
+      EXPECT_TRUE(has_wgl_extension(ext_ext, "WGL_EXT_framebuffer_sRGB"));
+
+      const int num_attr = WGL_NUMBER_PIXEL_FORMATS_ARB;
+      int num_formats = 0;
+      ASSERT_TRUE(wglGetPixelFormatAttribivARB(hdc, 0, 0, 1, &num_attr, &num_formats));
+      ASSERT_GT(num_formats, 0);
+
+      const int srgb_attr = WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB;
+      int srgb_val = -1;
+      EXPECT_FALSE(wglGetPixelFormatAttribivARB(hdc, 0, 0, 1, &srgb_attr, &srgb_val));
+      EXPECT_FALSE(wglGetPixelFormatAttribivARB(hdc, num_formats + 1, 0, 1, &srgb_attr, &srgb_val));
+      EXPECT_FALSE(wglGetPixelFormatAttribivARB(hdc, 1, 1, 1, &srgb_attr, &srgb_val));
+
+      int srgb_count = 0;
+      for (int i = 1; i <= num_formats; ++i) {
+         const int attrs[] = {
+            WGL_PIXEL_TYPE_ARB,
+            WGL_RED_BITS_ARB,
+            WGL_GREEN_BITS_ARB,
+            WGL_BLUE_BITS_ARB,
+            WGL_DRAW_TO_WINDOW_ARB,
+            WGL_DOUBLE_BUFFER_ARB,
+            WGL_SAMPLES_ARB,
+            WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB,
+         };
+         int vals[8] = {};
+         FLOAT fval = -1.0f;
+         ASSERT_TRUE(wglGetPixelFormatAttribivARB(hdc, i, 0, 8, attrs, vals));
+         ASSERT_TRUE(wglGetPixelFormatAttribfvARB(hdc, i, 0, 1, &srgb_attr, &fval));
+         EXPECT_TRUE(vals[7] == 0 || vals[7] == 1);
+         EXPECT_FLOAT_EQ(fval, (FLOAT)vals[7]);
+         if (vals[0] == WGL_TYPE_RGBA_ARB && vals[1] == 8 && vals[2] == 8 && vals[3] == 8) {
+            if (vals[4] == 1 && vals[6] == 0)
+               EXPECT_EQ(vals[7], 1);
+            if (vals[7] == 1)
+               ++srgb_count;
+         } else {
+            EXPECT_EQ(vals[7], 0);
+            if (non_srgb_pf == 0 && vals[0] == WGL_TYPE_RGBA_ARB &&
+                vals[4] == 1 && vals[5] == 1 && vals[6] == 0)
+               non_srgb_pf = i;
+         }
+      }
+      ASSERT_GT(srgb_count, 0);
+
+      int formats[32] = {};
+      UINT count = 0;
+      const int req_srgb[] = {
+         WGL_DRAW_TO_WINDOW_ARB, GL_TRUE,
+         WGL_DOUBLE_BUFFER_ARB, GL_TRUE,
+         WGL_ALPHA_BITS_ARB, 8,
+         WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, GL_TRUE,
+         0,
+      };
+      ASSERT_TRUE(wglChoosePixelFormatARB(hdc, req_srgb, nullptr, 32, formats, &count));
+      ASSERT_GT(count, 0u);
+      for (UINT i = 0; i < count; ++i) {
+         ASSERT_TRUE(wglGetPixelFormatAttribivARB(hdc, formats[i], 0, 1, &srgb_attr, &srgb_val));
+         EXPECT_EQ(srgb_val, 1);
+      }
+      srgb_pf = formats[0];
+
+      const FLOAT freq_srgb[] = {
+         (FLOAT)WGL_DRAW_TO_WINDOW_ARB, 1.0f,
+         (FLOAT)WGL_DOUBLE_BUFFER_ARB, 1.0f,
+         (FLOAT)WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, 1.0f,
+         0.0f,
+      };
+      count = 0;
+      ASSERT_TRUE(wglChoosePixelFormatARB(hdc, nullptr, freq_srgb, 32, formats, &count));
+      ASSERT_GT(count, 0u);
+      ASSERT_TRUE(wglGetPixelFormatAttribivARB(hdc, formats[0], 0, 1, &srgb_attr, &srgb_val));
+      EXPECT_EQ(srgb_val, 1);
+
+      const int req_false[] = {
+         WGL_DRAW_TO_WINDOW_ARB, GL_TRUE,
+         WGL_PIXEL_TYPE_ARB, WGL_TYPE_RGBA_ARB,
+         WGL_RED_BITS_ARB, 8,
+         WGL_ALPHA_BITS_ARB, 8,
+         WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, GL_FALSE,
+         0,
+      };
+      count = 0;
+      ASSERT_TRUE(wglChoosePixelFormatARB(hdc, req_false, nullptr, 32, formats, &count));
+      ASSERT_GT(count, 0u);
+      const int bits_attrs[] = { WGL_RED_BITS_ARB, WGL_ALPHA_BITS_ARB };
+      int bits_vals[2] = {};
+      ASSERT_TRUE(wglGetPixelFormatAttribivARB(hdc, formats[0], 0, 2, bits_attrs, bits_vals));
+      EXPECT_EQ(bits_vals[0], 8);
+      EXPECT_EQ(bits_vals[1], 8);
+
+      const int req_float_srgb[] = {
+         WGL_PIXEL_TYPE_ARB, WGL_TYPE_RGBA_FLOAT_ARB,
+         WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, GL_TRUE,
+         0,
+      };
+      count = 0;
+      ASSERT_TRUE(wglChoosePixelFormatARB(hdc, req_float_srgb, nullptr, 32, formats, &count));
+      EXPECT_EQ(count, 0u);
+
+      const int req_invalid[] = {
+         WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, 2,
+         0,
+      };
+      count = 0;
+      ASSERT_TRUE(wglChoosePixelFormatARB(hdc, req_invalid, nullptr, 32, formats, &count));
+      EXPECT_EQ(count, 0u);
+   }
+
+   ASSERT_GT(srgb_pf, 0);
+   {
+      window srgb_wnd(64, 64, srgb_pf);
+      ASSERT_TRUE(srgb_wnd.valid());
+
+      GLint capable = 0;
+      glGetIntegerv(GL_FRAMEBUFFER_SRGB_CAPABLE_EXT, &capable);
+      EXPECT_EQ(capable, GL_TRUE);
+
+      using pglGetFramebufferAttachmentParameteriv = void(APIENTRY *)(GLenum, GLenum, GLenum, GLint *);
+      auto glGetFramebufferAttachmentParameteriv =
+         (pglGetFramebufferAttachmentParameteriv)wglGetProcAddress("glGetFramebufferAttachmentParameteriv");
+      if (glGetFramebufferAttachmentParameteriv) {
+         GLint encoding = 0;
+         glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_BACK_LEFT,
+                                               GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &encoding);
+         EXPECT_EQ(encoding, GL_SRGB);
+      }
+
+      EXPECT_FALSE(glIsEnabled(GL_FRAMEBUFFER_SRGB));
+
+      unsigned char px[4] = {};
+      glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT);
+      glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+      EXPECT_LE(std::abs((int)px[0] - 26), 2);
+
+      glEnable(GL_FRAMEBUFFER_SRGB);
+      glClear(GL_COLOR_BUFFER_BIT);
+      glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+      EXPECT_LE(std::abs((int)px[0] - 89), 2);
+   }
+
+   if (non_srgb_pf > 0) {
+      window linear_wnd(64, 64, non_srgb_pf);
+      ASSERT_TRUE(linear_wnd.valid());
+
+      GLint capable = -1;
+      glGetIntegerv(GL_FRAMEBUFFER_SRGB_CAPABLE_EXT, &capable);
+      EXPECT_EQ(capable, GL_FALSE);
+
+      using pglGetFramebufferAttachmentParameteriv = void(APIENTRY *)(GLenum, GLenum, GLenum, GLint *);
+      auto glGetFramebufferAttachmentParameteriv =
+         (pglGetFramebufferAttachmentParameteriv)wglGetProcAddress("glGetFramebufferAttachmentParameteriv");
+      if (glGetFramebufferAttachmentParameteriv) {
+         GLint encoding = 0;
+         glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_BACK_LEFT,
+                                               GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &encoding);
+         EXPECT_EQ(encoding, GL_LINEAR);
+      }
+
+      unsigned char px[4] = {};
+      glEnable(GL_FRAMEBUFFER_SRGB);
+      glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT);
+      glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+      EXPECT_LE(std::abs((int)px[0] - 26), 2);
    }
 }
 

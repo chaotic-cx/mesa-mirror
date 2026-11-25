@@ -91,6 +91,7 @@ struct stw_device
 
    bool initialized;
    bool zink;
+   bool has_srgb;
 };
 
 

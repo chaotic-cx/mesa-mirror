@@ -33,6 +33,9 @@
 #include "util/u_debug.h"
 #include "util/u_memory.h"
 
+#include "state_tracker/st_format.h"
+
+#include <windows.h>
 #include <GL/gl.h>
 #include "stw_gdishim.h"
 #include "gldrv.h"
@@ -134,7 +137,8 @@ stw_pixelformat_add(struct stw_device *stw_dev,
                     const struct stw_pf_depth_info *depth,
                     unsigned accum,
                     unsigned flags,
-                    unsigned samples)
+                    unsigned samples,
+                    bool srgb_capable)
 {
    struct stw_pixelformat_info *pfi;
 
@@ -217,6 +221,11 @@ stw_pixelformat_add(struct stw_device *stw_dev,
 
    pfi->bindToTextureRGB = true;
 
+   /* WGL_ARB_framebuffer_sRGB / WGL_EXT_framebuffer_sRGB */
+   pfi->srgb_capable = srgb_capable;
+   if (srgb_capable)
+      stw_dev->has_srgb = true;
+
    if (!extended) {
       ++stw_dev->pixelformat_count;
       assert(stw_dev->pixelformat_count ==
@@ -226,12 +235,33 @@ stw_pixelformat_add(struct stw_device *stw_dev,
 }
 
 
+static bool
+stw_screen_has_srgb(struct pipe_screen *screen)
+{
+   /* Match st_init_extensions() criteria for EXT_framebuffer_sRGB. */
+   return screen->caps.dest_surface_srgb_control &&
+          (screen->is_format_supported(screen, PIPE_FORMAT_B8G8R8A8_SRGB,
+                                       PIPE_TEXTURE_2D, 0, 0,
+                                       PIPE_BIND_RENDER_TARGET |
+                                       PIPE_BIND_SAMPLER_VIEW) ||
+           screen->is_format_supported(screen, PIPE_FORMAT_R8G8B8A8_SRGB,
+                                       PIPE_TEXTURE_2D, 0, 0,
+                                       PIPE_BIND_RENDER_TARGET |
+                                       PIPE_BIND_SAMPLER_VIEW) ||
+           screen->is_format_supported(screen, PIPE_FORMAT_A8B8G8R8_SRGB,
+                                       PIPE_TEXTURE_2D, 0, 0,
+                                       PIPE_BIND_RENDER_TARGET |
+                                       PIPE_BIND_SAMPLER_VIEW));
+}
+
+
 /**
  * Add the depth/stencil/accum/ms variants for a list of color formats.
  */
 static unsigned
 add_color_format_variants(const struct stw_pf_color_info *color_formats,
-                          unsigned num_color_formats, bool extended)
+                          unsigned num_color_formats, bool extended,
+                          bool has_srgb)
 {
    struct pipe_screen *screen = stw_dev->screen;
    unsigned cfmt, ms, ds, acc, f;
@@ -278,6 +308,17 @@ add_color_format_variants(const struct stw_pf_color_info *color_formats,
             continue;
          }
 
+         enum pipe_format srgb_format =
+            util_format_srgb(color_formats[cfmt].format);
+         bool srgb_capable =
+            has_srgb &&
+            srgb_format != PIPE_FORMAT_NONE &&
+            st_pipe_format_to_mesa_format(srgb_format) != MESA_FORMAT_NONE &&
+            screen->is_format_supported(screen, srgb_format,
+                                        PIPE_TEXTURE_2D, samples, samples,
+                                        PIPE_BIND_DISPLAY_TARGET |
+                                        PIPE_BIND_RENDER_TARGET);
+
          for (ds = 0; ds < ARRAY_SIZE(stw_pf_depth_stencil); ds++) {
             const struct stw_pf_depth_info *depth = &stw_pf_depth_stencil[ds];
 
@@ -293,7 +334,8 @@ add_color_format_variants(const struct stw_pf_color_info *color_formats,
                   continue;
                for (acc = 0; acc < 2; acc++) {
                   stw_pixelformat_add(stw_dev, extended, &color_formats[cfmt],
-                                       depth, acc * 16, stw_pf_flag[f], samples);
+                                       depth, acc * 16, stw_pf_flag[f], samples,
+                                       srgb_capable);
                   num_added++;
                }
             }
@@ -314,14 +356,18 @@ stw_pixelformat_init(void)
 
    stw_dev->pixelformats = UTIL_DYNARRAY_INIT;
 
+   bool has_srgb = stw_screen_has_srgb(stw_dev->screen);
+
    /* normal, displayable formats */
    num_formats = add_color_format_variants(stw_pf_color,
-                                           ARRAY_SIZE(stw_pf_color), false);
+                                           ARRAY_SIZE(stw_pf_color), false,
+                                           has_srgb);
    assert(num_formats > 0);
 
    /* extended, pbuffer-only formats */
    add_color_format_variants(stw_pf_color_extended,
-                             ARRAY_SIZE(stw_pf_color_extended), true);
+                             ARRAY_SIZE(stw_pf_color_extended), true,
+                             has_srgb);
 
    assert(stw_dev->pixelformat_count <=
           util_dynarray_num_elements(&stw_dev->pixelformats,

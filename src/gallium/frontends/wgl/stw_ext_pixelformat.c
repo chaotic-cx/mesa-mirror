@@ -47,6 +47,10 @@
 #include "stw_device.h"
 #include "stw_pixelformat.h"
 
+static_assert(WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB ==
+              WGL_FRAMEBUFFER_SRGB_CAPABLE_EXT,
+              "ARB and EXT framebuffer_sRGB tokens must match");
+
 
 static bool
 stw_query_attrib(HDC hdc, int iPixelFormat, int iLayerPlane, int attrib, int *pvalue)
@@ -267,6 +271,15 @@ stw_query_attrib(HDC hdc, int iPixelFormat, int iLayerPlane, int attrib, int *pv
       break;
 
 
+   /* WGL_ARB_framebuffer_sRGB / WGL_EXT_framebuffer_sRGB */
+
+   case WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB:
+      if (!stw_dev->has_srgb)
+         return false;
+      *pvalue = pfi->srgb_capable;
+      break;
+
+
    default:
       return false;
    }
@@ -324,6 +337,9 @@ static const struct attrib_match_info attrib_match[] = {
    /* WGL_ARB_render_texture */
    { WGL_BIND_TO_TEXTURE_RGB_ARB, 0, false },
    { WGL_BIND_TO_TEXTURE_RGBA_ARB, 0, false },
+
+   /* WGL_ARB_framebuffer_sRGB / WGL_EXT_framebuffer_sRGB */
+   { WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, 0, false },
 };
 
 struct stw_pixelformat_score

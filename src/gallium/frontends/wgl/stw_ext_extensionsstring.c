@@ -33,8 +33,15 @@
 #include <GL/gl.h>
 #include <GL/wglext.h>
 
+#include "stw_device.h"
 
-static const char *stw_extension_string = 
+
+#define STW_SRGB_EXTENSIONS \
+   "WGL_ARB_framebuffer_sRGB " \
+   "WGL_EXT_framebuffer_sRGB "
+
+static const char stw_extension_string[] =
+   STW_SRGB_EXTENSIONS
    "WGL_ARB_create_context "
    "WGL_ARB_create_context_profile "
    "WGL_ARB_create_context_robustness "
@@ -51,6 +58,17 @@ static const char *stw_extension_string =
    "WGL_EXT_swap_control";
 
 
+static const char *
+stw_get_extensions_string(void)
+{
+   if (stw_dev && stw_dev->has_srgb) {
+      return stw_extension_string;
+   }
+
+   return stw_extension_string + sizeof(STW_SRGB_EXTENSIONS) - 1;
+}
+
+
 WINGDIAPI const char * APIENTRY
 wglGetExtensionsStringARB(
    HDC hdc )
@@ -59,12 +77,12 @@ wglGetExtensionsStringARB(
       return NULL;
    }
 
-   return stw_extension_string;
+   return stw_get_extensions_string();
 }
 
 
 WINGDIAPI const char * APIENTRY
 wglGetExtensionsStringEXT( void )
 {
-   return stw_extension_string;
+   return stw_get_extensions_string();
 }

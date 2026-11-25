@@ -52,6 +52,9 @@ struct stw_pixelformat_info
    bool bindToTextureRGB;
    bool bindToTextureRGBA;
 
+   /** WGL_ARB_framebuffer_sRGB / WGL_EXT_framebuffer_sRGB */
+   bool srgb_capable;
+
    int iPixelFormat;
 };
 
