@@ -6264,7 +6264,7 @@
         "description": "intel/gen: Decode legacy SEND descriptors on Gfx35",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "10d15260c86f922cef72534f2f7d51fdb88ac1b8",
         "notes": null
