@@ -190,26 +190,28 @@ lower_convolution(struct rkt_ml_subgraph *subgraph,
                   const struct pipe_ml_operation *poperation,
                   struct rkt_operation *operation)
 {
+   operation->type = RKT_OPERATION_TYPE_CONVOLUTION;
    operation->tasks = UTIL_DYNARRAY_INIT;
 
-   operation->depthwise = rkt_is_depthwise(poperation);
-   operation->padding_top = poperation->conv.padding_top;
-   operation->padding_bottom = poperation->conv.padding_bottom;
-   operation->padding_left = poperation->conv.padding_left;
-   operation->padding_right = poperation->conv.padding_right;
-   operation->stride = poperation->conv.stride_x;
+   operation->conv.depthwise = rkt_is_depthwise(poperation);
+   operation->conv.padding_top = poperation->conv.padding_top;
+   operation->conv.padding_bottom = poperation->conv.padding_bottom;
+   operation->conv.padding_left = poperation->conv.padding_left;
+   operation->conv.padding_right = poperation->conv.padding_right;
+   operation->conv.stride = poperation->conv.stride_x;
 
    fill_feature_map(&operation->input, poperation->input_tensors[0]);
    fill_feature_map(&operation->output, poperation->output_tensors[0]);
 
-   operation->weights_width = poperation->conv.weight_tensor->dims[1];
-   operation->weights_height = poperation->conv.weight_tensor->dims[2];
-   operation->weights_zero_point = poperation->conv.weight_tensor->zero_point;
-   operation->weights_scale = poperation->conv.weight_tensor->scale;
+   operation->conv.weights_width = poperation->conv.weight_tensor->dims[1];
+   operation->conv.weights_height = poperation->conv.weight_tensor->dims[2];
+   operation->conv.weights_zero_point =
+      poperation->conv.weight_tensor->zero_point;
+   operation->conv.weights_scale = poperation->conv.weight_tensor->scale;
 
-   operation->weights = rkt_fill_weights(subgraph, poperation);
-   operation->biases =
-      rkt_fill_biases(subgraph, poperation, &operation->truncate_bits);
+   operation->conv.weights = rkt_fill_weights(subgraph, poperation);
+   operation->conv.biases =
+      rkt_fill_biases(subgraph, poperation, &operation->conv.truncate_bits);
 }
 
 static struct rkt_operation *
@@ -434,7 +436,7 @@ rkt_ml_subgraph_create(struct pipe_ml_device *pdevice,
          assert(input_op_2);
 
          if (input_op_1 != NULL)
-            input_op_1->addition_input = true;
+            input_op_1->conv.addition_input = true;
 
          fill_feature_map(&input_op_2->input2,
                           poperations[i].input_tensors[1]);
@@ -497,7 +499,8 @@ rkt_ml_subgraph_invoke(struct pipe_context *pcontext,
       struct rkt_resource *input_tensor =
          rkt_get_tensor(subgraph, operation->input.index);
       if (output_channels == 1 && input_channels == 1 &&
-          !operation->addition_input && (operation->input2.index == -1)) {
+          !operation->conv.addition_input &&
+          (operation->input2.index == -1)) {
          pipe_buffer_copy(pcontext, &input_tensor->base, input, 0, 0,
                           pipe_buffer_size(input));
       } else {
@@ -701,8 +704,13 @@ free_operation(struct rkt_operation *operation)
 {
    util_dynarray_fini(&operation->tasks);
    pipe_resource_reference(&operation->regcmd, NULL);
-   pipe_resource_reference(&operation->weights, NULL);
-   pipe_resource_reference(&operation->biases, NULL);
+
+   switch (operation->type) {
+   case RKT_OPERATION_TYPE_CONVOLUTION:
+      pipe_resource_reference(&operation->conv.weights, NULL);
+      pipe_resource_reference(&operation->conv.biases, NULL);
+      break;
+   }
 }
 
 void

@@ -57,7 +57,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
               CNA_CONV_CON1_ARGB_IN(8);
    }
 
-   if (operation->depthwise)
+   if (operation->conv.depthwise)
       con1 |= CNA_CONV_CON1_CONV_MODE(3);
 
    EMIT(REG_CNA_CONV_CON1, con1);
@@ -103,7 +103,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
       unsigned scale = 16384;
       unsigned offset = 65408;
 
-      if (operation->addition_input || operation->input2.index != -1) {
+      if (operation->conv.addition_input || operation->input2.index != -1) {
          truncate = 15;
          scale = 32388;
       }
@@ -151,7 +151,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
         CNA_FC_DATA_SIZE1_DMA_CHANNEL(task->input_channels));
    EMIT(REG_CNA_DCOMP_CTRL, 0);
    EMIT(REG_CNA_DCOMP_REGNUM, 0);
-   EMIT(REG_CNA_DCOMP_ADDR0, rkt_resource(operation->weights)->phys_addr);
+   EMIT(REG_CNA_DCOMP_ADDR0, rkt_resource(operation->conv.weights)->phys_addr);
    EMIT(REG_CNA_DCOMP_AMOUNT0, 0);
    EMIT(REG_CNA_DCOMP_AMOUNT1, 0);
    EMIT(REG_CNA_DCOMP_AMOUNT2, 0);
@@ -181,16 +181,16 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    else
       pad_con1 = task->input_zero_point - 0x80;
 
-   if (operation->addition_input || operation->input2.index != -1)
+   if (operation->conv.addition_input || operation->input2.index != -1)
       pad_con1 = 0xffffff80;
 
-   if (operation->depthwise && task->input_zero_point == 0x8b)
+   if (operation->conv.depthwise && task->input_zero_point == 0x8b)
       pad_con1 = 0x0b0b;
 
    EMIT(REG_CNA_PAD_CON1, pad_con1);
 
    uint32_t misc_cfg = CORE_MISC_CFG_QD_EN(1);
-   if (operation->depthwise)
+   if (operation->conv.depthwise)
       misc_cfg |= CORE_MISC_CFG_DW_EN(1);
 
    EMIT(REG_CORE_MISC_CFG, misc_cfg);
@@ -200,12 +200,12 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_CORE_DATAOUT_SIZE_1,
         CORE_DATAOUT_SIZE_1_DATAOUT_CHANNEL(task->output_channels - 1));
    EMIT(REG_CORE_CLIP_TRUNCATE,
-        CORE_CLIP_TRUNCATE_CLIP_TRUNCATE(operation->truncate_bits));
+        CORE_CLIP_TRUNCATE_CLIP_TRUNCATE(operation->conv.truncate_bits));
    emit_raw(regs, CORE | 0x1, 0x3030, 0);
 
    uint32_t feat_mode_cfg =
       DPU_FEATURE_MODE_CFG_BURST_LEN(15) | DPU_FEATURE_MODE_CFG_OUTPUT_MODE(2);
-   if (operation->depthwise)
+   if (operation->conv.depthwise)
       feat_mode_cfg |= DPU_FEATURE_MODE_CFG_CONV_MODE(3);
 
    EMIT(REG_DPU_FEATURE_MODE_CFG, feat_mode_cfg);
@@ -231,7 +231,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_DPU_BS_MUL_CFG, 0);
    EMIT(REG_DPU_BS_RELUX_CMP_VALUE, 0);
 
-   if (operation->depthwise) {
+   if (operation->conv.depthwise) {
       EMIT(REG_DPU_BS_OW_CFG, DPU_BS_OW_CFG_SIZE_E_2(3) |
                                  DPU_BS_OW_CFG_SIZE_E_1(3) |
                                  DPU_BS_OW_CFG_SIZE_E_0(3));
@@ -288,7 +288,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
          (task->input_scale * task->weights_scale) / task->output_scale;
       uint32_t out_scale_bits = fui(out_conv_scale);
       unsigned out_shift = 127 + 31 - 32 - (out_scale_bits >> 23) + 16;
-      if (operation->truncate_bits > 0)
+      if (operation->conv.truncate_bits > 0)
          out_shift--;
       unsigned out_scale = ((out_scale_bits >> 9) & 0x7fff) + 1;
       if (out_scale < 1 << 14)
@@ -316,7 +316,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
        */
       unsigned shift = 127 + 31 - 32 - (scale_bits >> 23) + 16;
 
-      if (operation->truncate_bits > 0)
+      if (operation->conv.truncate_bits > 0)
          shift--;
 
       unsigned scale = ((scale_bits >> 9) & 0x7fff) + 1;
@@ -366,7 +366,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
 
    EMIT(REG_DPU_RDMA_RDMA_BRDMA_CFG, DPU_RDMA_RDMA_BRDMA_CFG_BRDMA_DATA_USE(1));
    EMIT(REG_DPU_RDMA_RDMA_BS_BASE_ADDR,
-        rkt_resource(operation->biases)->phys_addr);
+        rkt_resource(operation->conv.biases)->phys_addr);
    EMIT(REG_DPU_RDMA_RDMA_NRDMA_CFG, 0);
    EMIT(REG_DPU_RDMA_RDMA_BN_BASE_ADDR, 0);
 
@@ -400,7 +400,7 @@ fill_first_regcmd(struct rkt_ml_subgraph *subgraph,
                             DPU_RDMA_RDMA_FEATURE_MODE_CFG_MRDMA_DISABLE(1);
    }
 
-   if (operation->depthwise)
+   if (operation->conv.depthwise)
       rdma_feat_mode_cfg |= DPU_RDMA_RDMA_FEATURE_MODE_CFG_CONV_MODE(3);
 
    EMIT(REG_DPU_RDMA_RDMA_FEATURE_MODE_CFG, rdma_feat_mode_cfg);

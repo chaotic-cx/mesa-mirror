@@ -81,30 +81,42 @@ struct rkt_feature_map {
    float scale;
 };
 
+enum rkt_operation_type {
+   RKT_OPERATION_TYPE_CONVOLUTION,
+};
+
 struct rkt_operation {
+   enum rkt_operation_type type;
+
    struct pipe_resource *regcmd;
-   struct pipe_resource *weights;
-   struct pipe_resource *biases;
 
-   bool depthwise;
    bool reuse_weights_cbuf;
-   unsigned truncate_bits;
-   unsigned padding_top;
-   unsigned padding_bottom;
-   unsigned padding_left;
-   unsigned padding_right;
-   unsigned stride;
-
-   bool addition_input;
 
    struct rkt_feature_map input;
    struct rkt_feature_map input2;
    struct rkt_feature_map output;
 
-   unsigned weights_width;
-   unsigned weights_height;
-   uint8_t weights_zero_point;
-   float weights_scale;
+   union {
+      struct {
+         struct pipe_resource *weights;
+         struct pipe_resource *biases;
+
+         bool depthwise;
+         unsigned truncate_bits;
+         unsigned padding_top;
+         unsigned padding_bottom;
+         unsigned padding_left;
+         unsigned padding_right;
+         unsigned stride;
+
+         bool addition_input;
+
+         unsigned weights_width;
+         unsigned weights_height;
+         uint8_t weights_zero_point;
+         float weights_scale;
+      } conv;
+   };
 
    struct util_dynarray tasks; /* struct split_task */
 };
