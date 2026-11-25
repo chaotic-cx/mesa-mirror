@@ -564,7 +564,7 @@
         "description": "anv: check for a render node before opening it",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7aa0917626413a076b5739ed325a00ec4bdeb533",
         "notes": null
