@@ -29,6 +29,109 @@ emit(struct util_dynarray *regs, uint32_t reg, uint32_t value)
 #define EMIT(offset, value) emit(regs, offset, value);
 
 static void
+emit_dpu_cube(struct util_dynarray *regs, uint32_t dst_addr,
+              unsigned surf_stride, unsigned width, unsigned height,
+              unsigned orig_channels, unsigned channels)
+{
+   EMIT(REG_DPU_DST_BASE_ADDR, dst_addr);
+   EMIT(REG_DPU_DST_SURF_STRIDE,
+        DPU_DST_SURF_STRIDE_DST_SURF_STRIDE(surf_stride));
+   EMIT(REG_DPU_DATA_CUBE_WIDTH, DPU_DATA_CUBE_WIDTH_WIDTH(width - 1));
+   EMIT(REG_DPU_DATA_CUBE_HEIGHT, DPU_DATA_CUBE_HEIGHT_HEIGHT(height - 1));
+   EMIT(REG_DPU_DATA_CUBE_NOTCH_ADDR, 0);
+   EMIT(REG_DPU_DATA_CUBE_CHANNEL,
+        DPU_DATA_CUBE_CHANNEL_ORIG_CHANNEL(orig_channels - 1) |
+           DPU_DATA_CUBE_CHANNEL_CHANNEL(channels - 1));
+}
+
+static void
+emit_wdma_size(struct util_dynarray *regs, unsigned width, unsigned height,
+               unsigned channels)
+{
+   EMIT(REG_DPU_WDMA_SIZE_0, DPU_WDMA_SIZE_0_CHANNEL_WDMA(channels - 1));
+   EMIT(REG_DPU_WDMA_SIZE_1, DPU_WDMA_SIZE_1_HEIGHT_WDMA(height - 1) |
+                                DPU_WDMA_SIZE_1_WIDTH_WDMA(width - 1));
+}
+
+static void
+emit_bn_bypass(struct util_dynarray *regs)
+{
+   EMIT(REG_DPU_BN_CFG,
+        DPU_BN_CFG_BN_RELU_BYPASS(1) | DPU_BN_CFG_BN_MUL_BYPASS(1) |
+           DPU_BN_CFG_BN_ALU_BYPASS(1) | DPU_BN_CFG_BN_BYPASS(1));
+   EMIT(REG_DPU_BN_ALU_CFG, 0);
+   EMIT(REG_DPU_BN_MUL_CFG, 0);
+   EMIT(REG_DPU_BN_RELUX_CMP_VALUE, 0);
+}
+
+static void
+emit_out_cvt(struct util_dynarray *regs, uint32_t offset, unsigned scale,
+             unsigned shift)
+{
+   EMIT(REG_DPU_OUT_CVT_OFFSET, offset);
+   EMIT(REG_DPU_OUT_CVT_SCALE, DPU_OUT_CVT_SCALE_OUT_CVT_SCALE(scale));
+   EMIT(REG_DPU_OUT_CVT_SHIFT, DPU_OUT_CVT_SHIFT_OUT_CVT_SHIFT(shift));
+}
+
+static void
+emit_surface_add_and_lut(struct util_dynarray *regs, unsigned surf_add)
+{
+   EMIT(REG_DPU_EW_OP_VALUE_0, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_1, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_2, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_3, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_4, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_5, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_6, 0);
+   EMIT(REG_DPU_EW_OP_VALUE_7, 0);
+   EMIT(REG_DPU_SURFACE_ADD, DPU_SURFACE_ADD_SURF_ADD(surf_add));
+   emit_raw(regs, DPU | 0x1, 0x40c4, 0);
+   EMIT(REG_DPU_LUT_ACCESS_CFG, 0);
+   EMIT(REG_DPU_LUT_ACCESS_DATA, 0);
+   EMIT(REG_DPU_LUT_CFG, 0);
+   EMIT(REG_DPU_LUT_INFO, 0);
+   EMIT(REG_DPU_LUT_LE_START, 0);
+   EMIT(REG_DPU_LUT_LE_END, 0);
+   EMIT(REG_DPU_LUT_LO_START, 0);
+   EMIT(REG_DPU_LUT_LO_END, 0);
+   EMIT(REG_DPU_LUT_LE_SLOPE_SCALE, 0);
+   EMIT(REG_DPU_LUT_LE_SLOPE_SHIFT, 0);
+   EMIT(REG_DPU_LUT_LO_SLOPE_SCALE, 0);
+   EMIT(REG_DPU_LUT_LO_SLOPE_SHIFT, 0);
+}
+
+static void
+emit_rdma_cube(struct util_dynarray *regs, unsigned width, unsigned height,
+               unsigned channels)
+{
+   EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_WIDTH,
+        DPU_RDMA_RDMA_DATA_CUBE_WIDTH_WIDTH(width - 1));
+   EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_HEIGHT,
+        DPU_RDMA_RDMA_DATA_CUBE_HEIGHT_HEIGHT(height - 1));
+   EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_CHANNEL,
+        DPU_RDMA_RDMA_DATA_CUBE_CHANNEL_CHANNEL(channels - 1));
+}
+
+static void
+emit_pc_tail(struct util_dynarray *regs, unsigned num_tasks,
+             uint32_t operation_enable)
+{
+   if (num_tasks == 1)
+      util_dynarray_append_typed(regs, uint64_t, 0x0);
+   else
+      EMIT(REG_PC_BASE_ADDRESS, 0);
+
+   EMIT(REG_PC_REGISTER_AMOUNTS, 0);
+
+   /* TRM: before op_en, 64'h0041_xxxx_xxxx_xxxx must be set. */
+   util_dynarray_append_typed(regs, uint64_t, 0x0041000000000000);
+
+   /* TRM: 64'h0081_0000_007f_0008 will set each block's op_en(CNA, CORE, ...,
+    * PPU_RDMA). */
+   emit_raw(regs, 0x81, REG_PC_OPERATION_ENABLE, operation_enable);
+}
+
+static void
 emit_convolution(struct rkt_ml_subgraph *subgraph,
                  const struct rkt_operation *operation,
                  struct util_dynarray *regs, unsigned task_num)
@@ -211,19 +314,12 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
    EMIT(REG_DPU_FEATURE_MODE_CFG, feat_mode_cfg);
    EMIT(REG_DPU_DATA_FORMAT, 0);
    EMIT(REG_DPU_OFFSET_PEND, 0);
-   EMIT(REG_DPU_DST_BASE_ADDR,
-        rkt_get_tensor(subgraph, operation->output.index)->phys_addr +
-           task->output_offset);
-   EMIT(REG_DPU_DST_SURF_STRIDE,
-        DPU_DST_SURF_STRIDE_DST_SURF_STRIDE(task->output_surface_stride));
-   EMIT(REG_DPU_DATA_CUBE_WIDTH,
-        DPU_DATA_CUBE_WIDTH_WIDTH(task->output_width - 1));
-   EMIT(REG_DPU_DATA_CUBE_HEIGHT,
-        DPU_DATA_CUBE_HEIGHT_HEIGHT(task->output_height - 1));
-   EMIT(REG_DPU_DATA_CUBE_NOTCH_ADDR, 0);
-   EMIT(REG_DPU_DATA_CUBE_CHANNEL,
-        DPU_DATA_CUBE_CHANNEL_ORIG_CHANNEL(task->output_channels_real - 1) |
-           DPU_DATA_CUBE_CHANNEL_CHANNEL(task->output_channels - 1));
+   uint32_t output_addr =
+      rkt_get_tensor(subgraph, operation->output.index)->phys_addr;
+   emit_dpu_cube(regs, output_addr + task->output_offset,
+                 task->output_surface_stride, task->output_width,
+                 task->output_height, task->output_channels_real,
+                 task->output_channels);
    EMIT(REG_DPU_BS_CFG, DPU_BS_CFG_BS_ALU_ALGO(2) | DPU_BS_CFG_BS_ALU_SRC(1) |
                            DPU_BS_CFG_BS_RELU_BYPASS(1) |
                            DPU_BS_CFG_BS_MUL_BYPASS(1));
@@ -243,17 +339,9 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
 
    EMIT(REG_DPU_BS_OW_OP, DPU_BS_OW_OP_OW_OP(0x80 - weights_zero_point));
 
-   EMIT(REG_DPU_WDMA_SIZE_0,
-        DPU_WDMA_SIZE_0_CHANNEL_WDMA(task->output_channels - 1));
-   EMIT(REG_DPU_WDMA_SIZE_1,
-        DPU_WDMA_SIZE_1_HEIGHT_WDMA(task->output_height - 1) |
-           DPU_WDMA_SIZE_1_WIDTH_WDMA(task->output_width - 1));
-   EMIT(REG_DPU_BN_CFG,
-        DPU_BN_CFG_BN_RELU_BYPASS(1) | DPU_BN_CFG_BN_MUL_BYPASS(1) |
-           DPU_BN_CFG_BN_ALU_BYPASS(1) | DPU_BN_CFG_BN_BYPASS(1));
-   EMIT(REG_DPU_BN_ALU_CFG, 0);
-   EMIT(REG_DPU_BN_MUL_CFG, 0);
-   EMIT(REG_DPU_BN_RELUX_CMP_VALUE, 0);
+   emit_wdma_size(regs, task->output_width, task->output_height,
+                  task->output_channels);
+   emit_bn_bypass(regs);
 
    if (operation->input2.index != -1) {
       EMIT(REG_DPU_EW_CFG,
@@ -294,9 +382,7 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
       if (out_scale < 1 << 14)
          out_scale |= 1 << 14;
 
-      EMIT(REG_DPU_OUT_CVT_OFFSET, offset);
-      EMIT(REG_DPU_OUT_CVT_SCALE, DPU_OUT_CVT_SCALE_OUT_CVT_SCALE(out_scale));
-      EMIT(REG_DPU_OUT_CVT_SHIFT, DPU_OUT_CVT_SHIFT_OUT_CVT_SHIFT(out_shift - 1));
+      emit_out_cvt(regs, offset, out_scale, out_shift - 1);
    } else {
       EMIT(REG_DPU_EW_CFG,
            DPU_EW_CFG_EW_RELU_BYPASS(1) | DPU_EW_CFG_EW_OP_CVT_BYPASS(1) |
@@ -305,7 +391,6 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
       EMIT(REG_DPU_EW_CVT_OFFSET_VALUE, 0);
       EMIT(REG_DPU_EW_CVT_SCALE_VALUE, DPU_EW_CVT_SCALE_VALUE_EW_OP_CVT_SCALE(1));
       EMIT(REG_DPU_EW_RELUX_CMP_VALUE, 0);
-      EMIT(REG_DPU_OUT_CVT_OFFSET, offset);
 
       float conv_scale =
          (task->input_scale * task->weights_scale) / task->output_scale;
@@ -323,38 +408,12 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
       if (scale < 1 << 14)
          scale |= 1 << 14;
 
-      EMIT(REG_DPU_OUT_CVT_SCALE, DPU_OUT_CVT_SCALE_OUT_CVT_SCALE(scale));
-      EMIT(REG_DPU_OUT_CVT_SHIFT, DPU_OUT_CVT_SHIFT_OUT_CVT_SHIFT(shift - 1));
+      emit_out_cvt(regs, offset, scale, shift - 1);
    }
 
-   EMIT(REG_DPU_EW_OP_VALUE_0, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_1, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_2, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_3, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_4, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_5, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_6, 0);
-   EMIT(REG_DPU_EW_OP_VALUE_7, 0);
-   EMIT(REG_DPU_SURFACE_ADD, DPU_SURFACE_ADD_SURF_ADD(task->surfaces_per_row));
-   emit_raw(regs, DPU | 0x1, 0x40c4, 0);
-   EMIT(REG_DPU_LUT_ACCESS_CFG, 0);
-   EMIT(REG_DPU_LUT_ACCESS_DATA, 0);
-   EMIT(REG_DPU_LUT_CFG, 0);
-   EMIT(REG_DPU_LUT_INFO, 0);
-   EMIT(REG_DPU_LUT_LE_START, 0);
-   EMIT(REG_DPU_LUT_LE_END, 0);
-   EMIT(REG_DPU_LUT_LO_START, 0);
-   EMIT(REG_DPU_LUT_LO_END, 0);
-   EMIT(REG_DPU_LUT_LE_SLOPE_SCALE, 0);
-   EMIT(REG_DPU_LUT_LE_SLOPE_SHIFT, 0);
-   EMIT(REG_DPU_LUT_LO_SLOPE_SCALE, 0);
-   EMIT(REG_DPU_LUT_LO_SLOPE_SHIFT, 0);
-   EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_WIDTH,
-        DPU_RDMA_RDMA_DATA_CUBE_WIDTH_WIDTH(task->output_width - 1));
-   EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_HEIGHT,
-        DPU_RDMA_RDMA_DATA_CUBE_HEIGHT_HEIGHT(task->output_height - 1));
-   EMIT(REG_DPU_RDMA_RDMA_DATA_CUBE_CHANNEL,
-        DPU_RDMA_RDMA_DATA_CUBE_CHANNEL_CHANNEL(task->output_channels - 1));
+   emit_surface_add_and_lut(regs, task->surfaces_per_row);
+   emit_rdma_cube(regs, task->output_width, task->output_height,
+                  task->output_channels);
 
    if (operation->input2.index != -1) {
       EMIT(REG_DPU_RDMA_RDMA_SRC_BASE_ADDR,
@@ -433,20 +492,9 @@ emit_convolution(struct rkt_ml_subgraph *subgraph,
       EMIT(REG_DPU_RDMA_RDMA_EW_SURF_NOTCH, 0x0);
    }
 
-   if (num_tasks == 1)
-      util_dynarray_append_typed(regs, uint64_t, 0x0);
-   else
-      EMIT(REG_PC_BASE_ADDRESS, 0);
-
-   EMIT(REG_PC_REGISTER_AMOUNTS, 0);
-
-   /* TRM: before op_en, 64'h0041_xxxx_xxxx_xxxx must be set. */
-   util_dynarray_append_typed(regs, uint64_t, 0x0041000000000000);
-
-   /* TRM: 64'h0081_0000_007f_0008 will set each block's op_en(CNA, CORE, ...,
-    * PPU_RDMA). */
-   emit_raw(regs, 0x81, REG_PC_OPERATION_ENABLE,
-            PC_OPERATION_ENABLE_RESERVED_0(14) | PC_OPERATION_ENABLE_OP_EN(1));
+   emit_pc_tail(regs, num_tasks,
+                PC_OPERATION_ENABLE_RESERVED_0(14) |
+                   PC_OPERATION_ENABLE_OP_EN(1));
 }
 
 void
