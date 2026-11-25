@@ -151,9 +151,9 @@ fill_task(struct rkt_ml_subgraph *subgraph,
       task->surfaces_per_row *= 2;
 }
 
-void
-rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
-                struct rkt_operation *operation)
+static void
+split_convolution(struct rkt_ml_subgraph *subgraph,
+                  struct rkt_operation *operation)
 {
    /* Function mostly taken from NVDLA */
    unsigned entries_per_slice = calc_entries_per_slice(operation);
@@ -327,5 +327,16 @@ rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
       cur_task->weights_banks = available_weights_banks;
 
       output_height_processed += cur_task->output_height;
+   }
+}
+
+void
+rkt_split_tasks(struct rkt_ml_subgraph *subgraph,
+                struct rkt_operation *operation)
+{
+   switch (operation->type) {
+   case RKT_OPERATION_TYPE_CONVOLUTION:
+      split_convolution(subgraph, operation);
+      break;
    }
 }
