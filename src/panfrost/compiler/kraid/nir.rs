@@ -2185,7 +2185,8 @@ impl<'a> ShaderFromNir<'a> {
                     intrin.def.bit_size,
                 );
 
-                let (addr, offset) = self.get_src_add_imm(&srcs[0], 8, false);
+                let addr = self.get_src(&srcs[0]);
+                let offset = intrin.base();
                 let cvt = self.get_src(&srcs[1]);
                 let dst = self.alloc_ssa(b, &intrin.def).into();
                 b.push_op(OpLdCvt {
@@ -2380,7 +2381,8 @@ impl<'a> ShaderFromNir<'a> {
                 } else if bits == 16 {
                     data = data.half(0);
                 }
-                let (addr, offset) = self.get_src_add_imm(&srcs[1], 8, false);
+                let addr = self.get_src(&srcs[1]);
+                let offset = intrin.base();
                 let cvt = self.get_src(&srcs[2]);
                 b.push_op(OpStCvt {
                     src_type,

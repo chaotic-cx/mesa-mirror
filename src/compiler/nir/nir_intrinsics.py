@@ -1900,14 +1900,14 @@ store("tile_pan", [1, 1, 1], indices=[ACCESS, SRC_TYPE, IO_SEMANTICS])
 
 # Load converted memory given an address and a conversion descriptor
 # src[] = { address, conversion }
-load("global_cvt_pan", [1, 1], indices=[DEST_TYPE, ACCESS], flags=[CAN_ELIMINATE])
+load("global_cvt_pan", [1, 1], indices=[BASE, DEST_TYPE, ACCESS], flags=[CAN_ELIMINATE])
 
 # Store a value to memory with conversion given an address and a conversion
 # descriptor.  The hardware also supports AUTO32, meaning a global store without
 # any conversion for 32-bit values, this behaviour can be enabled by setting
 # SRC_TYPE = `32` (using nir_type_invalid instead of real types).
 # src[] = { value, address, conversion }
-store("global_cvt_pan", [1, 1], indices=[SRC_TYPE, ACCESS])
+store("global_cvt_pan", [1, 1], indices=[BASE, SRC_TYPE, ACCESS])
 
 # Same exact opcode as store_global, but used to tag a gl_PointSize write.
 # This is needed to later mask out the write in the backend.
