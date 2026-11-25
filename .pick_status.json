@@ -6974,7 +6974,7 @@
         "description": "nouveau/winsys: Deallocate CEL subchannel in fail path for nouveau_ws_video_context_init",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d967121a16974aee70f0d7abeb624283a09e0bea",
         "notes": null
