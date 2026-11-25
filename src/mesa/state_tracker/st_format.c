@@ -1361,21 +1361,6 @@ st_ChooseTextureFormat(struct gl_context *ctx, GLenum target,
       is_renderbuffer = true;
    } else {
       pTarget = gl_target_to_pipe(target);
-      if (internalFormat == format) {
-         if (internalFormat == GL_RGBA) {
-            /* with GL_RGBA, these are effectively aliases to required formats */
-            switch (type) {
-            case GL_UNSIGNED_SHORT_5_5_5_1:
-            case GL_UNSIGNED_SHORT_4_4_4_4:
-            case GL_UNSIGNED_INT_8_8_8_8:
-               is_renderbuffer = true;
-               break;
-            default: break;
-            }
-         } else if (internalFormat == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5) {
-            is_renderbuffer = true;
-         }
-      }
    }
 
    /* For an unsized GL_RGB but a 2_10_10_10 type, try to pick one of the
@@ -1422,6 +1407,7 @@ st_ChooseTextureFormat(struct gl_context *ctx, GLenum target,
             internalFormat == GL_RGB || internalFormat == GL_RGBA ||
             internalFormat == GL_RGBA2 ||
             internalFormat == GL_RGB4 || internalFormat == GL_RGBA4 ||
+            internalFormat == GL_RGB5_A1 ||
             internalFormat == GL_RGB8 || internalFormat == GL_RGBA8 ||
             internalFormat == GL_BGRA ||
             internalFormat == GL_RGB16F ||

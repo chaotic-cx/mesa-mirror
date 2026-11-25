@@ -294,7 +294,6 @@ spec@!opengl 1.1@texwrap formats bordercolor@GL_ALPHA4- border color only,Fail
 spec@!opengl 1.1@texwrap formats bordercolor@GL_ALPHA8- border color only,Fail
 spec@!opengl 1.2@copyteximage 3d,Fail
 spec@!opengl 1.2@tex3d-maxsize,Crash
-spec@!opengl 1.2@texture-packed-formats,Crash
 spec@!opengl 1.4@draw-batch,Fail
 spec@!opengl 2.0@attribs,Fail
 spec@!opengl 2.0@gl-2.0-active-sampler-conflict,Crash

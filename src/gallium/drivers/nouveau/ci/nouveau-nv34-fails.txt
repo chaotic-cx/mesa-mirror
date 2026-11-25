@@ -2223,7 +2223,6 @@ spec@!opengl 1.1@texwrap formats@GL_RGBA8- NPOT,Fail
 spec@!opengl 1.1@windowoverlap,Missing
 spec@!opengl 1.2@copyteximage 3d,Fail
 spec@!opengl 1.2@tex3d-maxsize,Timeout
-spec@!opengl 1.2@texture-packed-formats,Crash
 spec@!opengl 1.2@texwrap 3d,Fail
 spec@!opengl 1.2@texwrap 3d proj,Fail
 spec@!opengl 1.2@texwrap 3d proj@GL_RGBA8- NPOT- projected,Fail
