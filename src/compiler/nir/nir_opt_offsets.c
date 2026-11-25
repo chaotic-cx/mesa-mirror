@@ -404,6 +404,11 @@ process_instr(nir_builder *b, nir_instr *instr, void *s)
    case nir_intrinsic_store_global_offset:
       return try_fold_load_store(b, intrin, state, 2, 0, get_max(state, intrin, state->options->global_max), need_nuw);
 
+   case nir_intrinsic_load_global_pan:
+      return try_fold_load_store(b, intrin, state, 0, INT16_MIN, INT16_MAX, false);
+   case nir_intrinsic_store_global_pan:
+      return try_fold_load_store(b, intrin, state, 1, INT16_MIN, INT16_MAX, false);
+
    default:
       return false;
    }

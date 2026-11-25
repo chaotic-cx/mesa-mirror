@@ -1988,6 +1988,11 @@ intrinsic("blend2_pan", [1, 1, 4, 4],
           indices=[IO_SEMANTICS, SRC_TYPE, DEST_TYPE])
 barrier("blend_return_pan")
 
+# src[] = { address }.
+load("global_pan", [1], [BASE, ACCESS], [CAN_ELIMINATE])
+# src[] = { value, address }.
+store("global_pan", [1], [BASE, ACCESS])
+
 # System values for SPV_ARM_core_builtins
 system_value("core_count_arm", 1, bit_sizes=[32])
 system_value("core_max_id_arm", 1, bit_sizes=[32])

@@ -168,6 +168,7 @@ can_sink_instr(nir_instr *instr, nir_move_options options, bool *can_mov_out_of_
 
       if (intrin->intrinsic == nir_intrinsic_load_global ||
           intrin->intrinsic == nir_intrinsic_load_global_amd ||
+          intrin->intrinsic == nir_intrinsic_load_global_pan ||
           intrin->intrinsic == nir_intrinsic_load_ubo ||
           intrin->intrinsic == nir_intrinsic_load_ubo_uniform_block_intel ||
           intrin->intrinsic == nir_intrinsic_load_ssbo) {
@@ -237,6 +238,7 @@ can_sink_instr(nir_instr *instr, nir_move_options options, bool *can_mov_out_of_
 
       case nir_intrinsic_load_global:
       case nir_intrinsic_load_global_amd: /* = global + convergent */
+      case nir_intrinsic_load_global_pan:
          return options & nir_move_load_global;
 
       case nir_intrinsic_ldc_nv:

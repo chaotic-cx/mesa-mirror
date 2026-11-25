@@ -696,6 +696,7 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
    case nir_intrinsic_load_global_2x32:
    case nir_intrinsic_load_global_offset:
    case nir_intrinsic_load_global_nv:
+   case nir_intrinsic_load_global_pan:
    case nir_intrinsic_load_deref: {
       if (load_may_tear(state, instr)) {
          is_divergent = true;
