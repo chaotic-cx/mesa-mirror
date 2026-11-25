@@ -6,7 +6,6 @@ import operator
 import torch
 
 from executorch.exir.backend.backend_details import ExportedProgram
-from executorch.exir.backend.canonical_partitioners.pattern_op_partitioner import generate_pattern_op_partitions
 from executorch.exir.backend.partitioner import (
    DelegationSpec,
    Partitioner,
@@ -36,6 +35,130 @@ from .fold_qdq_with_annotated_qparams_pass import (
 
 def _is_partitioned(node: torch.fx.Node, tag: str) -> bool:
     return node.meta.get("delegation_tag") == tag
+
+
+def _set_bits(mask: int):
+    while mask:
+        low = mask & -mask
+        yield low.bit_length() - 1
+        mask ^= low
+
+
+class _PartitionSet:
+    def __init__(self) -> None:
+        self.parent: list[int] = []
+        self.members: list[int] = []
+        self.upstream: list[int] = []
+
+    def add(self, upstream: int) -> int:
+        partition = len(self.parent)
+        self.parent.append(partition)
+        self.members.append(1 << partition)
+        self.upstream.append(upstream)
+        return partition
+
+    def find(self, partition: int) -> int:
+        while self.parent[partition] != partition:
+            self.parent[partition] = self.parent[self.parent[partition]]
+            partition = self.parent[partition]
+        return partition
+
+    def roots(self) -> list[int]:
+        return [p for p in range(len(self.parent)) if self.parent[p] == p]
+
+    def closure(self, mask: int) -> int:
+        closed = mask
+        for partition in {self.find(bit) for bit in _set_bits(mask)}:
+            closed |= self.upstream[partition]
+        return closed
+
+    def can_merge(self, a: int, b: int) -> bool:
+        return (not self.upstream[a] & self.members[b] and
+                not self.upstream[b] & self.members[a])
+
+    def merge(self, a: int, b: int) -> int:
+        self.parent[b] = a
+        self.members[a] |= self.members[b]
+        self.upstream[a] |= self.upstream[b]
+        self.propagate(a)
+        return a
+
+    def grow_upstream(self, partition: int, upstream: int) -> None:
+        if upstream & ~self.upstream[partition]:
+            self.upstream[partition] |= upstream
+            self.propagate(partition)
+
+    def propagate(self, partition: int) -> None:
+        for other in self.roots():
+            if self.upstream[other] & self.members[partition]:
+                self.upstream[other] |= self.upstream[partition]
+
+
+def _is_tuple_item(node: torch.fx.Node) -> bool:
+    if node.op != "call_function" or node.target is not operator.getitem:
+        return False
+    return all(user.op == "call_function" and user.target is operator.getitem
+               for user in node.args[0].users)
+
+
+def partition_supported_nodes(
+        graph_module: torch.fx.GraphModule,
+        op_support: OperatorSupportBase) -> list[list[torch.fx.Node]]:
+    submodules = dict(graph_module.named_modules())
+    partitions = _PartitionSet()
+    partition_of: dict[torch.fx.Node, int] = {}
+    upstream_of: dict[torch.fx.Node, int] = {}
+
+    for node in graph_module.graph.nodes:
+        producers = []
+        upstream = 0
+        for input_node in node.all_input_nodes:
+            if input_node in partition_of:
+                producer = partitions.find(partition_of[input_node])
+                if producer not in producers:
+                    producers.append(producer)
+                upstream |= partitions.upstream[producer]
+            else:
+                upstream |= partitions.closure(upstream_of[input_node])
+
+        if _is_tuple_item(node):
+            supported = node.args[0] in partition_of
+        else:
+            supported = op_support.is_node_supported(submodules, node)
+
+        joined = None
+        for producer in producers:
+            if supported and not partitions.members[producer] & upstream:
+                if joined is None:
+                    joined = producer
+                else:
+                    joined = partitions.merge(joined, producer)
+            else:
+                upstream |= partitions.members[producer]
+
+        if not supported:
+            upstream_of[node] = upstream
+        elif joined is None:
+            partition_of[node] = partitions.add(upstream)
+        else:
+            partition_of[node] = joined
+            partitions.grow_upstream(joined, upstream)
+
+    operations = {partitions.find(partition)
+                  for node, partition in partition_of.items()
+                  if node.op == "call_function"}
+    roots = [root for root in partitions.roots() if root in operations]
+    for i, a in enumerate(roots):
+        if partitions.find(a) != a:
+            continue
+        for b in roots[i + 1:]:
+            if partitions.find(b) == b and partitions.can_merge(a, b):
+                partitions.merge(a, b)
+
+    members: dict[int, list[torch.fx.Node]] = {}
+    for node, partition in partition_of.items():
+        members.setdefault(partitions.find(partition), []).append(node)
+    return list(members.values())
 
 
 PER_CHANNEL_QDQ_OPS = (
@@ -214,18 +337,18 @@ class TorxPartitioner(Partitioner):
         dump_graph_support(edge_exported_program.graph_module, self.op_support)
 
         partition_tags = {}
-        partition_list = generate_pattern_op_partitions(
-            edge_exported_program.graph_module, op_support=self.op_support
+        partition_list = partition_supported_nodes(
+            edge_exported_program.graph_module, self.op_support
         )
-        for partition in partition_list:
-            delegation_tag = f"tag{partition.id}"
-            for node in partition.nodes:
+        for partition_id, partition_nodes in enumerate(partition_list):
+            delegation_tag = f"tag{partition_id}"
+            for node in partition_nodes:
                 node.meta["delegation_tag"] = delegation_tag
 
             self._detag_boundary_nodes(edge_exported_program.graph_module, delegation_tag)
 
             tagged_nodes = [
-                n for n in partition.nodes
+                n for n in partition_nodes
                 if n.meta.get("delegation_tag") == delegation_tag
             ]
             has_ml_op = any(
