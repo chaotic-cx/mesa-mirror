@@ -814,6 +814,18 @@ optimizations.extend([
    (('iand', ('ilt', a, b), ('ilt', b, a)), False),
    (('iand', ('ult', a, b), ('ult', b, a)), False),
 
+   (('ixor', ('feq', a, b), ('fneu', a, b)), True),
+   (('ixor', ('flt', 'a(is_a_number)', 'b(is_a_number)'), ('fge', a, b)), True),
+   (('ixor', ('ieq', a, b), ('ine', a, b)), True),
+   (('ixor', ('ilt', a, b), ('ige', a, b)), True),
+   (('ixor', ('ult', a, b), ('uge', a, b)), True),
+
+   (('ior', ('feq', a, b), ('fneu', a, b)), True),
+   (('ior', ('flt', 'a(is_a_number)', 'b(is_a_number)'), ('fge', a, b)), True),
+   (('ior', ('ieq', a, b), ('ine', a, b)), True),
+   (('ior', ('ilt', a, b), ('ige', a, b)), True),
+   (('ior', ('ult', a, b), ('uge', a, b)), True),
+
    (('ieq', 'a', ('inot', 'a')), False),
    (('ine', 'a', ('inot', 'a')), True),
 
