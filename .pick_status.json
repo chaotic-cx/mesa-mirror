@@ -10554,7 +10554,7 @@
         "description": "intel/isl: keep tile padding on display surfaces",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "58b2378af17480bc9cf8651a230014eae232663e",
         "notes": null
