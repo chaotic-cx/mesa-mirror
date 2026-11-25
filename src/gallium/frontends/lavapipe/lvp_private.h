@@ -852,9 +852,22 @@ static inline uint8_t
 lvp_image_aspects_to_plane(ASSERTED const struct lvp_image *image,
                            VkImageAspectFlags aspectMask)
 {
-   /* If we are requesting the first plane of image with only one plane, return that */
-   if (image->vk.aspects == VK_IMAGE_ASPECT_COLOR_BIT && aspectMask == VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT)
+   /* Memory planes are not part of image->vk.aspects. lavapipe only supports
+    * DRM_FORMAT_MOD_LINEAR, which has exactly one memory plane per format
+    * plane, so memory plane N maps directly to plane N.
+    */
+   switch (aspectMask) {
+   case VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT:
       return 0;
+   case VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT:
+      assert(image->plane_count > 1);
+      return 1;
+   case VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT:
+      assert(image->plane_count > 2);
+      return 2;
+   default:
+      break;
+   }
 
    /* Verify that the aspects are actually in the image */
    assert(!(aspectMask & ~image->vk.aspects));
