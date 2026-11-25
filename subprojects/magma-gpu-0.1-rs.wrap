@@ -1,0 +1,8 @@
+[wrap-file]
+directory = magma-gpu-0.1.91
+source_url = https://static.crates.io/crates/magma-gpu/0.1.91/download
+source_filename = magma-gpu-0.1.91.tar.gz
+source_hash = c6e18afe95d4966b78781c02551a84af97c97205220f7f7f4d3beab2284ea4d9
+
+[provide]
+magma-gpu = dep_magma_gpu

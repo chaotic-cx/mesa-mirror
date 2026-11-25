@@ -3,6 +3,12 @@
 
 inc_virtgpu_kumquat_ffi = include_directories('include')
 
+dep_magma_gpu = dependency('magma-gpu',
+  version: '>= 0.1.91',
+  fallback: ['magma-gpu-0.1-rs', 'dep_magma_gpu'],
+  required: true,
+)
+
 dep_rust_log = dependency('rust-log',
   version: '>= 0.4.22',
   fallback: ['log-0.4-rs', 'dep_log'],
@@ -29,8 +35,7 @@ libvirtgpu_kumquat_ffi = static_library(
     rust_global_args,
     virtgpu_kumquat_ffi_args,
   ],
-  link_with: [libmagma_gpu_rs],
-  dependencies: [dep_magma_gpu_rs, dep_rust_log, dep_rust_libc]
+  dependencies: [dep_magma_gpu, dep_rust_log, dep_rust_libc],
 )
 
 dep_virtgpu_kumquat_ffi = declare_dependency(

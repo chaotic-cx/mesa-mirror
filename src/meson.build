@@ -113,7 +113,6 @@ endif
 if with_gfxstream_vk
   dep_virtgpu_kumquat_ffi = null_dep
   if with_virtgpu_kumquat
-    subdir('virtio/magma-gpu-rs/lib')
     subdir('virtio/magma-gpu-rs/ffi/virtgpu_kumquat_ffi')
   endif
   subdir('gfxstream')
