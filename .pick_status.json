@@ -12854,7 +12854,7 @@
         "description": "ac/spm: select SQ_WGP muxsel instances two per WGP on GFX11+",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "301c402bd82a99e388d2f7963e57fb2a94fe1e65",
         "notes": null
