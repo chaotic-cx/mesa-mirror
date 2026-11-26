@@ -913,6 +913,13 @@ static int ruvd_fence_wait(struct pipe_video_codec *decoder,
   return dec->ws->fence_wait(dec->ws, fence, timeout);
 }
 
+static void ruvd_destroy_fence(struct pipe_video_codec *decoder,
+			   struct pipe_fence_handle *fence)
+{
+	struct ruvd_decoder *dec = (struct ruvd_decoder *)decoder;
+	dec->ws->fence_reference(dec->ws, &fence, NULL);
+}
+
 /**
  * create and UVD decoder
  */
@@ -965,6 +972,7 @@ struct pipe_video_codec *ruvd_create_decoder(struct pipe_context *context,
 	dec->base.end_frame = ruvd_end_frame;
 	dec->base.flush = ruvd_flush;
 	dec->base.fence_wait = ruvd_fence_wait;
+	dec->base.destroy_fence = ruvd_destroy_fence;
 
 	dec->stream_type = profile2stream_type(dec, info.family);
 	dec->set_dtb = set_dtb;
