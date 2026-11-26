@@ -691,6 +691,12 @@ optimizations.extend([
      ubfe_ubfe(a, b, c, d, 31)),
     (('ishr@32', ('ubfe', a, '#b', '#c'), '#d(is_5lsb_not_zero)'),
      ubfe_ubfe(a, b, c, d, 31)),
+
+    # Convert bfe to single shift if possible
+    (('ubfe', a, '#b(uint)', '#c(uint)'), ('ushr', a, b),
+     when('(c & 0x1f) >= (32 - (b & 0x1f))')),
+    (('ibfe', a, '#b(uint)', '#c(uint)'), ('ishr', a, b),
+     when('(c & 0x1f) >= (32 - (b & 0x1f))')),
 ])
 
 optimizations.extend([
