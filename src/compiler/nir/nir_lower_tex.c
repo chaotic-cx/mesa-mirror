@@ -1398,7 +1398,8 @@ nir_lower_ms_txf_to_fragment_fetch(nir_builder *b, nir_tex_instr *tex,
 
    fmask_fetch->num_srcs = 0;
    for (unsigned i = 0; i < tex->num_srcs; i++) {
-      if (tex->src[i].src_type == nir_tex_src_ms_index)
+      if (tex->src[i].src_type == nir_tex_src_lod ||
+          tex->src[i].src_type == nir_tex_src_ms_index)
          continue;
       nir_tex_src *src = &fmask_fetch->src[fmask_fetch->num_srcs++];
       src->src = nir_src_for_ssa(tex->src[i].src.ssa);
