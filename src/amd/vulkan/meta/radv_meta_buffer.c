@@ -249,19 +249,6 @@ radv_fill_image(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *ima
    return radv_fill_memory_internal(cmd_buffer, image, va, size, value, copy_flags, false);
 }
 
-uint32_t
-radv_fill_buffer(struct radv_cmd_buffer *cmd_buffer, struct radeon_winsys_bo *bo, uint64_t va, uint64_t size,
-                 uint32_t value, bool cp_coherent)
-{
-   struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   const VkAddressCopyFlagsKHR copy_flags = radv_get_copy_flags_from_bo(bo);
-   struct radv_cmd_stream *cs = cmd_buffer->cs;
-
-   radv_cs_add_buffer(device->ws, cs->b, bo);
-
-   return radv_fill_memory(cmd_buffer, va, size, value, copy_flags, cp_coherent);
-}
-
 ALWAYS_INLINE static void
 radv_cmd_fill_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t dst_va, uint64_t fill_size, uint32_t data,
                      VkAddressCopyFlagsKHR dst_copy_flags)

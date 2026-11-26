@@ -2490,17 +2490,21 @@ radv_CmdResetQueryPool(VkCommandBuffer commandBuffer, VkQueryPool queryPool, uin
     */
    cmd_buffer->state.flush_bits |= cmd_buffer->state.pending_query_flush_bits;
 
+   const VkAddressCopyFlagsKHR copy_flags = radv_get_copy_flags_from_bo(pool->bo);
+
+   radv_cs_add_buffer(device->ws, cmd_buffer->cs->b, pool->bo);
+
    radv_suspend_conditional_rendering(cmd_buffer);
    radv_meta_begin(cmd_buffer);
 
-   flush_bits |= radv_fill_buffer(cmd_buffer, pool->bo, radv_buffer_get_va(pool->bo) + firstQuery * pool->stride,
-                                  queryCount * pool->stride, value, true);
+   flush_bits |= radv_fill_memory(cmd_buffer, radv_buffer_get_va(pool->bo) + firstQuery * pool->stride,
+                                  queryCount * pool->stride, value, copy_flags, true);
 
    if (pool->vk.query_type == VK_QUERY_TYPE_PIPELINE_STATISTICS ||
        (pool->vk.query_type == VK_QUERY_TYPE_MESH_PRIMITIVES_GENERATED_EXT && pdev->info.gfx_level >= GFX11)) {
-      flush_bits |= radv_fill_buffer(cmd_buffer, pool->bo,
-                                     radv_buffer_get_va(pool->bo) + pool->availability_offset + firstQuery * 4,
-                                     queryCount * 4, 0, true);
+      flush_bits |=
+         radv_fill_memory(cmd_buffer, radv_buffer_get_va(pool->bo) + pool->availability_offset + firstQuery * 4,
+                          queryCount * 4, 0, copy_flags, true);
    }
 
    radv_meta_end(cmd_buffer);
