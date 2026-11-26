@@ -5184,7 +5184,7 @@
         "description": "spirv2dxil: Refresh NIR compiler options when -m updates shader model",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "4833126b406e934a59d6f0343c8b059b3b4443d5",
         "notes": null
