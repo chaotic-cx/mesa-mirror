@@ -425,6 +425,21 @@ radv_update_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t va, uint64_t siz
    }
 }
 
+ALWAYS_INLINE static void
+radv_cmd_update_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t dst_va, uint64_t data_size, const void *data,
+                       VkAddressCopyFlagsKHR dst_copy_flags)
+{
+   radv_suspend_conditional_rendering(cmd_buffer);
+
+   radv_meta_begin(cmd_buffer);
+
+   radv_update_memory(cmd_buffer, dst_va, data_size, data, dst_copy_flags);
+
+   radv_meta_end(cmd_buffer);
+
+   radv_resume_conditional_rendering(cmd_buffer);
+}
+
 VKAPI_ATTR void VKAPI_CALL
 radv_CmdUpdateBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSize dstOffset, VkDeviceSize dataSize,
                      const void *pData)
@@ -435,19 +450,11 @@ radv_CmdUpdateBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDevice
    const uint64_t dst_va = vk_buffer_address(&dst_buffer->vk, dstOffset);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
 
-   const VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_bo(dst_buffer->bo);
-
-   radv_suspend_conditional_rendering(cmd_buffer);
-
-   radv_meta_begin(cmd_buffer);
-
    radv_cs_add_buffer(device->ws, cs->b, dst_buffer->bo);
 
-   radv_update_memory(cmd_buffer, dst_va, dataSize, pData, dst_copy_flags);
+   const VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_bo(dst_buffer->bo);
 
-   radv_meta_end(cmd_buffer);
-
-   radv_resume_conditional_rendering(cmd_buffer);
+   radv_cmd_update_memory(cmd_buffer, dst_va, dataSize, pData, dst_copy_flags);
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -456,15 +463,7 @@ radv_CmdUpdateMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRang
 {
    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
 
-   VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_command_flags(dstFlags);
+   const VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_command_flags(dstFlags);
 
-   radv_suspend_conditional_rendering(cmd_buffer);
-
-   radv_meta_begin(cmd_buffer);
-
-   radv_update_memory(cmd_buffer, pDstRange->address, dataSize, pData, dst_copy_flags);
-
-   radv_meta_end(cmd_buffer);
-
-   radv_resume_conditional_rendering(cmd_buffer);
+   radv_cmd_update_memory(cmd_buffer, pDstRange->address, dataSize, pData, dst_copy_flags);
 }
