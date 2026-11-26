@@ -329,6 +329,9 @@ _mesa_clear_shader_program_data(struct gl_context *ctx,
       }
    }
 
+   /* This pointed at one of the programs just freed. */
+   shProg->last_vert_prog = NULL;
+
    shProg->UniformRemapTable =
       util_reset_range_remap(shProg->UniformRemapTable);
    ir_exec_list_make_empty(&shProg->EmptyUniformLocations);
