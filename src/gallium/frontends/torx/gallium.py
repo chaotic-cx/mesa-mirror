@@ -243,6 +243,13 @@ torx_device_probe.argtypes = []
 torx_device_probe.restype = POINTER(pipe_ml_device)
 
 
+def libtorx_build_id():
+    torx_build_id = _libtorx.torx_build_id
+    torx_build_id.argtypes = []
+    torx_build_id.restype = c_char_p
+    return torx_build_id().decode()
+
+
 # ---------------------------------------------------------------------------
 # ABI self-check against torx_abi_layout() in torx_device.c
 # ---------------------------------------------------------------------------

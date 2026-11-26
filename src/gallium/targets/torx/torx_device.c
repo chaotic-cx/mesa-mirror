@@ -8,8 +8,28 @@
 #include <string.h>
 
 #include "pipe/p_state.h"
+#include "util/build_id.h"
+#include "util/hex.h"
 
 #include "torx_device.h"
+
+const char *
+torx_build_id(void)
+{
+#if HAVE_BUILD_ID
+   static char build_id[BUILD_ID_EXPECTED_HASH_LENGTH * 2 + 1];
+   const struct build_id_note *note =
+      build_id_find_nhdr_for_addr(torx_build_id);
+
+   if (note && build_id_length(note) == BUILD_ID_EXPECTED_HASH_LENGTH)
+      mesa_bytes_to_hex(build_id, build_id_data(note),
+                        BUILD_ID_EXPECTED_HASH_LENGTH);
+
+   return build_id;
+#else
+   return "";
+#endif
+}
 
 /* Layout of the structs the Python ctypes mirror in gallium.py depends
  * on. The entries must stay in the same order as the mirror's expected
