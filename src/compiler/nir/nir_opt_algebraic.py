@@ -689,6 +689,8 @@ optimizations.extend([
     # Collapse non-zero right-shift into bitfield extract.
     (('ushr@32', ('ubfe', a, '#b', '#c'), '#d(is_5lsb_not_zero)'),
      ubfe_ubfe(a, b, c, d, 31)),
+    (('ishr@32', ('ubfe', a, '#b', '#c'), '#d(is_5lsb_not_zero)'),
+     ubfe_ubfe(a, b, c, d, 31)),
 ])
 
 optimizations.extend([
