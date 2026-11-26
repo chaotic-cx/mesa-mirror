@@ -341,11 +341,13 @@
 #define SDMA_OPCODE_INDIRECT_BUFFER                0x4
 #define SDMA_OPCODE_FENCE                          0x5
 #define SDMA_FENCE_MTYPE_UC                        0x3
+#define SDMA_FENCE_SUB_OPCODE_PROTECTED            0x3
 #define SDMA_OPCODE_TRAP                           0x6
 #define SDMA_OPCODE_SEMAPHORE                      0x7
 #define SDMA_OPCODE_POLL_REGMEM                    0x8
 #define SDMA_POLL_MEM                              (1u << 31)
 #define SDMA_POLL_INTERVAL_160_CLK                 0xa
+#define SDMA_POLL_INTERVAL                         0x4
 #define SDMA_POLL_RETRY_INDEFINITELY               0xfff
 #define SDMA_OPCODE_CONSTANT_FILL                  0xb
 #define SDMA_OPCODE_TIMESTAMP                      0xd
