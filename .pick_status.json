@@ -5104,7 +5104,7 @@
         "description": "d3d12: fix predication flush hazard and buffer ref leaks in compute transforms",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c1b52d8c3a9e4318c9bac82a42ee1fbf550a4e92",
         "notes": null
