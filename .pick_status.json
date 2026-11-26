@@ -5114,7 +5114,7 @@
         "description": "freedreno/a6xx: Fix VSC prim stream overflow tag",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "3ddcf8ab92a1d3ee3fc6ac64ea2cc18df4de7047",
         "notes": null
