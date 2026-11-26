@@ -41,7 +41,8 @@ cs_program_emit_local_size(struct fd_screen *screen, fd_crb &crb,
 
    if (CHIP >= A7XX) {
       bool z_column_order = ir3_cs_z_column_order(v, local_size, num_groups);
-      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
+      unsigned tile_height =
+         ir3_cs_wg_tile_height(local_size[1], z_column_order);
 
       crb.add(SP_CS_WGE_CNTL(CHIP,
          .linearlocalidregid = INVALID_REG,

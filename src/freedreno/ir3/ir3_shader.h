@@ -1530,16 +1530,22 @@ ir3_cs_z_column_order(const struct ir3_shader_variant *v,
 }
 
 /* The GPU launches workgroups in tiles of WGTILEWIDTH x WGTILEHEIGHT
- * workgroups.
+ * workgroups. Without z column order, pick the smallest tile height that
+ * makes a tile a multiple of 16 invocations tall, i.e. 16 / gcd(local_size_y, 16).
+ * When invocations map to texels, tiles then line up with UBWC macrotiles,
+ * which are 16 texels tall for most formats. The blob does the same.
  */
 static inline unsigned
-ir3_cs_wg_tile_height(unsigned local_size_y)
+ir3_cs_wg_tile_height(unsigned local_size_y, bool z_column_order)
 {
    assert(local_size_y > 0);
-   return (local_size_y % 8 == 0)   ? 3
-          : (local_size_y % 4 == 0) ? 5
-          : (local_size_y % 2 == 0) ? 9
-                                    : 17;
+   if (z_column_order) {
+      return (local_size_y % 8 == 0)   ? 3
+             : (local_size_y % 4 == 0) ? 5
+             : (local_size_y % 2 == 0) ? 9
+                                       : 17;
+   }
+   return 16 >> MIN2(ffs(local_size_y) - 1, 4);
 }
 
 ENDC;
