@@ -4494,7 +4494,7 @@
         "description": "vulkan: Pass buffer alignment information through GetBufferMemoryRequirements",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c7fed8e8b2d336ce22ab95f906310db43716f52c",
         "notes": null
