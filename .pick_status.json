@@ -4774,7 +4774,7 @@
         "description": "intel/mda: Propagate archive write errors",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "bccc0fa9846f7a3633461c0deb4177cc9d19b11e",
         "notes": null
