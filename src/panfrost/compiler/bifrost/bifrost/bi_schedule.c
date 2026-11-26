@@ -604,20 +604,50 @@ bi_can_add(bi_instr *ins)
    return bi_get_opcode_props(ins)->add;
 }
 
+/* Number of normal register-file writes an instruction encodes in the first
+ * instruction's register word. Staging writes use the message mechanism
+ * instead and are not encoded there, with two exceptions:
+ *
+ * - ATEST is a staging write, but the packer also assigns it a regular
+ *   register write slot because it may not generate a message.
+ *
+ * - SEG_ADD.i64 is one MIR instruction with one destination, but the
+ *   scheduler lowers it to *SEG_ADD and +SEG_ADD, writing two registers.
+ */
+static unsigned
+bi_encoded_write_count(bi_instr *instr)
+{
+   if (!instr || !instr->nr_dests || bi_is_null(instr->dest[0]))
+      return 0;
+
+   if (instr->op == BI_OPCODE_SEG_ADD_I64)
+      return 2;
+
+   if (instr->op == BI_OPCODE_ATEST)
+      return 1;
+
+   return bi_get_opcode_props(instr)->sr_write ? 0 : 1;
+}
+
 /* Architecturally, no single instruction has a "not last" constraint. However,
  * pseudoinstructions writing multiple destinations (expanding to multiple
  * paired instructions) can run afoul of the "no two writes on the last clause"
- * constraint, so we check for that here.
+ * constraint, so we check for that here.  This must stay in sync with the
+ * count used by bi_can_schedule(): if an instruction cannot be scheduled in the
+ * last tuple, we need to insert an empty tuple so it is not dropped.
  *
- * Exception to the exception: TEXC_DUAL, which writes to multiple sets of
- * staging registers. Staging registers bypass the usual register write
- * mechanism so this restriction does not apply.
+ * Exception: TEXC_DUAL writes to multiple sets of staging registers. Staging
+ * registers bypass the usual register write mechanism so this restriction
+ * does not apply.
  */
 
 static bool
 bi_must_not_last(bi_instr *ins)
 {
-   return (ins->nr_dests >= 2) && (ins->op != BI_OPCODE_TEXC_DUAL);
+   if (ins->op == BI_OPCODE_TEXC_DUAL)
+      return false;
+
+   return ins->nr_dests >= 2 || bi_encoded_write_count(ins) > 1;
 }
 
 /* Check for a message-passing instruction. +DISCARD.f32 is special-cased; we
@@ -1172,9 +1202,20 @@ bi_instr_schedulable(bi_context *ctx, bi_instr *instr,
    unsigned total_writes = tuple->reg.nr_writes;
    total_writes += bi_write_count(instr, live_after_temp);
 
-   /* Last tuple in a clause can only write a single value */
-   if (tuple->last && total_writes > 1)
-      return false;
+   /* Last tuple in a clause can only write a single value. The writes of the
+    * last tuple are encoded in the first instruction's register word, which
+    * cannot encode two different destinations. Liveness-based write elision
+    * (bi_write_count) is not applied by the packer, so also count encoded
+    * destinations here: a write that is dead after the clause is still
+    * encoded and still trips INSTR_INVALID_ENC on Bifrost.
+    */
+   if (tuple->last) {
+      unsigned encoded_writes = bi_encoded_write_count(tuple->add);
+      encoded_writes += bi_encoded_write_count(instr);
+
+      if (encoded_writes > 1 || total_writes > 1)
+         return false;
+   }
 
    /* Register file reads are limited, so count unique */
 
