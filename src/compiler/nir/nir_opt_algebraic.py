@@ -682,6 +682,11 @@ optimizations.extend([
       ('ishl', ('ubfe', a, ('find_lsb', b), ('bit_count', b)), ('isub', ('find_lsb', b), c))),
      'options->has_bfe && !options->avoid_ternary_with_two_constants'),
 
+    (('ishr@32', ('ishl', a, '#b(uint)'), '#c(uint)'),
+     ('ibfe', a, ('isub', ('iand', c, 0x1f), ('iand', b, 0x1f)), ('isub', 32, ('iand', c, 0x1f))),
+     'options->has_bfe && !options->avoid_ternary_with_two_constants',
+     when('(b & 0x1f) <= (c & 0x1f) && (c & 0x1f) != 0')),
+
     # Collapse two bitfield extracts with constant operands into a single one.
     (('ubfe', ('ubfe', a, '#b', '#c'), '#d', '#e'),
      ubfe_ubfe(a, b, c, d, e)),
