@@ -27,6 +27,7 @@
 #include "pvr_common.h"
 #include "pvr_macros.h"
 #include "pvr_transfer_frag_store.h"
+#include "pvr_transfer_submit_info.h"
 #include "pvr_types.h"
 #include "pvr_usc.h"
 #include "pvr_winsys.h"
@@ -135,6 +136,7 @@ struct pvr_transfer_ctx {
    struct pvr_winsys_transfer_ctx *ws_ctx;
 
    struct pvr_transfer_frag_store frag_store;
+   struct pvr_transfer_submit submit;
 
    struct pvr_suballoc_bo *usc_eot_bos[PVR_TRANSFER_MAX_RENDER_TARGETS];
    unsigned usc_eot_usc_temps[PVR_TRANSFER_MAX_RENDER_TARGETS];
