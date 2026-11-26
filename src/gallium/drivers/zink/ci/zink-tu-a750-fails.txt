@@ -182,10 +182,8 @@ spec@egl 1.4@egl-arb-sync-shared-context egl-fence,Fail
 spec@egl 1.4@egl-arb-sync-shared-context released,Fail
 spec@egl 1.4@egl-arb-sync-shared-context threaded,Fail
 spec@egl 1.4@egl-arb-sync-shared-context unflushed,Fail
-spec@ext_multisampled_render_to_texture@render,Crash
 spec@ext_multisampled_render_to_texture@valid-usage,Crash
 spec@ext_multisampled_render_to_texture@valid-usage@packed formats,Fail
-spec@ext_multisampled_render_to_texture2@valid-usage,Crash
 spec@khr_texture_compression_astc@miptree-gl srgb,Fail
 spec@khr_texture_compression_astc@miptree-gl srgb@sRGB decode,Fail
 spec@khr_texture_compression_astc@miptree-gles srgb,Fail
