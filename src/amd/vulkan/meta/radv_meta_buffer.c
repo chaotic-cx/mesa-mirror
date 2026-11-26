@@ -304,13 +304,7 @@ void
 radv_copy_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t src_va, uint64_t dst_va, uint64_t size,
                  VkAddressCopyFlagsKHR src_copy_flags, VkAddressCopyFlagsKHR dst_copy_flags)
 {
-   const struct radv_device *const device = radv_cmd_buffer_device(cmd_buffer);
-
-   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      radv_sdma_copy_memory(device, cmd_buffer->cs, src_va, dst_va, size,
-                            cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT);
-      return;
-   }
+   assert(cmd_buffer->qf == RADV_QUEUE_GENERAL || cmd_buffer->qf == RADV_QUEUE_COMPUTE);
 
    const ac_cs_clear_copy_buffer_options options = radv_clear_copy_buffer_options(cmd_buffer);
    ac_cs_clear_copy_buffer_dispatch dispatch = {0};
@@ -324,6 +318,20 @@ radv_copy_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t src_va, uint64_t d
    } else if (size) {
       assert(!cmd_buffer->state.cond_render.enabled || cmd_buffer->state.cond_render.suspend_count);
       radv_cp_dma_copy_memory(cmd_buffer, src_va, dst_va, size);
+   }
+}
+
+ALWAYS_INLINE static void
+radv_cmd_copy_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t src_va, uint64_t dst_va, uint64_t size,
+                     VkAddressCopyFlagsKHR src_copy_flags, VkAddressCopyFlagsKHR dst_copy_flags)
+{
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+      radv_sdma_copy_memory(device, cmd_buffer->cs, src_va, dst_va, size,
+                            cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT);
+   } else {
+      radv_copy_memory(cmd_buffer, src_va, dst_va, size, src_copy_flags, dst_copy_flags);
    }
 }
 
@@ -351,7 +359,7 @@ radv_CmdCopyBuffer2(VkCommandBuffer commandBuffer, const VkCopyBufferInfo2 *pCop
       const uint64_t src_va = vk_buffer_address(&src_buffer->vk, region->srcOffset);
       const uint64_t dst_va = vk_buffer_address(&dst_buffer->vk, region->dstOffset);
 
-      radv_copy_memory(cmd_buffer, src_va, dst_va, region->size, src_copy_flags, dst_copy_flags);
+      radv_cmd_copy_memory(cmd_buffer, src_va, dst_va, region->size, src_copy_flags, dst_copy_flags);
    }
 
    radv_meta_end(cmd_buffer);
@@ -374,8 +382,8 @@ radv_CmdCopyMemoryKHR(VkCommandBuffer commandBuffer, const VkCopyDeviceMemoryInf
       VkAddressCopyFlagsKHR src_copy_flags = radv_get_copy_flags_from_command_flags(region->srcFlags);
       VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_command_flags(region->dstFlags);
 
-      radv_copy_memory(cmd_buffer, region->srcRange.address, region->dstRange.address, region->srcRange.size,
-                       src_copy_flags, dst_copy_flags);
+      radv_cmd_copy_memory(cmd_buffer, region->srcRange.address, region->dstRange.address, region->srcRange.size,
+                           src_copy_flags, dst_copy_flags);
    }
 
    radv_meta_end(cmd_buffer);
