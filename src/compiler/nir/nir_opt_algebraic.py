@@ -661,9 +661,14 @@ def ubfe_ubfe(a, b, c, d, e):
 
 optimizations.extend([
     # Create bitfield extract from right-shift + and pattern.
-    (('iand@32', ('ushr@32(is_used_once)', a, b), '#c(is_const_bitmask)'),
+    (('iand@32', ('ushr(is_used_once)', a, b), '#c(is_const_bitmask)'),
      ('ubfe', a, b, ('bit_count', c)),
      'options->has_bfe && !options->avoid_ternary_with_two_constants'),
+
+    (('iand@32', ('ishr(is_used_once)', a, '#b(uint)'), '#c(uint,is_const_bitmask)'),
+     ('ubfe', a, b, ('bit_count', c)),
+     'options->has_bfe && !options->avoid_ternary_with_two_constants',
+     when('32 - (b & 0x1f) >= util_bitcount64(c)')),
 
     (('iand@32', ('ushr@32', a, b), ('bfm', c, 0)),
      ('ubfe', a, b, c), 'options->has_bfe'),
