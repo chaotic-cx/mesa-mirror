@@ -10133,6 +10133,19 @@ tu_emit_compute_driver_params(struct tu_cmd_buffer *cmd,
    }
 }
 
+/* num_groups is NULL when it is not known. */
+template <chip CHIP>
+static struct tu_reg_value
+tu_cs_wge_cntl(const struct tu_device *dev, const struct ir3_shader_variant *v, const uint32_t *num_groups)
+{
+   enum a6xx_threadsize thrsz = v->info.double_threadsize ? THREAD128 : THREAD64;
+   enum a6xx_threadsize thrsz_cs = dev->physical_device->info->props.supports_double_threadsize ? thrsz : THREAD128;
+   bool z_column_order = ir3_cs_z_column_order(v, v->local_size, num_groups);
+   unsigned tile_height = ir3_cs_wg_tile_height(v->local_size[1]);
+   return SP_CS_WGE_CNTL(CHIP, .linearlocalidregid = regid(63, 0), .threadsize = thrsz_cs,
+                         .workgrouprastorderzfirsten = z_column_order, .wgtilewidth = 4, .wgtileheight = tile_height);
+}
+
 template <chip CHIP>
 static void
 tu_dispatch(struct tu_cmd_buffer *cmd,
@@ -10200,6 +10213,11 @@ tu_dispatch(struct tu_cmd_buffer *cmd,
 
    const uint16_t *local_size = shader->variant->local_size;
    const uint32_t *num_groups = info->blocks;
+
+   if (CHIP >= A7XX) {
+      bool num_groups_known = !info->indirect && !info->unaligned;
+      tu_cs_emit_regs(cs, tu_cs_wge_cntl<CHIP>(cmd->device, shader->variant, num_groups_known ? num_groups : NULL));
+   }
 
    if (info->unaligned) {
       assert(CHIP >= A7XX);

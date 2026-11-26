@@ -5821,6 +5821,37 @@ apply_QCTDD13523866(struct ir3_context *ctx)
    }
 }
 
+static bool
+writes_3d_image(nir_shader *nir)
+{
+   nir_foreach_function_impl (impl, nir) {
+      nir_foreach_block (block, impl) {
+         nir_foreach_instr (instr, block) {
+            if (instr->type != nir_instr_type_intrinsic)
+               continue;
+
+            nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
+            switch (intr->intrinsic) {
+            case nir_intrinsic_image_store:
+            case nir_intrinsic_bindless_image_store:
+            case nir_intrinsic_image_atomic:
+            case nir_intrinsic_bindless_image_atomic:
+            case nir_intrinsic_image_atomic_swap:
+            case nir_intrinsic_bindless_image_atomic_swap:
+               if (nir_intrinsic_image_dim(intr) == GLSL_SAMPLER_DIM_3D ||
+                   nir_intrinsic_image_array(intr))
+                  return true;
+               break;
+            default:
+               break;
+            }
+         }
+      }
+   }
+
+   return false;
+}
+
 int
 ir3_compile_shader_nir(struct ir3_compiler *compiler,
                        struct ir3_shader *shader,
@@ -6299,6 +6330,7 @@ ir3_compile_shader_nir(struct ir3_compiler *compiler,
          ir3_find_sysval_regid(so, SYSTEM_VALUE_LOCAL_INVOCATION_ID);
       so->cs.work_group_id =
          ir3_find_sysval_regid(so, SYSTEM_VALUE_WORKGROUP_ID);
+      so->cs.writes_3d_image = writes_3d_image(ctx->s);
    } else {
       so->vtxid_base = ir3_find_sysval_regid(so, SYSTEM_VALUE_VERTEX_ID_ZERO_BASE);
    }
