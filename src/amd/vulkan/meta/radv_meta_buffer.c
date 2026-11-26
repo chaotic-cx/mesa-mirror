@@ -266,11 +266,17 @@ ALWAYS_INLINE static void
 radv_cmd_fill_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t dst_va, uint64_t fill_size, uint32_t data,
                      VkAddressCopyFlagsKHR dst_copy_flags)
 {
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
    radv_suspend_conditional_rendering(cmd_buffer);
 
    radv_meta_begin(cmd_buffer);
 
-   radv_fill_memory(cmd_buffer, dst_va, fill_size, data, dst_copy_flags, false);
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+      radv_sdma_fill_memory(device, cmd_buffer->cs, dst_va, fill_size, data);
+   } else {
+      radv_fill_memory(cmd_buffer, dst_va, fill_size, data, dst_copy_flags, false);
+   }
 
    radv_meta_end(cmd_buffer);
 
