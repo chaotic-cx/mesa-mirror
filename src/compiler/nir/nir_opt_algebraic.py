@@ -701,6 +701,25 @@ optimizations.extend([
      ubfe_ubfe(a, b, c, d, 31)),
     (('ishr@32', ('ubfe', a, '#b', '#c'), '#d(is_5lsb_not_zero)'),
      ubfe_ubfe(a, b, c, d, 31)),
+    (('ubfe', ('ushr', a, '#b(is_5lsb_not_zero)'), '#c', '#d'),
+     ubfe_ubfe(a, b, 31, c, d)),
+
+    (('ibfe', ('ushr', a, '#b(uint)'), '#c(uint)', '#d(uint)'),
+     ('ibfe', a, ('iadd', b, c), d),
+     when('((b & 0x1f) + (c & 0x1f) + (d & 0x1f) <= 32)')),
+
+    (('ibfe', ('ishr', a, '#b(uint)'), '#c(uint)', '#d(uint)'),
+     ('ibfe', a, ('iadd', b, c), d),
+     when('((b & 0x1f) + (c & 0x1f) < 32)')),
+
+    (('ubfe', ('ishr', a, '#b(uint)'), '#c(uint)', '#d(uint)'),
+     ('ubfe', a, ('iadd', b, c), d),
+     when('((b & 0x1f) + (c & 0x1f) + (d & 0x1f) <= 32)')),
+
+    # The matching sign extension and 0 offset bfe case is
+    # trivial.
+    (('ubfe', ('ushr', a, b), 0, c), ('ubfe', a, b, c)),
+    (('ibfe', ('ishr', a, b), 0, c), ('ibfe', a, b, c)),
 
     # Convert bfe to single shift if possible
     (('ubfe', a, '#b(uint)', '#c(uint)'), ('ushr', a, b),
