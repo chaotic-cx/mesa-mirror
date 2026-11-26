@@ -6614,7 +6614,7 @@
         "description": "etnaviv/ml: Read the customer id from the NPU core info",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "b4ba62fcda0eaeb4f7864ee31ca5598b9969f851",
         "notes": null
