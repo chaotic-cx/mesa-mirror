@@ -1170,7 +1170,8 @@ validate_tex_instr(nir_tex_instr *instr, validate_state *state)
          validate_assert(state, instr->op != nir_texop_tex &&
                                    instr->op != nir_texop_txb &&
                                    instr->op != nir_texop_txd &&
-                                   instr->op != nir_texop_lod);
+                                   instr->op != nir_texop_lod &&
+                                   instr->op != nir_texop_fragment_mask_fetch_amd);
          break;
 
       case nir_tex_src_ddx:
@@ -1227,12 +1228,15 @@ validate_tex_instr(nir_tex_instr *instr, validate_state *state)
          validate_assert(state, instr->op == nir_texop_box_filter_qcom);
          break;
 
+      case nir_tex_src_ms_index:
+         validate_assert(state, instr->op != nir_texop_fragment_mask_fetch_amd);
+         break;
+
       case nir_tex_src_coord:
       case nir_tex_src_ref_coord:
       case nir_tex_src_projector:
       case nir_tex_src_offset:
       case nir_tex_src_min_lod:
-      case nir_tex_src_ms_index:
       case nir_tex_src_texture_offset:
       case nir_tex_src_sampler_offset:
       case nir_tex_src_plane:
