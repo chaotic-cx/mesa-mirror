@@ -965,7 +965,7 @@ r600_texture_create_object(struct pipe_screen *screen,
 	rtex->is_depth = util_format_has_depth(util_format_description(rtex->resource.b.b.format));
 
 	rtex->surface = *surface;
-	rtex->size = rtex->surface.surf_size;
+	rtex->size = rtex->surface.total_size;
 	rtex->db_render_format = base->format;
 
 	/* Tiled depth textures utilize the non-displayable tile order.

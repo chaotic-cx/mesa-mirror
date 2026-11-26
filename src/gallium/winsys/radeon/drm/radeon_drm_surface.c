@@ -125,7 +125,7 @@ static void surf_winsys_to_drm(struct radeon_surface *surf_drm,
       assert(0);
    }
 
-   surf_drm->bo_size = surf_ws->surf_size;
+   surf_drm->bo_size = surf_ws->total_size;
    surf_drm->bo_alignment = 1 << surf_ws->surf_alignment_log2;
 
    surf_drm->bankw = surf_ws->u.legacy.bankw;
@@ -167,7 +167,7 @@ static void surf_drm_to_winsys(struct radeon_drm_winsys *ws,
    surf_ws->has_stencil = !!(surf_drm->flags & RADEON_SURF_SBUFFER);
    surf_ws->flags = surf_drm->flags;
 
-   surf_ws->surf_size = surf_drm->bo_size;
+   surf_ws->total_size = surf_drm->bo_size;
    surf_ws->surf_alignment_log2 = util_logbase2(surf_drm->bo_alignment);
 
    surf_ws->u.legacy.bankw = surf_drm->bankw;
@@ -183,7 +183,7 @@ static void surf_drm_to_winsys(struct radeon_drm_winsys *ws,
       surf_ws->u.legacy.tiling_index[i] = surf_drm->tiling_index[i];
    }
 
-   if (surf_ws->flags & RADEON_SURF_SBUFFER) {
+   if (surf_drm->stencil_offset) {
       surf_ws->u.legacy.stencil_tile_split = surf_drm->stencil_tile_split;
 
       for (i = 0; i <= surf_drm->last_level; i++) {
@@ -192,6 +192,11 @@ static void surf_drm_to_winsys(struct radeon_drm_winsys *ws,
                                   surf_drm->nsamples);
          surf_ws->u.legacy.zs.stencil_tiling_index[i] = surf_drm->stencil_tiling_index[i];
       }
+
+      surf_ws->surf_size = (uint64_t)surf_ws->u.legacy.zs.stencil_level[0].offset_256B << 8;
+      surf_ws->stencil_surf_size = surf_ws->total_size - surf_ws->surf_size;
+   } else {
+      surf_ws->surf_size = surf_ws->total_size;
    }
 
    set_micro_tile_mode(surf_ws, &ws->info);
@@ -416,9 +421,6 @@ static int radeon_winsys_surface_init(struct radeon_winsys *rws,
 
    if (ws->gen == DRV_SI) {
       si_compute_htile(&ws->info, surf_ws, util_num_layers(tex, 0));
-
-      /* Determine the memory layout of multiple allocations in one buffer. */
-      surf_ws->total_size = surf_ws->surf_size;
 
       if (surf_ws->meta_size) {
          surf_ws->meta_offset = align64(surf_ws->total_size, 1 << surf_ws->meta_alignment_log2);

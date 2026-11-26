@@ -399,6 +399,7 @@ struct radeon_surf {
    uint64_t flags;
 
    uint64_t surf_size;
+   uint64_t stencil_surf_size;
    uint64_t fmask_size;
    uint32_t fmask_slice_size; /* max 2^31 (16K * 16K * 8) */
 

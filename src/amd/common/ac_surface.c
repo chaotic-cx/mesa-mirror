@@ -1385,7 +1385,7 @@ static int gfx6_compute_level(struct ac_addrlib *addrlib, const struct ac_surf_c
 
    surf_level = is_stencil ? &surf->u.legacy.zs.stencil_level[level] : &surf->u.legacy.level[level];
    dcc_level = &surf->u.legacy.color.dcc_level[level];
-   surf_level->offset_256B = align64(surf->surf_size, AddrSurfInfoOut->baseAlign) / 256;
+   surf_level->offset_256B = align64(surf->total_size, AddrSurfInfoOut->baseAlign) / 256;
    surf_level->slice_size_dw = AddrSurfInfoOut->sliceSize / 4;
    surf_level->nblk_x = AddrSurfInfoOut->pitch;
    surf_level->nblk_y = AddrSurfInfoOut->height;
@@ -1422,7 +1422,7 @@ static int gfx6_compute_level(struct ac_addrlib *addrlib, const struct ac_surf_c
       }
    }
 
-   surf->surf_size = (uint64_t)surf_level->offset_256B * 256 + AddrSurfInfoOut->surfSize;
+   surf->total_size = (uint64_t)surf_level->offset_256B * 256 + AddrSurfInfoOut->surfSize;
 
    /* Clear DCC fields at the beginning. */
    if (!AddrSurfInfoIn->flags.depth && !AddrSurfInfoIn->flags.stencil)
@@ -2312,9 +2312,11 @@ static int gfx6_compute_surface(struct ac_addrlib *const addrlib,
    surf->has_stencil = !!(surf->flags & RADEON_SURF_SBUFFER);
    surf->num_meta_levels = 0;
    surf->surf_size = 0;
+   surf->stencil_surf_size = 0;
    surf->meta_size = 0;
    surf->meta_slice_size = 0;
    surf->meta_alignment_log2 = 0;
+   surf->total_size = 0;
 
    const bool only_stencil =
       (surf->flags & RADEON_SURF_SBUFFER) && !(surf->flags & RADEON_SURF_ZBUFFER);
@@ -2348,6 +2350,8 @@ static int gfx6_compute_surface(struct ac_addrlib *const addrlib,
          if (r)
             return r;
       }
+
+      surf->surf_size = surf->total_size;
    }
 
    /* Calculate texture layout information for stencil. */
@@ -2388,6 +2392,9 @@ static int gfx6_compute_surface(struct ac_addrlib *const addrlib,
             }
          }
       }
+
+      surf->stencil_surf_size = surf->total_size -
+                                ((uint64_t)surf->u.legacy.zs.stencil_level[0].offset_256B << 8);
    }
 
    /* Compute FMASK. */
@@ -2923,7 +2930,8 @@ static int gfx9_compute_miptree(struct ac_addrlib *addrlib, const struct radeon_
          out.epitchIsHeight ? out.mipChainHeight - 1 : out.mipChainPitch - 1;
       surf->surf_alignment_log2 = MAX2(surf->surf_alignment_log2, util_logbase2(out.baseAlign));
       surf->u.gfx9.zs.stencil_offset = align(surf->surf_size, out.baseAlign);
-      surf->surf_size = surf->u.gfx9.zs.stencil_offset + out.surfSize;
+      surf->stencil_surf_size = out.surfSize;
+      surf->total_size = surf->u.gfx9.zs.stencil_offset + out.surfSize;
       return 0;
    }
 
@@ -2942,6 +2950,7 @@ static int gfx9_compute_miptree(struct ac_addrlib *addrlib, const struct radeon_
    surf->u.gfx9.surf_pitch = out.pitch;
    surf->u.gfx9.surf_height = out.height;
    surf->surf_size = out.surfSize;
+   surf->total_size = out.surfSize;
    surf->surf_alignment_log2 = util_logbase2(out.baseAlign);
 
    const int linear_alignment =
@@ -2961,6 +2970,7 @@ static int gfx9_compute_miptree(struct ac_addrlib *addrlib, const struct radeon_
        /* Adjust surf_slice_size and surf_size to reflect the change made to surf_pitch. */
       surf->u.gfx9.surf_slice_size = (uint64_t)surf->u.gfx9.surf_pitch * out.height * surf->bpe;
       surf->surf_size = surf->u.gfx9.surf_slice_size * in->numSlices;
+      surf->total_size = surf->surf_size;
 
       for (unsigned i = 0; i < in->numMipLevels; i++) {
          surf->u.gfx9.offset[i] = mip_info[i].offset;
@@ -3541,6 +3551,7 @@ static int gfx9_compute_surface(struct ac_addrlib *addrlib, const struct radeon_
    surf->num_meta_levels = 0;
    surf->surf_size = 0;
    surf->fmask_size = 0;
+   surf->total_size = 0;
    surf->meta_size = 0;
    surf->meta_slice_size = 0;
    surf->u.gfx9.surf_offset = 0;
@@ -4123,7 +4134,8 @@ static bool gfx12_compute_miptree(struct ac_addrlib *addrlib, const struct radeo
       surf->u.gfx9.zs.stencil_swizzle_mode = in->swizzleMode;
       surf->u.gfx9.zs.stencil_offset = align(surf->surf_size, out.baseAlign);
       surf->surf_alignment_log2 = MAX2(surf->surf_alignment_log2, util_logbase2(out.baseAlign));
-      surf->surf_size = surf->u.gfx9.zs.stencil_offset + out.surfSize;
+      surf->stencil_surf_size = out.surfSize;
+      surf->total_size = surf->u.gfx9.zs.stencil_offset + out.surfSize;
 
       assert(in->swizzleMode >= ADDR3_256B_2D && in->swizzleMode <= ADDR3_256KB_2D);
       surf->stencil_block256B_extent.width = gfx9_gfx12_block_size_256B_2D[log_samples][0].width;
@@ -4136,6 +4148,7 @@ static bool gfx12_compute_miptree(struct ac_addrlib *addrlib, const struct radeo
    surf->u.gfx9.surf_pitch = out.pitch;
    surf->u.gfx9.surf_height = out.height;
    surf->surf_size = out.surfSize;
+   surf->total_size = out.surfSize;
    surf->surf_alignment_log2 = util_logbase2(out.baseAlign);
 
    if (surf->flags & RADEON_SURF_PRT) {
@@ -4166,6 +4179,7 @@ static bool gfx12_compute_miptree(struct ac_addrlib *addrlib, const struct radeo
          MAX2(surf->u.gfx9.surf_slice_size,
               (uint64_t)surf->u.gfx9.surf_pitch * out.height * surf->bpe * surf->blk_w);
       surf->surf_size = surf->u.gfx9.surf_slice_size * in->numSlices;
+      surf->total_size = surf->surf_size;
 
       int alignment = linear_byte_alignment / surf->bpe;
       for (unsigned i = 0; i < in->numMipLevels; i++) {
@@ -4330,6 +4344,7 @@ static bool gfx12_compute_surface(struct ac_addrlib *addrlib, const struct radeo
    surf->is_displayable = !(surf->flags & RADEON_SURF_Z_OR_SBUFFER) &&
                           surf->u.gfx9.resource_type != RADEON_RESOURCE_3D &&
                           (info->gfx_level >= GFX12 || !surf->u.gfx9.gfx12_enable_dcc);
+   surf->total_size = 0;
 
    if (surf->flags & RADEON_SURF_Z_OR_SBUFFER) {
       surf->u.gfx9.zs.hiz.offset = 0;
@@ -4572,7 +4587,6 @@ int ac_compute_surface(struct ac_addrlib *addrlib, const struct radeon_info *inf
          return ADDR_ERROR;
 
       /* Determine the memory layout of multiple allocations in one buffer. */
-      surf->total_size = surf->surf_size;
       surf->alignment_log2 = surf->surf_alignment_log2;
 
       if (surf->flags & RADEON_SURF_Z_OR_SBUFFER) {
@@ -4598,7 +4612,6 @@ int ac_compute_surface(struct ac_addrlib *addrlib, const struct radeon_info *inf
       return r;
 
    /* Determine the memory layout of multiple allocations in one buffer. */
-   surf->total_size = surf->surf_size;
    surf->alignment_log2 = surf->surf_alignment_log2;
 
    if (surf->fmask_size) {
@@ -5633,11 +5646,11 @@ void ac_surface_print_info(FILE *out, const struct radeon_info *info,
       fprintf(out,
               "    Surf: size=%" PRIu64 ", slice_size=%" PRIu64 ", "
               "alignment=%u, swmode=%u, tile_swizzle=%u, epitch=%u, pitch=%u, blk_w=%u, "
-              "blk_h=%u, bpe=%u, flags=0x%"PRIx64"\n",
+              "blk_h=%u, bpe=%u, flags=0x%"PRIx64", total_size=%" PRIu64 "\n",
               surf->surf_size, surf->u.gfx9.surf_slice_size,
               1 << surf->surf_alignment_log2, surf->u.gfx9.swizzle_mode, surf->tile_swizzle,
               surf->u.gfx9.epitch, surf->u.gfx9.surf_pitch,
-              surf->blk_w, surf->blk_h, surf->bpe, surf->flags);
+              surf->blk_w, surf->blk_h, surf->bpe, surf->flags, surf->total_size);
 
       if (surf->modifier != DRM_FORMAT_MOD_INVALID) {
          char *name = drmGetFormatModifierName(surf->modifier);
@@ -5675,7 +5688,8 @@ void ac_surface_print_info(FILE *out, const struct radeon_info *info,
 
       if (surf->has_stencil)
          fprintf(out,
-                 "    Stencil: offset=%" PRIu64 ", swmode=%u, epitch=%u\n",
+                 "    Stencil: size=%" PRIu64 ", offset=%" PRIu64 ", swmode=%u, epitch=%u\n",
+                 surf->stencil_surf_size,
                  surf->u.gfx9.zs.stencil_offset,
                  surf->u.gfx9.zs.stencil_swizzle_mode,
                  surf->u.gfx9.zs.stencil_epitch);
@@ -5691,9 +5705,9 @@ void ac_surface_print_info(FILE *out, const struct radeon_info *info,
    } else {
       fprintf(out,
               "    Surf: size=%" PRIu64 ", alignment=%u, blk_w=%u, blk_h=%u, "
-              "bpe=%u, flags=0x%"PRIx64"\n",
+              "bpe=%u, flags=0x%"PRIx64", total_size=%" PRIu64 "\n",
               surf->surf_size, 1 << surf->surf_alignment_log2, surf->blk_w,
-              surf->blk_h, surf->bpe, surf->flags);
+              surf->blk_h, surf->bpe, surf->flags, surf->total_size);
 
       fprintf(out,
               "    Layout: size=%" PRIu64 ", alignment=%u, bankw=%u, bankh=%u, "
@@ -5732,8 +5746,8 @@ void ac_surface_print_info(FILE *out, const struct radeon_info *info,
                  surf->meta_offset, surf->meta_size, 1 << surf->meta_alignment_log2);
 
       if (surf->has_stencil)
-         fprintf(out, "    StencilLayout: tilesplit=%u\n",
-                 surf->u.legacy.stencil_tile_split);
+         fprintf(out, "    Stencil: size=%" PRIu64 ", tilesplit=%u\n",
+                 surf->stencil_surf_size, surf->u.legacy.stencil_tile_split);
    }
 }
 

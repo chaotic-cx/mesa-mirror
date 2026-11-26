@@ -463,6 +463,15 @@ static void print_image_attrs(struct si_screen *sscreen, struct si_texture *tex)
           tex->buffer.b.b.nr_samples > 1 ? "samples" : "levels", mode);
 }
 
+static uint64_t
+get_stencil_offset(struct si_screen *sscreen, struct si_texture *tex)
+{
+   if (sscreen->info.gfx_level >= GFX9)
+      return tex->surface.u.gfx9.zs.stencil_offset;
+   else
+      return (uint64_t)tex->surface.u.legacy.zs.stencil_level[0].offset_256B << 8;
+}
+
 void si_test_image_copy_region(struct si_screen *sscreen)
 {
    struct pipe_screen *screen = &sscreen->b;
@@ -541,6 +550,12 @@ void si_test_image_copy_region(struct si_screen *sscreen)
       si_barrier_before_simple_buffer_op(sctx, 0, dst, NULL);
       si_clear_buffer(sctx, dst, 0, sdst->surface.surf_size, &zero, 4,
                       SI_AUTO_SELECT_CLEAR_METHOD, false);
+
+      if (sdst->surface.has_stencil) {
+         si_clear_buffer(sctx, dst, get_stencil_offset(sscreen, sdst), sdst->surface.stencil_surf_size,
+                         &zero, 4, SI_AUTO_SELECT_CLEAR_METHOD, false);
+      }
+
       si_barrier_after_simple_buffer_op(sctx, 0, dst, NULL);
 
       for (j = 0; j < num_partial_copies; j++) {
@@ -704,16 +719,32 @@ void si_test_blit(struct si_screen *sscreen, unsigned test_flags)
       comp_src = screen->resource_create(screen, &tsrc);
       comp_dst = screen->resource_create(screen, &tdst);
 
+      struct si_texture *sgfx_dst = (struct si_texture *)gfx_dst;
+      struct si_texture *scomp_dst = (struct si_texture *)comp_dst;
+
       /* clear dst pixels */
       uint32_t zero = 0;
 
       /* Using 2 consecutive barriers calls results in a single merged barrier for both resources. */
       si_barrier_before_simple_buffer_op(sctx, 0, gfx_dst, NULL);
       si_barrier_before_simple_buffer_op(sctx, 0, comp_dst, NULL);
-      si_clear_buffer(sctx, gfx_dst, 0, ((struct si_texture *)gfx_dst)->surface.surf_size, &zero,
+      si_clear_buffer(sctx, gfx_dst, 0, sgfx_dst->surface.surf_size, &zero,
                       4, SI_AUTO_SELECT_CLEAR_METHOD, false);
-      si_clear_buffer(sctx, comp_dst, 0, ((struct si_texture *)comp_dst)->surface.surf_size, &zero,
+      si_clear_buffer(sctx, comp_dst, 0, scomp_dst->surface.surf_size, &zero,
                       4, SI_AUTO_SELECT_CLEAR_METHOD, false);
+
+      if (sgfx_dst->surface.has_stencil) {
+         si_clear_buffer(sctx, gfx_dst, get_stencil_offset(sscreen, sgfx_dst),
+                         sgfx_dst->surface.stencil_surf_size, &zero, 4, SI_AUTO_SELECT_CLEAR_METHOD,
+                         false);
+      }
+
+      if (scomp_dst->surface.has_stencil) {
+         si_clear_buffer(sctx, comp_dst, get_stencil_offset(sscreen, scomp_dst),
+                         scomp_dst->surface.stencil_surf_size, &zero, 4, SI_AUTO_SELECT_CLEAR_METHOD,
+                         false);
+      }
+
       si_barrier_after_simple_buffer_op(sctx, 0, gfx_dst, NULL);
       si_barrier_after_simple_buffer_op(sctx, 0, comp_dst, NULL);
 
