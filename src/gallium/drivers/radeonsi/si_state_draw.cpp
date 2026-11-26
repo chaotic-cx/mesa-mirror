@@ -2354,7 +2354,7 @@ static void si_draw(struct pipe_context *ctx,
 
    si_check_dirty_buffers_textures(sctx);
 
-   if (GFX_VERSION == GFX12 && sctx->framebuffer.state.zsbuf.texture &&
+   if (GFX12_HIZ_WA == AC_GFX12_HIZ_WA_FULL && sctx->framebuffer.state.zsbuf.texture &&
        ((struct si_texture *)sctx->framebuffer.state.zsbuf.texture)->gfx12_hiz.invalid_level_mask !=
        sctx->framebuffer.gfx12_hiz.invalid_level_mask)
       si_gfx12_update_hiz(sctx);
@@ -2733,7 +2733,8 @@ static void si_draw(struct pipe_context *ctx,
       struct si_texture *zstex = (struct si_texture *)sctx->framebuffer.state.zsbuf.texture;
       zstex->depth_cleared_level_mask &= ~BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level);
 
-      if (GFX_VERSION == GFX12 && sctx->framebuffer.gfx12_hiz.invalidate_after_draw) {
+      if (GFX12_HIZ_WA == AC_GFX12_HIZ_WA_FULL &&
+          sctx->framebuffer.gfx12_hiz.invalidate_after_draw) {
          zstex->gfx12_hiz.invalid_level_mask |= BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level);
          sctx->framebuffer.gfx12_hiz.invalid_level_mask = zstex->gfx12_hiz.invalid_level_mask;
       }
@@ -2855,6 +2856,14 @@ static void si_init_draw_vbo(struct si_context *sctx)
       sctx->draw_vertex_state[HAS_TESS][HAS_GS][NGG] =
          si_draw_vertex_state<GFX12, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF, POPCNT,
                               AC_GFX12_HIZ_WA_PARTIAL>;
+   } else if (GFX_VERSION == GFX12 && sctx->screen->options.gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL) {
+      sctx->draw_vbo[HAS_TESS][HAS_GS][NGG] =
+         si_draw_vbo<GFX12, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF,
+                     AC_GFX12_HIZ_WA_FULL>;
+
+      sctx->draw_vertex_state[HAS_TESS][HAS_GS][NGG] =
+         si_draw_vertex_state<GFX12, HAS_TESS, HAS_GS, NGG, HAS_SH_PAIRS_PACKED_OFF, POPCNT,
+                              AC_GFX12_HIZ_WA_FULL>;
    } else if (GFX_VERSION >= GFX11 && GFX_VERSION < GFX12 &&
               sctx->screen->info.has_set_sh_pairs_packed) {
       sctx->draw_vbo[HAS_TESS][HAS_GS][NGG] =

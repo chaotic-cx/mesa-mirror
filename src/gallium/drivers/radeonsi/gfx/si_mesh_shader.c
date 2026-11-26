@@ -807,7 +807,10 @@ static void si_draw_mesh_tasks(struct pipe_context *ctx,
 
    si_check_dirty_buffers_textures(sctx);
 
-   if (sctx->gfx_level == GFX12 && sctx->framebuffer.state.zsbuf.texture &&
+   bool gfx12_hiz_wa_full = sctx->gfx_level == GFX12 &&
+                            sctx->screen->options.gfx12_hiz_wa == AC_GFX12_HIZ_WA_FULL;
+
+   if (gfx12_hiz_wa_full && sctx->framebuffer.state.zsbuf.texture &&
        ((struct si_texture *)sctx->framebuffer.state.zsbuf.texture)->gfx12_hiz.invalid_level_mask !=
        sctx->framebuffer.gfx12_hiz.invalid_level_mask)
       si_gfx12_update_hiz(sctx);
@@ -917,7 +920,7 @@ static void si_draw_mesh_tasks(struct pipe_context *ctx,
       struct si_texture *zstex = (struct si_texture *)sctx->framebuffer.state.zsbuf.texture;
       zstex->depth_cleared_level_mask &= ~BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level);
 
-      if (sctx->gfx_level == GFX12 && sctx->framebuffer.gfx12_hiz.invalidate_after_draw) {
+      if (gfx12_hiz_wa_full && sctx->framebuffer.gfx12_hiz.invalidate_after_draw) {
          zstex->gfx12_hiz.invalid_level_mask |= BITFIELD_BIT(sctx->framebuffer.state.zsbuf.level);
          sctx->framebuffer.gfx12_hiz.invalid_level_mask = zstex->gfx12_hiz.invalid_level_mask;
       }
