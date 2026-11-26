@@ -183,4 +183,6 @@ void si_init_screen_caps(struct si_screen *sscreen)
 
       /* Up to 16 bytes are accelerated */
    caps->hw_clear_buffer_sizes = 1 | 2 | 4 | 8 | 16;
+
+   caps->device_reset_status_query = true;
 }

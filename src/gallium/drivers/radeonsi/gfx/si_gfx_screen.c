@@ -645,7 +645,6 @@ static void si_init_gfx_caps(struct si_screen *sscreen)
    caps->allow_draw_out_of_order = true;
    caps->query_so_overflow = true;
    caps->glsl_tess_levels_as_inputs = true;
-   caps->device_reset_status_query = true;
    caps->texture_multisample = true;
    caps->allow_glthread_buffer_subdata_opt = true; /* TODO: remove if it's slow */
    caps->null_textures = true;
