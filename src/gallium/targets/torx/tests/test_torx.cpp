@@ -22,6 +22,8 @@
 #include <gtest/gtest.h>
 
 #include "test_torx_helpers.h"
+#include "torx_device.h"
+#include "torx_sources_hash.h"
 
 /* ------------------------------------------------------------------ */
 /* Tensor dump helpers                                                 */
@@ -284,6 +286,15 @@ class TorxTest : public testing::Test {
       ASSERT_TRUE(meta.ok)
          << "Failed to load metadata for " << test_name_
          << ": " << meta.error;
+
+      ASSERT_STRNE(torx_build_id(), "")
+         << "libtorx has no build ID to tell its programs by";
+      ASSERT_EQ(meta.libtorx_build_id, torx_build_id())
+         << test_name_ << ": the program was compiled with another build "
+         << "of libtorx; build the test programs again";
+      ASSERT_EQ(meta.torx_sources_hash, TORX_SOURCES_HASH)
+         << test_name_ << ": the program was compiled from other Torx "
+         << "Python sources; build the test programs again";
 
       output_check check = convention_check(meta.output_convention);
       ASSERT_TRUE(check || meta.output_convention.empty())

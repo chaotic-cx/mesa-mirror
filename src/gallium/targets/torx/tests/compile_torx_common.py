@@ -4,6 +4,7 @@
 
 """Shared helpers for compile_torx_model.py and compile_torx_tests.py."""
 
+import functools
 import json
 import math
 import os
@@ -171,6 +172,25 @@ def write_stamp(stamp_file):
     """Write the meson stamp file to signal completion."""
     stamp_file.parent.mkdir(parents=True, exist_ok=True)
     stamp_file.write_text("done\n")
+
+
+@functools.cache
+def build_identity():
+    import torx
+    from torx.gallium import libtorx_build_id
+    from torx_sources_hash import hash_files
+
+    tests = Path(__file__).parent
+    sources = [path for path in Path(torx.__file__).parent.glob("*.py")
+               if path.is_file() and not path.name.startswith(".")]
+    sources += [tests / "compile_torx_common.py",
+                tests / "compile_torx_tests.py",
+                tests / "extract_subgraph.py"]
+
+    return {
+        "libtorx_build_id": libtorx_build_id(),
+        "torx_sources_hash": hash_files(sources),
+    }
 
 
 def write_json(path, payload):

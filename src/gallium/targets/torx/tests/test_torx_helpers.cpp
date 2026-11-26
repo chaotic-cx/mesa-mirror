@@ -124,6 +124,14 @@ load_meta(const std::filesystem::path &meta_path)
 
     JSON_Object *obj = json_value_get_object(root);
 
+    const char *build_id = json_object_get_string(obj, "libtorx_build_id");
+    if (build_id)
+        meta.libtorx_build_id = build_id;
+    const char *sources_hash =
+        json_object_get_string(obj, "torx_sources_hash");
+    if (sources_hash)
+        meta.torx_sources_hash = sources_hash;
+
     size_t num_outputs = (size_t)json_object_get_number(obj, "num_outputs");
     JSON_Array *scales_arr = json_object_get_array(obj, "output_scales");
     JSON_Array *zps_arr = json_object_get_array(obj, "output_zero_points");
