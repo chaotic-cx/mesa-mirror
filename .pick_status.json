@@ -13544,7 +13544,7 @@
         "description": "tu: Disable layered FDM and viewport index with SW multiviev",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "82b868960e00805e800ee164e6696a9fa57e92b9",
         "notes": null
