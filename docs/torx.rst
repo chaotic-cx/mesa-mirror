@@ -61,6 +61,7 @@ the NPU, and compares the result against the CPU reference.
 
    mesa $ meson configure build -Dbuild-tests=true
    mesa $ meson compile -C build
+   mesa $ meson compile -C build torx-test-data
 
 **Run:**
 

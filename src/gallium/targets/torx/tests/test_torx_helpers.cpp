@@ -50,7 +50,8 @@ get_model_files(const std::string &device_id)
    auto work_dir = get_work_dir();
    if (!std::filesystem::exists(work_dir)) {
       fprintf(stderr, "Test artifacts directory not found: %s\n"
-              "Run 'meson compile -C build' to generate test data.\n",
+              "Run 'meson compile -C build torx-test-data' to generate "
+              "test data.\n",
               work_dir.c_str());
       return tests;
    }
