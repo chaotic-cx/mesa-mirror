@@ -346,6 +346,36 @@ class TorxTest : public testing::Test {
    }
 };
 
+class Failure : public testing::Test {
+public:
+   explicit Failure(const std::string &message)
+      : message_(message) {}
+
+   void TestBody() override
+   {
+      FAIL() << message_;
+   }
+
+private:
+   std::string message_;
+};
+
+static std::string setup_failure;
+
+static void
+register_failure(const char *name, const std::string &message)
+{
+   setup_failure = message;
+
+   testing::RegisterTest(
+      "torx", name,
+      nullptr, nullptr,
+      __FILE__, __LINE__,
+      [message]() -> Failure * {
+         return new Failure(message);
+      });
+}
+
 /* ------------------------------------------------------------------ */
 /* Dynamic test registration                                           */
 /* ------------------------------------------------------------------ */
@@ -355,7 +385,7 @@ register_model_tests()
 {
    std::string device_id = detect_device_id();
    if (device_id.empty()) {
-      fprintf(stderr, "No NPU hardware detected, skipping all tests\n");
+      register_failure("device", "No NPU detected");
       return;
    }
 
@@ -387,11 +417,28 @@ register_model_tests()
             return new TorxTest(model, device_id, model_step_budget);
          });
    }
+
+   if (tests.empty() && models.empty()) {
+      register_failure("test_data",
+                       "No test data for " + device_id + " in " +
+                       get_work_dir().string() +
+                       "; build torx-test-data");
+   }
 }
 
 /* ------------------------------------------------------------------ */
 /* main                                                                */
 /* ------------------------------------------------------------------ */
+
+class RunObserver : public testing::EmptyTestEventListener {
+public:
+   bool started = false;
+
+   void OnTestProgramStart(const testing::UnitTest &) override
+   {
+      started = true;
+   }
+};
 
 int
 main(int argc, char **argv)
@@ -401,5 +448,15 @@ main(int argc, char **argv)
    /* Discover and register tests from pre-built artifacts */
    register_model_tests();
 
-   return RUN_ALL_TESTS();
+   RunObserver *observer = new RunObserver;
+   testing::UnitTest::GetInstance()->listeners().Append(observer);
+
+   int ret = RUN_ALL_TESTS();
+
+   if (ret == 0 && observer->started && !setup_failure.empty()) {
+      fprintf(stderr, "%s\n", setup_failure.c_str());
+      return EXIT_FAILURE;
+   }
+
+   return ret;
 }
