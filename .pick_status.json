@@ -11284,7 +11284,7 @@
         "description": "mesa: clear last_vert_prog with the linked shaders",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0057de58f954e6494b5661e505d12e92f18619e2",
         "notes": null
