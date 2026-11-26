@@ -262,20 +262,15 @@ radv_fill_buffer(struct radv_cmd_buffer *cmd_buffer, struct radeon_winsys_bo *bo
    return radv_fill_memory(cmd_buffer, va, size, value, copy_flags, cp_coherent);
 }
 
-VKAPI_ATTR void VKAPI_CALL
-radv_CmdFillBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSize dstOffset, VkDeviceSize fillSize,
-                   uint32_t data)
+ALWAYS_INLINE static void
+radv_cmd_fill_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t dst_va, uint64_t fill_size, uint32_t data,
+                     VkAddressCopyFlagsKHR dst_copy_flags)
 {
-   VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
-   VK_FROM_HANDLE(radv_buffer, dst_buffer, dstBuffer);
-
    radv_suspend_conditional_rendering(cmd_buffer);
 
    radv_meta_begin(cmd_buffer);
 
-   fillSize = vk_buffer_range(&dst_buffer->vk, dstOffset, fillSize) & ~3ull;
-
-   radv_fill_buffer(cmd_buffer, dst_buffer->bo, vk_buffer_address(&dst_buffer->vk, dstOffset), fillSize, data, false);
+   radv_fill_memory(cmd_buffer, dst_va, fill_size, data, dst_copy_flags, false);
 
    radv_meta_end(cmd_buffer);
 
@@ -283,21 +278,31 @@ radv_CmdFillBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSi
 }
 
 VKAPI_ATTR void VKAPI_CALL
+radv_CmdFillBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSize dstOffset, VkDeviceSize fillSize,
+                   uint32_t data)
+{
+   VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
+   VK_FROM_HANDLE(radv_buffer, dst_buffer, dstBuffer);
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const uint64_t dst_va = vk_buffer_address(&dst_buffer->vk, dstOffset);
+   const uint64_t fill_size = vk_buffer_range(&dst_buffer->vk, dstOffset, fillSize) & ~3ull;
+   struct radv_cmd_stream *cs = cmd_buffer->cs;
+
+   radv_cs_add_buffer(device->ws, cs->b, dst_buffer->bo);
+
+   const VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_bo(dst_buffer->bo);
+
+   radv_cmd_fill_memory(cmd_buffer, dst_va, fill_size, data, dst_copy_flags);
+}
+
+VKAPI_ATTR void VKAPI_CALL
 radv_CmdFillMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRangeKHR *pDstRange,
                       VkAddressCommandFlagsKHR dstFlags, uint32_t data)
 {
    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
-   VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_command_flags(dstFlags);
+   const VkAddressCopyFlagsKHR dst_copy_flags = radv_get_copy_flags_from_command_flags(dstFlags);
 
-   radv_suspend_conditional_rendering(cmd_buffer);
-
-   radv_meta_begin(cmd_buffer);
-
-   radv_fill_memory(cmd_buffer, pDstRange->address, pDstRange->size, data, dst_copy_flags, false);
-
-   radv_meta_end(cmd_buffer);
-
-   radv_resume_conditional_rendering(cmd_buffer);
+   radv_cmd_fill_memory(cmd_buffer, pDstRange->address, pDstRange->size, data, dst_copy_flags);
 }
 
 void
