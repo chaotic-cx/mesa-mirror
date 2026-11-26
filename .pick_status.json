@@ -5194,7 +5194,7 @@
         "description": "spirv2dxil: Return non-zero exit code when nir_to_dxil fails",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "531d17c33428c99f08c42531eaf813b24cf7967c",
         "notes": null
