@@ -6624,7 +6624,7 @@
         "description": "etnaviv/ml: Read V7 NPU limits from the NPU core info",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "bb06e082f8d8faba32fccc17bf8d76938c6a3e3f",
         "notes": null
