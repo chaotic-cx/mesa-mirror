@@ -2686,14 +2686,7 @@ radv_CmdWriteTimestamp2(VkCommandBuffer commandBuffer, VkPipelineStageFlags2 sta
    radv_cs_add_buffer(device->ws, cs->b, pool->bo);
 
    if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      if (pdev->drirc.debug.flush_before_timestamp_write) {
-         radv_sdma_emit_nop(device, cs);
-      }
-
-      for (unsigned i = 0; i < num_queries; ++i, query_va += pool->stride) {
-         radeon_check_space(device->ws, cs->b, 3);
-         ac_emit_sdma_write_timestamp(cs->b, pdev->info.sdma_ip_version, query_va);
-      }
+      radv_sdma_write_timestamp(device, cs, num_queries, query_va, pool->stride);
       return;
    }
 

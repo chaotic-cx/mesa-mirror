@@ -73,7 +73,6 @@ radv_utrace_write_timestamp(struct u_trace *ut, void *cs, void *timestamps, uint
       return false;
 
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
-   const struct radv_physical_device *pdev = radv_device_physical(device);
    struct radv_utrace_timestamps_bo *bo = timestamps;
 
    radv_cs_add_buffer(device->ws, cmd_buffer->cs->b, bo->bo);
@@ -81,8 +80,7 @@ radv_utrace_write_timestamp(struct u_trace *ut, void *cs, void *timestamps, uint
    uint64_t va = radv_buffer_get_va(bo->bo) + offset_B;
 
    if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      radeon_check_space(device->ws, cmd_buffer->cs->b, 3);
-      ac_emit_sdma_write_timestamp(cmd_buffer->cs->b, pdev->info.sdma_ip_version, va);
+      radv_sdma_write_timestamp(device, cmd_buffer->cs, 1, va, 0);
 
       cmd_buffer->utrace.last_cdw = cmd_buffer->cs->b->cdw;
 

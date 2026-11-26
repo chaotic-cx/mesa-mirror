@@ -2052,11 +2052,11 @@ radv_flush_gang_semaphore(struct radv_cmd_buffer *cmd_buffer, struct radv_cmd_st
    if (!radv_gang_sem_init(cmd_buffer))
       return false;
 
-   ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, 12);
-
    if (cs->hw_ip == AMD_IP_SDMA) {
-      ac_emit_sdma_fence(cs->b, pdev->info.sdma_ip_version, cmd_buffer->gang.sem.va + va_off, value);
+      radv_sdma_write_fence(device, cs, cmd_buffer->gang.sem.va + va_off, value);
    } else {
+      ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, 12);
+
       const uint64_t fence_va = cmd_buffer->gang.sem.va + va_off;
       uint32_t ace_fence_flags = 0;
 
@@ -2075,9 +2075,10 @@ radv_flush_gang_semaphore(struct radv_cmd_buffer *cmd_buffer, struct radv_cmd_st
       radv_cs_emit_write_event_eop(cs, pdev->info.gfx_level, V_028A90_BOTTOM_OF_PIPE_TS, ace_fence_flags,
                                    EOP_DST_SEL_MEM, EOP_INT_SEL_SEND_DATA_AFTER_WR_CONFIRM, EOP_DATA_SEL_VALUE_32BIT,
                                    fence_va, value, cmd_buffer->eop_bug_va);
+
+      assert(cs->b->cdw <= cdw_max);
    }
 
-   assert(cs->b->cdw <= cdw_max);
    return true;
 }
 
@@ -2112,13 +2113,14 @@ radv_wait_gang_semaphore(struct radv_cmd_buffer *cmd_buffer, struct radv_cmd_str
    const uint64_t va = cmd_buffer->gang.sem.va + va_off;
 
    assert(cmd_buffer->gang.sem.va);
-   radeon_check_space(device->ws, cs->b, 7);
 
    if (cs->hw_ip == AMD_IP_SDMA) {
-      ac_emit_sdma_wait_mem(cs->b, pdev->info.sdma_ip_version, V_3C1_GREATER_THAN_OR_EQUAL_REFERENCE_VALUE, va, value,
-                            0xffffffff);
+      radv_sdma_wait_mem(device, cs, V_3C1_GREATER_THAN_OR_EQUAL_REFERENCE_VALUE, va, value);
    } else {
       assert(cs->hw_ip == AMD_IP_GFX || cs->hw_ip == AMD_IP_COMPUTE);
+
+      radeon_check_space(device->ws, cs->b, 7);
+
       uint32_t flags = S_3C1_FUNCTION(V_3C1_GREATER_THAN_OR_EQUAL_REFERENCE_VALUE);
       if (pdev->info.gfx_level == GFX8 && cs->hw_ip == AMD_IP_COMPUTE)
          flags |= WAIT_REG_MEM_UNCACHED_VI_MEC;
@@ -2183,7 +2185,11 @@ radv_gang_finalize(struct radv_cmd_buffer *cmd_buffer)
       radv_cs_write_data(device, ace_cs, V_371_MICRO_ENGINE, leader2follower_va, 1, &zero, false);
 
       /* Leader: write 0 to the follower->leader semaphore. */
-      radv_cs_write_data(device, cmd_buffer->cs, V_371_MICRO_ENGINE, follower2leader_va, 1, &zero, false);
+      if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+         radv_sdma_write_data(device, cmd_buffer->cs, follower2leader_va, 1, &zero);
+      } else {
+         radv_cs_write_data(device, cmd_buffer->cs, V_371_MICRO_ENGINE, follower2leader_va, 1, &zero, false);
+      }
    }
 
    return radv_finalize_cmd_stream(device, cmd_buffer->gang.cs);
@@ -17837,8 +17843,7 @@ radv_CmdWriteMarkerToMemoryAMD(VkCommandBuffer commandBuffer, const VkMemoryMark
    const uint64_t va = pInfo->dstRange.address;
 
    if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      radeon_check_space(device->ws, cs->b, 5);
-      ac_emit_sdma_fence(cmd_buffer->cs->b, pdev->info.sdma_ip_version, va, pInfo->marker);
+      radv_sdma_write_fence(device, cs, va, pInfo->marker);
       return;
    }
 

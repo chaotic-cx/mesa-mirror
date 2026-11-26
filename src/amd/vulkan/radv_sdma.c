@@ -724,3 +724,69 @@ radv_sdma_clear_hiz(const struct radv_device *device, struct radv_cmd_stream *cs
       radv_sdma_fill_memory(device, cs, va, clear_end - clear_offset, value);
    }
 }
+
+void
+radv_sdma_wait_mem(const struct radv_device *device, struct radv_cmd_stream *cs, uint32_t op, uint64_t va, uint32_t ref)
+{
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+
+   ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, 7);
+
+   ac_emit_sdma_wait_mem(cs->b, pdev->info.sdma_ip_version, op, va, ref, 0xffffffff);
+
+   assert(cs->b->cdw <= cdw_max);
+}
+
+void
+radv_sdma_write_data_head(const struct radv_device *device, struct radv_cmd_stream *cs, uint64_t va, uint32_t count)
+{
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+
+   ac_emit_sdma_write_data_head(cs->b, pdev->info.sdma_ip_version, va, count);
+}
+
+void
+radv_sdma_write_data(const struct radv_device *device, struct radv_cmd_stream *cs, uint64_t va, uint32_t count,
+                     const uint32_t *dwords)
+{
+   ASSERTED const unsigned cdw_end = radeon_check_space(device->ws, cs->b, 4 + count);
+
+   radv_sdma_write_data_head(device, cs, va, count);
+
+   radeon_begin(cs);
+   radeon_emit_array(dwords, count);
+   radeon_end();
+
+   assert(cs->b->cdw == cdw_end);
+}
+
+void
+radv_sdma_write_fence(const struct radv_device *device, struct radv_cmd_stream *cs, uint64_t va, uint32_t value)
+{
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+
+   ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, 5);
+
+   ac_emit_sdma_fence(cs->b, pdev->info.sdma_ip_version, va, value);
+
+   assert(cs->b->cdw <= cdw_max);
+}
+
+void
+radv_sdma_write_timestamp(const struct radv_device *device, struct radv_cmd_stream *cs, uint32_t num_queries,
+                          uint64_t va, uint32_t stride)
+{
+   const struct radv_physical_device *pdev = radv_device_physical(device);
+
+   if (pdev->drirc.debug.flush_before_timestamp_write)
+      radv_sdma_emit_nop(device, cs);
+
+   ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, num_queries * 3);
+
+   for (unsigned i = 0; i < num_queries; ++i) {
+      ac_emit_sdma_write_timestamp(cs->b, pdev->info.sdma_ip_version, va);
+      va += stride;
+   }
+
+   assert(cs->b->cdw <= cdw_max);
+}
