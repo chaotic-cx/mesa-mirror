@@ -1312,11 +1312,9 @@ union ac_hw_cache_flags ac_get_hw_cache_flags(enum amd_gfx_level gfx_level,
 
       if (access & ACCESS_NON_TEMPORAL) {
          if (type == ac_access_type_load) {
-            /* Don't use non_temporal for SMEM because it can't set regular_temporal for MALL. */
-            if (!(access & ACCESS_SMEM_AMD))
-               result.gfx12.temporal_hint = gfx12_load_near_non_temporal_far_regular_temporal;
+            result.gfx12.temporal_hint = gfx12_load_non_temporal;
          } else if (is_store) {
-            result.gfx12.temporal_hint = gfx12_store_near_non_temporal_far_regular_temporal;
+            result.gfx12.temporal_hint = gfx12_store_non_temporal;
          } else {
             result.gfx12.temporal_hint = gfx12_atomic_non_temporal;
          }
@@ -1333,8 +1331,12 @@ union ac_hw_cache_flags ac_get_hw_cache_flags(enum amd_gfx_level gfx_level,
       if (type == ac_access_type_load && scope_is_device)
          result.value |= ac_glc;
 
-      if (access & ACCESS_NON_TEMPORAL && !(access & ACCESS_SMEM_AMD))
-         result.value |= ac_slc;
+      if (access & ACCESS_NON_TEMPORAL) {
+         result.value |= ac_dlc;
+
+         if (!(access & ACCESS_SMEM_AMD))
+            result.value |= ac_slc;
+      }
    } else if (gfx_level >= GFX10) {
       /* GFX10-10.3:
        *
