@@ -1394,6 +1394,7 @@ nir_lower_ms_txf_to_fragment_fetch(nir_builder *b, nir_tex_instr *tex,
    fmask_fetch->input_attachment_index = tex->input_attachment_index;
    fmask_fetch->texture_index = tex->texture_index;
    fmask_fetch->texture_array_size = tex->texture_array_size;
+   fmask_fetch->backend_flags = tex->backend_flags;
    nir_def_init(&fmask_fetch->instr, &fmask_fetch->def, 1, 32);
 
    fmask_fetch->num_srcs = 0;
