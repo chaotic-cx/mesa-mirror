@@ -2300,7 +2300,6 @@ spec@arb_point_parameters@arb_point_parameters-point-attenuation@Antialiased com
 spec@arb_point_sprite@arb_point_sprite-mipmap,Fail
 spec@arb_separate_shader_objects@400 combinations by location,Fail
 spec@arb_separate_shader_objects@400 combinations by name,Fail
-spec@arb_separate_shader_objects@misc. api error checks,Crash
 spec@arb_sync@clientwaitsync-errors,Crash
 spec@arb_sync@deletesync,Crash
 spec@arb_sync@getsynciv-errors,Crash
