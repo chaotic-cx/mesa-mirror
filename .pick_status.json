@@ -7724,7 +7724,7 @@
         "description": "gallivm: handle compact tcs output fetch",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
@@ -8184,7 +8184,7 @@
         "description": "radv: disable DCC for all video dst/src images on pre-GFX12",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
