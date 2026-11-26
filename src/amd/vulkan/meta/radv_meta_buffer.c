@@ -412,7 +412,9 @@ radv_update_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t va, uint64_t siz
    if (!size)
       return;
 
-   if (size < RADV_BUFFER_UPDATE_THRESHOLD && cmd_buffer->qf != RADV_QUEUE_TRANSFER) {
+   assert(cmd_buffer->qf == RADV_QUEUE_GENERAL || cmd_buffer->qf == RADV_QUEUE_COMPUTE);
+
+   if (size < RADV_BUFFER_UPDATE_THRESHOLD) {
       radv_update_memory_cp(cmd_buffer, va, data, size);
    } else {
       uint64_t src_va;
@@ -429,11 +431,22 @@ ALWAYS_INLINE static void
 radv_cmd_update_memory(struct radv_cmd_buffer *cmd_buffer, uint64_t dst_va, uint64_t data_size, const void *data,
                        VkAddressCopyFlagsKHR dst_copy_flags)
 {
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+
    radv_suspend_conditional_rendering(cmd_buffer);
 
    radv_meta_begin(cmd_buffer);
 
-   radv_update_memory(cmd_buffer, dst_va, data_size, data, dst_copy_flags);
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+      uint64_t src_va;
+
+      radv_cmd_buffer_upload_data(cmd_buffer, data_size, 4, data, &src_va);
+
+      radv_sdma_copy_memory(device, cmd_buffer->cs, src_va, dst_va, data_size,
+                            cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT);
+   } else {
+      radv_update_memory(cmd_buffer, dst_va, data_size, data, dst_copy_flags);
+   }
 
    radv_meta_end(cmd_buffer);
 
