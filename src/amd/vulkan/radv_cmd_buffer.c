@@ -10843,9 +10843,10 @@ radv_create_msrtss_transient_image_view(struct radv_cmd_buffer *cmd_buffer, stru
    struct radv_image *src_image = orig->image;
    VkResult result;
 
-   /* MSRTSS only supports 2D images with a single mip level. */
+   /* MSRTSS only supports 2D images. Multisampled images have a single mip level, so the transient
+    * image only covers the attached one.
+    */
    assert(src_image->vk.image_type == VK_IMAGE_TYPE_2D);
-   assert(src_image->vk.mip_levels == 1);
 
    struct radv_msrtss_transient *t = calloc(1, sizeof(*t));
    if (!t) {
@@ -10858,7 +10859,7 @@ radv_create_msrtss_transient_image_view(struct radv_cmd_buffer *cmd_buffer, stru
       .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
       .imageType = VK_IMAGE_TYPE_2D,
       .format = src_image->vk.format,
-      .extent = src_image->vk.extent,
+      .extent = vk_image_mip_level_extent(&src_image->vk, orig->vk.base_mip_level),
       .mipLevels = 1,
       .arrayLayers = src_image->vk.array_layers,
       .samples = samples,
@@ -10918,8 +10919,8 @@ radv_create_msrtss_transient_image_view(struct radv_cmd_buffer *cmd_buffer, stru
       .subresourceRange =
          {
             .aspectMask = orig->vk.aspects,
-            .baseMipLevel = orig->vk.base_mip_level,
-            .levelCount = orig->vk.level_count,
+            .baseMipLevel = 0,
+            .levelCount = 1,
             .baseArrayLayer = orig->vk.base_array_layer,
             .layerCount = orig->vk.layer_count,
          },
