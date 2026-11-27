@@ -9354,7 +9354,7 @@
         "description": "gallivm/nir/soa: Fix first_active_invocation() on big endian",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a57e8b2e97205cc2bff752fa2fc377f6f48d931f",
         "notes": null
