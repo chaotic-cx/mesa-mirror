@@ -1178,9 +1178,13 @@ local_ra(jay_ra_state *ra, jay_block *block)
          assign_regs_for_inst(ra, I);
       }
 
-      /* Release registers for destinations that are immediately killed */
+      /* Release registers for destinations that are immediately killed. Note we
+       * ban dead phis, because that would lead to invalid parallel copies
+       * elsewhere. This is the simple solution.
+       */
       jay_foreach_dst_index(I, _, index) {
          if (BITSET_TEST(ra->b.func->dead_defs, index)) {
+            assert(I->op != JAY_OPCODE_PHI_DST);
             release_reg(ra, current_reg(ra, index));
          }
       }
