@@ -1610,6 +1610,14 @@ fd_resource_from_handle(struct pipe_screen *pscreen,
       goto fail;
    }
 
+   /* Make sure the whole resource is backed by the imported BO: */
+   if (rsc->layout.size > fd_bo_size(bo)) {
+      if (FD_DBG(LAYOUT))
+         mesa_loge("invalid size (%" PRIu64 " vs %u) for: %" PRSC_FMT,
+                   rsc->layout.size, fd_bo_size(bo), PRSC_ARGS(tmpl));
+      goto fail;
+   }
+
    if (tmpl->target != PIPE_BUFFER && rsc->layout.pitch0 != handle->stride) {
       if (FD_DBG(LAYOUT))
          mesa_loge("invalid pitch (%u vs %u) for: %" PRSC_FMT, rsc->layout.pitch0,

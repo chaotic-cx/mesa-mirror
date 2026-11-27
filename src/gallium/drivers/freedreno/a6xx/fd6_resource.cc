@@ -314,13 +314,6 @@ layout_resource_for_handle(struct fd_resource *rsc, struct winsys_handle *handle
       return false;
    }
 
-   if (rsc->layout.size > fd_bo_size(rsc->bo)) {
-      if (FD_DBG(LAYOUT))
-         mesa_loge("invalid size (%" PRIu64 " vs %u) for: %" PRSC_FMT, rsc->layout.size,
-                   fd_bo_size(rsc->bo), PRSC_ARGS(prsc));
-      return false;
-   }
-
    return true;
 }
 
