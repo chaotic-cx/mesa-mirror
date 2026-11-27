@@ -1899,13 +1899,18 @@ radv_gang_cache_flush(struct radv_cmd_buffer *cmd_buffer)
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
    struct radv_cmd_stream *ace_cs = cmd_buffer->gang.cs;
-   const uint32_t flush_bits = cmd_buffer->gang.flush_bits & AC_BARRIER_ALL_COMPUTE;
+   uint32_t flush_bits = cmd_buffer->gang.flush_bits & AC_BARRIER_ALL_COMPUTE;
    enum ac_rgp_flush_bits rgp_flush_bits = 0;
+
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER)
+      flush_bits |= cmd_buffer->state.flush_bits & AC_BARRIER_ALL_COMPUTE;
 
    radv_cs_emit_cache_flush(device->ws, ace_cs, pdev->info.gfx_level, NULL, 0, flush_bits, &rgp_flush_bits,
                             AC_PWS_ACQUIRE_POINT_PFP, 0);
 
    cmd_buffer->gang.flush_bits = 0;
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER)
+      cmd_buffer->state.flush_bits = 0;
 }
 
 /** Return true when gang members have a coherent view of VRAM. */
