@@ -10844,7 +10844,7 @@
         "description": "st/mesa: don't reuse the texture size when it has too few levels",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "bd5c41fe5fdfbef80959b5738b0372b81bef1f2f",
         "notes": null
