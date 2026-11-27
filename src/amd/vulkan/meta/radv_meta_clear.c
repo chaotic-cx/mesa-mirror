@@ -1448,11 +1448,11 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
     * of depth and stencil are cleared separately - when clearing stencil bits, stale depth bits predating
     * the depth bits clear could be returned from the VMEM cache.
     */
-   if (use_gang) {
-      cmd_buffer->gang.flush_bits |=
-         radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                               htile_mask != UINT32_MAX ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image, range);
+   cmd_buffer->state.flush_bits |=
+      radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                            htile_mask != UINT32_MAX ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image, range);
 
+   if (use_gang) {
       if (!radv_gang_init(cmd_buffer))
          return 0;
 
@@ -1465,10 +1465,6 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
 
       /* Emit pending cache flushes on ACE. */
       radv_gang_cache_flush(cmd_buffer);
-   } else {
-      cmd_buffer->state.flush_bits |=
-         radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                               htile_mask != UINT32_MAX ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image, range);
    }
 
    /* If we have 2 clear values and multiple levels, then we need to iterate levels because the clear
@@ -1520,8 +1516,6 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
    }
 
    if (use_gang) {
-      cmd_buffer->gang.flush_bits |= flush_bits;
-
       /* Wait on SDMA for the ACE clear to finish. */
       cmd_buffer->gang.sem.follower_value++;
       if (radv_flush_gang_follower_semaphore(cmd_buffer))

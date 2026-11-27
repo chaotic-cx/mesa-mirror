@@ -233,9 +233,6 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
       if (radv_image_has_hiz(image) && (subresource->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) && !before)
          radv_expand_hiz_range(cmd_buffer, image, &range);
    } else {
-      enum ac_barrier_flags *flush_bits =
-         cmd_buffer->qf == RADV_QUEUE_TRANSFER ? &cmd_buffer->gang.flush_bits : &cmd_buffer->state.flush_bits;
-
       if (!radv_htile_enabled(image, subresource->mipLevel))
          return;
 
@@ -287,7 +284,7 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
           * Note that this expects that the caller uses a compute shader.
           */
          if (image_stores_decompress) {
-            *flush_bits |=
+            cmd_buffer->state.flush_bits |=
                AC_BARRIER_SYNC_CS |
                radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                                      VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, 0, image, &range) |
@@ -295,7 +292,7 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
                                      VK_ACCESS_2_SHADER_STORAGE_READ_BIT, 0, image, &range);
          }
 
-         *flush_bits |= radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, &range, preserve);
+         cmd_buffer->state.flush_bits |= radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, &range, preserve);
       }
    }
 }
