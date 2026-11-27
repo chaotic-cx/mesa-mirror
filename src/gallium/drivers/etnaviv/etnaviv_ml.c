@@ -312,11 +312,12 @@ add_bypass(const struct pipe_ml_operation *poperation, unsigned input_tensor,
 }
 
 static bool
-is_3d(struct pipe_tensor *tensor)
+layout_affects_element_order(const struct pipe_tensor *tensor)
 {
-   return tensor->dims[1] > 1 &&
-          tensor->dims[2] > 1 &&
-          tensor->dims[3] > 1;
+   unsigned pixels = tensor->dims[1] * tensor->dims[2];
+   unsigned channels = tensor->dims[3];
+
+   return pixels > 1 && channels > 1;
 }
 
 /** Tensor layout inference:
@@ -525,7 +526,7 @@ lower_operations(struct etna_ml_subgraph *subgraph,
 
          ML_DBG("type %d i %d tensor %d layout %d == %d\n", poperation->type, i, poperation->output_tensors[i]->index, tensor->exp_layout, tensor->act_layout);
          if (!etna_ml_find_consumer(poperations, count, poperation->output_tensors[i]->index) &&
-             is_3d(poperation->output_tensors[i]) &&
+             layout_affects_element_order(poperation->output_tensors[i]) &&
              tensor->exp_layout != tensor->act_layout) {
             ML_DBG("Adding detranspose.\n");
             struct etna_operation *detranspose = calloc(1, sizeof(*detranspose));
