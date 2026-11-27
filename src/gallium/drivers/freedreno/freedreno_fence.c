@@ -308,17 +308,22 @@ fd_pipe_fence_server_signal(struct pipe_context *pctx,
 int
 fd_pipe_fence_get_fd(struct pipe_screen *pscreen, struct pipe_fence_handle *fence)
 {
+   struct pipe_context *pctx = NULL;
+
    MESA_TRACE_FUNC();
 
    /* We don't expect deferred flush to be combined with fence-fd: */
    assert(!fence->last_fence);
 
-
-   /* NOTE: in the deferred fence case, the pctx we want is the threaded-ctx
-    * but if TC is not used, this will be null.  Which is fine, we won't call
-    * threaded_context_flush() in that case
+   /* NOTE: in the deferred fence case, the pctx we want is the threaded-ctx.
+    * fence_flush() only uses it to call threaded_context_flush() on an
+    * unflushed fence with a tc_token.  fence->ctx can already be freed once
+    * the fence is flushed, so only look at it when it is actually needed.
     */
-   fence_flush(&fence->ctx->tc->base, fence, OS_TIMEOUT_INFINITE);
+   if (!fence->flushed && fence->tc_token)
+      pctx = &fence->ctx->tc->base;
+
+   fence_flush(pctx, fence, OS_TIMEOUT_INFINITE);
    assert(fence->use_fence_fd);
    assert(fence->fence);
    return os_dupfd_cloexec(fence->fence->fence_fd);
