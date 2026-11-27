@@ -2544,7 +2544,7 @@ void ac_get_harvested_configs(const struct radeon_info *info, unsigned raster_co
 
 unsigned
 ac_get_compute_resource_limits(const struct radeon_info *info, unsigned waves_per_workgroup,
-                               unsigned max_waves_per_sh, unsigned workgroups_per_cu)
+                               unsigned max_waves_per_sh)
 {
    unsigned compute_resource_limits = S_00B854_SIMD_DEST_CNTL(waves_per_workgroup % 4 == 0);
 
@@ -2567,9 +2567,7 @@ ac_get_compute_resource_limits(const struct radeon_info *info, unsigned waves_pe
       if (info->max_good_cu_per_se % 4 && waves_per_workgroup == 1)
          compute_resource_limits |= S_00B854_FORCE_SIMD_DIST(1);
 
-      assert(workgroups_per_cu >= 1 && workgroups_per_cu <= 8);
-      compute_resource_limits |=
-         S_00B854_WAVES_PER_SH(max_waves_per_sh) | S_00B854_CU_GROUP_COUNT(workgroups_per_cu - 1);
+      compute_resource_limits |= S_00B854_WAVES_PER_SH(max_waves_per_sh);
    } else {
       /* GFX6 */
       if (max_waves_per_sh) {

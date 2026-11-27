@@ -22,7 +22,6 @@ static uint32_t
 radv_get_compute_resource_limits(const struct radv_physical_device *pdev, const struct radv_shader_info *info)
 {
    unsigned threads_per_threadgroup;
-   unsigned workgroups_per_cu = 1;
    unsigned waves_per_workgroup;
    unsigned max_waves_per_sh = 0;
 
@@ -30,10 +29,7 @@ radv_get_compute_resource_limits(const struct radv_physical_device *pdev, const 
    threads_per_threadgroup = info->cs.block_size[0] * info->cs.block_size[1] * info->cs.block_size[2];
    waves_per_workgroup = DIV_ROUND_UP(threads_per_threadgroup, info->wave_size);
 
-   if (pdev->info.gfx_level >= GFX10 && waves_per_workgroup == 1)
-      workgroups_per_cu = 2;
-
-   return ac_get_compute_resource_limits(&pdev->info, waves_per_workgroup, max_waves_per_sh, workgroups_per_cu);
+   return ac_get_compute_resource_limits(&pdev->info, waves_per_workgroup, max_waves_per_sh);
 }
 
 void

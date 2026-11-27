@@ -636,11 +636,9 @@ static void si_emit_task_shader_packets(struct si_context *sctx)
       workgroup_size[0] * workgroup_size[1] * workgroup_size[2];
    unsigned waves_per_workgroup =
       DIV_ROUND_UP(threads_per_threadgroup, shader->wave_size);
-   unsigned workgroups_per_cu = waves_per_workgroup == 1 ? 2 : 1;
    unsigned compute_resource_limits =
       ac_get_compute_resource_limits(&sctx->screen->info, waves_per_workgroup,
-                                     sctx->cs_max_waves_per_sh,
-                                     workgroups_per_cu);
+                                     sctx->cs_max_waves_per_sh);
 
    uint32_t num_threads[3];
    if (sctx->gfx_level >= GFX12) {
