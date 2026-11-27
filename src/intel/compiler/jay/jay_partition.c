@@ -470,11 +470,19 @@ jay_partition_grf(jay_shader *shader)
     * 32-bit to avoid divsion by zero. This reflects our intuition that shaders
     * heavy on 16-bit (or 64-bit) arithmetic should have more 16-bit (or 64-bit)
     * registers overall.
+    *
+    * fp16 needs actual 16-bit strides, but for u16 we may as well treat as
+    * 32-bit. This results in less shuffling in practice.
     */
    unsigned counts[3] = { [JAY_STRIDE_4] = 1 };
    jay_foreach_inst_in_shader(shader, block, I) {
       if (I->dst.file == GPR) {
-         counts[jay_dst_stride_minmax(I, false)] += jay_num_values(I->dst);
+         if (jay_dst_stride_minmax(I, false) == JAY_STRIDE_2 &&
+             jay_dst_stride_minmax(I, true) >= JAY_STRIDE_4) {
+            counts[JAY_STRIDE_4] += jay_num_values(I->dst);
+         } else {
+            counts[jay_dst_stride_minmax(I, false)] += jay_num_values(I->dst);
+         }
       }
    }
 
