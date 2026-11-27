@@ -1209,6 +1209,9 @@ fd_screen_create(int fd,
    pscreen->fence_finish = fd_pipe_fence_finish;
    pscreen->fence_get_fd = fd_pipe_fence_get_fd;
 
+   if (screen->has_syncobj)
+      pscreen->semaphore_create = fd_pipe_semaphore_create;
+
    pscreen->query_dmabuf_modifiers = fd_screen_query_dmabuf_modifiers;
    pscreen->is_dmabuf_modifier_supported =
       fd_screen_is_dmabuf_modifier_supported;
