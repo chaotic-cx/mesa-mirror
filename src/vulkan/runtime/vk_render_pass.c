@@ -2799,7 +2799,8 @@ vk_common_CmdBeginRenderPass2(VkCommandBuffer commandBuffer,
              (att_state->image_view->image->create_flags &
               VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT)) {
             for (uint32_t v = 0; v < MESA_VK_MAX_MULTIVIEW_VIEW_COUNT; v++)
-               att_state->views[v].sample_locations = &att_sl->sampleLocationsInfo;
+               att_state->views[v].sample_locations =
+                  &cmd_buffer->pass_sample_locations->pAttachmentInitialSampleLocations[i].sampleLocationsInfo;
          }
       }
    }
