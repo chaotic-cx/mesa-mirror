@@ -54,6 +54,9 @@ struct pipe_fence_handle {
    /* Note that a fence can outlive the ctx, so we can only assume this is a
     * valid ptr for unflushed fences.  However we hold a reference to the
     * fence->pipe so that is safe to use after flushing.
+    *
+    * Fences created from the screen have a NULL ctx, and fence->pipe is
+    * the screen's pipe.
     */
    struct fd_context *ctx;
    struct fd_pipe *pipe;

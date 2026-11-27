@@ -154,8 +154,12 @@ fd_pipe_fence_finish(struct pipe_screen *pscreen, struct pipe_context *pctx,
    return true;
 }
 
+/* ctx may be NULL for fences created from the screen.  Such a fence holds a
+ * reference to the screen's pipe instead, which is only used to create the
+ * fd_fence that wraps an imported sync_file fd.
+ */
 static struct pipe_fence_handle *
-fence_alloc(struct fd_context *ctx)
+fence_alloc(struct fd_screen *screen, struct fd_context *ctx)
 {
    struct pipe_fence_handle *fence;
 
@@ -167,8 +171,8 @@ fence_alloc(struct fd_context *ctx)
    util_queue_fence_init(&fence->ready);
 
    fence->ctx = ctx;
-   fence->pipe = fd_pipe_ref(ctx->pipe);
-   fence->screen = ctx->screen;
+   fence->pipe = fd_pipe_ref(ctx ? ctx->pipe : screen->pipe);
+   fence->screen = screen;
 
    return fence;
 }
@@ -177,7 +181,7 @@ static struct pipe_fence_handle *
 fence_create(struct fd_context *ctx, struct fd_batch *batch, int fence_fd,
              int syncobj)
 {
-   struct pipe_fence_handle *fence = fence_alloc(ctx);
+   struct pipe_fence_handle *fence = fence_alloc(ctx->screen, ctx);
    if (!fence)
       return NULL;
 
