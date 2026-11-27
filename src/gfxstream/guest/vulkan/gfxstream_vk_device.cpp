@@ -264,7 +264,6 @@ static void gfxstream_vk_destroy_physical_device(struct vk_physical_device* phys
 }
 
 static VkResult gfxstream_vk_enumerate_devices(struct vk_instance* vk_instance) {
-    VkResult result = VK_SUCCESS;
     gfxstream_vk_instance* gfxstream_instance = (gfxstream_vk_instance*)vk_instance;
     VkInstance instance = gfxstream_vk_instance_to_handle(gfxstream_instance);
 
@@ -274,26 +273,46 @@ static VkResult gfxstream_vk_enumerate_devices(struct vk_instance* vk_instance) 
 
     uint32_t deviceCount = 0;
     auto vkEnc = gfxstream::vk::ResourceTracker::getThreadLocalEncoder();
-    auto resources = gfxstream::vk::ResourceTracker::get();
-    result =
-        resources->on_vkEnumeratePhysicalDevices(vkEnc, VK_SUCCESS, instance, &deviceCount, NULL);
-    if (result != VK_SUCCESS) return result;
-    std::vector<VkPhysicalDevice> physicalDevices(deviceCount);
-    result = resources->on_vkEnumeratePhysicalDevices(vkEnc, VK_SUCCESS, instance, &deviceCount,
-                                                      physicalDevices.data());
+    VkResult result =
+        vkEnc->vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr, true /* do lock */);
+    if (result != VK_SUCCESS) {
+        mesa_loge("%s: failed: could not count host physical devices. Error %d\n", __func__,
+                  result);
+        return result;
+    }
 
-    if (result == VK_SUCCESS) {
-        for (uint32_t i = 0; i < deviceCount; i++) {
-            VK_FROM_HANDLE(gfxstream_vk_physical_device, gfxstream_physicalDevice,
-                           physicalDevices[i]);
-            result =
-                gfxstream_vk_physical_device_init(gfxstream_physicalDevice, gfxstream_instance);
-            if (result == VK_SUCCESS) {
-                list_addtail(&gfxstream_physicalDevice->base.link,
-                             &gfxstream_instance->base.physical_devices.list);
-            } else {
-                break;
-            }
+    if (deviceCount == 0) {
+        return VK_SUCCESS;
+    }
+
+    std::vector<VkPhysicalDevice> physicalDevices(deviceCount);
+    result = vkEnc->vkEnumeratePhysicalDevices(instance, &deviceCount, physicalDevices.data(),
+                                               true /* do lock */);
+    if (result != VK_SUCCESS) {
+        mesa_loge("%s: failed: could not retrieve host physical devices. Error %d\n", __func__,
+                  result);
+    }
+
+    uint32_t initializedCount = 0;
+    for (uint32_t i = 0; result == VK_SUCCESS && i < deviceCount; i++) {
+        VK_FROM_HANDLE(gfxstream_vk_physical_device, gfxstream_physicalDevice, physicalDevices[i]);
+        result = gfxstream_vk_physical_device_init(gfxstream_physicalDevice, gfxstream_instance);
+        if (result != VK_SUCCESS) {
+            break;
+        }
+        list_addtail(&gfxstream_physicalDevice->base.link,
+                     &gfxstream_instance->base.physical_devices.list);
+        initializedCount++;
+    }
+
+    if (result != VK_SUCCESS) {
+        list_for_each_entry_safe(struct vk_physical_device, pdevice,
+                                 &gfxstream_instance->base.physical_devices.list, link) {
+            list_del(&pdevice->link);
+            gfxstream_vk_destroy_physical_device(pdevice);
+        }
+        for (size_t i = initializedCount; i < physicalDevices.size(); i++) {
+            delete_gfxstream_vk_physical_device(instance, physicalDevices[i], nullptr);
         }
     }
 

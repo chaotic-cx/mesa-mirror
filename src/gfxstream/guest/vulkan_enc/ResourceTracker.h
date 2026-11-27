@@ -155,10 +155,6 @@ class ResourceTracker {
                                                      uint32_t* pPropertyCount,
                                                      VkExtensionProperties* pProperties);
 
-    VkResult on_vkEnumeratePhysicalDevices(void* context, VkResult input_result,
-                                           VkInstance instance, uint32_t* pPhysicalDeviceCount,
-                                           VkPhysicalDevice* pPhysicalDevices);
-
     void on_vkGetPhysicalDeviceFeatures2(void* context, VkPhysicalDevice physicalDevice,
                                          VkPhysicalDeviceFeatures2* pFeatures);
 
