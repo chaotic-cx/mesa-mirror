@@ -41,7 +41,8 @@ pass(jay_function *f)
             }
 
             if (!jay_is_null(I->cond_flag) &&
-                !BITSET_TEST(live_set, jay_index(I->cond_flag)) &&
+                !BITSET_TEST_COUNT(live_set, jay_base_index(I->cond_flag),
+                                   jay_num_values(I->cond_flag)) &&
                 (I->op != JAY_OPCODE_CMP || jay_is_null(I->dst)) &&
                 I->op != JAY_OPCODE_SEND) {
 
