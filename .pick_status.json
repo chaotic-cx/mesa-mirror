@@ -10794,7 +10794,7 @@
         "description": "vulkan: only consider ds resolve modes if there is a ds attachment with MSRTSS",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d2990b659978c2cce6668ee6ceb2570592c81f32",
         "notes": null
