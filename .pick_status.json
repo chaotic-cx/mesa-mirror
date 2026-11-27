@@ -9234,7 +9234,7 @@
         "description": "vulkan/graphics_state: fix replacing incomplete render pass state",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c09c086c120a830496e9d30f289f376a38e275b4",
         "notes": null
