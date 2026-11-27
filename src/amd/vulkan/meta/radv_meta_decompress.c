@@ -465,20 +465,8 @@ radv_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_im
          AC_BARRIER_SYNC_AND_INV_DB | (pdev->info.gfx_level < GFX10 ? AC_BARRIER_SYNC_AND_INV_DB_META : 0);
    } else {
       /* Fallback to compute because HTILE decompression on SDMA isn't possible. */
-      if (use_gang) {
-         if (!radv_gang_init(cmd_buffer))
-            return;
-
-         /* Wait for all pending work on SDMA. */
-         cmd_buffer->gang.sem.leader_value++;
-         if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
-            radv_wait_gang_leader(cmd_buffer);
-            cmd_buffer->gang.flush_bits |= AC_BARRIER_INV_L2;
-         }
-
-         /* Emit pending cache flushes on ACE. */
-         radv_gang_cache_flush(cmd_buffer);
-      }
+      if (use_gang && !radv_meta_gang_compute_begin(cmd_buffer))
+         return;
 
       u_foreach_bit (i, subresourceRange->aspectMask) {
          VkImageSubresourceRange range = *subresourceRange;
@@ -491,12 +479,8 @@ radv_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_im
                                                                VK_ACCESS_2_SHADER_WRITE_BIT, 0, image, &range);
       }
 
-      if (use_gang) {
-         /* Wait on SDMA for the ACE decompress to finish. */
-         cmd_buffer->gang.sem.follower_value++;
-         if (radv_flush_gang_follower_semaphore(cmd_buffer))
-            radv_wait_gang_follower(cmd_buffer);
-      }
+      if (use_gang)
+         radv_meta_gang_compute_end(cmd_buffer);
    }
 
    enum radv_meta_htile_preserve_flags preserve = RADV_HTILE_PRESERVE_VRS | RADV_HTILE_DYNAMIC_ZRANGE_PRECISION;

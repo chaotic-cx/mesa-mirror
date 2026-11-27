@@ -185,20 +185,8 @@ radv_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image)
       return;
 
    /* Fallback to compute because retiling DCC on SDMA isn't possible. */
-   if (use_gang) {
-      if (!radv_gang_init(cmd_buffer))
-         return;
-
-      /* Wait for all pending work on SDMA. */
-      cmd_buffer->gang.sem.leader_value++;
-      if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
-         radv_wait_gang_leader(cmd_buffer);
-         cmd_buffer->gang.flush_bits |= AC_BARRIER_INV_L2;
-      }
-
-      /* Emit pending cache fluses on ACE. */
-      radv_gang_cache_flush(cmd_buffer);
-   }
+   if (use_gang && !radv_meta_gang_compute_begin(cmd_buffer))
+      return;
 
    cmd_buffer->state.flush_bits |= radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                                                          VK_ACCESS_2_SHADER_READ_BIT, 0, image, NULL);
@@ -209,10 +197,6 @@ radv_retile_dcc(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image)
       AC_BARRIER_SYNC_CS | radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                                                  VK_ACCESS_2_SHADER_WRITE_BIT, 0, image, NULL);
 
-   if (use_gang) {
-      /* Wait on SDMA for the ACE retile to finish. */
-      cmd_buffer->gang.sem.follower_value++;
-      if (radv_flush_gang_follower_semaphore(cmd_buffer))
-         radv_wait_gang_follower(cmd_buffer);
-   }
+   if (use_gang)
+      radv_meta_gang_compute_end(cmd_buffer);
 }

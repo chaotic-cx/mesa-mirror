@@ -503,3 +503,39 @@ radv_get_copy_flags_from_command_flags(VkAddressCommandFlagsKHR command_flags)
 
    return copy_flags;
 }
+
+bool
+radv_meta_gang_compute_begin(struct radv_cmd_buffer *cmd_buffer)
+{
+   assert(cmd_buffer->qf == RADV_QUEUE_TRANSFER && !cmd_buffer->gang.compute_active);
+
+   if (!radv_gang_init(cmd_buffer))
+      return false;
+
+   /* Wait for all pending work on SDMA. */
+   cmd_buffer->gang.sem.leader_value++;
+   if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
+      radv_wait_gang_leader(cmd_buffer);
+      cmd_buffer->gang.flush_bits |= AC_BARRIER_INV_L2;
+   }
+
+   /* Emit pending cache flushes on ACE. */
+   radv_gang_cache_flush(cmd_buffer);
+
+   cmd_buffer->gang.compute_active = true;
+
+   return true;
+}
+
+void
+radv_meta_gang_compute_end(struct radv_cmd_buffer *cmd_buffer)
+{
+   assert(cmd_buffer->gang.compute_active);
+
+   /* Wait on SDMA for the ACE operation to finish. */
+   cmd_buffer->gang.sem.follower_value++;
+   if (radv_flush_gang_follower_semaphore(cmd_buffer))
+      radv_wait_gang_follower(cmd_buffer);
+
+   cmd_buffer->gang.compute_active = false;
+}

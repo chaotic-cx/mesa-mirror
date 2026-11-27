@@ -1452,20 +1452,8 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
       radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                             htile_mask != UINT32_MAX ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image, range);
 
-   if (use_gang) {
-      if (!radv_gang_init(cmd_buffer))
-         return 0;
-
-      /* Wait for all pending work on SDMA. */
-      cmd_buffer->gang.sem.leader_value++;
-      if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
-         radv_wait_gang_leader(cmd_buffer);
-         cmd_buffer->gang.flush_bits |= AC_BARRIER_INV_L2;
-      }
-
-      /* Emit pending cache flushes on ACE. */
-      radv_gang_cache_flush(cmd_buffer);
-   }
+   if (use_gang && !radv_meta_gang_compute_begin(cmd_buffer))
+      return 0;
 
    /* If we have 2 clear values and multiple levels, then we need to iterate levels because the clear
     * value selection is per level.
@@ -1515,12 +1503,8 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
       }
    }
 
-   if (use_gang) {
-      /* Wait on SDMA for the ACE clear to finish. */
-      cmd_buffer->gang.sem.follower_value++;
-      if (radv_flush_gang_follower_semaphore(cmd_buffer))
-         radv_wait_gang_follower(cmd_buffer);
-   }
+   if (use_gang)
+      radv_meta_gang_compute_end(cmd_buffer);
 
    return flush_bits;
 }

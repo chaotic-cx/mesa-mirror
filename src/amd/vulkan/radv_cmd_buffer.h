@@ -566,6 +566,9 @@ struct radv_cmd_buffer {
          uint32_t follower_value;         /* Current value of the follower. */
          uint32_t emitted_follower_value; /* Last value emitted by the follower. */
       } sem;
+
+      /** Whether it's inside a gang compute begin/end session. */
+      bool compute_active;
    } gang;
 
    /**

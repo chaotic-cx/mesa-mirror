@@ -478,6 +478,10 @@ void radv_meta_cs_clear_gfx12_hiz(struct radv_cmd_buffer *cmd_buffer, const stru
 
 bool radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_cs_blit_info *info);
 
+bool radv_meta_gang_compute_begin(struct radv_cmd_buffer *cmd_buffer);
+
+void radv_meta_gang_compute_end(struct radv_cmd_buffer *cmd_buffer);
+
 #ifdef __cplusplus
 }
 #endif
