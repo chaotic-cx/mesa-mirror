@@ -11133,6 +11133,7 @@ radv_cmd_buffer_begin_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRend
 
       if (iview_ss) {
          color_att[i].msrtss = !continues_render_pass;
+         color_att[i].skip_msrtss_resolve = att_info->storeOp != VK_ATTACHMENT_STORE_OP_STORE;
          color_att[i].resolve_iview = iview_ss;
          color_att[i].resolve_mode = att_info->resolveMode;
          if (color_att[i].resolve_mode == VK_RESOLVE_MODE_NONE) {
@@ -11203,6 +11204,7 @@ radv_cmd_buffer_begin_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRend
                return;
             d_res_iview = iview_ss;
             ds_att.msrtss = !continues_render_pass;
+            ds_att.skip_msrtss_resolve = d_att_info->storeOp != VK_ATTACHMENT_STORE_OP_STORE;
             ds_att.resolve_mode = d_att_info->resolveMode;
             /* MSRTSS implies a resolve; SAMPLE_ZERO is the only mode always supported. */
             if (ds_att.resolve_mode == VK_RESOLVE_MODE_NONE)
@@ -11239,6 +11241,7 @@ radv_cmd_buffer_begin_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRend
                return;
             s_res_iview = iview_ss;
             ds_att.msrtss = !continues_render_pass;
+            ds_att.skip_msrtss_stencil_resolve = s_att_info->storeOp != VK_ATTACHMENT_STORE_OP_STORE;
             ds_att.stencil_resolve_mode = s_att_info->resolveMode;
             if (ds_att.stencil_resolve_mode == VK_RESOLVE_MODE_NONE)
                ds_att.stencil_resolve_mode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
@@ -11490,9 +11493,24 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
    VkRenderingAttachmentInfo color_atts[MAX_RTS];
    VkRenderingAttachmentFlagsInfoKHR color_atts_flags[MAX_RTS];
    for (uint32_t i = 0; i < render->color_att_count; i++) {
-      /* Only MSRTSS images are resolved when suspending, see radv_cmd_buffer_begin_rendering(). */
-      const VkResolveModeFlagBits resolve_mode =
-         suspending && !render->color_att[i].msrtss ? VK_RESOLVE_MODE_NONE : render->color_att[i].resolve_mode;
+      VkResolveModeFlagBits resolve_mode = render->color_att[i].resolve_mode;
+
+      if (suspending) {
+         /* Only MSRTSS images are resolved when suspending, see radv_cmd_buffer_begin_rendering(). */
+         if (!render->color_att[i].msrtss)
+            resolve_mode = VK_RESOLVE_MODE_NONE;
+      } else if (render->color_att[i].skip_msrtss_resolve) {
+         /* From the Vulkan spec, "Multisampled Render To Single-Sampled":
+          *
+          *    "If storeOp or stencilStoreOp is equal to VK_ATTACHMENT_STORE_OP_STORE, the implicit image is
+          *     implicitly resolved prior to storage in the attachment."
+          *
+          * Resolving for other store ops would overwrite the single-sampled attachment, which must be
+          * preserved with VK_ATTACHMENT_STORE_OP_NONE if it is not written.
+          */
+         resolve_mode = VK_RESOLVE_MODE_NONE;
+      }
+
       if (resolve_mode != VK_RESOLVE_MODE_NONE)
          need_resolve = true;
 
@@ -11513,6 +11531,8 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
    }
 
    const bool ds_resolve = !suspending || render->ds_att.msrtss;
+   const bool depth_resolve = ds_resolve && (suspending || !render->ds_att.skip_msrtss_resolve);
+   const bool stencil_resolve = ds_resolve && (suspending || !render->ds_att.skip_msrtss_stencil_resolve);
    const VkRenderingAttachmentFlagsInfoKHR depth_att_flags = {
       .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_FLAGS_INFO_KHR,
       .flags = render->ds_att.flags,
@@ -11522,7 +11542,7 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
       .pNext = &depth_att_flags,
       .imageView = radv_image_view_to_handle(render->ds_att.iview),
       .imageLayout = render->ds_att.layout,
-      .resolveMode = ds_resolve ? render->ds_att.resolve_mode : VK_RESOLVE_MODE_NONE,
+      .resolveMode = depth_resolve ? render->ds_att.resolve_mode : VK_RESOLVE_MODE_NONE,
       .resolveImageView = radv_image_view_to_handle(render->ds_att.resolve_iview),
       .resolveImageLayout = render->ds_att.resolve_layout,
 
@@ -11539,7 +11559,7 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
       .pNext = &stencil_att_flags,
       .imageView = radv_image_view_to_handle(render->ds_att.iview),
       .imageLayout = render->ds_att.stencil_layout,
-      .resolveMode = ds_resolve ? render->ds_att.stencil_resolve_mode : VK_RESOLVE_MODE_NONE,
+      .resolveMode = stencil_resolve ? render->ds_att.stencil_resolve_mode : VK_RESOLVE_MODE_NONE,
       .resolveImageView = radv_image_view_to_handle(render->ds_att.resolve_iview),
       .resolveImageLayout = render->ds_att.stencil_resolve_layout,
    };

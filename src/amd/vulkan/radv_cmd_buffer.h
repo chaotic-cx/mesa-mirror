@@ -195,6 +195,12 @@ struct radv_attachment {
 
    /* iview is an MSRTSS transient image that is rendered to. */
    bool msrtss;
+
+   /* The internal multisampled image of VK_EXT_multisampled_render_to_single_sampled is only resolved
+    * when the store op is VK_ATTACHMENT_STORE_OP_STORE.
+    */
+   bool skip_msrtss_resolve; /* Color or depth. */
+   bool skip_msrtss_stencil_resolve;
 };
 
 struct radv_rendering_state {
