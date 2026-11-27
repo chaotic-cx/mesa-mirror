@@ -3248,8 +3248,15 @@ st_finalize_texture(struct gl_context *ctx,
 
       /* If we previously allocated a pipe texture and its sizes are
        * compatible, use them.
+       *
+       * The pipe texture must already have a level at the base level's
+       * index. A 1x1 base level image that got storage of its own sits at
+       * level 0 of a one-level pipe texture, and shrinking 1x1 still gives
+       * 1x1, so the size check would pass and we'd create a 1x1 texture
+       * with two levels, which isn't possible.
        */
       if (tObj->pt &&
+          tObj->pt->last_level >= firstImage->Level &&
           u_minify(tObj->pt->width0, firstImage->Level) == width &&
           u_minify(tObj->pt->height0, firstImage->Level) == height &&
           u_minify(tObj->pt->depth0, firstImage->Level) == depth) {
