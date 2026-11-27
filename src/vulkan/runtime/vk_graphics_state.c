@@ -1642,7 +1642,7 @@ vk_graphics_pipeline_state_fill(const struct vk_device *device,
        */
       if (state->rp != NULL &&
           !vk_render_pass_state_has_attachment_info(state->rp) &&
-          !vk_render_pass_state_has_attachment_info(&rp))
+          vk_render_pass_state_has_attachment_info(&rp))
          state->rp = NULL;
    }
 
