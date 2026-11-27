@@ -621,7 +621,8 @@ vk_common_CreateRenderPass2(VkDevice _device,
                                                subpass->depth_stencil_resolve_attachment,
                                                pCreateInfo);
          }
-         if (subpass->depth_stencil_resolve_attachment || mrtss) {
+         if (subpass->depth_stencil_resolve_attachment ||
+             (mrtss && subpass->depth_stencil_attachment)) {
             /* From the Vulkan 1.3.204 spec:
              *
              *    VUID-VkSubpassDescriptionDepthStencilResolve-pDepthStencilResolveAttachment-03178
