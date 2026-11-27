@@ -2262,8 +2262,12 @@ void ResourceTracker::on_vkGetPhysicalDeviceProperties2(void* context,
         }
     }
 
-    // Overwrite device type and driver properties
-    pProperties->properties.deviceType = VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU;
+    // Preserve the host physical device type (e.g. integrated vs. discrete) so callers
+    // can apply appropriate memory and batching heuristics, while reporting CPU
+    // renderers as virtual GPUs.
+    if (pProperties->properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
+        pProperties->properties.deviceType = VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU;
+    }
     pProperties->properties.driverVersion = vk_get_driver_version();
 
     const char* transport_name = instance ? "Virtio-GPU GFXStream" : "Goldfish GFXStream";
