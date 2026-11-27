@@ -386,8 +386,16 @@ batch_flush(struct fd_batch *batch, bool last_batch)
    if (last_batch && !batch->fence)
       batch->fence = fd_pipe_fence_create(batch);
 
-   if (batch->fence)
-      fd_pipe_fence_ref(&batch->ctx->last_fence, batch->fence);
+   /* A syncobj fence is a semaphore, which gets signalled and waited on
+    * again later.  It must not be handed out by a later fd_context_flush()
+    * as a regular fence, which could be waited on from another thread while
+    * the semaphore is re-signalled.  So let the next flush create a fence of
+    * its own instead.
+    */
+   if (batch->fence) {
+      fd_pipe_fence_ref(&batch->ctx->last_fence,
+                        batch->fence->syncobj ? NULL : batch->fence);
+   }
 
    fd_gmem_render_tiles(batch);
 
