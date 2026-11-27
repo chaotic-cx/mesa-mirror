@@ -328,7 +328,10 @@ static unsigned cik_SQ_select0[] = {
 static struct ac_pc_block_base cik_SQ = {
    .gpu_block = SQ,
    .name = "SQ",
-   .num_counters = 16,
+   /* Only 8 of the 16 SQ counter modules exist on GFX7-9
+    * (see PAL gfx6PerfCtrInfo/gfx9PerfCtrInfo).
+    */
+   .num_counters = 8,
    .flags = AC_PC_BLOCK_SE | AC_PC_BLOCK_SHADER,
 
    .select0 = cik_SQ_select0,
