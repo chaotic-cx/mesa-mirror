@@ -92,7 +92,7 @@ userq_job_log_thread(void *data)
          userq = &aws->queues[i].userq;
          if (userq->userq_handle) {
             uint64_t last_submitted_job = *userq->wptr_bo_map;
-            uint64_t last_completed_job = *userq->user_fence_ptr;
+            uint64_t last_completed_job = amdgpu_userq_dw_to_native_unit(userq, *userq->user_fence_ptr);
             uint64_t last_write_data_pkt_dbg_count = *userq->write_data_pkt_dbg_count_ptr;
 
             if (userq->last_submitted_job != last_submitted_job ||

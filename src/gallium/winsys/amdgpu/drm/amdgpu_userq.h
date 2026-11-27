@@ -117,6 +117,14 @@ struct amdgpu_userq {
    uint64_t last_write_data_pkt_dbg_count;
 };
 
+/* SDMA wptr/doorbell value are byte-based, GFX/compute are dword-based;
+   shifting left by 2 for SDMA for the same reason  */
+static inline uint64_t
+amdgpu_userq_dw_to_native_unit(const struct amdgpu_userq *userq, uint64_t value)
+{
+   return userq->ip_type == AMD_IP_SDMA ? value << 2 : value;
+}
+
 void
 amdgpu_userq_start_job_log_thread(struct amdgpu_winsys *aws);
 
