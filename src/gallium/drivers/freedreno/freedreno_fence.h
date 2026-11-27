@@ -86,6 +86,7 @@ void fd_pipe_fence_server_signal(struct pipe_context *ctx,
 int fd_pipe_fence_get_fd(struct pipe_screen *pscreen,
                          struct pipe_fence_handle *pfence);
 bool fd_pipe_fence_is_fd(struct pipe_fence_handle *fence);
+struct pipe_fence_handle *fd_pipe_semaphore_create(struct pipe_screen *pscreen);
 
 struct fd_batch;
 struct pipe_fence_handle *fd_pipe_fence_create(struct fd_batch *batch);

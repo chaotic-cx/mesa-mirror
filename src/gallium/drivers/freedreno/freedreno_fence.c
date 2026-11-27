@@ -344,6 +344,35 @@ fd_pipe_fence_get_fd(struct pipe_screen *pscreen, struct pipe_fence_handle *fenc
    return os_dupfd_cloexec(fence->fence->fence_fd);
 }
 
+struct pipe_fence_handle *
+fd_pipe_semaphore_create(struct pipe_screen *pscreen)
+{
+   struct fd_screen *screen = fd_screen(pscreen);
+   int drm_fd = fd_device_fd(screen->dev);
+   struct pipe_fence_handle *fence;
+   uint32_t syncobj;
+
+   assert(screen->has_syncobj);
+
+   /* The syncobj starts out unsignalled.  fence_server_signal() gives it a
+    * payload, and fence_server_sync() resets it again, like for a syncobj
+    * imported through create_fence_fd().  Nothing is flushed or waited on
+    * here, as required by the pipe_screen interface.
+    */
+   if (drmSyncobjCreate(drm_fd, 0, &syncobj))
+      return NULL;
+
+   fence = fence_alloc(screen, NULL);
+   if (!fence) {
+      drmSyncobjDestroy(drm_fd, syncobj);
+      return NULL;
+   }
+
+   fence->syncobj = syncobj;
+
+   return fence;
+}
+
 bool
 fd_pipe_fence_is_fd(struct pipe_fence_handle *fence)
 {
