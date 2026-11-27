@@ -5785,6 +5785,21 @@ void reservedmarshal_VkFenceGetFdInfoKHR(VulkanStreamGuest* vkStream, VkStructur
 }
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void reservedmarshal_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    const VkPhysicalDeviceShaderBfloat16FeaturesKHR* forMarshaling, uint8_t** ptr) {
+    writeStreamBytes(ptr, &forMarshaling->sType, sizeof(VkStructureType));
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = forMarshaling->sType;
+    }
+    reservedmarshal_extension_struct(vkStream, rootType, forMarshaling->pNext, ptr);
+    writeStreamBytes(ptr, &forMarshaling->shaderBFloat16Type, sizeof(VkBool32));
+    writeStreamBytes(ptr, &forMarshaling->shaderBFloat16DotProduct, sizeof(VkBool32));
+    writeStreamBytes(ptr, &forMarshaling->shaderBFloat16CooperativeMatrix, sizeof(VkBool32));
+}
+
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
 void reservedmarshal_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
     VulkanStreamGuest* vkStream, VkStructureType rootType,
@@ -5893,6 +5908,51 @@ void reservedmarshal_VkPipelineLibraryCreateInfoKHR(
             writeStreamVal(ptr, gfxstream_vk_pipeline_to_host_u64(forMarshaling->pLibraries[k]));
         }
     }
+}
+
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void reservedmarshal_VkCooperativeMatrixPropertiesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    const VkCooperativeMatrixPropertiesKHR* forMarshaling, uint8_t** ptr) {
+    writeStreamBytes(ptr, &forMarshaling->sType, sizeof(VkStructureType));
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = forMarshaling->sType;
+    }
+    reservedmarshal_extension_struct(vkStream, rootType, forMarshaling->pNext, ptr);
+    writeStreamBytes(ptr, &forMarshaling->MSize, sizeof(uint32_t));
+    writeStreamBytes(ptr, &forMarshaling->NSize, sizeof(uint32_t));
+    writeStreamBytes(ptr, &forMarshaling->KSize, sizeof(uint32_t));
+    writeStreamBytes(ptr, &forMarshaling->AType, sizeof(VkComponentTypeKHR));
+    writeStreamBytes(ptr, &forMarshaling->BType, sizeof(VkComponentTypeKHR));
+    writeStreamBytes(ptr, &forMarshaling->CType, sizeof(VkComponentTypeKHR));
+    writeStreamBytes(ptr, &forMarshaling->ResultType, sizeof(VkComponentTypeKHR));
+    writeStreamBytes(ptr, &forMarshaling->saturatingAccumulation, sizeof(VkBool32));
+    writeStreamBytes(ptr, &forMarshaling->scope, sizeof(VkScopeKHR));
+}
+
+void reservedmarshal_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixFeaturesKHR* forMarshaling, uint8_t** ptr) {
+    writeStreamBytes(ptr, &forMarshaling->sType, sizeof(VkStructureType));
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = forMarshaling->sType;
+    }
+    reservedmarshal_extension_struct(vkStream, rootType, forMarshaling->pNext, ptr);
+    writeStreamBytes(ptr, &forMarshaling->cooperativeMatrix, sizeof(VkBool32));
+    writeStreamBytes(ptr, &forMarshaling->cooperativeMatrixRobustBufferAccess, sizeof(VkBool32));
+}
+
+void reservedmarshal_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixPropertiesKHR* forMarshaling, uint8_t** ptr) {
+    writeStreamBytes(ptr, &forMarshaling->sType, sizeof(VkStructureType));
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = forMarshaling->sType;
+    }
+    reservedmarshal_extension_struct(vkStream, rootType, forMarshaling->pNext, ptr);
+    writeStreamBytes(ptr, &forMarshaling->cooperativeMatrixSupportedStages,
+                     sizeof(VkShaderStageFlags));
 }
 
 #endif
@@ -8102,6 +8162,15 @@ void reservedmarshal_extension_struct(VulkanStreamGuest* vkStream, VkStructureTy
             break;
         }
 #endif
+#ifdef VK_KHR_shader_bfloat16
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_BFLOAT16_FEATURES_KHR: {
+            reservedmarshal_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+                vkStream, rootType,
+                reinterpret_cast<const VkPhysicalDeviceShaderBfloat16FeaturesKHR*>(structExtension),
+                ptr);
+            break;
+        }
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR: {
             reservedmarshal_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
@@ -8117,6 +8186,24 @@ void reservedmarshal_extension_struct(VulkanStreamGuest* vkStream, VkStructureTy
             reservedmarshal_VkPipelineLibraryCreateInfoKHR(
                 vkStream, rootType,
                 reinterpret_cast<const VkPipelineLibraryCreateInfoKHR*>(structExtension), ptr);
+            break;
+        }
+#endif
+#ifdef VK_KHR_cooperative_matrix
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR: {
+            reservedmarshal_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+                vkStream, rootType,
+                reinterpret_cast<const VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
+                    structExtension),
+                ptr);
+            break;
+        }
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR: {
+            reservedmarshal_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+                vkStream, rootType,
+                reinterpret_cast<const VkPhysicalDeviceCooperativeMatrixPropertiesKHR*>(
+                    structExtension),
+                ptr);
             break;
         }
 #endif

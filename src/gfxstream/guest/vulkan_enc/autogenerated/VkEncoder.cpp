@@ -9795,6 +9795,73 @@ void VkEncoder::vkGetImageSubresourceLayout2KHR(VkDevice device, VkImage image,
 }
 
 #endif
+#ifdef VK_KHR_cooperative_matrix
+VkResult VkEncoder::vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+    VkCooperativeMatrixPropertiesKHR* pProperties, uint32_t doLock) {
+    bool queueSubmitWithCommandsEnabled =
+        sFeatureBits & VULKAN_STREAM_FEATURE_QUEUE_SUBMIT_WITH_COMMANDS_BIT;
+    if (!queueSubmitWithCommandsEnabled && doLock) this->lock();
+    auto stream = mImpl->stream();
+    size_t count = 0;
+    count += 2 * 8;
+    if (pPropertyCount) {
+        count += sizeof(uint32_t);
+    }
+    count += 8;
+    if (pProperties) {
+        if (pPropertyCount) {
+            for (uint32_t i = 0; i < (uint32_t)(*pPropertyCount); ++i) {
+                count_VkCooperativeMatrixPropertiesKHR(
+                    sFeatureBits, VK_STRUCTURE_TYPE_MAX_ENUM,
+                    (VkCooperativeMatrixPropertiesKHR*)(pProperties + i), &count);
+            }
+        }
+    }
+    uint8_t* streamPtr = reservePacket(stream, OP_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR,
+                                       count, queueSubmitWithCommandsEnabled);
+    writeStreamVal(&streamPtr, gfxstream_vk_physical_device_to_host_u64(physicalDevice));
+    putBe64WithStreamPtr(&streamPtr, (uint64_t)(uintptr_t)pPropertyCount);
+    if (pPropertyCount) {
+        writeStreamBytes(&streamPtr, pPropertyCount, sizeof(uint32_t));
+    }
+    putBe64WithStreamPtr(&streamPtr, (uint64_t)(uintptr_t)pProperties);
+    if (pProperties) {
+        for (uint32_t i = 0; i < (uint32_t)(*pPropertyCount); ++i) {
+            reservedmarshal_VkCooperativeMatrixPropertiesKHR(
+                stream, VK_STRUCTURE_TYPE_MAX_ENUM,
+                (VkCooperativeMatrixPropertiesKHR*)(pProperties + i), &streamPtr);
+        }
+    }
+    uint64_t check_pPropertyCount = stream->getBe64();
+    if (pPropertyCount) {
+        if (!(check_pPropertyCount)) {
+            GFXSTREAM_ERROR("fatal: pPropertyCount inconsistent between guest and host");
+        }
+        stream->read(pPropertyCount, sizeof(uint32_t));
+    }
+    uint64_t check_pProperties = stream->getBe64();
+    if (pProperties) {
+        if (!(check_pProperties)) {
+            GFXSTREAM_ERROR("fatal: pProperties inconsistent between guest and host");
+        }
+        if (pPropertyCount) {
+            for (uint32_t i = 0; i < (uint32_t)(*pPropertyCount); ++i) {
+                unmarshal_VkCooperativeMatrixPropertiesKHR(
+                    stream, VK_STRUCTURE_TYPE_MAX_ENUM,
+                    (VkCooperativeMatrixPropertiesKHR*)(pProperties + i));
+            }
+        }
+    }
+    VkResult vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR_VkResult_return = (VkResult)0;
+    stream->read(&vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR_VkResult_return,
+                 sizeof(VkResult));
+    clearPoolIfNeeded(&encodeCount, mImpl->pool(), stream);
+    if (!queueSubmitWithCommandsEnabled && doLock) this->unlock();
+    return vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR_VkResult_return;
+}
+
+#endif
 #ifdef VK_KHR_line_rasterization
 void VkEncoder::vkCmdSetLineStippleKHR(VkCommandBuffer commandBuffer, uint32_t lineStippleFactor,
                                        uint16_t lineStipplePattern, uint32_t doLock) {

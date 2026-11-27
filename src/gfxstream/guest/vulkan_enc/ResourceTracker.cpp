@@ -1848,6 +1848,10 @@ VkResult ResourceTracker::on_vkEnumerateDeviceExtensionProperties(
         "VK_KHR_maintenance8",
         "VK_KHR_maintenance9",
         "VK_GOOGLE_display_timing",
+
+        // Compute / ML
+        "VK_KHR_cooperative_matrix",
+        "VK_KHR_shader_bfloat16",
     };
 
     if (supportsGuestCapabilities()) {

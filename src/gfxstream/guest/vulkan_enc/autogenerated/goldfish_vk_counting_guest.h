@@ -1478,6 +1478,12 @@ DEFINE_ALIAS_FUNCTION(count_VkMemoryDedicatedRequirements, count_VkMemoryDedicat
 DEFINE_ALIAS_FUNCTION(count_VkMemoryDedicatedAllocateInfo, count_VkMemoryDedicatedAllocateInfoKHR)
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void count_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceShaderBfloat16FeaturesKHR* toCount, size_t* count);
+
+#endif
 #ifdef VK_KHR_get_memory_requirements2
 DEFINE_ALIAS_FUNCTION(count_VkBufferMemoryRequirementsInfo2,
                       count_VkBufferMemoryRequirementsInfo2KHR)
@@ -1781,6 +1787,20 @@ DEFINE_ALIAS_FUNCTION(count_VkPipelineCreateFlags2CreateInfo,
                       count_VkPipelineCreateFlags2CreateInfoKHR)
 
 DEFINE_ALIAS_FUNCTION(count_VkBufferUsageFlags2CreateInfo, count_VkBufferUsageFlags2CreateInfoKHR)
+
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void count_VkCooperativeMatrixPropertiesKHR(uint32_t featureBits, VkStructureType rootType,
+                                            const VkCooperativeMatrixPropertiesKHR* toCount,
+                                            size_t* count);
+
+void count_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixFeaturesKHR* toCount, size_t* count);
+
+void count_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixPropertiesKHR* toCount, size_t* count);
 
 #endif
 #ifdef VK_KHR_vertex_attribute_divisor

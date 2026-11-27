@@ -4516,6 +4516,22 @@ void transform_fromhost_VkFenceGetFdInfoKHR(ResourceTracker* resourceTracker,
 }
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void transform_tohost_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceShaderBfloat16FeaturesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_tohost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+void transform_fromhost_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceShaderBfloat16FeaturesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_fromhost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
 void transform_tohost_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
     ResourceTracker* resourceTracker,
@@ -4620,6 +4636,50 @@ void transform_tohost_VkPipelineLibraryCreateInfoKHR(ResourceTracker* resourceTr
 
 void transform_fromhost_VkPipelineLibraryCreateInfoKHR(
     ResourceTracker* resourceTracker, VkPipelineLibraryCreateInfoKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_fromhost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void transform_tohost_VkCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkCooperativeMatrixPropertiesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_tohost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+void transform_fromhost_VkCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkCooperativeMatrixPropertiesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_fromhost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+void transform_tohost_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixFeaturesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_tohost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+void transform_fromhost_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixFeaturesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_fromhost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+void transform_tohost_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixPropertiesKHR* toTransform) {
+    if (toTransform->pNext) {
+        transform_tohost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
+    }
+}
+
+void transform_fromhost_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixPropertiesKHR* toTransform) {
     if (toTransform->pNext) {
         transform_fromhost_extension_struct(resourceTracker, (void*)(toTransform->pNext));
     }
@@ -6725,6 +6785,14 @@ void transform_tohost_extension_struct(ResourceTracker* resourceTracker,
             break;
         }
 #endif
+#ifdef VK_KHR_shader_bfloat16
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_BFLOAT16_FEATURES_KHR: {
+            transform_tohost_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+                resourceTracker,
+                reinterpret_cast<VkPhysicalDeviceShaderBfloat16FeaturesKHR*>(structExtension_out));
+            break;
+        }
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR: {
             transform_tohost_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
@@ -6739,6 +6807,20 @@ void transform_tohost_extension_struct(ResourceTracker* resourceTracker,
             transform_tohost_VkPipelineLibraryCreateInfoKHR(
                 resourceTracker,
                 reinterpret_cast<VkPipelineLibraryCreateInfoKHR*>(structExtension_out));
+            break;
+        }
+#endif
+#ifdef VK_KHR_cooperative_matrix
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR: {
+            transform_tohost_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+                resourceTracker, reinterpret_cast<VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
+                                     structExtension_out));
+            break;
+        }
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR: {
+            transform_tohost_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+                resourceTracker, reinterpret_cast<VkPhysicalDeviceCooperativeMatrixPropertiesKHR*>(
+                                     structExtension_out));
             break;
         }
 #endif
@@ -8155,6 +8237,14 @@ void transform_fromhost_extension_struct(ResourceTracker* resourceTracker,
             break;
         }
 #endif
+#ifdef VK_KHR_shader_bfloat16
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_BFLOAT16_FEATURES_KHR: {
+            transform_fromhost_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+                resourceTracker,
+                reinterpret_cast<VkPhysicalDeviceShaderBfloat16FeaturesKHR*>(structExtension_out));
+            break;
+        }
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR: {
             transform_fromhost_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
@@ -8169,6 +8259,20 @@ void transform_fromhost_extension_struct(ResourceTracker* resourceTracker,
             transform_fromhost_VkPipelineLibraryCreateInfoKHR(
                 resourceTracker,
                 reinterpret_cast<VkPipelineLibraryCreateInfoKHR*>(structExtension_out));
+            break;
+        }
+#endif
+#ifdef VK_KHR_cooperative_matrix
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR: {
+            transform_fromhost_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+                resourceTracker, reinterpret_cast<VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
+                                     structExtension_out));
+            break;
+        }
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR: {
+            transform_fromhost_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+                resourceTracker, reinterpret_cast<VkPhysicalDeviceCooperativeMatrixPropertiesKHR*>(
+                                     structExtension_out));
             break;
         }
 #endif

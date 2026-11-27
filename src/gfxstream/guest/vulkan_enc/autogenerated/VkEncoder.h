@@ -951,6 +951,11 @@ class VkEncoder {
                                          const VkImageSubresource2* pSubresource,
                                          VkSubresourceLayout2* pLayout, uint32_t doLock);
 #endif
+#ifdef VK_KHR_cooperative_matrix
+    VkResult vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(
+        VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+        VkCooperativeMatrixPropertiesKHR* pProperties, uint32_t doLock);
+#endif
 #ifdef VK_KHR_line_rasterization
     void vkCmdSetLineStippleKHR(VkCommandBuffer commandBuffer, uint32_t lineStippleFactor,
                                 uint16_t lineStipplePattern, uint32_t doLock);

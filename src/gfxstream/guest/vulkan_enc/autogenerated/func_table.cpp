@@ -2668,6 +2668,19 @@ void gfxstream_vk_GetImageSubresourceLayout2KHR(VkDevice device, VkImage image,
                                            true /* do lock */);
 }
 #endif
+#ifdef VK_KHR_cooperative_matrix
+VkResult gfxstream_vk_GetPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+    VkCooperativeMatrixPropertiesKHR* pProperties) {
+    MESA_TRACE_SCOPE("vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR");
+    VkResult vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR_VkResult_return = (VkResult)0;
+    auto vkEnc = gfxstream::vk::ResourceTracker::getThreadLocalEncoder();
+    vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR_VkResult_return =
+        vkEnc->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(physicalDevice, pPropertyCount,
+                                                                 pProperties, true /* do lock */);
+    return vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR_VkResult_return;
+}
+#endif
 #ifdef VK_KHR_line_rasterization
 void gfxstream_vk_CmdSetLineStippleKHR(VkCommandBuffer commandBuffer, uint32_t lineStippleFactor,
                                        uint16_t lineStipplePattern) {

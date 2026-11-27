@@ -2574,6 +2574,14 @@ DEFINE_ALIAS_FUNCTION(transform_fromhost_VkMemoryDedicatedAllocateInfo,
                       transform_fromhost_VkMemoryDedicatedAllocateInfoKHR)
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void transform_tohost_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceShaderBfloat16FeaturesKHR* toTransform);
+
+void transform_fromhost_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceShaderBfloat16FeaturesKHR* toTransform);
+
+#endif
 #ifdef VK_KHR_get_memory_requirements2
 DEFINE_ALIAS_FUNCTION(transform_tohost_VkBufferMemoryRequirementsInfo2,
                       transform_tohost_VkBufferMemoryRequirementsInfo2KHR)
@@ -3162,6 +3170,26 @@ DEFINE_ALIAS_FUNCTION(transform_tohost_VkBufferUsageFlags2CreateInfo,
 
 DEFINE_ALIAS_FUNCTION(transform_fromhost_VkBufferUsageFlags2CreateInfo,
                       transform_fromhost_VkBufferUsageFlags2CreateInfoKHR)
+
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void transform_tohost_VkCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkCooperativeMatrixPropertiesKHR* toTransform);
+
+void transform_fromhost_VkCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkCooperativeMatrixPropertiesKHR* toTransform);
+
+void transform_tohost_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixFeaturesKHR* toTransform);
+
+void transform_fromhost_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixFeaturesKHR* toTransform);
+
+void transform_tohost_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixPropertiesKHR* toTransform);
+
+void transform_fromhost_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceCooperativeMatrixPropertiesKHR* toTransform);
 
 #endif
 #ifdef VK_KHR_vertex_attribute_divisor

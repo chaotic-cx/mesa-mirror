@@ -4687,6 +4687,19 @@ void count_VkFenceGetFdInfoKHR(uint32_t featureBits, VkStructureType rootType,
 }
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void count_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceShaderBfloat16FeaturesKHR* toCount, size_t* count) {
+    *count += sizeof(VkStructureType);
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = toCount->sType;
+    }
+    count_extension_struct(featureBits, rootType, toCount->pNext, count);
+    *count += 3 * sizeof(VkBool32);
+}
+
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
 void count_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
     uint32_t featureBits, VkStructureType rootType,
@@ -4789,6 +4802,44 @@ void count_VkPipelineLibraryCreateInfoKHR(uint32_t featureBits, VkStructureType 
     if (toCount->libraryCount) {
         *count += toCount->libraryCount * 8;
     }
+}
+
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void count_VkCooperativeMatrixPropertiesKHR(uint32_t featureBits, VkStructureType rootType,
+                                            const VkCooperativeMatrixPropertiesKHR* toCount,
+                                            size_t* count) {
+    *count += sizeof(VkStructureType);
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = toCount->sType;
+    }
+    count_extension_struct(featureBits, rootType, toCount->pNext, count);
+    *count += 3 * sizeof(uint32_t);
+    *count += 4 * sizeof(VkComponentTypeKHR);
+    *count += sizeof(VkBool32);
+    *count += sizeof(VkScopeKHR);
+}
+
+void count_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixFeaturesKHR* toCount, size_t* count) {
+    *count += sizeof(VkStructureType);
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = toCount->sType;
+    }
+    count_extension_struct(featureBits, rootType, toCount->pNext, count);
+    *count += 2 * sizeof(VkBool32);
+}
+
+void count_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixPropertiesKHR* toCount, size_t* count) {
+    *count += sizeof(VkStructureType);
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = toCount->sType;
+    }
+    count_extension_struct(featureBits, rootType, toCount->pNext, count);
+    *count += sizeof(VkShaderStageFlags);
 }
 
 #endif
@@ -6902,6 +6953,15 @@ void count_extension_struct(uint32_t featureBits, VkStructureType rootType,
             break;
         }
 #endif
+#ifdef VK_KHR_shader_bfloat16
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_BFLOAT16_FEATURES_KHR: {
+            count_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+                featureBits, rootType,
+                reinterpret_cast<const VkPhysicalDeviceShaderBfloat16FeaturesKHR*>(structExtension),
+                count);
+            break;
+        }
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR: {
             count_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
@@ -6917,6 +6977,24 @@ void count_extension_struct(uint32_t featureBits, VkStructureType rootType,
             count_VkPipelineLibraryCreateInfoKHR(
                 featureBits, rootType,
                 reinterpret_cast<const VkPipelineLibraryCreateInfoKHR*>(structExtension), count);
+            break;
+        }
+#endif
+#ifdef VK_KHR_cooperative_matrix
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR: {
+            count_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+                featureBits, rootType,
+                reinterpret_cast<const VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
+                    structExtension),
+                count);
+            break;
+        }
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR: {
+            count_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+                featureBits, rootType,
+                reinterpret_cast<const VkPhysicalDeviceCooperativeMatrixPropertiesKHR*>(
+                    structExtension),
+                count);
             break;
         }
 #endif

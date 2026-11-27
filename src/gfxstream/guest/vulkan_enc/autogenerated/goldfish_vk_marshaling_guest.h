@@ -1748,6 +1748,12 @@ DEFINE_ALIAS_FUNCTION(unmarshal_VkMemoryDedicatedAllocateInfo,
                       unmarshal_VkMemoryDedicatedAllocateInfoKHR)
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void unmarshal_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    VkPhysicalDeviceShaderBfloat16FeaturesKHR* forUnmarshaling);
+
+#endif
 #ifdef VK_KHR_get_memory_requirements2
 DEFINE_ALIAS_FUNCTION(unmarshal_VkBufferMemoryRequirementsInfo2,
                       unmarshal_VkBufferMemoryRequirementsInfo2KHR)
@@ -2102,6 +2108,21 @@ DEFINE_ALIAS_FUNCTION(unmarshal_VkPipelineCreateFlags2CreateInfo,
 DEFINE_ALIAS_FUNCTION(unmarshal_VkBufferUsageFlags2CreateInfo,
                       unmarshal_VkBufferUsageFlags2CreateInfoKHR)
 
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void unmarshal_VkCooperativeMatrixPropertiesKHR(VulkanStreamGuest* vkStream,
+                                                VkStructureType rootType,
+                                                VkCooperativeMatrixPropertiesKHR* forUnmarshaling);
+
+void unmarshal_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR* forUnmarshaling);
+
+void unmarshal_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    VkPhysicalDeviceCooperativeMatrixPropertiesKHR* forUnmarshaling);
+
+#define OP_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR 210157400
 #endif
 #ifdef VK_KHR_vertex_attribute_divisor
 DEFINE_ALIAS_FUNCTION(unmarshal_VkPhysicalDeviceVertexAttributeDivisorProperties,

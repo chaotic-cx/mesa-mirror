@@ -7163,6 +7163,29 @@ void deepcopy_VkFenceGetFdInfoKHR(Allocator* alloc, VkStructureType rootType,
 }
 
 #endif
+#ifdef VK_KHR_shader_bfloat16
+void deepcopy_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+    Allocator* alloc, VkStructureType rootType,
+    const VkPhysicalDeviceShaderBfloat16FeaturesKHR* from,
+    VkPhysicalDeviceShaderBfloat16FeaturesKHR* to) {
+    *to = *from;
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = from->sType;
+    }
+    const void* from_pNext = from;
+    size_t pNext_size = 0u;
+    while (!pNext_size && from_pNext) {
+        from_pNext = static_cast<const VkBaseOutStructure*>(from_pNext)->pNext;
+        pNext_size = goldfish_vk_extension_struct_size(rootType, from_pNext);
+    }
+    to->pNext = nullptr;
+    if (pNext_size) {
+        to->pNext = (void*)alloc->alloc(pNext_size);
+        deepcopy_extension_struct(alloc, rootType, from_pNext, (void*)(to->pNext));
+    }
+}
+
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
 void deepcopy_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
     Allocator* alloc, VkStructureType rootType,
@@ -7327,6 +7350,70 @@ void deepcopy_VkPipelineLibraryCreateInfoKHR(Allocator* alloc, VkStructureType r
     if (from->pLibraries) {
         to->pLibraries = (VkPipeline*)alloc->dupArray(
             from->pLibraries, from->libraryCount * sizeof(const VkPipeline));
+    }
+}
+
+#endif
+#ifdef VK_KHR_cooperative_matrix
+void deepcopy_VkCooperativeMatrixPropertiesKHR(Allocator* alloc, VkStructureType rootType,
+                                               const VkCooperativeMatrixPropertiesKHR* from,
+                                               VkCooperativeMatrixPropertiesKHR* to) {
+    *to = *from;
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = from->sType;
+    }
+    const void* from_pNext = from;
+    size_t pNext_size = 0u;
+    while (!pNext_size && from_pNext) {
+        from_pNext = static_cast<const VkBaseOutStructure*>(from_pNext)->pNext;
+        pNext_size = goldfish_vk_extension_struct_size(rootType, from_pNext);
+    }
+    to->pNext = nullptr;
+    if (pNext_size) {
+        to->pNext = (void*)alloc->alloc(pNext_size);
+        deepcopy_extension_struct(alloc, rootType, from_pNext, (void*)(to->pNext));
+    }
+}
+
+void deepcopy_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+    Allocator* alloc, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixFeaturesKHR* from,
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR* to) {
+    *to = *from;
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = from->sType;
+    }
+    const void* from_pNext = from;
+    size_t pNext_size = 0u;
+    while (!pNext_size && from_pNext) {
+        from_pNext = static_cast<const VkBaseOutStructure*>(from_pNext)->pNext;
+        pNext_size = goldfish_vk_extension_struct_size(rootType, from_pNext);
+    }
+    to->pNext = nullptr;
+    if (pNext_size) {
+        to->pNext = (void*)alloc->alloc(pNext_size);
+        deepcopy_extension_struct(alloc, rootType, from_pNext, (void*)(to->pNext));
+    }
+}
+
+void deepcopy_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+    Allocator* alloc, VkStructureType rootType,
+    const VkPhysicalDeviceCooperativeMatrixPropertiesKHR* from,
+    VkPhysicalDeviceCooperativeMatrixPropertiesKHR* to) {
+    *to = *from;
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = from->sType;
+    }
+    const void* from_pNext = from;
+    size_t pNext_size = 0u;
+    while (!pNext_size && from_pNext) {
+        from_pNext = static_cast<const VkBaseOutStructure*>(from_pNext)->pNext;
+        pNext_size = goldfish_vk_extension_struct_size(rootType, from_pNext);
+    }
+    to->pNext = nullptr;
+    if (pNext_size) {
+        to->pNext = (void*)alloc->alloc(pNext_size);
+        deepcopy_extension_struct(alloc, rootType, from_pNext, (void*)(to->pNext));
     }
 }
 
@@ -10224,6 +10311,15 @@ void deepcopy_extension_struct(Allocator* alloc, VkStructureType rootType,
             break;
         }
 #endif
+#ifdef VK_KHR_shader_bfloat16
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_BFLOAT16_FEATURES_KHR: {
+            deepcopy_VkPhysicalDeviceShaderBfloat16FeaturesKHR(
+                alloc, rootType,
+                reinterpret_cast<const VkPhysicalDeviceShaderBfloat16FeaturesKHR*>(structExtension),
+                reinterpret_cast<VkPhysicalDeviceShaderBfloat16FeaturesKHR*>(structExtension_out));
+            break;
+        }
+#endif
 #ifdef VK_KHR_pipeline_executable_properties
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR: {
             deepcopy_VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR(
@@ -10241,6 +10337,26 @@ void deepcopy_extension_struct(Allocator* alloc, VkStructureType rootType,
                 alloc, rootType,
                 reinterpret_cast<const VkPipelineLibraryCreateInfoKHR*>(structExtension),
                 reinterpret_cast<VkPipelineLibraryCreateInfoKHR*>(structExtension_out));
+            break;
+        }
+#endif
+#ifdef VK_KHR_cooperative_matrix
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR: {
+            deepcopy_VkPhysicalDeviceCooperativeMatrixFeaturesKHR(
+                alloc, rootType,
+                reinterpret_cast<const VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
+                    structExtension),
+                reinterpret_cast<VkPhysicalDeviceCooperativeMatrixFeaturesKHR*>(
+                    structExtension_out));
+            break;
+        }
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR: {
+            deepcopy_VkPhysicalDeviceCooperativeMatrixPropertiesKHR(
+                alloc, rootType,
+                reinterpret_cast<const VkPhysicalDeviceCooperativeMatrixPropertiesKHR*>(
+                    structExtension),
+                reinterpret_cast<VkPhysicalDeviceCooperativeMatrixPropertiesKHR*>(
+                    structExtension_out));
             break;
         }
 #endif

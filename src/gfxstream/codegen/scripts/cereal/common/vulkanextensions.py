@@ -167,4 +167,7 @@ SUPPORTED_DEVICE_EXTENSIONS = [
     "VK_KHR_maintenance8",
     "VK_KHR_maintenance9",
     "VK_KHR_swapchain_maintenance1",
+    # Compute / ML
+    "VK_KHR_cooperative_matrix",
+    "VK_KHR_shader_bfloat16",
 ]
