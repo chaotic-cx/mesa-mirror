@@ -7104,6 +7104,19 @@ void unmarshal_VkSamplerBorderColorComponentMappingCreateInfoEXT(
 }
 
 #endif
+#ifdef VK_EXT_non_seamless_cube_map
+void unmarshal_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+    VulkanStreamGuest* vkStream, VkStructureType rootType,
+    VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT* forUnmarshaling) {
+    vkStream->read(&forUnmarshaling->sType, sizeof(VkStructureType));
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = forUnmarshaling->sType;
+    }
+    unmarshal_extension_struct(vkStream, rootType, (void*)(forUnmarshaling->pNext));
+    vkStream->read(&forUnmarshaling->nonSeamlessCubeMap, sizeof(VkBool32));
+}
+
+#endif
 #ifdef VK_EXT_image_compression_control_swapchain
 void unmarshal_VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT(
     VulkanStreamGuest* vkStream, VkStructureType rootType,
@@ -8689,6 +8702,15 @@ void unmarshal_extension_struct(VulkanStreamGuest* vkStream, VkStructureType roo
             unmarshal_VkSamplerBorderColorComponentMappingCreateInfoEXT(
                 vkStream, rootType,
                 reinterpret_cast<VkSamplerBorderColorComponentMappingCreateInfoEXT*>(
+                    structExtension_out));
+            break;
+        }
+#endif
+#ifdef VK_EXT_non_seamless_cube_map
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NON_SEAMLESS_CUBE_MAP_FEATURES_EXT: {
+            unmarshal_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+                vkStream, rootType,
+                reinterpret_cast<VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT*>(
                     structExtension_out));
             break;
         }

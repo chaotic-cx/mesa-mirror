@@ -5876,6 +5876,19 @@ void count_VkSamplerBorderColorComponentMappingCreateInfoEXT(
 }
 
 #endif
+#ifdef VK_EXT_non_seamless_cube_map
+void count_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT* toCount, size_t* count) {
+    *count += sizeof(VkStructureType);
+    if (rootType == VK_STRUCTURE_TYPE_MAX_ENUM) {
+        rootType = toCount->sType;
+    }
+    count_extension_struct(featureBits, rootType, toCount->pNext, count);
+    *count += sizeof(VkBool32);
+}
+
+#endif
 #ifdef VK_EXT_image_compression_control_swapchain
 void count_VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT(
     uint32_t featureBits, VkStructureType rootType,
@@ -7630,6 +7643,16 @@ void count_extension_struct(uint32_t featureBits, VkStructureType rootType,
             count_VkSamplerBorderColorComponentMappingCreateInfoEXT(
                 featureBits, rootType,
                 reinterpret_cast<const VkSamplerBorderColorComponentMappingCreateInfoEXT*>(
+                    structExtension),
+                count);
+            break;
+        }
+#endif
+#ifdef VK_EXT_non_seamless_cube_map
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NON_SEAMLESS_CUBE_MAP_FEATURES_EXT: {
+            count_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+                featureBits, rootType,
+                reinterpret_cast<const VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT*>(
                     structExtension),
                 count);
             break;

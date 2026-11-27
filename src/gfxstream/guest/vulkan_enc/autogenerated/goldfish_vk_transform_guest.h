@@ -4199,6 +4199,14 @@ void transform_fromhost_VkSamplerBorderColorComponentMappingCreateInfoEXT(
     VkSamplerBorderColorComponentMappingCreateInfoEXT* toTransform);
 
 #endif
+#ifdef VK_EXT_non_seamless_cube_map
+void transform_tohost_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT* toTransform);
+
+void transform_fromhost_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+    ResourceTracker* resourceTracker, VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT* toTransform);
+
+#endif
 #ifdef VK_EXT_image_compression_control_swapchain
 void transform_tohost_VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT(
     ResourceTracker* resourceTracker,

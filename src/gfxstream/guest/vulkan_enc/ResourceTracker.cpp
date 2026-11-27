@@ -1852,6 +1852,9 @@ VkResult ResourceTracker::on_vkEnumerateDeviceExtensionProperties(
         // Compute / ML
         "VK_KHR_cooperative_matrix",
         "VK_KHR_shader_bfloat16",
+
+        // OpenGL-on-Vulkan (Zink)
+        "VK_EXT_non_seamless_cube_map",
     };
 
     if (supportsGuestCapabilities()) {

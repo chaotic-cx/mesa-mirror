@@ -159,6 +159,7 @@ SUPPORTED_DEVICE_EXTENSIONS = [
     # b/349122558 Zink
     "VK_EXT_color_write_enable",
     "VK_EXT_primitives_generated_query",
+    "VK_EXT_non_seamless_cube_map",
 
     # Android requirements
     "VK_EXT_pipeline_protected_access",

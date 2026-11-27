@@ -2398,6 +2398,12 @@ void count_VkSamplerBorderColorComponentMappingCreateInfoEXT(
     const VkSamplerBorderColorComponentMappingCreateInfoEXT* toCount, size_t* count);
 
 #endif
+#ifdef VK_EXT_non_seamless_cube_map
+void count_VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT(
+    uint32_t featureBits, VkStructureType rootType,
+    const VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT* toCount, size_t* count);
+
+#endif
 #ifdef VK_EXT_image_compression_control_swapchain
 void count_VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT(
     uint32_t featureBits, VkStructureType rootType,
