@@ -448,8 +448,15 @@ static LLVMValueRef first_active_invocation(struct lp_build_nir_soa_context *bld
 
    LLVMValueRef any_active = LLVMBuildICmp(builder, LLVMIntNE, bitmask, lp_build_const_int32(gallivm, 0), "any_active");
 
+#if UTIL_ARCH_LITTLE_ENDIAN
    LLVMValueRef first_active = lp_build_intrinsic_binary(builder, "llvm.cttz.i32", bld->int_bld.elem_type, bitmask,
                                                          LLVMConstInt(LLVMInt1TypeInContext(gallivm->context), false, false));
+#else
+   LLVMValueRef first_active = lp_build_intrinsic_binary(builder, "llvm.ctlz.i32", bld->int_bld.elem_type, bitmask,
+                                                         LLVMConstInt(LLVMInt1TypeInContext(gallivm->context), false, false));
+   first_active = LLVMBuildSub(builder, first_active,
+                               lp_build_const_int32(gallivm, 32 - uint_bld->type.length), "");
+#endif
 
    return LLVMBuildSelect(builder, any_active, first_active, lp_build_const_int32(gallivm, 0), "first_active_or_0");
 }
