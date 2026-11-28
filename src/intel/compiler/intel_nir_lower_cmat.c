@@ -57,6 +57,7 @@
 #include "intel_nir.h"
 #include "compiler/nir/nir_builder.h"
 #include "intel/dev/intel_device_info.h"
+#include "intel/dev/intel_debug.h"
 #include "nir_deref.h"
 #include "util/set.h"
 #include "util/sparse_bitset.h"
@@ -929,9 +930,11 @@ lower_cmat_convert_gather(nir_builder *b,
                           nir_def *const *preloaded_src_vecs,
                           enum glsl_base_type src_type,
                           enum glsl_base_type dst_type,
-                          bool transpose)
+                          bool transpose,
+                          bool debug_shuffle)
 {
    const unsigned src_bits = glsl_base_type_get_bit_size(src_type);
+   const unsigned src_comps = glsl_get_vector_elements(src_info->type);
    const unsigned dst_comps = glsl_get_vector_elements(dst_info->type);
    const unsigned src_cols = src_info->tile.use == GLSL_CMAT_USE_B ?
       src_info->tile.cols : src_info->tile.cols / src_info->packing_factor;
@@ -997,11 +1000,9 @@ lower_cmat_convert_gather(nir_builder *b,
                nir_def *component = nir_udiv_imm(b, row, src_row_step);
                nir_def *lane = nir_iadd(b, col,
                   nir_imul_imm(b, nir_umod_imm(b, row, src_row_step), src_cols));
-               nir_def *byte_off = nir_u2u16(
-                  b, nir_ishl_imm(
-                     b, nir_iadd(b, lane,
-                                 nir_imul_imm(b, component, state->subgroup_size)),
-                     2));
+               nir_def *byte_off = debug_shuffle ? NULL :
+                  nir_u2u16(b, nir_ishl_imm(b, nir_iadd(b, lane,
+                     nir_imul_imm(b, component, state->subgroup_size)), 2));
 
                nir_def *value = NULL;
                for (unsigned str = src_tr_begin; str < src_tr_end; str++) {
@@ -1009,8 +1010,19 @@ lower_cmat_convert_gather(nir_builder *b,
                      const unsigned local_idx =
                         (str - src_tr_begin) * num_src_c + (stc - src_tc_begin);
                      nir_def *src_tile_vec = local_src_vecs[local_idx];
-                     nir_def *picked =
-                        nir_shuffle_intel(b, src_tile_vec, byte_off);
+                     nir_def *picked;
+                     if (debug_shuffle) {
+                        picked = NULL;
+                        for (unsigned sc = 0; sc < src_comps; sc++) {
+                           nir_def *shuffled = nir_shuffle(
+                              b, nir_channel(b, src_tile_vec, sc), lane);
+                           picked = sc == 0 ? shuffled :
+                              nir_bcsel(b, nir_ieq_imm(b, component, sc),
+                                        shuffled, picked);
+                        }
+                     } else {
+                        picked = nir_shuffle_intel(b, src_tile_vec, byte_off);
+                     }
 
                      if (!value) {
                         value = picked;
@@ -1120,9 +1132,13 @@ lower_cmat_convert_or_transpose(nir_builder *b, nir_intrinsic_instr *intrin,
       }
    }
 
-   if (!transpose &&
-       cmat_convert_can_use_aligned_repack(src_info->tile, dst_info->tile,
-                                           src_type, dst_type)) {
+   if (INTEL_DEBUG(DEBUG_CMAT_CONVERT)) {
+      lower_cmat_convert_gather(b, state, dst_slice, src_slice, dst_info,
+                                src_info, preloaded_src_vecs, src_type,
+                                dst_type, transpose, true);
+   } else if (!transpose &&
+              cmat_convert_can_use_aligned_repack(src_info->tile, dst_info->tile,
+                                                  src_type, dst_type)) {
       lower_cmat_convert_aligned_repack(b, state, dst_slice, src_slice,
                                         dst_info, src_info, preloaded_src_vecs,
                                         src_type, dst_type);
@@ -1135,7 +1151,7 @@ lower_cmat_convert_or_transpose(nir_builder *b, nir_intrinsic_instr *intrin,
    } else {
       lower_cmat_convert_gather(b, state, dst_slice, src_slice, dst_info,
                                 src_info, preloaded_src_vecs, src_type,
-                                dst_type, transpose);
+                                dst_type, transpose, false);
    }
 
    b->fp_math_ctrl = nir_fp_fast_math;

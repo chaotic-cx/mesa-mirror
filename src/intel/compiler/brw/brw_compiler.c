@@ -295,6 +295,7 @@ brw_get_compiler_config_value(const struct brw_compiler *compiler)
       DEBUG_NO_FILL_OPT,
       DEBUG_NO_JAY,
       DEBUG_SHADER_HASH,
+      DEBUG_CMAT_CONVERT,
    };
    for (uint32_t i = 0; i < ARRAY_SIZE(debug_bits); i++) {
       insert_u64_bit(&config, INTEL_DEBUG(debug_bits[i]));

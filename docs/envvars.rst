@@ -578,6 +578,9 @@ Intel driver environment variables
    ``clip``
       emit messages about the clip unit (for old gens, includes the CLIP
       program)
+   ``cmat-convert``
+      lower cooperative matrix conversions and transposes through
+      generic NIR shuffles
    ``color``
       use color in output
    ``cs``
