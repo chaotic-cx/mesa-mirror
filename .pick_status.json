@@ -10564,7 +10564,7 @@
         "description": "ir3/ra: compare reloaded defs when merging live-in predicates",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "21cd9b9557dc03dd8ffef4da541a4e62f0f7e32c",
         "notes": null
