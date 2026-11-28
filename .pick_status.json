@@ -3764,7 +3764,7 @@
         "description": "microsoft/compiler: Handle OOM in dxil_container_add_io_signature()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "dd5fe2f3de420778555f1211836c5ac076257f1c",
         "notes": null
