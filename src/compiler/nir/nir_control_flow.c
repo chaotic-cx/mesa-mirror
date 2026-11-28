@@ -799,7 +799,7 @@ relink_jump_halt_cf_node(nir_cf_node *node, nir_block *end_block)
        */
       assert(jump->type != nir_jump_return);
 
-      if (jump->type == nir_jump_halt) {
+      if (jump->type == nir_jump_halt || jump->type == nir_jump_abort) {
          unlink_block_successors(block);
          link_blocks(block, end_block, NULL);
       }

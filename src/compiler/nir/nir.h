@@ -3782,7 +3782,8 @@ nir_block_ends_in_return_or_halt(nir_block *block)
 
    nir_jump_instr *jump_instr = nir_instr_as_jump(instr);
    return jump_instr->type == nir_jump_return ||
-          jump_instr->type == nir_jump_halt;
+          jump_instr->type == nir_jump_halt ||
+          jump_instr->type == nir_jump_abort;
 }
 
 static inline bool
