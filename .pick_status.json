@@ -4754,7 +4754,7 @@
         "description": "intel/mda: Exit on archive reload failure",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "375e9d109492d40d6def3ad3ba3a21160bf09fdd",
         "notes": null
