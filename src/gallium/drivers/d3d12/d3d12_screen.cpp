@@ -545,7 +545,7 @@ d3d12_is_format_supported(struct pipe_screen *pscreen,
             return false;
       }
 
-      if (sample_count > 0)
+      if (sample_count > 1)
          return false;
    } else {
       /* all other targets are texture-targets */
@@ -575,7 +575,7 @@ d3d12_is_format_supported(struct pipe_screen *pscreen,
           !(fmt_info.Support1 & D3D12_FORMAT_SUPPORT1_DEPTH_STENCIL))
             return false;
 
-      if (sample_count > 0) {
+      if (sample_count > 1) {
          if (!(fmt_info_sv.Support1 & D3D12_FORMAT_SUPPORT1_MULTISAMPLE_LOAD))
             return false;
 

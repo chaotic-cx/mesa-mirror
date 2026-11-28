@@ -1,13 +1,3 @@
-# from https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/25931
-spec@arb_internalformat_query2@image_format_compatibility_type pname checks,Fail
-spec@arb_internalformat_query2@image_format_compatibility_type pname checks@GL_IMAGE_FORMAT_COMPATIBILITY_TYPE,Fail
-spec@arb_internalformat_query2@max dimensions related pname checks,Fail
-spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_COMBINED_DIMENSIONS,Fail
-spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_DEPTH,Fail
-spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_HEIGHT,Fail
-spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_LAYERS,Fail
-spec@arb_internalformat_query2@max dimensions related pname checks@GL_MAX_WIDTH,Fail
-
 spec@!opengl 1.0@gl-1.0-beginend-coverage,Fail
 spec@!opengl 1.0@gl-1.0-beginend-coverage@glFlush,Fail
 spec@!opengl 1.0@gl-1.0-blend-func,Fail
