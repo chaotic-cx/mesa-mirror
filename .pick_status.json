@@ -11064,7 +11064,7 @@
         "description": "mesa: allow glGet of GL_TIMESTAMP in OpenGL ES 2.0",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "1a6c01a61b1cced6b11465fe1178e6ead0b88362",
         "notes": null
