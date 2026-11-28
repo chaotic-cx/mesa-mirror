@@ -88,10 +88,10 @@ typedef struct {
    uint32_t num_entries;
 } name_offset_cache_t;
 
-static uint32_t
+static bool
 get_semantic_name_offset(name_offset_cache_t *cache, const char *name,
                          struct _mesa_string_buffer *buf, uint32_t buf_offset,
-                         bool validator_7)
+                         bool validator_7, uint32_t *out_offset)
 {
    uint32_t offset = buf->length + buf_offset;
 
@@ -99,20 +99,24 @@ get_semantic_name_offset(name_offset_cache_t *cache, const char *name,
    if (validator_7 || strncmp(name, "SV_", 3) == 0) {
       /* consider replacing this with a binary search using rb_tree */
       for (unsigned i = 0; i < cache->num_entries; ++i) {
-         if (!strcmp(name, cache->entries[i].name))
-            return cache->entries[i].offset;
+         if (!strcmp(name, cache->entries[i].name)) {
+            *out_offset = cache->entries[i].offset;
+            return true;
+         }
       }
 
       cache->entries[cache->num_entries].name = name;
       cache->entries[cache->num_entries].offset = offset;
       ++cache->num_entries;
    }
-   _mesa_string_buffer_append_len(buf, name, strlen(name) + 1);
+   if (!_mesa_string_buffer_append_len(buf, name, strlen(name) + 1))
+      return false;
 
-   return offset;
+   *out_offset = offset;
+   return true;
 }
 
-static uint32_t
+static bool
 collect_semantic_names(unsigned num_records,
                        struct dxil_signature_record *io_data,
                        struct _mesa_string_buffer *buf,
@@ -124,16 +128,20 @@ collect_semantic_names(unsigned num_records,
 
    for (unsigned i = 0; i < num_records; ++i) {
       struct dxil_signature_record *io = &io_data[i];
-      uint32_t offset = get_semantic_name_offset(&cache, io->name, buf, buf_offset, validator_7);
+      uint32_t offset;
+      if (!get_semantic_name_offset(&cache, io->name, buf, buf_offset,
+                                    validator_7, &offset))
+         return false;
       for (unsigned j = 0; j < io->num_elements; ++j)
          io->elements[j].semantic_name_offset = offset;
    }
    if (validator_7 && buf->length % sizeof(uint32_t) != 0) {
       unsigned padding_to_add = sizeof(uint32_t) - (buf->length % sizeof(uint32_t));
       char padding[sizeof(uint32_t)] = { 0 };
-      _mesa_string_buffer_append_len(buf, padding, padding_to_add);
+      if (!_mesa_string_buffer_append_len(buf, padding, padding_to_add))
+         return false;
    }
-   return buf_offset + buf->length;
+   return true;
 }
 
 bool
@@ -163,13 +171,12 @@ dxil_container_add_io_signature(struct dxil_container *c,
 
    struct _mesa_string_buffer *names =
          _mesa_string_buffer_create(NULL, 1024);
+   if (!names)
+      return false;
 
-   uint32_t last_offset = collect_semantic_names(num_records, io_data,
-                                                 names, fixed_size,
-                                                 validator_7);
-
-
-   if (!add_part_header(c, part, last_offset) ||
+   if (!collect_semantic_names(num_records, io_data, names, fixed_size,
+                               validator_7) ||
+       !add_part_header(c, part, fixed_size + names->length) ||
        !blob_write_bytes(&c->parts, &header, sizeof(header))) {
       retval = false;
       goto cleanup;
