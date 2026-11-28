@@ -159,7 +159,6 @@ spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
 spec@!opengl 1.1@large-tex,Fail
 spec@!opengl 1.1@large-tex@test_image_load_store,Fail
 spec@!opengl 1.2@tex3d-over-1gb,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@arb_sync@wait-completes client-wait-flushed,Fail
 spec@arb_sync@wait-completes client-wait-short,Fail
 spec@arb_sync@wait-completes client-wait-zero-flush-bit,Fail

@@ -178,7 +178,6 @@ spec@!opengl 1.0@rasterpos@glsl_vs_ssbo,Fail
 spec@!opengl 1.1@getteximage-depth@GL_TEXTURE_1D_ARRAY-GL_DEPTH_COMPONENT32,Fail
 spec@!opengl 1.1@large-tex,Fail
 spec@!opengl 1.1@large-tex@test_image_load_store,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@arb_base_instance@arb_base_instance-baseinstance-doesnt-affect-gl-instance-id,Fail
 spec@arb_base_instance@arb_base_instance-drawarrays,Fail
 spec@arb_gpu_shader_fp64@execution@fs-indirect-temp-double-src,Crash

@@ -429,7 +429,6 @@ glx@glx-read-back-after-swap -rgba,Fail
 glx@glx-read-back-after-swap,Fail
 spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
 spec@!opengl 1.1@large-tex,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@arb_framebuffer_object@framebuffer-blit-oblong tall,Fail
 spec@arb_framebuffer_object@framebuffer-blit-oblong wide,Fail
 spec@ext_multisampled_render_to_texture2@mrt,Fail

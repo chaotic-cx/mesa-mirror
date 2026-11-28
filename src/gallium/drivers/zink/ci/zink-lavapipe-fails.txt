@@ -121,7 +121,6 @@ spec@ext_transform_feedback@tessellation quads wireframe,Fail
 spec@ext_transform_feedback@tessellation quad_strip wireframe,Fail
 
 # uprev Piglit in Mesa
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@ext_multisampled_render_to_texture@render,Crash
 spec@ext_multisampled_render_to_texture@render@mipmap level 1,Fail
 spec@ext_multisampled_render_to_texture2@valid-usage,Crash

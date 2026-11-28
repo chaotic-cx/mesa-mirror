@@ -410,5 +410,4 @@ spec@ext_transform_feedback2@draw-auto offset,Fail
 
 # uprev Piglit in Mesa
 spec@!opengl 1.0@gl-1.0-front-back-interleave,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 

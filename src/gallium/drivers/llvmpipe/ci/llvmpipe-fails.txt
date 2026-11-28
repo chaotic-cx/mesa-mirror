@@ -92,5 +92,4 @@ glx@glx-read-back-after-swap,Fail
 glx@glx-read-back-after-swap -rgba,Fail
 spec@!opengl 1.0@gl-1.0-front-back-interleave,Fail
 spec@!opengl 1.0@gl-1.0-read-front-after-swap,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 

@@ -1266,7 +1266,6 @@ spec@arb_framebuffer_srgb@blit texture srgb_to_linear upsample enabled clear,Fai
 spec@arb_framebuffer_srgb@blit texture srgb_to_linear upsample enabled render,Fail
 
 spec@!opengl 1.0@gl-1.0-front-back-interleave,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@glsl-1.10@execution@glsl-fs-texture2d-mipmap-const-bias-04,Fail
 spec@glsl-1.10@execution@glsl-fs-texture2d-mipmap-const-bias-05,Fail
 

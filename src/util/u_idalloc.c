@@ -34,6 +34,7 @@
 
 #include "util/u_idalloc.h"
 #include "util/u_math.h"
+#include <limits.h>
 #include <stdlib.h>
 
 ASSERTED static bool
@@ -68,10 +69,11 @@ util_idalloc_fini(struct util_idalloc *buf)
    free(buf->data);
 }
 
-unsigned
-util_idalloc_alloc(struct util_idalloc *buf)
+/* Allocate an ID below max_elements * 32, or return UINT_MAX. */
+static unsigned
+idalloc_alloc(struct util_idalloc *buf, unsigned max_elements)
 {
-   unsigned num_elements = buf->num_elements;
+   unsigned num_elements = MIN2(buf->num_elements, max_elements);
 
    for (unsigned i = buf->lowest_free_idx; i < num_elements; i++) {
       if (buf->data[i] == 0xffffffff)
@@ -84,13 +86,24 @@ util_idalloc_alloc(struct util_idalloc *buf)
       return i * 32 + bit;
    }
 
+   if (num_elements == max_elements) {
+      buf->lowest_free_idx = max_elements;
+      return UINT_MAX;
+   }
+
    /* No slots available, resize and return the first free. */
-   util_idalloc_resize(buf, MAX2(num_elements, 1) * 2);
+   util_idalloc_resize(buf, MIN2(MAX2(num_elements, 1) * 2, max_elements));
 
    buf->lowest_free_idx = num_elements;
    buf->data[num_elements] |= 1;
    buf->num_set_elements = MAX2(buf->num_set_elements, num_elements + 1);
    return num_elements * 32;
+}
+
+unsigned
+util_idalloc_alloc(struct util_idalloc *buf)
+{
+   return idalloc_alloc(buf, UINT_MAX);
 }
 
 static unsigned
@@ -259,9 +272,10 @@ util_idalloc_sparse_alloc(struct util_idalloc_sparse *buf)
    unsigned max_ids = UTIL_IDALLOC_MAX_IDS_PER_SEGMENT(buf);
 
    for (unsigned i = 0; i < ARRAY_SIZE(buf->segment); i++) {
-      if (buf->segment[i].lowest_free_idx <
-          UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf))
-         return max_ids * i + util_idalloc_alloc(&buf->segment[i]);
+      unsigned id = idalloc_alloc(&buf->segment[i],
+                                  UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf));
+      if (id != UINT_MAX)
+         return max_ids * i + id;
    }
 
    fprintf(stderr, "mesa: util_idalloc_sparse_alloc: "

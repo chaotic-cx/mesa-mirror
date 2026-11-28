@@ -991,7 +991,6 @@ spec@nv_copy_image@nv_copy_image-formats --samples=8@Source: GL_RGB32UI/Destinat
 # uprev Piglit in Mesa
 spec@!opengl 1.1@large-tex,Fail
 spec@!opengl 1.1@large-tex@test_clear_and_read_pixels,Fail
-spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@!opengl es 3.0@gles-3.0-subdata-after-orphan,Crash
 spec@arb_copy_image@arb_copy_image-formats --samples=2@Source: GL_RGB32F/Destination: GL_RGB32I,Fail
 spec@arb_copy_image@arb_copy_image-formats --samples=2@Source: GL_RGB32F/Destination: GL_RGB32UI,Fail
