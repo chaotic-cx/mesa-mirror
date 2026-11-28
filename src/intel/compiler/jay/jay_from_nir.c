@@ -3174,6 +3174,38 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       jay_emit_convert_cmat(nj, intr);
       break;
 
+   case nir_intrinsic_slice_pack_intel:
+   case nir_intrinsic_slice_unpack_intel: {
+      assert(nj->s->dispatch_width == nj->nir->info.api_subgroup_size);
+      const bool unpack = intr->intrinsic == nir_intrinsic_slice_unpack_intel;
+      const unsigned bits = unpack ? intr->def.bit_size :
+                                     nir_src_bit_size(intr->src[0]);
+      const unsigned pf = 32 / bits;
+      jay_def src = nj_src(b, intr->src[0]);
+
+      if (unpack) {
+         jay_def tmp = jay_alloc_def(b, GPR, 32, pf);
+         jay_SLICE_REPACK(b, tmp, jay_as_gpr(b, src), util_logbase2(pf), true,
+                          0);
+         jay_foreach_comp(dst, c) {
+            jay_MOV(b, jay_extract(dst, c), jay_u2u16(b, jay_extract(tmp, c)))
+               ->type = JAY_TYPE_U16;
+         }
+      } else {
+         jay_def gpr = jay_as_gpr(b, src);
+         jay_def srcs[8];
+         unsigned n = 0;
+         jay_foreach_comp(gpr, c) {
+            assert(n + 2 <= ARRAY_SIZE(srcs));
+            srcs[n++] = jay_extract(gpr, c);
+            srcs[n++] = jay_null();
+         }
+         jay_SLICE_REPACK(b, dst, jay_collect_vectors(b, srcs, n),
+                          util_logbase2(pf), false, 0);
+      }
+      break;
+   }
+
    case nir_intrinsic_load_workgroup_index:
       jay_MOV(b, dst, jay_extract(nj->payload.u0, 1));
       break;
