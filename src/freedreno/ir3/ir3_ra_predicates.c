@@ -469,9 +469,10 @@ init_block_liveness(struct ra_predicates_ctx *ctx, struct ir3_block *block)
              */
             if (BITSET_TEST(live_in, pred_def->def->name))
                *cur_def = *pred_def;
-         } else if (cur_def->def != pred_def->def) {
-            /* Different predecessors have different live-out defs in reg so we
-             * cannot use it as live-in.
+         } else if (cur_def->def != pred_def->def ||
+                    cur_def->reloaded_def != pred_def->reloaded_def) {
+            /* Different predecessors have different live-out defs or reloaded
+             * defs in reg so we cannot use it as live-in.
              */
             cur_def->def = NULL;
             cur_def->reloaded_def = NULL;
