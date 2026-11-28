@@ -2374,7 +2374,6 @@ spec@ext_direct_state_access@textures@CopyTextureSubImage1DEXT + display list GL
 spec@ext_direct_state_access@textures@CopyTextureSubImage2DEXT,Fail
 spec@ext_direct_state_access@textures@CopyTextureSubImage2DEXT + display list GL_COMPILE,Fail
 spec@ext_direct_state_access@textures@CopyTextureSubImage2DEXT + display list GL_COMPILE_AND_EXECUTE,Fail
-spec@ext_disjoint_timer_query@simple,Fail
 spec@ext_framebuffer_blit@fbo-blit,Fail
 spec@ext_framebuffer_blit@fbo-blit-check-limits,Fail
 spec@ext_framebuffer_blit@fbo-copypix,Fail
