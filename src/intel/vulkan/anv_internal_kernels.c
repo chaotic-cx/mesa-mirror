@@ -406,7 +406,7 @@ compile_shader(struct anv_device *device,
    void *temp_ctx = ralloc_context(NULL);
 
    debug_archiver *archiver = NULL;
-   if (INTEL_DEBUG(DEBUG_MDA)) {
+   if (INTEL_DEBUG(DEBUG_MDA) && INTEL_DEBUG(DEBUG_INTERNAL)) {
       blake3_hash hash;
       char hash_str[BLAKE3_HEX_LEN];
       _mesa_blake3_compute(hash_key, hash_key_size, hash);

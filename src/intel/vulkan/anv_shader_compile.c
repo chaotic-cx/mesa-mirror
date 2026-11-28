@@ -1957,6 +1957,9 @@ anv_debug_archiver_init(void *mem_ctx, struct anv_shader_data *shaders_data,
       struct anv_shader_data *shader_data = &shaders_data[s];
       struct vk_shader_compile_info *info = shader_data->info;
 
+      if (info->nir->info.internal && !INTEL_DEBUG(DEBUG_INTERNAL))
+         continue;
+
       char name[BLAKE3_HEX_LEN + 4] = {};
       {
          blake3_hasher ctx;

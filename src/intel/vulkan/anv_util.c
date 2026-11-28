@@ -395,7 +395,7 @@ anv_rt_debug_archiver_open(void *mem_ctx,
                             const void *key,
                             unsigned key_size)
 {
-   if (!INTEL_DEBUG(DEBUG_MDA))
+   if (!INTEL_DEBUG(DEBUG_MDA) || !INTEL_DEBUG(DEBUG_INTERNAL))
       return NULL;
 
    uint8_t blake3[BLAKE3_KEY_LEN];

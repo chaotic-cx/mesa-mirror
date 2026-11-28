@@ -1059,7 +1059,9 @@ bool brw_should_print_shader(const nir_shader *shader, uint64_t debug_flag, uint
       return false;
    }
 
-   return INTEL_DEBUG(debug_flag) && (!shader->info.internal || NIR_DEBUG(PRINT_INTERNAL));
+   return INTEL_DEBUG(debug_flag) &&
+          (!shader->info.internal || INTEL_DEBUG(DEBUG_INTERNAL) ||
+           NIR_DEBUG(PRINT_INTERNAL));
 }
 
 static unsigned

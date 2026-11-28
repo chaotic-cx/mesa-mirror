@@ -2136,6 +2136,9 @@ iris_debug_archiver_open(void *tmp_ctx, struct iris_screen *screen,
    if (!INTEL_DEBUG(DEBUG_MDA) || !screen->brw)
       return NULL;
 
+   if (nir->info.internal && !INTEL_DEBUG(DEBUG_INTERNAL))
+      return NULL;
+
    char name[BLAKE3_HEX_LEN + 5] = {};
    {
       blake3_hasher ctx;

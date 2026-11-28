@@ -599,6 +599,8 @@ Intel driver environment variables
       print information about the driver's heaps (ANV only)
    ``hex``
       print instruction hex dump with the disassembly
+   ``internal``
+      include internal shaders in shader dumps and ``mda`` archives
    ``l3``
       emit messages about the new L3 state during transitions
    ``mda``

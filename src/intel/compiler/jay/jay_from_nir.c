@@ -4970,7 +4970,8 @@ jay_compile_simd(const struct intel_device_info *devinfo,
       (!intel_shader_dump_filter ||
        intel_shader_dump_filter == base_info->source_hash) &&
       INTEL_DEBUG(intel_debug_flag_for_shader_stage(nir->info.stage)) &&
-      (!nir->info.internal || NIR_DEBUG(PRINT_INTERNAL));
+      (!nir->info.internal || INTEL_DEBUG(DEBUG_INTERNAL) ||
+       NIR_DEBUG(PRINT_INTERNAL));
 
    jay_shader *s = jay_new_shader(NULL, nir->info.stage);
    s->info = *base_info;
