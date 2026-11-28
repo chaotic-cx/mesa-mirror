@@ -289,6 +289,16 @@ op('slice_repack', 1, 'u32', Props.NO_MASK | Props.SHUFFLE, [
    'uint8_t index',
    ])
 
+# Cooperative-matrix 16-bit VNNI relayout helper.  Writes both packed
+# halfwords of a 32-bit destination dword as a post-RA macro of regioned
+# MOVs, with srcN supplying destination packed halfword N.
+op('slice_vnni', 2, 'u32', Props.NO_MASK | Props.SHUFFLE, [
+   'uint8_t src_byte_offset0',
+   'uint8_t src_byte_offset1',
+   'uint8_t cluster_size',
+   'uint8_t index',
+   'bool from_vnni',
+])
 
 # Shuffle up or down by a constant
 op('shuffle_up', 1, 'u16 u32', Props.SHUFFLE, ['unsigned k'])

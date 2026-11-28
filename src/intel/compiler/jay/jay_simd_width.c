@@ -63,6 +63,9 @@ max_simd_width(const jay_shader *shader, const jay_inst *I)
       return jay_simd_width_logical(shader, I) / 2;
    }
 
+   if (I->op == JAY_OPCODE_SLICE_VNNI && jay_slice_vnni_from_vnni(I))
+      return jay_slice_vnni_cluster_size(I);
+
    unsigned grf_simd = shader->devinfo->ver >= 20 ? 16 : 8;
 
    /* These special instructions need to be split for various reasons. */
@@ -295,6 +298,15 @@ pass(jay_function *func)
             I->src[1] = a0;
             jay_set_mov_indirect_lane_stride(I, lane_stride);
          }
+      } else if (I->op == JAY_OPCODE_SLICE_VNNI) {
+         /* Each expanded instruction only reads src[index]; clear the unused
+          * source to avoid false scheduling and scoreboard dependencies.
+          */
+         jay_inst *clone = jay_clone_inst(&b, I, I->num_srcs);
+         jay_set_slice_vnni_index(clone, 1);
+         clone->src[0] = jay_null();
+         jay_builder_insert(&b, clone);
+         I->src[1] = jay_null();
       } else if (I->op == JAY_OPCODE_SLICE_REPACK) {
          b.cursor = jay_after_inst(I);
          for (unsigned i = 1; i < (1 << jay_slice_repack_factor_log2(I)); ++i) {

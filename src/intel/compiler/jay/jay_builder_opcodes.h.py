@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 def infer_type(op: 'Opcode') -> bool:
-    no_infer_ops = ['dpas', 'slice_repack']
+    no_infer_ops = ['dpas', 'slice_repack', 'slice_vnni']
     return op.has_dest and (set(op.types) <= set(["u1", "u32", "u64"]) or
                             op.name == 'mov') and op.name not in no_infer_ops
 

@@ -423,6 +423,7 @@ static const struct {
    OP(XOR, XOR, 2),
    OP(ZIP, MOV, 4),
    OP(SLICE_REPACK, MOV, 1),
+   OP(SLICE_VNNI, MOV, 0),
    /* clang-format on */
 };
 
@@ -814,6 +815,40 @@ emit(struct jay_codegen *jc,
       gen->dpas.sdepth = jay_dpas_sdepth(I);
       gen->dpas.rcount = jay_dpas_rcount(I);
       gen->exec_size = jc->devinfo->ver >= 20 ? 16 : 8;
+      break;
+   }
+
+   case JAY_OPCODE_SLICE_VNNI: {
+      const bool from_vnni = jay_slice_vnni_from_vnni(I);
+      const unsigned cluster_size = jay_slice_vnni_cluster_size(I);
+      const unsigned packing = 2;
+      const unsigned de = jay_slice_vnni_index(I);
+      assert(cluster_size > 0 && de < packing);
+
+      const uint8_t src_byte_offsets[2] = {
+         jay_slice_vnni_src_byte_offset0(I),
+         jay_slice_vnni_src_byte_offset1(I),
+      };
+
+      gen->dst = gen_retype(
+         gen_byte_offset(jc->devinfo, gen->dst, de * 2), GEN_TYPE_UW);
+      gen->dst = gen_restride(gen->dst, 0, 0, 2);
+
+      gen_operand src = to_gen_operand(s, I, de);
+      src = gen_retype(src, GEN_TYPE_UW);
+      src = gen_byte_offset(jc->devinfo, src, src_byte_offsets[de]);
+
+      if (from_vnni) {
+         const unsigned width = cluster_size / packing;
+         const unsigned hstride = packing * packing;
+         src = gen_restride(src, 1, width, hstride);
+      } else {
+         const unsigned vstride =
+            gen->exec_size > cluster_size ? 2 * cluster_size : cluster_size;
+         src = gen_restride(src, vstride, cluster_size, 1);
+      }
+
+      gen->src[0] = src;
       break;
    }
 

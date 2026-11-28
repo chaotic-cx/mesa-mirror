@@ -3206,6 +3206,22 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       break;
    }
 
+   case nir_intrinsic_slice_to_vnni_intel:
+   case nir_intrinsic_slice_from_vnni_intel: {
+      assert(nj->s->dispatch_width == nj->nir->info.api_subgroup_size);
+      const bool from_vnni = intr->intrinsic == nir_intrinsic_slice_from_vnni_intel;
+      const unsigned cluster_size = nir_intrinsic_cluster_size(intr);
+      assert(cluster_size > 0 && nj->s->dispatch_width % cluster_size == 0);
+
+      jay_def src0 = jay_as_gpr(b, nj_src(b, intr->src[0]));
+      jay_def src1 = jay_as_gpr(b, nj_src(b, intr->src[1]));
+      const unsigned off0 = nir_intrinsic_offset0(intr);
+      const unsigned off1 = nir_intrinsic_offset1(intr);
+
+      jay_SLICE_VNNI(b, dst, src0, src1, off0, off1, cluster_size, 0, from_vnni);
+      break;
+   }
+
    case nir_intrinsic_load_workgroup_index:
       jay_MOV(b, dst, jay_extract(nj->payload.u0, 1));
       break;

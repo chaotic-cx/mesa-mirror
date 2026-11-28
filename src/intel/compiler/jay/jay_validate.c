@@ -417,6 +417,17 @@ validate_inst(struct validate_state *validate, jay_inst *I)
       if (jay_mov_indirect_lane_stride(I)) {
          CHECK(I->src[0].file == GPR && I->dst.file == GPR);
       }
+   } else if (I->op == JAY_OPCODE_SLICE_VNNI) {
+      const unsigned cluster_size = jay_slice_vnni_cluster_size(I);
+      const unsigned index = jay_slice_vnni_index(I);
+      CHECK(cluster_size == 8 || cluster_size == 16);
+      CHECK(validate->func->shader->dispatch_width % cluster_size == 0);
+      CHECK(index < 2);
+      CHECK(jay_slice_vnni_src_byte_offset0(I) % 2 == 0);
+      CHECK(jay_slice_vnni_src_byte_offset1(I) % 2 == 0);
+      CHECK(I->dst.file == GPR && I->src[index].file == GPR);
+      CHECK(I->src[1 - index].file == GPR ||
+            (validate->post_ra && jay_is_null(I->src[1 - index])));
    }
 }
 

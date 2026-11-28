@@ -240,6 +240,7 @@ propagate_forwards(jay_function *f)
             if ((I->src[s].file == def->src[0].file) ||
                 (s <= I->num_srcs - I->predication &&
                  !(s == 0 && jay_opcode_infos[I->op].shuffle) &&
+                 !(I->op == JAY_OPCODE_SLICE_VNNI && s == 1) &&
                  !(I->src[s].file == UFLAG && !jay_is_imm(def->src[0])) &&
                  !(I->src[s].file == FLAG) &&
                  !(I->predication &&

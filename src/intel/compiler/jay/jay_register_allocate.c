@@ -894,6 +894,7 @@ pick_regs(jay_ra_state *ra,
    bool allow_split = !jay_is_send_like(I) &&
                       I->op != JAY_OPCODE_DPAS &&
                       I->op != JAY_OPCODE_SLICE_REPACK &&
+                      I->op != JAY_OPCODE_SLICE_VNNI &&
                       !(I->op == JAY_OPCODE_SHUFFLE && is_src &&
                         jay_defs_equivalent(var, I->src[0]));
    unsigned split = I->simd_split;
