@@ -596,6 +596,36 @@ validate_intrinsic_instr(nir_intrinsic_instr *instr, validate_state *state)
       0,
    };
    switch (instr->intrinsic) {
+   case nir_intrinsic_slice_pack_intel: {
+      const unsigned src_bits = nir_src_bit_size(instr->src[0]);
+      validate_assert(state, instr->def.bit_size == 32);
+      validate_assert(state, src_bits == 8 || src_bits == 16);
+      validate_assert(state, nir_src_num_components(instr->src[0]) * src_bits == 32);
+      break;
+   }
+
+   case nir_intrinsic_slice_unpack_intel: {
+      const unsigned dst_bits = instr->def.bit_size;
+      validate_assert(state, nir_src_bit_size(instr->src[0]) == 32);
+      validate_assert(state, dst_bits == 8 || dst_bits == 16);
+      validate_assert(state, instr->def.num_components * dst_bits == 32);
+      break;
+   }
+
+   case nir_intrinsic_slice_to_vnni_intel:
+   case nir_intrinsic_slice_from_vnni_intel: {
+      const unsigned cluster_size = nir_intrinsic_cluster_size(instr);
+      const unsigned off0 = nir_intrinsic_offset0(instr);
+      const unsigned off1 = nir_intrinsic_offset1(instr);
+      validate_assert(state, instr->def.bit_size == 32);
+      validate_assert(state, nir_src_bit_size(instr->src[0]) == 32);
+      validate_assert(state, nir_src_bit_size(instr->src[1]) == 32);
+      validate_assert(state, cluster_size == 8 || cluster_size == 16);
+      validate_assert(state, off0 % 2 == 0 && off0 <= UINT8_MAX);
+      validate_assert(state, off1 % 2 == 0 && off1 <= UINT8_MAX);
+      break;
+   }
+
    case nir_intrinsic_decl_reg:
       assert(state->block == nir_start_block(state->impl));
       break;

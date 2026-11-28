@@ -3139,6 +3139,28 @@ intrinsic("convert_cmat_intel", dest_comp=0, src_comp=[-1],
           indices=[DST_CMAT_DESC, SRC_CMAT_DESC],
           flags=[CAN_ELIMINATE])
 
+# Repack component-major subgroup elements between packed 32-bit words
+# and vectors of 8/16-bit elements.  For subgroup size S and packing P,
+# unpacked[c][lane] = packed[(c*S + lane)/P][(c*S + lane)%P].
+# slice_pack_intel packs a P-component vector into one 32-bit dword;
+# slice_unpack_intel performs the inverse mapping.  The API subgroup size must
+# match the dispatch width.  Inactive source lanes are undefined.
+intrinsic("slice_pack_intel", dest_comp=1, src_comp=[0],
+          bit_sizes=[32], flags=SUBGROUP_FLAGS)
+intrinsic("slice_unpack_intel", dest_comp=0, src_comp=[1],
+          bit_sizes=[8, 16], flags=SUBGROUP_FLAGS)
+
+# 16-bit VNNI register relayout for Intel cooperative matrix B slices.
+# src0 and src1 supply the 32-bit source slice components, CLUSTER_SIZE is
+# the B-slice column width, and OFFSET0/OFFSET1 give the source byte offsets
+# within src0/src1.  The API subgroup size must match the dispatch width.
+intrinsic("slice_to_vnni_intel", dest_comp=1, src_comp=[1, 1],
+          bit_sizes=[32], indices=[CLUSTER_SIZE, OFFSET0, OFFSET1],
+          flags=SUBGROUP_FLAGS)
+intrinsic("slice_from_vnni_intel", dest_comp=1, src_comp=[1, 1],
+          bit_sizes=[32], indices=[CLUSTER_SIZE, OFFSET0, OFFSET1],
+          flags=SUBGROUP_FLAGS)
+
 # Counter intrinsic for divergent barrier workaround.
 #
 # Returns the value of the subgroup's local counter register and increments it
