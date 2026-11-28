@@ -379,10 +379,6 @@ index("unsigned", "submat_b")
 index("unsigned", "systolic_depth")
 index("unsigned", "repeat_count")
 
-# For Intel convert_cmat_intel intrinsic.
-index("struct glsl_cmat_description", "dst_cmat_desc", size = 2)
-index("struct glsl_cmat_description", "src_cmat_desc", size = 2)
-
 # For an AGX tilebuffer intrinsics, whether the coordinates are implicit or
 # explicit. Implicit coordinates are used in fragment shaders, explicit
 # coordinates in compute.
@@ -3135,10 +3131,6 @@ system_value("ray_query_global_intel", 1, bit_sizes=[64])
 # destination due to different packing factors.
 intrinsic("dpas_intel", dest_comp=0, src_comp=[0, -1, -1],
           indices=[DEST_BASE_TYPE, SRC_BASE_TYPE, SATURATE, SYSTOLIC_DEPTH, REPEAT_COUNT],
-          flags=[CAN_ELIMINATE])
-
-intrinsic("convert_cmat_intel", dest_comp=0, src_comp=[-1],
-          indices=[DST_CMAT_DESC, SRC_CMAT_DESC],
           flags=[CAN_ELIMINATE])
 
 # Repack component-major subgroup elements between packed 32-bit words

@@ -1813,14 +1813,6 @@ print_intrinsic_instr(nir_intrinsic_instr *instr, print_state *state)
          print_cmat_description(nir_intrinsic_cmat_desc(instr), state);
          break;
 
-      case NIR_INTRINSIC_DST_CMAT_DESC:
-         print_cmat_description(nir_intrinsic_dst_cmat_desc(instr), state);
-         break;
-
-      case NIR_INTRINSIC_SRC_CMAT_DESC:
-         print_cmat_description(nir_intrinsic_src_cmat_desc(instr), state);
-         break;
-
       case NIR_INTRINSIC_CMAT_SIGNED_MASK: {
          fprintf(fp, "cmat_signed=");
          unsigned int mask = nir_intrinsic_cmat_signed_mask(instr);
