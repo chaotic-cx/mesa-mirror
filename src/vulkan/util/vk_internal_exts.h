@@ -163,6 +163,8 @@ static const VkShaderCreateFlagsMESA
    VK_SHADER_CREATE_DESCRIPTOR_BUFFER_BIT_MESA = 0x00000004ull;
 static const VkShaderCreateFlagsMESA
    VK_SHADER_CREATE_DESCRIPTOR_LEGACY_BIT_MESA = 0x00000008ull;
+static const VkShaderCreateFlagsMESA
+   VK_SHADER_CREATE_DRIVER_INTERNAL_BIT_MESA = 0x00000010ull;
 
 #ifdef __cplusplus
 }

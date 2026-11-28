@@ -177,6 +177,11 @@ vk_pipeline_shader_stage_to_nir(struct vk_device *device,
 
    assert(info->sType == VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO);
 
+   const VkShaderCreateInfoMESA *sinfo =
+      vk_find_struct_const(info->pNext, SHADER_CREATE_INFO_MESA);
+   const bool internal =
+      sinfo && (sinfo->flags & VK_SHADER_CREATE_DRIVER_INTERNAL_BIT_MESA);
+
    nir_shader *builtin_nir = get_builtin_nir(info);
    if (builtin_nir != NULL) {
       nir_validate_shader(builtin_nir, "internal shader");
@@ -187,6 +192,8 @@ vk_pipeline_shader_stage_to_nir(struct vk_device *device,
 
       assert(clone->options == NULL || clone->options == nir_options);
       clone->options = nir_options;
+      if (internal)
+         clone->info.internal = true;
 
       *nir_out = clone;
       return VK_SUCCESS;
@@ -212,7 +219,7 @@ vk_pipeline_shader_stage_to_nir(struct vk_device *device,
                                      info->pName,
                                      info->pSpecializationInfo,
                                      spirv_options, nir_options,
-                                     false /* internal */,
+                                     internal,
                                      mem_ctx);
    if (nir == NULL)
       return vk_errorf(device, VK_ERROR_UNKNOWN, "spirv_to_nir failed");

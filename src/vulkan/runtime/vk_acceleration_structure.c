@@ -455,7 +455,8 @@ vk_get_bvh_build_pipeline_spv(struct vk_device *device, struct vk_meta_device *m
    VkShaderCreateInfoMESA internal_flags_info = {
       .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_MESA,
       .pNext = &rssci,
-      .flags = unaligned_dispatch ? VK_SHADER_CREATE_UNALIGNED_DISPATCH_BIT_MESA : 0,
+      .flags = VK_SHADER_CREATE_DRIVER_INTERNAL_BIT_MESA |
+               (unaligned_dispatch ? VK_SHADER_CREATE_UNALIGNED_DISPATCH_BIT_MESA : 0),
    };
 
    uint32_t shader_flags = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT_EXT;

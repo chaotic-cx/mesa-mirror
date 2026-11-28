@@ -258,12 +258,17 @@ vk_shader_to_nir(struct vk_device *device,
    struct spirv_to_nir_options spirv_options =
       ops->get_spirv_options(device->physical, stage, rs);
 
+   const VkShaderCreateInfoMESA *sinfo =
+      vk_find_struct_const(info->pNext, SHADER_CREATE_INFO_MESA);
+   const bool internal =
+      sinfo && (sinfo->flags & VK_SHADER_CREATE_DRIVER_INTERNAL_BIT_MESA);
+
    nir_shader *nir = vk_spirv_to_nir(device,
                                      info->pCode, info->codeSize,
                                      stage, info->pName,
                                      info->pSpecializationInfo,
                                      &spirv_options, nir_options,
-                                     false /* internal */, NULL);
+                                     internal, NULL);
    if (nir == NULL)
       return NULL;
 
