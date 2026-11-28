@@ -1431,20 +1431,37 @@ get_type_for_glsl_type(struct dxil_module *mod, const struct glsl_type *type)
    if (glsl_type_is_scalar(type))
       return get_type_for_glsl_base_type(mod, glsl_get_base_type(type));
 
-   if (glsl_type_is_vector(type))
-      return dxil_module_get_vector_type(mod, get_type_for_glsl_base_type(mod, glsl_get_base_type(type)),
+   if (glsl_type_is_vector(type)) {
+      const struct dxil_type *elem_type =
+         get_type_for_glsl_base_type(mod, glsl_get_base_type(type));
+      if (!elem_type)
+         return NULL;
+      return dxil_module_get_vector_type(mod, elem_type,
                                          glsl_get_vector_elements(type));
+   }
 
-   if (glsl_type_is_array(type))
-      return dxil_module_get_array_type(mod, get_type_for_glsl_type(mod, glsl_get_array_element(type)),
+   if (glsl_type_is_array(type)) {
+      const struct dxil_type *elem_type =
+         get_type_for_glsl_type(mod, glsl_get_array_element(type));
+      if (!elem_type)
+         return NULL;
+      return dxil_module_get_array_type(mod, elem_type,
                                         glsl_array_size(type));
+   }
 
    assert(glsl_type_is_struct(type));
    uint32_t size = glsl_get_length(type);
-   const struct dxil_type **fields = calloc(sizeof(const struct dxil_type *), size);
-   for (uint32_t i = 0; i < size; ++i)
+   const struct dxil_type **fields = calloc(size, sizeof(const struct dxil_type *));
+   if (!fields)
+      return NULL;
+   const struct dxil_type *ret = NULL;
+   for (uint32_t i = 0; i < size; ++i) {
       fields[i] = get_type_for_glsl_type(mod, glsl_get_struct_field(type, i));
-   const struct dxil_type *ret = dxil_module_get_struct_type(mod, glsl_get_type_name(type), fields, size);
+      if (!fields[i])
+         goto cleanup;
+   }
+   ret = dxil_module_get_struct_type(mod, glsl_get_type_name(type), fields, size);
+cleanup:
    free((void *)fields);
    return ret;
 }
@@ -1453,11 +1470,17 @@ static const struct dxil_value *
 get_value_for_const_aggregate(struct dxil_module *mod, nir_constant *c, const struct glsl_type *type)
 {
    const struct dxil_type *dxil_type = get_type_for_glsl_type(mod, type);
+   if (!dxil_type)
+      return NULL;
+
    if (glsl_type_is_vector_or_scalar(type)) {
       const struct dxil_type *element_type = get_type_for_glsl_base_type(mod, glsl_get_base_type(type));
       const struct dxil_value *elements[NIR_MAX_VEC_COMPONENTS];
-      for (uint32_t i = 0; i < glsl_get_vector_elements(type); ++i)
+      for (uint32_t i = 0; i < glsl_get_vector_elements(type); ++i) {
          elements[i] = get_value_for_const(mod, &c->values[i], element_type);
+         if (!elements[i])
+            return NULL;
+      }
       if (glsl_type_is_scalar(type))
          return elements[0];
       return dxil_module_get_vector_const(mod, dxil_type, elements);
@@ -1465,18 +1488,27 @@ get_value_for_const_aggregate(struct dxil_module *mod, nir_constant *c, const st
 
    uint32_t num_values = glsl_get_length(type);
    assert(num_values == c->num_elements);
-   const struct dxil_value **values = calloc(sizeof(const struct dxil_value *), num_values);
-   const struct dxil_value *ret;
+   const struct dxil_value **values = calloc(num_values, sizeof(const struct dxil_value *));
+   if (!values)
+      return NULL;
+   const struct dxil_value *ret = NULL;
    if (glsl_type_is_array(type)) {
       const struct glsl_type *element_type = glsl_get_array_element(type);
-      for (uint32_t i = 0; i < num_values; ++i)
+      for (uint32_t i = 0; i < num_values; ++i) {
          values[i] = get_value_for_const_aggregate(mod, c->elements[i], element_type);
+         if (!values[i])
+            goto cleanup;
+      }
       ret = dxil_module_get_array_const(mod, dxil_type, values);
    } else {
-      for (uint32_t i = 0; i < num_values; ++i)
+      for (uint32_t i = 0; i < num_values; ++i) {
          values[i] = get_value_for_const_aggregate(mod, c->elements[i], glsl_get_struct_field(type, i));
+         if (!values[i])
+            goto cleanup;
+      }
       ret = dxil_module_get_struct_const(mod, dxil_type, values);
    }
+cleanup:
    free((void *)values);
    return ret;
 }
@@ -1526,8 +1558,11 @@ emit_shared_vars(struct ntd_context *ctx)
    nir_foreach_variable_with_modes(var, ctx->shader, nir_var_mem_shared) {
       if (!var->name)
          nir_variable_set_namef(ctx->shader, var, "shared_%d", var->data.driver_location);
+      const struct dxil_type *type = get_type_for_glsl_type(&ctx->mod, var->type);
+      if (!type)
+         return false;
       const struct dxil_value *gvar = dxil_add_global_ptr_var(&ctx->mod, var->name,
-                                                              get_type_for_glsl_type(&ctx->mod, var->type),
+                                                              type,
                                                               DXIL_AS_GROUPSHARED, 16,
                                                               NULL);
       if (!gvar)
@@ -5945,7 +5980,11 @@ emit_scratch(struct ntd_context *ctx, nir_function_impl *impl)
 
    nir_foreach_function_temp_variable(var, impl) {
       const struct dxil_type *type = get_type_for_glsl_type(&ctx->mod, var->type);
+      if (!type)
+         return false;
       const struct dxil_value *length = dxil_module_get_int32_const(&ctx->mod, 1);
+      if (!length)
+         return false;
       const struct dxil_value *ptr = dxil_emit_alloca(&ctx->mod, type, length, 16);
       if (!ptr)
          return false;

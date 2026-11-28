@@ -3774,7 +3774,7 @@
         "description": "microsoft/compiler: Check allocations in GLSL type and const helpers",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f9b0382fafcfabbb8028b9cbfdfb6cb077c2dc4c",
         "notes": null
