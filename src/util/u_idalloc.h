@@ -148,7 +148,7 @@ util_idalloc_sparse_reserve(struct util_idalloc_sparse *buf, unsigned id);
 #define util_idalloc_sparse_foreach_no_zero_safe(buf, id) \
    for (uint32_t _s = 0; _s < ARRAY_SIZE((buf)->segment); _s++) \
       for (uint32_t _i = 0, _bit, id, _count = (buf)->segment[_s].num_set_elements, \
-            _mask = _count ? (buf)->segment[_s].data[0] & ~0x1 : 0; \
+            _mask = _count ? (buf)->segment[_s].data[0] & (_s == 0 ? ~1u : ~0u) : 0; \
            _i < _count; _mask = ++_i < _count ? (buf)->segment[_s].data[_i] : 0) \
          while (_mask) \
             if ((_bit = u_bit_scan(&_mask), id = _s * UTIL_IDALLOC_MAX_IDS_PER_SEGMENT(buf) + _i * 32 + _bit), \
