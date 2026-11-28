@@ -4714,7 +4714,7 @@
         "description": "anv: Fix debug archive prefix for shaders without resume shaders",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "acf3bf766758f10814fdc7ea5d022e7d76ccdb53",
         "notes": null
