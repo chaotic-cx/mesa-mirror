@@ -1282,6 +1282,554 @@ lower_cmat_scalar_op(nir_builder *b, nir_intrinsic_instr *intrin,
    b->fp_math_ctrl = nir_fp_fast_math;
 }
 
+/* Reduce helpers.
+ *
+ * Reductions operate on Accumulator matrices.  The Acc storage tile layout
+ * (Intel non-B, row-major-register):
+ *   cp        = tile.cols / packing
+ *   row_step  = sg / cp
+ *   for lane L:
+ *     lane_row   = L / cp
+ *     packed_col = L % cp
+ *   for component i, packing elem j:
+ *     matrix_row = lane_row + i * row_step
+ *     matrix_col = packed_col * packing + j
+ *
+ * The user-provided combine function takes two scalar element-typed inputs
+ * and writes the combined scalar to an out-parameter.  We call it for each
+ * pair we want to combine (both within a lane and across lanes).
+ */
+
+static nir_def *
+call_combine(nir_builder *b, nir_function *fnptr,
+             nir_deref_instr *tmp_deref,
+             nir_def *a, nir_def *b_val)
+{
+   nir_call(b, fnptr, &tmp_deref->def, a, b_val);
+   return nir_load_deref(b, tmp_deref);
+}
+
+/* Reduce a single Acc storage tile slice according to the reduce flags.
+ * Returns a slice vec of the same shape with the reduced result replicated
+ * along the reduced dimension(s).
+ */
+static nir_def *
+reduce_single_tile(nir_builder *b, struct lower_cmat_state *state,
+                   const slice_info *info, nir_cmat_reduce reduce,
+                   nir_function *fnptr, nir_deref_instr *tmp_deref,
+                   nir_def *src_vec)
+{
+   const unsigned packing = info->packing_factor;
+   const unsigned num_components = glsl_get_vector_elements(info->type);
+   const unsigned bits = glsl_base_type_bit_size(info->tile.element_type);
+   const unsigned cols = (unsigned)info->tile.cols;
+   const unsigned cp = cols / packing;
+
+   assert(info->tile.use == GLSL_CMAT_USE_ACCUMULATOR);
+
+   nir_def *elems[NIR_MAX_VEC_COMPONENTS][INTEL_CMAT_MAX_PACKING_FACTOR];
+   for (unsigned c = 0; c < num_components; c++) {
+      nir_def *chan = nir_channel(b, src_vec, c);
+      if (packing > 1) {
+         nir_def *unpacked = nir_unpack_bits(b, chan, bits);
+         for (unsigned j = 0; j < packing; j++)
+            elems[c][j] = nir_channel(b, unpacked, j);
+      } else {
+         elems[c][0] = chan;
+      }
+   }
+
+   /* COLUMN reduce: combine across components (within a lane) and across
+    * lane_row groups (stride cp), then replicate to all components.
+    */
+   if (reduce & NIR_CMAT_REDUCE_COLUMN) {
+      for (unsigned j = 0; j < packing; j++) {
+         nir_def *acc = elems[0][j];
+         for (unsigned c = 1; c < num_components; c++)
+            acc = call_combine(b, fnptr, tmp_deref, acc, elems[c][j]);
+
+         for (unsigned mask = cp; mask < state->subgroup_size; mask *= 2) {
+            nir_def *other = nir_shuffle(b, acc,
+                                         nir_ixor(b,
+                                                  nir_load_subgroup_invocation(b),
+                                                  nir_imm_int(b, mask)));
+            acc = call_combine(b, fnptr, tmp_deref, acc, other);
+         }
+
+         for (unsigned c = 0; c < num_components; c++)
+            elems[c][j] = acc;
+      }
+   }
+
+   /* ROW reduce: combine packed elements within each dword, then across
+    * the cp lanes holding the row, and replicate across packed elements.
+    */
+   if (reduce & NIR_CMAT_REDUCE_ROW) {
+      /* If COLUMN reduction already ran, every component holds the same
+       * column-reduced values, so reduce component 0 and broadcast.
+       */
+      const unsigned row_comps =
+         (reduce & NIR_CMAT_REDUCE_COLUMN) ? 1 : num_components;
+      for (unsigned c = 0; c < row_comps; c++) {
+         nir_def *acc = elems[c][0];
+         for (unsigned j = 1; j < packing; j++)
+            acc = call_combine(b, fnptr, tmp_deref, acc, elems[c][j]);
+
+         for (unsigned mask = 1; mask < cp; mask *= 2) {
+            nir_def *other = nir_shuffle(b, acc,
+                                         nir_ixor(b,
+                                                  nir_load_subgroup_invocation(b),
+                                                  nir_imm_int(b, mask)));
+            acc = call_combine(b, fnptr, tmp_deref, acc, other);
+         }
+
+         for (unsigned j = 0; j < packing; j++)
+            elems[c][j] = acc;
+      }
+
+      if (reduce & NIR_CMAT_REDUCE_COLUMN) {
+         for (unsigned c = 1; c < num_components; c++) {
+            for (unsigned j = 0; j < packing; j++)
+               elems[c][j] = elems[0][j];
+         }
+      }
+   }
+
+   nir_def *result_comps[NIR_MAX_VEC_COMPONENTS];
+   for (unsigned c = 0; c < num_components; c++) {
+      if (packing > 1) {
+         nir_def *parts[INTEL_CMAT_MAX_PACKING_FACTOR];
+         for (unsigned j = 0; j < packing; j++)
+            parts[j] = elems[c][j];
+         result_comps[c] = nir_pack_bits(b, nir_vec(b, parts, packing),
+                                         packing * bits);
+      } else {
+         result_comps[c] = elems[c][0];
+      }
+   }
+   return nir_vec(b, result_comps, num_components);
+}
+
+/* Combine two partial reductions tile-by-tile into one.
+ *
+ * For COLUMN reduce, all components hold identical column-reduced values, so
+ * we only combine component 0 and replicate across components.  For ROW
+ * reduce, all packed elements within a dword hold identical row-reduced
+ * values, so we only combine element 0 and replicate across packed elements.
+ */
+static nir_def *
+combine_tiles(nir_builder *b, const slice_info *info, nir_cmat_reduce reduce,
+              nir_function *fnptr, nir_deref_instr *tmp_deref,
+              nir_def *src0, nir_def *src1)
+{
+   const unsigned packing = info->packing_factor;
+   const unsigned num_components = glsl_get_vector_elements(info->type);
+   const unsigned bits = glsl_base_type_bit_size(info->tile.element_type);
+   const unsigned active_comps =
+      (reduce & NIR_CMAT_REDUCE_COLUMN) ? 1 : num_components;
+   const unsigned active_elems =
+      (reduce & NIR_CMAT_REDUCE_ROW) ? 1 : packing;
+
+   nir_def *result_comps[NIR_MAX_VEC_COMPONENTS];
+   for (unsigned c = 0; c < active_comps; c++) {
+      nir_def *a_chan = nir_channel(b, src0, c);
+      nir_def *b_chan = nir_channel(b, src1, c);
+      if (packing > 1) {
+         nir_def *a_unpacked = nir_unpack_bits(b, a_chan, bits);
+         nir_def *b_unpacked = nir_unpack_bits(b, b_chan, bits);
+         nir_def *parts[INTEL_CMAT_MAX_PACKING_FACTOR];
+         for (unsigned j = 0; j < active_elems; j++) {
+            parts[j] = call_combine(b, fnptr, tmp_deref,
+                                    nir_channel(b, a_unpacked, j),
+                                    nir_channel(b, b_unpacked, j));
+         }
+         for (unsigned j = active_elems; j < packing; j++)
+            parts[j] = parts[0];
+         result_comps[c] = nir_pack_bits(b, nir_vec(b, parts, packing),
+                                         packing * bits);
+      } else {
+         result_comps[c] = call_combine(b, fnptr, tmp_deref, a_chan, b_chan);
+      }
+   }
+   for (unsigned c = active_comps; c < num_components; c++)
+      result_comps[c] = result_comps[0];
+   return nir_vec(b, result_comps, num_components);
+}
+
+static nir_def *
+reduce_2x2_fast_pick_dword(nir_builder *b, nir_def *left_tile,
+                           nir_def *right_tile, nir_def *lane,
+                           nir_def *col_hi, nir_def *comp_hi)
+{
+   nir_def *picked = NULL;
+   for (unsigned c = 0; c < 2; c++) {
+      nir_def *left = nir_shuffle(b, nir_channel(b, left_tile, c), lane);
+      nir_def *right = nir_shuffle(b, nir_channel(b, right_tile, c), lane);
+      nir_def *col_picked = nir_bcsel(b, col_hi, right, left);
+      if (c == 0)
+         picked = col_picked;
+      else
+         picked = nir_bcsel(b, comp_hi, col_picked, picked);
+   }
+   return picked;
+}
+
+/* Fast path for the common 16-bit Acc 2x2 downsample case where source and
+ * destination use the same 8x16 storage tile and source has twice as many
+ * row and column tiles as the destination.  Each destination component maps
+ * to a fixed source row-tile half and each destination packed column maps to
+ * one of two source column tiles, so we only need to shuffle the two possible
+ * source components from the two possible column tiles.  The generic fallback
+ * below scans neighboring source tiles/components per scalar.
+ */
+static bool
+lower_cmat_reduce_2x2_fast(nir_builder *b, struct lower_cmat_state *state,
+                           const slice_info *dst_info,
+                           const slice_info *src_info,
+                           nir_function *fnptr,
+                           nir_deref_instr *tmp_deref,
+                           nir_deref_instr *dst_slice,
+                           nir_deref_instr *src_slice)
+{
+   if (state->subgroup_size != 32 ||
+       !cmat_descriptions_are_equal(src_info->tile, dst_info->tile) ||
+       glsl_base_type_bit_size(src_info->tile.element_type) != 16 ||
+       src_info->tile.rows != 8 || src_info->tile.cols != 16 ||
+       src_info->num_row_tiles != 2 * dst_info->num_row_tiles ||
+       src_info->num_col_tiles != 2 * dst_info->num_col_tiles)
+      return false;
+
+   assert(src_info->packing_factor == 2 && dst_info->packing_factor == 2);
+   assert(glsl_get_vector_elements(src_info->type) == 2 &&
+          glsl_get_vector_elements(dst_info->type) == 2);
+
+   const unsigned cp = 8;
+   const unsigned row_step = 4;
+
+   nir_def *invocation = nir_load_subgroup_invocation(b);
+   nir_def *dst_lane_row = nir_udiv_imm(b, invocation, cp);
+   nir_def *dst_packed_col = nir_umod_imm(b, invocation, cp);
+
+   nir_def *col_hi = nir_ine_imm(b, nir_iand_imm(b, dst_packed_col, 4), 0);
+   nir_def *comp_hi = nir_ine_imm(b, nir_iand_imm(b, dst_lane_row, 2), 0);
+   nir_def *src_lane_row0 =
+      nir_iand_imm(b, nir_ishl_imm(b, dst_lane_row, 1), row_step - 1);
+   nir_def *src_lane_row1 = nir_iadd_imm(b, src_lane_row0, 1);
+   nir_def *src_packed_col_base =
+      nir_ishl_imm(b, nir_iand_imm(b, dst_packed_col, 3), 1);
+
+   for (unsigned dst_t_r = 0; dst_t_r < dst_info->num_row_tiles; dst_t_r++) {
+   for (unsigned dst_t_c = 0; dst_t_c < dst_info->num_col_tiles; dst_t_c++) {
+      nir_def *dst_components_arr[2] = {};
+
+      for (unsigned dst_comp = 0; dst_comp < 2; dst_comp++) {
+         nir_def *packed_elems[2] = {};
+
+         const unsigned src_t_r = 2 * dst_t_r + dst_comp;
+         const unsigned src_t_c0 = 2 * dst_t_c;
+         const unsigned src_t_c1 = src_t_c0 + 1;
+         nir_def *left_tile = nir_load_deref(
+            b, build_tile_array_deref(
+               b, state, src_slice,
+               tile_slice_index(src_info, src_t_r, src_t_c0)));
+         nir_def *right_tile = nir_load_deref(
+            b, build_tile_array_deref(
+               b, state, src_slice,
+               tile_slice_index(src_info, src_t_r, src_t_c1)));
+
+         for (unsigned dst_elem = 0; dst_elem < 2; dst_elem++) {
+            nir_def *src_packed_col =
+               nir_iadd_imm(b, src_packed_col_base, dst_elem);
+            nir_def *src_lane0 =
+               nir_iadd(b, nir_imul_imm(b, src_lane_row0, cp),
+                        src_packed_col);
+            nir_def *src_lane1 =
+               nir_iadd(b, nir_imul_imm(b, src_lane_row1, cp),
+                        src_packed_col);
+
+            nir_def *dword0 =
+               reduce_2x2_fast_pick_dword(b, left_tile, right_tile,
+                                          src_lane0, col_hi, comp_hi);
+            nir_def *dword1 =
+               reduce_2x2_fast_pick_dword(b, left_tile, right_tile,
+                                          src_lane1, col_hi, comp_hi);
+
+            nir_def *src0 = nir_unpack_bits(b, dword0, 16);
+            nir_def *src1 = nir_unpack_bits(b, dword1, 16);
+            nir_def *combined = call_combine(b, fnptr, tmp_deref,
+                                             nir_channel(b, src0, 0),
+                                             nir_channel(b, src0, 1));
+            combined = call_combine(b, fnptr, tmp_deref, combined,
+                                    nir_channel(b, src1, 0));
+            combined = call_combine(b, fnptr, tmp_deref, combined,
+                                    nir_channel(b, src1, 1));
+            packed_elems[dst_elem] = combined;
+         }
+
+         dst_components_arr[dst_comp] =
+            nir_pack_bits(b, nir_vec(b, packed_elems, 2), 32);
+      }
+
+      const unsigned dst_t = dst_t_r * dst_info->num_col_tiles + dst_t_c;
+      nir_deref_instr *dt = build_tile_array_deref(b, state, dst_slice, dst_t);
+      nir_store_deref(b, dt, nir_vec(b, dst_components_arr, 2),
+                      nir_component_mask(2));
+   }
+   }
+
+   return true;
+}
+
+/* 2x2 reduce: dst[r][c] = combine(src[2r][2c], src[2r][2c+1],
+ *                                 src[2r+1][2c], src[2r+1][2c+1]).
+ * src has 2x dimensions of dst in each direction.
+ *
+ * Per dst (lane, comp, elem), compute the matrix (row, col) in dst, then
+ * the 4 source positions, and shuffle them to the current lane via
+ * shuffle_intel.  Combine with the user's function.
+ */
+static void
+lower_cmat_reduce_2x2_inline(nir_builder *b, struct lower_cmat_state *state,
+                             const slice_info *dst_info,
+                             const slice_info *src_info,
+                             nir_function *fnptr,
+                             nir_deref_instr *tmp_deref,
+                             nir_deref_instr *dst_slice,
+                             nir_deref_instr *src_slice)
+{
+   if (lower_cmat_reduce_2x2_fast(b, state, dst_info, src_info, fnptr,
+                                  tmp_deref, dst_slice, src_slice))
+      return;
+
+   assert(src_info->tile.rows == dst_info->tile.rows);
+   assert(src_info->tile.cols == dst_info->tile.cols);
+   assert(src_info->num_row_tiles == 2 * dst_info->num_row_tiles);
+   assert(src_info->num_col_tiles == 2 * dst_info->num_col_tiles);
+
+   const unsigned subgroup_size = state->subgroup_size;
+   const unsigned src_packing = src_info->packing_factor;
+   const unsigned dst_packing = dst_info->packing_factor;
+   const unsigned src_bits = glsl_base_type_bit_size(src_info->tile.element_type);
+   const unsigned dst_bits = glsl_base_type_bit_size(dst_info->tile.element_type);
+   const unsigned dst_components =
+      glsl_get_vector_elements(dst_info->type);
+
+   nir_def *invocation = nir_load_subgroup_invocation(b);
+
+   const unsigned dst_cp = (unsigned)dst_info->tile.cols / dst_packing;
+   const unsigned dst_row_step = subgroup_size / dst_cp;
+   const unsigned src_cp = (unsigned)src_info->tile.cols / src_packing;
+   const unsigned src_row_step = subgroup_size / src_cp;
+   assert(subgroup_size % dst_cp == 0 && subgroup_size % src_cp == 0);
+
+   nir_def *dst_lane_row = nir_udiv_imm(b, invocation, dst_cp);
+   nir_def *dst_packed_col = nir_umod_imm(b, invocation, dst_cp);
+
+   for (unsigned dst_t_r = 0; dst_t_r < dst_info->num_row_tiles; dst_t_r++) {
+   for (unsigned dst_t_c = 0; dst_t_c < dst_info->num_col_tiles; dst_t_c++) {
+      const unsigned dst_t = tile_slice_index(dst_info, dst_t_r, dst_t_c);
+      const unsigned dst_tile_base_row = dst_t_r * dst_info->tile.rows;
+      const unsigned dst_tile_base_col = dst_t_c * dst_info->tile.cols;
+
+      /* Each destination tile covers a disjoint 2x2 block of source tiles. */
+      nir_def *src_block[4];
+      for (unsigned i = 0; i < 4; i++) {
+         const unsigned t = tile_slice_index(src_info,
+                                             2 * dst_t_r + i / 2,
+                                             2 * dst_t_c + i % 2);
+         src_block[i] =
+            nir_load_deref(b, build_tile_array_deref(b, state, src_slice, t));
+      }
+
+      nir_def *dst_components_arr[NIR_MAX_VEC_COMPONENTS] = {};
+
+      for (unsigned dst_comp = 0; dst_comp < dst_components; dst_comp++) {
+         nir_def *packed_elems[INTEL_CMAT_MAX_PACKING_FACTOR] = {};
+
+         for (unsigned dst_elem = 0; dst_elem < dst_packing; dst_elem++) {
+            nir_def *matrix_row =
+               nir_iadd_imm(b, dst_lane_row,
+                            dst_comp * dst_row_step + dst_tile_base_row);
+            nir_def *matrix_col =
+               nir_iadd_imm(b,
+                            nir_imul_imm(b, dst_packed_col, dst_packing),
+                            dst_elem + dst_tile_base_col);
+
+            nir_def *combined = NULL;
+            for (unsigned dr = 0; dr < 2; dr++) {
+               for (unsigned dc = 0; dc < 2; dc++) {
+                  nir_def *src_row =
+                     nir_iadd_imm(b,
+                                  nir_imul_imm(b, matrix_row, 2), dr);
+                  nir_def *src_col =
+                     nir_iadd_imm(b,
+                                  nir_imul_imm(b, matrix_col, 2), dc);
+
+                  nir_def *src_tile_r =
+                     nir_udiv_imm(b, src_row, src_info->tile.rows);
+                  nir_def *src_tile_c =
+                     nir_udiv_imm(b, src_col, src_info->tile.cols);
+                  nir_def *src_in_row =
+                     nir_umod_imm(b, src_row, src_info->tile.rows);
+                  nir_def *src_in_col =
+                     nir_umod_imm(b, src_col, src_info->tile.cols);
+
+                  nir_def *src_packed_col =
+                     nir_udiv_imm(b, src_in_col, src_packing);
+                  nir_def *src_elem_def =
+                     nir_umod_imm(b, src_in_col, src_packing);
+                  nir_def *src_comp_def =
+                     nir_udiv_imm(b, src_in_row, src_row_step);
+                  nir_def *src_lane_row =
+                     nir_umod_imm(b, src_in_row, src_row_step);
+                  nir_def *src_lane_def =
+                     nir_iadd(b,
+                              nir_imul_imm(b, src_lane_row, src_cp),
+                              src_packed_col);
+                  nir_def *byte_off = nir_u2u16(b, nir_ishl_imm(b,
+                     nir_iadd(b, src_lane_def,
+                              nir_imul_imm(b, src_comp_def, subgroup_size)), 2));
+
+                  nir_def *dword = NULL;
+                  for (unsigned i = 0; i < 4; i++) {
+                     const unsigned tr = 2 * dst_t_r + i / 2;
+                     const unsigned tc = 2 * dst_t_c + i % 2;
+                     nir_def *picked =
+                        nir_shuffle_intel(b, src_block[i], byte_off);
+
+                     if (i == 0) {
+                        dword = picked;
+                     } else {
+                        nir_def *pred =
+                           nir_iand(b,
+                                    nir_ieq_imm(b, src_tile_r, tr),
+                                    nir_ieq_imm(b, src_tile_c, tc));
+                        dword = nir_bcsel(b, pred, picked, dword);
+                     }
+                  }
+
+                  nir_def *value = dword;
+                  if (src_packing > 1) {
+                     nir_def *unpacked = nir_unpack_bits(b, dword, src_bits);
+                     value = nir_vector_extract(b, unpacked, src_elem_def);
+                  }
+
+                  if (combined == NULL)
+                     combined = value;
+                  else
+                     combined = call_combine(b, fnptr, tmp_deref, combined, value);
+               }
+            }
+
+            packed_elems[dst_elem] = combined;
+         }
+
+         if (dst_packing > 1) {
+            dst_components_arr[dst_comp] =
+               nir_pack_bits(b, nir_vec(b, packed_elems, dst_packing),
+                             dst_packing * dst_bits);
+         } else {
+            dst_components_arr[dst_comp] = packed_elems[0];
+         }
+      }
+
+      nir_def *dst_vec = nir_vec(b, dst_components_arr, dst_components);
+      nir_deref_instr *dt = build_tile_array_deref(b, state, dst_slice, dst_t);
+      nir_store_deref(b, dt, dst_vec,
+                      nir_component_mask(dst_components));
+   }
+   }
+}
+
+static void
+lower_cmat_reduce(nir_builder *b, nir_cmat_call_instr *call,
+                  struct lower_cmat_state *state)
+{
+   nir_deref_instr *dst_slice = nir_src_as_deref(call->params[0]);
+   nir_deref_instr *src_slice = nir_src_as_deref(call->params[1]);
+   const slice_info *dst_info = get_slice_info(state, dst_slice);
+   const slice_info *src_info = get_slice_info(state, src_slice);
+   const nir_cmat_reduce reduce = nir_cmat_call_reduce_flags(call);
+   nir_function *fnptr = call->callee;
+
+   /* Only Accumulator reductions are supported in the spec. */
+   assert(src_info->tile.use == GLSL_CMAT_USE_ACCUMULATOR);
+   assert(dst_info->tile.use == GLSL_CMAT_USE_ACCUMULATOR);
+   assert(cmat_descriptions_are_equal(dst_info->tile, src_info->tile));
+
+   nir_deref_instr *tmp_deref = nir_build_deref_var(
+      b, nir_local_variable_create(b->impl,
+                                   glsl_get_bare_type(fnptr->params[0].type),
+                                   "reduce_tmp"));
+
+   if (reduce & NIR_CMAT_REDUCE_2X2) {
+      assert(reduce == NIR_CMAT_REDUCE_2X2);
+      lower_cmat_reduce_2x2_inline(b, state, dst_info, src_info,
+                                   fnptr, tmp_deref, dst_slice, src_slice);
+      return;
+   }
+
+   const unsigned src_row_tiles = src_info->num_row_tiles;
+   const unsigned src_col_tiles = src_info->num_col_tiles;
+   const unsigned dst_row_tiles = dst_info->num_row_tiles;
+   const unsigned dst_col_tiles = dst_info->num_col_tiles;
+
+   const unsigned src_num_tiles = src_row_tiles * src_col_tiles;
+   nir_def **reduced = ralloc_array(state->temp_ctx, nir_def *, src_num_tiles);
+
+   for (unsigned t = 0; t < src_num_tiles; t++) {
+      nir_deref_instr *st = build_tile_array_deref(b, state, src_slice, t);
+      nir_def *src_tile_vec = nir_load_deref(b, st);
+      reduced[t] = reduce_single_tile(b, state, src_info, reduce, fnptr,
+                                      tmp_deref, src_tile_vec);
+   }
+
+   const bool combine_rows = (reduce & NIR_CMAT_REDUCE_COLUMN) != 0;
+   const bool combine_cols = (reduce & NIR_CMAT_REDUCE_ROW) != 0;
+   assert(combine_rows || dst_row_tiles == src_row_tiles);
+   assert(combine_cols || dst_col_tiles == src_col_tiles);
+   const unsigned combined_row_tiles = combine_rows ? 1 : src_row_tiles;
+   const unsigned combined_col_tiles = combine_cols ? 1 : src_col_tiles;
+
+   /* Combine partial reductions across the reduced tile dimension(s), then
+    * replicate the combined result to every destination tile.
+    */
+   for (unsigned dr = 0; dr < combined_row_tiles; dr++) {
+      for (unsigned dc = 0; dc < combined_col_tiles; dc++) {
+         const unsigned src_r_start = combine_rows ? 0 : dr;
+         const unsigned src_r_end   = combine_rows ? src_row_tiles : dr + 1;
+         const unsigned src_c_start = combine_cols ? 0 : dc;
+         const unsigned src_c_end   = combine_cols ? src_col_tiles : dc + 1;
+
+         nir_def *acc = NULL;
+         for (unsigned sr = src_r_start; sr < src_r_end; sr++) {
+            for (unsigned sc = src_c_start; sc < src_c_end; sc++) {
+               const unsigned t = sr * src_col_tiles + sc;
+               if (acc == NULL)
+                  acc = reduced[t];
+               else
+                  acc = combine_tiles(b, src_info, reduce, fnptr, tmp_deref,
+                                      acc, reduced[t]);
+            }
+         }
+
+         /* The result replaces the first partial tile in this range. */
+         reduced[dr * src_col_tiles + dc] = acc;
+      }
+   }
+
+   for (unsigned dr = 0; dr < dst_row_tiles; dr++) {
+      for (unsigned dc = 0; dc < dst_col_tiles; dc++) {
+         const unsigned sr = combine_rows ? 0 : dr;
+         const unsigned sc = combine_cols ? 0 : dc;
+         nir_def *acc = reduced[sr * src_col_tiles + sc];
+         const unsigned dst_t = dr * dst_col_tiles + dc;
+         nir_deref_instr *dt = build_tile_array_deref(b, state, dst_slice, dst_t);
+         nir_store_deref(b, dt, acc, nir_component_mask(acc->num_components));
+      }
+   }
+}
+
 /* Return the logical matrix coordinate represented by one packed element of
  * one slice component for this subgroup invocation.  tile_index follows the
  * same row-major tile order used by cmat insert/extract.
@@ -2276,6 +2824,13 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       case nir_cmat_call_op_per_element_op:
          lower_cmat_per_element_op(b, call, state);
          return NIR_LOWER_INSTR_PROGRESS_REPLACE;
+      case nir_cmat_call_op_reduce:
+         lower_cmat_reduce(b, call, state);
+         return NIR_LOWER_INSTR_PROGRESS_REPLACE;
+      case nir_cmat_call_op_reduce_finish:
+      case nir_cmat_call_op_reduce_2x2:
+         /* Used only by the generic flex-dim pass. */
+         UNREACHABLE("split cooperative matrix reduction");
       default:
          UNREACHABLE("invalid cooperative matrix call");
       }
