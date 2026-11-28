@@ -471,6 +471,7 @@ get_device_extensions(const struct anv_physical_device *device,
        * on KBL+. So just disable crast on SKL.
        */
       .EXT_conservative_rasterization        = device->info.platform != INTEL_PLATFORM_SKL,
+      .EXT_cooperative_matrix_maintenance1   = device->has_cooperative_matrix,
       .EXT_custom_border_color               = true,
       .EXT_debug_marker                      = true,
       .EXT_depth_bias_control                = true,
@@ -1093,6 +1094,16 @@ get_features(const struct anv_physical_device *pdevice,
 
       /* VK_NV_cooperative_matrix2 */
       .cooperativeMatrixPerElementOperationsNV = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixFlexibleDimensions = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixConversionsNV = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixReductionsNV = pdevice->has_cooperative_matrix,
+
+      /* VK_EXT_cooperative_matrix_maintenance1 */
+      .cooperativeMatrixProperties2 = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixReductions = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixConversions = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixPerElementOperations = pdevice->has_cooperative_matrix,
+      .cooperativeMatrixGetCoordinate = pdevice->has_cooperative_matrix,
 
       /* VK_KHR_shader_maximal_reconvergence */
       .shaderMaximalReconvergence = true,
@@ -1721,6 +1732,12 @@ get_properties(const struct anv_physical_device *pdevice,
 
       /* VK_KHR_cooperative_matrix */
       .cooperativeMatrixSupportedStages = VK_SHADER_STAGE_COMPUTE_BIT,
+
+      /* VK_NV_cooperative_matrix2 */
+      .cooperativeMatrixWorkgroupScopeMaxWorkgroupSize = 0,
+      .cooperativeMatrixFlexibleDimensionsMaxDimension =
+         pdevice->has_cooperative_matrix ? 256 : 0,
+      .cooperativeMatrixWorkgroupScopeReservedSharedMemory = 0,
 
       /* Vulkan 1.4 */
       .dynamicRenderingLocalReadDepthStencilAttachments = true,
