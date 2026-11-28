@@ -45,3 +45,35 @@ TEST_F(u_idalloc_sparse_test, foreach_visits_first_id_of_segment)
    std::vector<unsigned> expected = { 1, seg_ids, 2 * seg_ids + 1 };
    EXPECT_EQ(visited(), expected);
 }
+
+TEST_F(u_idalloc_sparse_test, alloc_moves_to_next_segment)
+{
+   /* The range leaves 5 elements, so doubling overshoots the segment. */
+   ASSERT_EQ(util_idalloc_sparse_alloc_range(buf.get(), 96), 0u);
+   for (unsigned i = 96; i < seg_ids; i++)
+      ASSERT_EQ(util_idalloc_sparse_alloc(buf.get()), i);
+
+   unsigned id = util_idalloc_sparse_alloc(buf.get());
+   EXPECT_EQ(id, seg_ids);
+   EXPECT_LE(buf->segment[0].num_elements,
+             UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf.get()));
+
+   util_idalloc_sparse_free(buf.get(), id);
+   EXPECT_EQ(visited().back(), seg_ids - 1);
+
+   /* A freed ID in the full segment is handed out again. */
+   util_idalloc_sparse_free(buf.get(), seg_ids - 1);
+   EXPECT_EQ(util_idalloc_sparse_alloc(buf.get()), seg_ids - 1);
+}
+
+TEST_F(u_idalloc_sparse_test, alloc_skips_segment_filled_by_reserve)
+{
+   for (unsigned i = 0; i < seg_ids; i++)
+      util_idalloc_sparse_reserve(buf.get(), i);
+
+   unsigned id = util_idalloc_sparse_alloc(buf.get());
+   EXPECT_EQ(id, seg_ids);
+
+   util_idalloc_sparse_free(buf.get(), id);
+   EXPECT_EQ(visited().back(), seg_ids - 1);
+}
