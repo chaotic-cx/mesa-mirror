@@ -82,9 +82,13 @@ end_recording(struct kk_cmd_buffer *cmd)
    enum mtl_stages enabled_stages = kk_enabled_stages(dev);
    if ((chained_stages_after & enabled_stages) != 0u) {
       if (cmd->metal.compute != NULL) {
-         mtl_barrier_after_stages(
-            cmd->metal.compute, chained_stages_after,
-            enabled_stages, MTL_VISIBILITY_OPTION_RESOURCE_ALIAS);
+         mtl_barrier_after_stages(cmd->metal.compute, chained_stages_after,
+                                  enabled_stages,
+                                  MTL_VISIBILITY_OPTION_RESOURCE_ALIAS);
+      } else if (cmd->metal.render != NULL) {
+         mtl_barrier_after_stages(cmd->metal.render, chained_stages_after,
+                                  enabled_stages,
+                                  MTL_VISIBILITY_OPTION_RESOURCE_ALIAS);
       } else {
          /* Start a new compute encoder which will flush the pending barrier. */
          cmd->barrier.pending.after = chained_stages_after;
