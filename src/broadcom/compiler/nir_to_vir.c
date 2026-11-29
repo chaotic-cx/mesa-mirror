@@ -2181,8 +2181,7 @@ emit_frag_end(struct v3d_compile *c)
             !c->s->info.writes_memory &&
             !c->reads_tlb_zs &&
             !c->fs_key->sample_alpha_to_coverage &&
-            c->output_sample_mask_index == -1 &&
-            has_any_tlb_color_write) {
+            c->output_sample_mask_index == -1) {
                 c->s->info.fs.early_fragment_tests =
                         !c->s->info.fs.uses_discard ||
                         c->fs_key->can_earlyz_with_discard;
@@ -2204,7 +2203,8 @@ emit_frag_end(struct v3d_compile *c)
          * So if c->reads_z is set we always need to write Z, even if it is
          * a passthrough from the Z value produced from FEP.
          */
-        bool has_z_write = (!c->s->info.fs.early_fragment_tests || c->reads_z);
+        bool has_z_write = !c->s->info.fs.early_fragment_tests ||
+                           c->reads_z || !has_any_tlb_color_write;
         uint8_t z_specifier = TLB_TYPE_DEPTH;
 
         if (has_z_write) {
@@ -2226,7 +2226,8 @@ emit_frag_end(struct v3d_compile *c)
                          * passthrouh Z and flag us as potentially discarding,
                          * so that we can use Z as the required TLB write.
                          */
-                        if (!has_any_tlb_color_write)
+                        if (!has_any_tlb_color_write &&
+                            !c->s->info.fs.early_fragment_tests)
                                 c->s->info.fs.uses_discard = true;
                 }
         }
