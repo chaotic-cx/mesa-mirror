@@ -122,6 +122,14 @@ dxil_nir_lower_constant_to_temp(nir_shader *nir)
    return progress;
 }
 
+static unsigned
+get_flattened_elements(const struct glsl_type *type)
+{
+   if (glsl_type_is_array(type))
+      return glsl_get_aoa_size(type) * glsl_get_components(glsl_without_array(type));
+   return glsl_get_components(type);
+}
+
 static bool
 flatten_var_arrays(nir_builder *b, nir_intrinsic_instr *intr, void *data)
 {
@@ -161,7 +169,7 @@ flatten_var_arrays(nir_builder *b, nir_intrinsic_instr *intr, void *data)
       assert(arr_deref->deref_type == nir_deref_type_array);
       b->cursor = nir_before_instr(&arr_deref->instr);
       nir_def *val = nir_imul_imm(b, arr_deref->arr.index.ssa,
-                                      glsl_get_component_slots(arr_deref->type));
+                                      get_flattened_elements(arr_deref->type));
       if (index) {
          index = nir_iadd(b, index, val);
       } else {
@@ -227,7 +235,7 @@ flatten_var_array_types(nir_shader *nir, nir_variable *var)
 
    enum glsl_base_type base_type = glsl_get_base_type(matrix_type);
    const struct glsl_type *flattened_type = glsl_array_type(glsl_scalar_type(base_type),
-                                                            glsl_get_component_slots(var->type), 0);
+                                                            get_flattened_elements(var->type), 0);
    var->type = flattened_type;
    if (var->constant_initializer) {
       nir_constant **new_elements = ralloc_array(nir, nir_constant *, glsl_get_length(flattened_type));
