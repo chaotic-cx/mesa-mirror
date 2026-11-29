@@ -194,16 +194,6 @@
       }
     }
   },
-  "1405586840": {
-    "mesa_platforms": {
-      "INTEL_PLATFORM_ICL": {
-        "ids": [
-          1405862851
-        ],
-        "steppings": "all"
-      }
-    }
-  },
   "1406306137": {
     "mesa_platforms": {
       "INTEL_PLATFORM_EHL": {
@@ -591,16 +581,6 @@
         "ids": [
           1408264532,
           1408652880
-        ],
-        "steppings": "all"
-      }
-    }
-  },
-  "1408767742": {
-    "mesa_platforms": {
-      "INTEL_PLATFORM_DG1": {
-        "ids": [
-          14012027685
         ],
         "steppings": "all"
       }
@@ -2357,6 +2337,87 @@
       }
     }
   },
+  "14014949591": {
+    "mesa_platforms": {
+      "INTEL_PLATFORM_ADL": {
+        "ids": [
+          14015128075,
+          14015129549,
+          14015168365
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_ARL_U": {
+        "ids": [
+          14015138324
+        ],
+        "steppings": "a0..b0"
+      },
+      "INTEL_PLATFORM_ATSM_G10": {
+        "ids": [
+          14015138327
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_ATSM_G11": {
+        "ids": [
+          14015138325,
+          14016082400,
+          14016085246
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG1": {
+        "ids": [
+          14014949591,
+          14015127685,
+          14015168332
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G10": {
+        "ids": [
+          14015138327
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G11": {
+        "ids": [
+          14015138325,
+          14016082400,
+          14016085246
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G12": {
+        "ids": [
+          14015849447
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_RKL": {
+        "ids": [
+          14015129652
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_RPL": {
+        "ids": [
+          14015128075,
+          14015129549,
+          14015168365
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_TGL": {
+        "ids": [
+          14014949591,
+          14015127685
+        ],
+        "steppings": "all"
+      }
+    }
+  },
   "14015055625": {
     "mesa_platforms": {
       "INTEL_PLATFORM_ARL_U": {
@@ -3209,11 +3270,41 @@
         ],
         "steppings": "all"
       },
+      "INTEL_PLATFORM_ATSM_G10": {
+        "ids": [
+          14019080262
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_ATSM_G11": {
+        "ids": [
+          14019084951
+        ],
+        "steppings": "all"
+      },
       "INTEL_PLATFORM_DG1": {
         "ids": [
           14019074860,
           14019079446,
           14019079447
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G10": {
+        "ids": [
+          14019080262
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G11": {
+        "ids": [
+          14019084951
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G12": {
+        "ids": [
+          14024232980
         ],
         "steppings": "all"
       },
@@ -3408,24 +3499,6 @@
           14020412567
         ],
         "steppings": "a0..b0"
-      }
-    }
-  },
-  "14020375314": {
-    "mesa_platforms": {
-      "INTEL_PLATFORM_BMG": {
-        "ids": [
-          14020636706,
-          14021193083
-        ],
-        "steppings": "all"
-      },
-      "INTEL_PLATFORM_LNL": {
-        "ids": [
-          14020636730,
-          14021534864
-        ],
-        "steppings": "all"
       }
     }
   },
@@ -3706,16 +3779,6 @@
       "INTEL_PLATFORM_WCL": {
         "ids": [
           14027316717
-        ],
-        "steppings": "all"
-      }
-    }
-  },
-  "14027487226": {
-    "mesa_platforms": {
-      "INTEL_PLATFORM_NVL_P": {
-        "ids": [
-          14027950121
         ],
         "steppings": "all"
       }
@@ -4670,6 +4733,16 @@
       }
     }
   },
+  "16027397187": {
+    "mesa_platforms": {
+      "INTEL_PLATFORM_NVL_P": {
+        "ids": [
+          14028521633
+        ],
+        "steppings": "all"
+      }
+    }
+  },
   "16029281427": {
     "mesa_platforms": {
       "INTEL_PLATFORM_NVL_P": {
@@ -4687,16 +4760,6 @@
         "ids": [
           14026511538,
           14026858960
-        ],
-        "steppings": "all"
-      }
-    }
-  },
-  "16029819154": {
-    "mesa_platforms": {
-      "INTEL_PLATFORM_NVL_P": {
-        "ids": [
-          14027580188
         ],
         "steppings": "all"
       }
@@ -5647,6 +5710,36 @@
       }
     }
   },
+  "21044407585": {
+    "mesa_platforms": {
+      "INTEL_PLATFORM_LNL": {
+        "ids": [
+          14028968533
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_NVL_U": {
+        "ids": [
+          14028967649,
+          14028967908
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_PTL": {
+        "ids": [
+          14028966924,
+          14028967205
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_WCL": {
+        "ids": [
+          14028967462
+        ],
+        "steppings": "all"
+      }
+    }
+  },
   "22010893396": {
     "mesa_platforms": {
       "INTEL_PLATFORM_EHL": {
@@ -5694,22 +5787,6 @@
       "INTEL_PLATFORM_DG2_G12": {
         "ids": [
           14015549061
-        ],
-        "steppings": "all"
-      }
-    }
-  },
-  "22012640676": {
-    "mesa_platforms": {
-      "INTEL_PLATFORM_ATSM_G11": {
-        "ids": [
-          14013852771
-        ],
-        "steppings": "all"
-      },
-      "INTEL_PLATFORM_DG2_G11": {
-        "ids": [
-          14013852771
         ],
         "steppings": "all"
       }
@@ -6269,6 +6346,16 @@
       "INTEL_PLATFORM_WCL": {
         "ids": [
           14024518104
+        ],
+        "steppings": "all"
+      }
+    }
+  },
+  "22023388425": {
+    "mesa_platforms": {
+      "INTEL_PLATFORM_NVL_P": {
+        "ids": [
+          14029008653
         ],
         "steppings": "all"
       }
