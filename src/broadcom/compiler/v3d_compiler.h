@@ -684,6 +684,7 @@ struct v3d_compile {
         bool writes_z;
         bool writes_z_from_fep;
         bool reads_z;
+        bool reads_tlb_zs;
         bool uses_implicit_point_line_varyings;
 
         /* True if a fragment shader reads gl_PrimitiveID */

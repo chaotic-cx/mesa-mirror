@@ -2173,9 +2173,13 @@ emit_frag_end(struct v3d_compile *c)
         /* If the shader has no non-TLB side effects and doesn't write Z
          * we can promote it to enabling early_fragment_tests even
          * if the user didn't.
+         *
+         * We also skip promotion if the shader reads the Z/S tile buffer,
+         * since that would cause the shader to read its own writes.
          */
         if (c->output_position_index == -1 &&
-            !(c->s->info.num_images || c->s->info.num_ssbos) &&
+            !c->s->info.writes_memory &&
+            !c->reads_tlb_zs &&
             !c->fs_key->sample_alpha_to_coverage &&
             c->output_sample_mask_index == -1 &&
             has_any_tlb_color_write) {
@@ -2955,6 +2959,8 @@ vir_emit_tlb_ds_read(struct v3d_compile *c, nir_intrinsic_instr *instr)
         unsigned sample_index = nir_intrinsic_base(instr);
         assert(sample_index < V3D_MAX_SAMPLES);
         assert(instr->def.num_components == 1);
+
+        c->reads_tlb_zs = true;
 
         unsigned index = location == FRAG_RESULT_DEPTH;
         struct qreg *reads = &c->ds_reads[index * V3D_MAX_SAMPLES];
