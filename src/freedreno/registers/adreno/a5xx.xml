@@ -2415,7 +2415,13 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 	</bitset>
 	<reg32 offset="0xe29d" name="VPC_PACK" type="a5xx_vpc_xs_pack"/>
 	<reg32 offset="0xe29e" name="VPC_GS_PACK" type="a5xx_vpc_xs_pack"/>
-	<reg32 offset="0xe2a0" name="VPC_FS_PRIMITIVEID_CNTL"/>
+	<reg32 offset="0xe2a0" name="VPC_FS_PRIMITIVEID_CNTL">
+		<!--
+		For an FS gl_PrimitiveID without a GS, the VPC location that it is
+		written to (0xff when unused), like a6xx VPC_PS_CNTL.PRIMIDLOC.
+		-->
+		<bitfield name="PRIMIDLOC" low="0" high="7" type="uint"/>
+	</reg32>
 
 	<doc>
 		Stream-Out:
@@ -2566,7 +2572,13 @@ bit 7 for RECTLIST (clear) when z32s8 (used for clear of depth32?  not set
 	<reg32 offset="0xe404" name="VFD_CONTROL_4">
 	</reg32>
 	<reg32 offset="0xe405" name="VFD_CONTROL_5">
-		<!-- b0 set if gl_PrimitiveID used in fs ?? -->
+		<!--
+		Set for an FS gl_PrimitiveID without a GS, along with
+		VPC_FS_PRIMITIVEID_CNTL.PRIMIDLOC and
+		PC_PRIMITIVE_CNTL.COUNT_PRIMITIVES (a530 GL blob, confirmed on hw).
+		Like a6xx VFD_CONTROL_6.PRIMID4PSEN.
+		-->
+		<bitfield name="PRIMID4PSEN" pos="0" type="boolean"/>
 	</reg32>
 	<reg32 offset="0xe408" name="VFD_INDEX_OFFSET"/>
 	<reg32 offset="0xe409" name="VFD_INSTANCE_START_OFFSET"/>
