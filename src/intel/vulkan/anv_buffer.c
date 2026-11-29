@@ -115,6 +115,19 @@ anv_get_buffer_memory_requirements(struct anv_device *device,
     */
    uint32_t alignment = 64;
 
+   /* Video encoders need a 4K-aligned bitstream address. Align the buffer
+    * rather than using anv_address_align_down(), as AV1 has no field for
+    * the remaining offset.
+    *
+    * ACM PRMs, Volume 2a: Command Reference: Instructions,
+    * HCP_IND_OBJ_BASE_ADDR_STATE, HCP PAK-BSE Object Base Address:
+    *    "Specifies the 4K-byte aligned memory base address for the
+    *     write-only data pointed by the PAK engine for writing out the
+    *     compressed bitstream."
+    */
+   if (usage & VK_BUFFER_USAGE_2_VIDEO_ENCODE_DST_BIT_KHR)
+      alignment = 4096;
+
    /* From the spec, section "Sparse Buffer and Fully-Resident Image Block
     * Size":
     *   "The sparse block size in bytes for sparse buffers and fully-resident
