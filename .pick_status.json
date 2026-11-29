@@ -4364,7 +4364,7 @@
         "description": "microsoft/compiler: Fix 64-bit array flattening in dxil_nir",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "572e02a3b79f7ad3780a42bfc4dfc8b9a9216c25",
         "notes": null
