@@ -4374,7 +4374,7 @@
         "description": "microsoft/clc: Fix memory and singleton leaks",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ff05da7f8dc4aa531704d48f718514e3b1fff45d",
         "notes": null

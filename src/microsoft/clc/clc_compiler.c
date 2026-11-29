@@ -655,6 +655,7 @@ clc_libclc_new(const struct clc_logger *logger, const struct clc_libclc_options 
    if (!s) {
       clc_error(logger, "D3D12: spirv_to_nir failed on libclc blob");
       ralloc_free(ctx);
+      glsl_type_singleton_decref();
       return NULL;
    }
 
@@ -707,6 +708,7 @@ clc_libclc_deserialize(const void *serialized, size_t serialized_size)
    nir_shader *s = nir_deserialize(NULL, NULL, &tmp);
    if (!s) {
       ralloc_free(ctx);
+      glsl_type_singleton_decref();
       return NULL;
    }
 
@@ -738,7 +740,9 @@ clc_spirv_to_dxil(struct clc_libclc *lib,
                   const struct clc_logger *logger,
                   struct clc_dxil_object *out_dxil)
 {
-   struct nir_shader *nir;
+   struct nir_shader *nir = NULL;
+
+   memset(out_dxil, 0, sizeof(*out_dxil));
 
    for (unsigned i = 0; i < parsed_data->num_kernels; i++) {
       if (!strcmp(parsed_data->kernels[i].name, entrypoint)) {
@@ -1187,7 +1191,7 @@ clc_spirv_to_dxil(struct clc_libclc *lib,
    struct blob tmp;
    if (!nir_to_dxil(nir, &opts, logger ? &dxil_logger : NULL, &tmp)) {
       debug_printf("D3D12: nir_to_dxil failed\n");
-      goto err_free_dxil;
+      goto err_finish_blob;
    }
 
    nir_foreach_variable_with_modes(var, nir, nir_var_mem_ssbo) {
@@ -1196,7 +1200,7 @@ clc_spirv_to_dxil(struct clc_libclc *lib,
             int size = align(glsl_get_cl_size(var->type), 4);
             uint8_t *data = malloc(size);
             if (!data)
-               goto err_free_dxil;
+               goto err_finish_blob;
 
             copy_const_initializer(var->constant_initializer, var->type, data);
             metadata->consts[metadata->num_consts].data = data;
@@ -1221,7 +1225,11 @@ clc_spirv_to_dxil(struct clc_libclc *lib,
                           &out_dxil->binary.size);
    return true;
 
+err_finish_blob:
+   blob_finish(&tmp);
 err_free_dxil:
+   ralloc_free(nir);
+   glsl_type_singleton_decref();
    clc_free_dxil_object(out_dxil);
    return false;
 }
@@ -1237,7 +1245,10 @@ void clc_free_dxil_object(struct clc_dxil_object *dxil)
    }
    free(dxil->metadata.printf.infos);
 
+   free(dxil->metadata.args);
    free(dxil->binary.data);
+
+   memset(dxil, 0, sizeof(*dxil));
 }
 
 uint64_t clc_compiler_get_version(void)
