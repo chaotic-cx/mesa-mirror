@@ -2726,10 +2726,6 @@ struct undefined_varying_masks {
    uint32_t patch_io_mask;
    const BITSET_WORD *frac_io_mask;
 
-   /* Stage of the shader being processed; used to scope cross-stage
-    * preservation heuristics to TCS<->TES linkage where they apply. */
-   mesa_shader_stage stage;
-
    /* For kill_unused_outputs: locations of shader_out variables that have at
     * least one load_deref use in the same shader (e.g. TCS patch-constant
     * function reading back per-vertex outputs). These must be kept alive even
@@ -2741,22 +2737,6 @@ struct undefined_varying_masks {
 static bool
 is_dead_in_variable(nir_variable *var, void *data)
 {
-   const struct undefined_varying_masks *masks = data;
-
-   /* Only TES needs this: placeholder tess-level inputs (synthesized by
-    * spirv_to_dxil for signature matching with HS) have no local uses but
-    * must be preserved. Other stages don't synthesize such placeholders,
-    * and it's perfectly valid for a prev stage to write outputs the next
-    * stage doesn't read. */
-   if (masks && masks->stage == MESA_SHADER_TESS_EVAL) {
-      unsigned loc = var->data.patch && var->data.location >= VARYING_SLOT_PATCH0 ?
-         var->data.location - VARYING_SLOT_PATCH0 : var->data.location;
-      uint64_t written = var->data.patch && var->data.location >= VARYING_SLOT_PATCH0 ?
-         masks->patch_io_mask : masks->io_mask;
-      if (BITFIELD64_RANGE(loc, glsl_varying_count(var->type)) & written)
-         return false;
-   }
-
    switch (var->data.location) {
    /* Only these values can be system generated values in addition to varyings */
    case VARYING_SLOT_PRIMITIVE_ID:
@@ -2828,7 +2808,6 @@ dxil_nir_kill_undefined_varyings(nir_shader *shader, uint64_t prev_stage_written
       .io_mask = prev_stage_written_mask,
       .patch_io_mask = prev_stage_patch_written_mask,
       .frac_io_mask = prev_stage_frac_output_mask,
-      .stage = shader->info.stage,
    };
    bool progress = nir_shader_instructions_pass(shader,
                                                 kill_undefined_varyings,
@@ -2920,7 +2899,6 @@ dxil_nir_kill_unused_outputs(nir_shader *shader, uint64_t next_stage_read_mask, 
       .io_mask = next_stage_read_mask,
       .patch_io_mask = next_stage_patch_read_mask,
       .frac_io_mask = next_stage_frac_input_mask,
-      .stage = shader->info.stage,
    };
 
    /* In TCS, the patch-constant function reads per-vertex outputs via
