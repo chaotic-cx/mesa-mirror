@@ -9034,7 +9034,7 @@
         "description": "tu: Use the depth attachment's sample count for imageless FDM offsets",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c73c737eb25dae688930329b8ad0e98b2bfc32eb",
         "notes": null
