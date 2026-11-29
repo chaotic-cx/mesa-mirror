@@ -4328,7 +4328,7 @@ tu_CreateFramebuffer(VkDevice _device,
                struct fdl_lrz_fdm_extra_size extra_size =
                   TU_CALLX(device, fdl6_lrz_get_max_fdm_extra_size)(
                      device->physical_device->info, image_info->width,
-                     image_info->height, pass->attachments[0].samples,
+                     image_info->height, pass->attachments[i].samples,
                      image_info->layerCount);
                framebuffer->max_tile_w_constraint = extra_size.extra_width;
                framebuffer->max_tile_h_constraint = extra_size.extra_height;
