@@ -4354,7 +4354,7 @@
         "description": "microsoft/compiler: Fix dxil_nir_lower_var_bit_size deref and initializer handling",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "572e02a3b79f7ad3780a42bfc4dfc8b9a9216c25",
         "notes": null

@@ -299,23 +299,23 @@ lower_deref_bit_size(nir_builder *b, nir_intrinsic_instr *intr, void *data)
    nir_alu_type old_type = nir_get_nir_type_for_glsl_type(old_glsl_type);
    nir_alu_type new_type = nir_get_nir_type_for_glsl_type(var_scalar_type);
    if (glsl_get_bit_size(old_glsl_type) < glsl_get_bit_size(var_scalar_type)) {
-      deref->type = var_scalar_type;
+      /* Assumed arrays are already flattened */
+      b->cursor = nir_before_instr(&deref->instr);
+      nir_deref_instr *new_deref = nir_build_deref_var(b, var);
+      if (deref->deref_type == nir_deref_type_array) {
+         assert(nir_deref_instr_parent(deref)->deref_type == nir_deref_type_var);
+         new_deref = nir_build_deref_array(b, new_deref, deref->arr.index.ssa);
+      }
+      nir_src_rewrite(&intr->src[0], &new_deref->def);
       if (intr->intrinsic == nir_intrinsic_load_deref) {
          intr->def.bit_size = glsl_get_bit_size(var_scalar_type);
          b->cursor = nir_after_instr(&intr->instr);
          nir_def *downcast = nir_type_convert(b, &intr->def, new_type, old_type, nir_rounding_mode_undef);
          nir_def_rewrite_uses_after(&intr->def, downcast);
-      }
-      else {
+      } else {
          b->cursor = nir_before_instr(&intr->instr);
          nir_def *upcast = nir_type_convert(b, intr->src[1].ssa, old_type, new_type, nir_rounding_mode_undef);
          nir_src_rewrite(&intr->src[1], upcast);
-      }
-
-      while (deref->deref_type == nir_deref_type_array) {
-         nir_deref_instr *parent = nir_deref_instr_parent(deref);
-         parent->type = glsl_type_wrap_in_arrays(deref->type, parent->type);
-         deref = parent;
       }
    } else {
       /* Assumed arrays are already flattened */
@@ -336,11 +336,41 @@ lower_deref_bit_size(nir_builder *b, nir_intrinsic_instr *intr, void *data)
          nir_def *src1 = nir_unpack_64_2x32_split_x(b, intr->src[1].ssa);
          nir_def *src2 = nir_unpack_64_2x32_split_y(b, intr->src[1].ssa);
          nir_store_deref(b, deref, src1, 1);
-         nir_store_deref(b, deref, src2, 1);
+         nir_store_deref(b, deref2, src2, 1);
       }
       nir_instr_remove(&intr->instr);
    }
    return true;
+}
+
+static void
+widen_const_value(nir_const_value *val, enum glsl_base_type base_type, unsigned min_bit_size)
+{
+   nir_const_value tmp = { 0 };
+   switch (min_bit_size) {
+   case 16:
+      switch (base_type) {
+      case GLSL_TYPE_BOOL: tmp.u16 = val->b ? 0xffff : 0; break;
+      case GLSL_TYPE_INT8: tmp.i16 = val->i8; break;
+      case GLSL_TYPE_UINT8: tmp.u16 = val->u8; break;
+      default: UNREACHABLE("Unexpected base type");
+      }
+      break;
+   case 32:
+      switch (base_type) {
+      case GLSL_TYPE_BOOL: tmp.u32 = val->b ? 0xffffffff : 0; break;
+      case GLSL_TYPE_INT8: tmp.i32 = val->i8; break;
+      case GLSL_TYPE_INT16: tmp.i32 = val->i16; break;
+      case GLSL_TYPE_FLOAT16: tmp.f32 = _mesa_half_to_float(val->u16); break;
+      case GLSL_TYPE_UINT8: tmp.u32 = val->u8; break;
+      case GLSL_TYPE_UINT16: tmp.u32 = val->u16; break;
+      default: UNREACHABLE("Unexpected base type");
+      }
+      break;
+   default:
+      UNREACHABLE("Unexpected min bit size");
+   }
+   *val = tmp;
 }
 
 static bool
@@ -351,53 +381,38 @@ lower_var_bit_size_types(nir_shader *nir, nir_variable *var, unsigned min_bit_si
    assert(glsl_type_is_scalar(type));
    enum glsl_base_type base_type = glsl_get_base_type(type);
    if (glsl_base_type_get_bit_size(base_type) < min_bit_size) {
+      enum glsl_base_type new_base_type;
       switch (min_bit_size) {
       case 16:
          switch (base_type) {
          case GLSL_TYPE_BOOL:
-            base_type = GLSL_TYPE_UINT16;
-            for (unsigned i = 0; i < (var->constant_initializer ? var->constant_initializer->num_elements : 0); ++i)
-               var->constant_initializer->elements[i]->values[0].u16 = var->constant_initializer->elements[i]->values[0].b ? 0xffff : 0;
-            break;
-         case GLSL_TYPE_INT8:
-            base_type = GLSL_TYPE_INT16;
-            for (unsigned i = 0; i < (var->constant_initializer ? var->constant_initializer->num_elements : 0); ++i)
-               var->constant_initializer->elements[i]->values[0].i16 = var->constant_initializer->elements[i]->values[0].i8;
-            break;
-         case GLSL_TYPE_UINT8: base_type = GLSL_TYPE_UINT16; break;
+         case GLSL_TYPE_UINT8: new_base_type = GLSL_TYPE_UINT16; break;
+         case GLSL_TYPE_INT8: new_base_type = GLSL_TYPE_INT16; break;
          default: UNREACHABLE("Unexpected base type");
          }
          break;
       case 32:
          switch (base_type) {
          case GLSL_TYPE_BOOL:
-            base_type = GLSL_TYPE_UINT;
-            for (unsigned i = 0; i < (var->constant_initializer ? var->constant_initializer->num_elements : 0); ++i)
-               var->constant_initializer->elements[i]->values[0].u32 = var->constant_initializer->elements[i]->values[0].b ? 0xffffffff : 0;
-            break;
+         case GLSL_TYPE_UINT8:
+         case GLSL_TYPE_UINT16: new_base_type = GLSL_TYPE_UINT; break;
          case GLSL_TYPE_INT8:
-            base_type = GLSL_TYPE_INT;
-            for (unsigned i = 0; i < (var->constant_initializer ? var->constant_initializer->num_elements : 0); ++i)
-               var->constant_initializer->elements[i]->values[0].i32 = var->constant_initializer->elements[i]->values[0].i8;
-            break;
-         case GLSL_TYPE_INT16:
-            base_type = GLSL_TYPE_INT;
-            for (unsigned i = 0; i < (var->constant_initializer ? var->constant_initializer->num_elements : 0); ++i)
-               var->constant_initializer->elements[i]->values[0].i32 = var->constant_initializer->elements[i]->values[0].i16;
-            break;
-         case GLSL_TYPE_FLOAT16:
-            base_type = GLSL_TYPE_FLOAT;
-            for (unsigned i = 0; i < (var->constant_initializer ? var->constant_initializer->num_elements : 0); ++i)
-               var->constant_initializer->elements[i]->values[0].f32 = _mesa_half_to_float(var->constant_initializer->elements[i]->values[0].u16);
-            break;
-         case GLSL_TYPE_UINT8: base_type = GLSL_TYPE_UINT; break;
-         case GLSL_TYPE_UINT16: base_type = GLSL_TYPE_UINT; break;
+         case GLSL_TYPE_INT16: new_base_type = GLSL_TYPE_INT; break;
+         case GLSL_TYPE_FLOAT16: new_base_type = GLSL_TYPE_FLOAT; break;
          default: UNREACHABLE("Unexpected base type");
          }
          break;
       default: UNREACHABLE("Unexpected min bit size");
       }
-      var->type = glsl_type_wrap_in_arrays(glsl_scalar_type(base_type), var->type);
+      if (var->constant_initializer) {
+         if (var->constant_initializer->num_elements) {
+            for (unsigned i = 0; i < var->constant_initializer->num_elements; ++i)
+               widen_const_value(&var->constant_initializer->elements[i]->values[0], base_type, min_bit_size);
+         } else {
+            widen_const_value(&var->constant_initializer->values[0], base_type, min_bit_size);
+         }
+      }
+      var->type = glsl_type_wrap_in_arrays(glsl_scalar_type(new_base_type), var->type);
       return true;
    }
    if (glsl_base_type_bit_size(base_type) > max_bit_size) {
@@ -410,7 +425,7 @@ lower_var_bit_size_types(nir_shader *nir, nir_variable *var, unsigned min_bit_si
             var->constant_initializer->num_elements * 2 : 2;
          nir_constant **element_arr = ralloc_array(nir, nir_constant *, num_elements);
          nir_constant *elements = rzalloc_array(nir, nir_constant, num_elements);
-         for (unsigned i = 0; i < var->constant_initializer->num_elements; ++i) {
+         for (unsigned i = 0; i < num_elements / 2; ++i) {
             element_arr[i*2] = &elements[i*2];
             element_arr[i*2+1] = &elements[i*2+1];
             const nir_const_value *src = var->constant_initializer->num_elements ?
@@ -420,6 +435,7 @@ lower_var_bit_size_types(nir_shader *nir, nir_variable *var, unsigned min_bit_si
             elements[i*2+1].values[0].u32 = (uint32_t)(src->u64 >> 32);
             elements[i*2+1].is_null_constant = (uint32_t)(src->u64 >> 32) == 0;
          }
+         var->constant_initializer->values[0].u64 = 0;
          var->constant_initializer->num_elements = num_elements;
          var->constant_initializer->elements = element_arr;
       }
