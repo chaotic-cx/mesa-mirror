@@ -12034,7 +12034,7 @@
         "description": "microsoft/compiler: Drop redundant TES input retention in is_dead_in_variable()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "50ab52f135e42f6f52ccbfadf78b00eab0a2b3b6",
         "notes": null
@@ -12927,7 +12927,7 @@
         "resolution": 1,
         "main_sha": null,
         "because_sha": null,
-        "notes": null
+        "notes": ""
     },
     {
         "sha": "3a43742f0d83b557bb8570d22e6393e4bca928ef",
@@ -15064,7 +15064,7 @@
         "description": "tu: Wait for pending occlusion query writes before resetting the query",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9845e99960a7d8e4acb7f60eb66d5d72c1430a58",
         "notes": null
@@ -15074,7 +15074,7 @@
         "description": "tu: Write occlusion query availability after the accumulated result",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9845e99960a7d8e4acb7f60eb66d5d72c1430a58",
         "notes": null
