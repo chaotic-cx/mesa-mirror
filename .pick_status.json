@@ -4614,7 +4614,7 @@
         "description": "nir/opt_shared_vars_to_subgroup: fix when shared array writes allow optimizing reads",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "28905d0f1f3a7641ac2362eedcc5078423437b0c",
         "notes": null

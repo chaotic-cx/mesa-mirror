@@ -1750,8 +1750,15 @@ lower_shared_access_shuffle(struct var_to_shuffle_state *state,
       }
 
       info->last_write_block = intrin->instr.block;
-      u_foreach_bit(i, write_mask)
-         BITSET_SET(vars_in_reg, info->index + i);
+      /* If the array was written with non invocation id indices before,
+       * we need a write in uniform control flow to know that all
+       * invocations have the correct data and following reads can
+       * be optimized again.
+       */
+      if (!intrin->instr.block->divergent) {
+         u_foreach_bit(i, write_mask)
+            BITSET_SET(vars_in_reg, info->index + i);
+      }
 
       return false;
    }
