@@ -12024,7 +12024,7 @@
         "description": "microsoft/compiler: Use nir_variable_count_slots() for IO liveness masks",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "230bed221ea35be9dd8ffee10432c68b328b4058",
         "notes": null
