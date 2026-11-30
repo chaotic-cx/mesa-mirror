@@ -1199,6 +1199,18 @@ opt_jump(struct ir3 *ir)
             continue;
          struct ir3_block *tblock = jumps[i]->cat0.target;
          if (&tblock->node == block->node.next) {
+            /* Move the jump's (ss)/(sy) to the other branch, or to a nop if
+             * there is none.
+             */
+            unsigned sync = jumps[i]->flags & (IR3_INSTR_SS | IR3_INSTR_SY);
+            struct ir3_instruction *other = jumps[1 - i];
+            if (other) {
+               other->flags |= sync;
+            } else if (sync) {
+               struct ir3_builder build =
+                  ir3_builder_at(ir3_before_instr(jumps[i]));
+               ir3_NOP(&build)->flags |= sync;
+            }
             list_delinit(&jumps[i]->node);
             progress = true;
             break;
