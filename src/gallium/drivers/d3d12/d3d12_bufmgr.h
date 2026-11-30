@@ -71,8 +71,7 @@ struct d3d12_bo {
    uint64_t last_used_periodic_notification_index;
    enum d3d12_residency_status residency_status;
    uint16_t local_needs_resolve_state;
-
-   unsigned local_context_state_mask;
+   uint16_t local_context_state_mask;
    uint8_t local_reference_mask[16];
 
    d3d12_context_state_table_entry local_context_states[16];
@@ -127,6 +126,30 @@ d3d12_bo_is_suballocated(struct d3d12_bo *bo)
 
    base_bo = d3d12_bo_get_base(bo, &offset);
    return d3d12_bo_get_size(base_bo) != d3d12_bo_get_size(bo);
+}
+
+static inline void
+d3d12_atomic_bitmask_set(uint16_t *mask, uint16_t bit)
+{
+   uint16_t cur = p_atomic_read_relaxed(mask);
+   while ((cur & bit) == 0) {
+      uint16_t prev = (uint16_t)p_atomic_cmpxchg(mask, cur, (uint16_t)(cur | bit));
+      if (prev == cur)
+         break;
+      cur = prev;
+   }
+}
+
+static inline void
+d3d12_atomic_bitmask_clear(uint16_t *mask, uint16_t bit)
+{
+   uint16_t cur = p_atomic_read_relaxed(mask);
+   while ((cur & bit) != 0) {
+      uint16_t prev = (uint16_t)p_atomic_cmpxchg(mask, cur, (uint16_t)(cur & ~bit));
+      if (prev == cur)
+         break;
+      cur = prev;
+   }
 }
 
 struct d3d12_bo *
