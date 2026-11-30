@@ -3911,7 +3911,9 @@ nir_slot_is_sysval_output(gl_varying_slot slot, mesa_shader_stage next_shader)
              slot == VARYING_SLOT_PRIMITIVE_SHADING_RATE ||
              /* NV_mesh_shader_only */
              slot == VARYING_SLOT_PRIMITIVE_COUNT ||
-             slot == VARYING_SLOT_PRIMITIVE_INDICES;
+             slot == VARYING_SLOT_PRIMITIVE_INDICES ||
+             /* EXT_mesh_shader_only */
+             slot == VARYING_SLOT_CULL_PRIMITIVE;
 
    case MESA_SHADER_TESS_EVAL:
       return slot == VARYING_SLOT_TESS_LEVEL_OUTER ||
