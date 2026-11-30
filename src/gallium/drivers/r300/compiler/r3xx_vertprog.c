@@ -745,7 +745,7 @@ swizzle_is_native(rc_opcode opcode, struct rc_src_register reg)
 }
 
 const struct rc_swizzle_caps r300_vertprog_swizzle_caps = {
-   .IsNative = &swizzle_is_native, .Split = NULL /* should never be called */
+   .IsNative = &swizzle_is_native,
 };
 
 void

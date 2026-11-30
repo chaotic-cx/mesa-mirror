@@ -41,9 +41,6 @@ static const struct swizzle_data native_swizzles[] = {
    {MAKE_SWZ3(HALF, HALF, HALF), R300_ALU_ARGC_HALF, 0, 0}};
 
 static const int num_native_swizzles = ARRAY_SIZE(native_swizzles);
-/* Only swizzles with srcp_stride != 0 can be used for presub, so
- * just the first five from the list. */
-static const int num_presub_swizzles = 5;
 
 /**
  * Find a native RGB swizzle that matches the given swizzle.
@@ -133,58 +130,7 @@ r300_swizzle_is_native(rc_opcode opcode, struct rc_src_register reg)
    return 1;
 }
 
-static void
-r300_swizzle_split(struct rc_src_register src, unsigned int mask, struct rc_swizzle_split *split)
-{
-   split->NumPhases = 0;
-
-   while (mask) {
-      unsigned int best_matchcount = 0;
-      unsigned int best_matchmask = 0;
-      int i, comp;
-
-      unsigned num_swizzles =
-         src.File == RC_FILE_PRESUB ? num_presub_swizzles : num_native_swizzles;
-
-      for (i = 0; i < num_swizzles; ++i) {
-         const struct swizzle_data *sd = &native_swizzles[i];
-         unsigned int matchcount = 0;
-         unsigned int matchmask = 0;
-         for (comp = 0; comp < 3; ++comp) {
-            unsigned int swz;
-            if (!GET_BIT(mask, comp))
-               continue;
-            swz = GET_SWZ(src.Swizzle, comp);
-            if (swz == RC_SWIZZLE_UNUSED)
-               continue;
-            if (swz == GET_SWZ(sd->hash, comp)) {
-               /* check if the negate bit of current component
-                * is the same for already matched components */
-               if (matchmask && (!!(src.Negate & matchmask) != !!(src.Negate & (1 << comp))))
-                  continue;
-
-               matchcount++;
-               matchmask |= 1 << comp;
-            }
-         }
-         if (matchcount > best_matchcount) {
-            best_matchcount = matchcount;
-            best_matchmask = matchmask;
-            if (matchmask == (mask & RC_MASK_XYZ))
-               break;
-         }
-      }
-
-      if (mask & RC_MASK_W)
-         best_matchmask |= RC_MASK_W;
-
-      split->Phase[split->NumPhases++] = best_matchmask;
-      mask &= ~best_matchmask;
-   }
-}
-
-const struct rc_swizzle_caps r300_swizzle_caps = {.IsNative = r300_swizzle_is_native,
-                                                  .Split = r300_swizzle_split};
+const struct rc_swizzle_caps r300_swizzle_caps = {.IsNative = r300_swizzle_is_native};
 
 /**
  * Translate an RGB (XYZ) swizzle into the hardware code for the given

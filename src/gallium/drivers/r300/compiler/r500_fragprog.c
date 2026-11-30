@@ -202,37 +202,7 @@ r500_swizzle_is_native(rc_opcode opcode, struct rc_src_register reg)
    }
 }
 
-/**
- * Split source register access.
- *
- * The only thing we *cannot* do in an ALU instruction is per-component
- * negation.
- */
-static void
-r500_swizzle_split(struct rc_src_register src, unsigned int usemask, struct rc_swizzle_split *split)
-{
-   unsigned int negatebase[2] = {0, 0};
-   int i;
-
-   for (i = 0; i < 4; ++i) {
-      unsigned int swz = GET_SWZ(src.Swizzle, i);
-      if (swz == RC_SWIZZLE_UNUSED || !GET_BIT(usemask, i))
-         continue;
-      negatebase[GET_BIT(src.Negate, i)] |= 1 << i;
-   }
-
-   split->NumPhases = 0;
-
-   for (i = 0; i <= 1; ++i) {
-      if (!negatebase[i])
-         continue;
-
-      split->Phase[split->NumPhases++] = negatebase[i];
-   }
-}
-
-const struct rc_swizzle_caps r500_swizzle_caps = {.IsNative = r500_swizzle_is_native,
-                                                  .Split = r500_swizzle_split};
+const struct rc_swizzle_caps r500_swizzle_caps = {.IsNative = r500_swizzle_is_native};
 
 static char *
 toswiz(int swiz_val)

@@ -14,38 +14,60 @@
 #include "radeon_compiler_util.h"
 #include "radeon_swizzle.h"
 
-static unsigned int
-get_swizzle_split(struct radeon_compiler *c, struct rc_swizzle_split *split,
-                  struct rc_instruction *inst, unsigned src, unsigned *usemask)
+static unsigned
+get_swizzle_split(struct radeon_compiler *c, struct rc_src_register src, uint8_t phases[3])
 {
-   *usemask = 0;
-   for (unsigned int chan = 0; chan < 4; ++chan) {
-      if (GET_SWZ(inst->U.I.SrcReg[src].Swizzle, chan) != RC_SWIZZLE_UNUSED)
-         *usemask |= 1 << chan;
+   unsigned mask = 0;
+   for (unsigned chan = 0; chan < 4; chan++) {
+      if (GET_SWZ(src.Swizzle, chan) != RC_SWIZZLE_UNUSED)
+         mask |= 1u << chan;
    }
 
-   c->SwizzleCaps->Split(inst->U.I.SrcReg[src], *usemask, split);
-   return split->NumPhases;
+   phases[0] = mask;
+   if (!mask || c->SwizzleCaps->IsNative(RC_OPCODE_MOV, src))
+      return mask != 0;
+
+   /* A native pair leaves one RGB component for a second MOV. Alpha can
+    * always be written alongside RGB, with its own swizzle and sign.
+    */
+   for (int chan = 2; chan >= 0; chan--) {
+      unsigned bit = 1u << chan;
+      if (!(mask & bit))
+         continue;
+
+      struct rc_src_register pair = src;
+      SET_SWZ(pair.Swizzle, chan, RC_SWIZZLE_UNUSED);
+      if (c->SwizzleCaps->IsNative(RC_OPCODE_MOV, pair)) {
+         phases[0] &= ~bit;
+         phases[1] = bit;
+         return 2;
+      }
+   }
+
+   assert((mask & RC_MASK_XYZ) == RC_MASK_XYZ);
+   phases[0] = RC_MASK_X | (mask & RC_MASK_W);
+   phases[1] = RC_MASK_Y;
+   phases[2] = RC_MASK_Z;
+   return 3;
 }
 
 static void
 rewrite_source(struct radeon_compiler *c, struct rc_instruction *inst, unsigned src)
 {
-   struct rc_swizzle_split split;
+   struct rc_src_register *reg = &inst->U.I.SrcReg[src];
    unsigned int tempreg = rc_find_free_temporary(c);
-   unsigned int usemask;
+   uint8_t phases[3];
+   unsigned num_phases = get_swizzle_split(c, *reg, phases);
 
-   get_swizzle_split(c, &split, inst, src, &usemask);
-
-   for (unsigned int phase = 0; phase < split.NumPhases; ++phase) {
+   for (unsigned phase = 0; phase < num_phases; phase++) {
       struct rc_instruction *mov = rc_insert_new_instruction(c, inst->Prev);
       unsigned int masked_negate;
 
       mov->U.I.Opcode = RC_OPCODE_MOV;
       mov->U.I.DstReg.File = RC_FILE_TEMPORARY;
       mov->U.I.DstReg.Index = tempreg;
-      mov->U.I.DstReg.WriteMask = split.Phase[phase];
-      mov->U.I.SrcReg[0] = inst->U.I.SrcReg[src];
+      mov->U.I.DstReg.WriteMask = phases[phase];
+      mov->U.I.SrcReg[0] = *reg;
       mov->U.I.PreSub = inst->U.I.PreSub;
 
       /* RC_OPCODE_KIL will trigger if the value is -0 and TEX srcs don't have negate
@@ -64,25 +86,24 @@ rewrite_source(struct radeon_compiler *c, struct rc_instruction *inst, unsigned 
       }
 
       for (unsigned int chan = 0; chan < 4; ++chan) {
-         if (!GET_BIT(split.Phase[phase], chan))
+         if (!GET_BIT(phases[phase], chan))
             SET_SWZ(mov->U.I.SrcReg[0].Swizzle, chan, RC_SWIZZLE_UNUSED);
       }
 
-      masked_negate = split.Phase[phase] & mov->U.I.SrcReg[0].Negate;
+      masked_negate = phases[phase] & mov->U.I.SrcReg[0].Negate;
       if (masked_negate == 0)
          mov->U.I.SrcReg[0].Negate = 0;
-      else if (masked_negate == split.Phase[phase])
+      else if (masked_negate == phases[phase])
          mov->U.I.SrcReg[0].Negate = RC_MASK_XYZW;
    }
 
-   inst->U.I.SrcReg[src].File = RC_FILE_TEMPORARY;
-   inst->U.I.SrcReg[src].Index = tempreg;
-   inst->U.I.SrcReg[src].Swizzle = 0;
-   inst->U.I.SrcReg[src].Negate = RC_MASK_NONE;
-   inst->U.I.SrcReg[src].Abs = 0;
-   for (unsigned int chan = 0; chan < 4; ++chan) {
-      SET_SWZ(inst->U.I.SrcReg[src].Swizzle, chan,
-              GET_BIT(usemask, chan) ? chan : RC_SWIZZLE_UNUSED);
+   reg->File = RC_FILE_TEMPORARY;
+   reg->Index = tempreg;
+   reg->Negate = RC_MASK_NONE;
+   reg->Abs = 0;
+   for (unsigned chan = 0; chan < 4; chan++) {
+      if (GET_SWZ(reg->Swizzle, chan) != RC_SWIZZLE_UNUSED)
+         SET_SWZ(reg->Swizzle, chan, chan);
    }
 }
 
@@ -527,10 +548,9 @@ rc_dataflow_swizzles(struct radeon_compiler *c, void *user)
        * scheduling than splitting whole ALU instructions, even when the
        * pre-scheduling instruction count is the same.
        */
-      if (!c->is_r500) {
+      if (!c->is_r500 && opcode->IsComponentwise) {
          unsigned total_splits = 0;
-         unsigned usemask;
-         struct rc_swizzle_split split;
+         uint8_t phases[3];
 
          /* If multiple sources needs splitting or some source needs to split
           * too many times, it is actually better to just split the whole ALU
@@ -545,7 +565,7 @@ rc_dataflow_swizzles(struct radeon_compiler *c, void *user)
                 c->Program.Constants.Count < R300_PFS_NUM_CONST_REGS) {
                total_splits++;
             } else {
-               total_splits += get_swizzle_split(c, &split, inst, src, &usemask);
+               total_splits += get_swizzle_split(c, inst->U.I.SrcReg[src], phases);
             }
          }
 
@@ -553,10 +573,8 @@ rc_dataflow_swizzles(struct radeon_compiler *c, void *user)
           * accounts to three instructions, the same as when we split
           * the original instruction right away.
           */
-         if (total_splits > opcode->NumSrcRegs && opcode->IsComponentwise) {
-            if (try_splitting_instruction(c, inst))
-               continue;
-         }
+         if (total_splits > opcode->NumSrcRegs && try_splitting_instruction(c, inst))
+            continue;
       }
 
       /* For texturing or non-componentwise opcodes we do the old way
