@@ -10854,7 +10854,7 @@
         "description": "st/mesa: use the right level of an image's storage",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "5d67d4fbebb7c7d6582c4c92fc5cea4a8e6a60ab",
         "notes": null
