@@ -1449,7 +1449,6 @@ radv_image_create(VkDevice _device, const struct radv_image_create_info *create_
    assert(pCreateInfo->sType == VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
    const struct VkVideoProfileListInfoKHR *profile_list =
       vk_find_struct_const(pCreateInfo->pNext, VIDEO_PROFILE_LIST_INFO_KHR);
-   uint64_t replay_address = 0;
    VkResult result;
 
    unsigned plane_count = radv_get_internal_plane_count(pdev, format);
@@ -1512,37 +1511,8 @@ radv_image_create(VkDevice _device, const struct radv_image_create_info *create_
    }
 
    if (image->vk.create_flags & VK_IMAGE_CREATE_2_SPARSE_BINDING_BIT_KHR) {
-      enum radeon_bo_flag flags = RADEON_FLAG_VIRTUAL;
-
-      if (image->vk.create_flags & VK_IMAGE_CREATE_2_DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT) {
-         flags |= RADEON_FLAG_REPLAYABLE;
-
-         const VkOpaqueCaptureDescriptorDataCreateInfoEXT *opaque_info =
-            vk_find_struct_const(create_info->vk_info->pNext, OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT);
-         if (opaque_info)
-            replay_address = *((const uint64_t *)opaque_info->opaqueCaptureDescriptorData);
-      }
-
-      if (image->vk.create_flags & VK_IMAGE_CREATE_DESCRIPTOR_HEAP_CAPTURE_REPLAY_BIT_EXT) {
-         flags |= RADEON_FLAG_REPLAYABLE;
-
-         const VkOpaqueCaptureDataCreateInfoEXT *opaque_info =
-            vk_find_struct_const(create_info->vk_info->pNext, OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT);
-         if (opaque_info && opaque_info->pData)
-            replay_address = *((const uint64_t *)opaque_info->pData->address);
-      }
-
       image->alignment = MAX2(image->alignment, 4096);
       image->size = align64(image->size, image->alignment);
-
-      result = radv_bo_create(device, &image->vk.base, image->size, image->alignment, 0, flags,
-                              RADV_BO_PRIORITY_VIRTUAL, replay_address, true, &image->bindings[0].bo);
-      if (result != VK_SUCCESS) {
-         radv_destroy_image(device, alloc, image);
-         return vk_error(device, result);
-      }
-
-      image->bindings[0].addr = radv_buffer_get_va(image->bindings[0].bo);
    }
 
    if (RADV_DEBUG(instance, IMG)) {
@@ -1552,8 +1522,7 @@ radv_image_create(VkDevice _device, const struct radv_image_create_info *create_
    *pImage = radv_image_to_handle(image);
 
    radv_rmv_log_image_create(device, pCreateInfo, is_internal, *pImage);
-   if (image->bindings[0].bo)
-      radv_rmv_log_image_bind(device, 0, *pImage);
+
    return VK_SUCCESS;
 }
 
@@ -1784,10 +1753,49 @@ radv_image_is_renderable(const struct radv_physical_device *pdev, const struct r
    return true;
 }
 
+static VkResult
+radv_image_create_sparse_bo(struct radv_device *device, const VkImageCreateInfo *pCreateInfo, struct radv_image *image)
+{
+   enum radeon_bo_flag flags = RADEON_FLAG_VIRTUAL;
+   uint64_t replay_address = 0;
+   VkResult result;
+
+   if (image->vk.create_flags & VK_IMAGE_CREATE_2_DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT) {
+      flags |= RADEON_FLAG_REPLAYABLE;
+
+      const VkOpaqueCaptureDescriptorDataCreateInfoEXT *opaque_info =
+         vk_find_struct_const(pCreateInfo->pNext, OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT);
+      if (opaque_info)
+         replay_address = *((const uint64_t *)opaque_info->opaqueCaptureDescriptorData);
+   }
+
+   if (image->vk.create_flags & VK_IMAGE_CREATE_DESCRIPTOR_HEAP_CAPTURE_REPLAY_BIT_EXT) {
+      flags |= RADEON_FLAG_REPLAYABLE;
+
+      const VkOpaqueCaptureDataCreateInfoEXT *opaque_info =
+         vk_find_struct_const(pCreateInfo->pNext, OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT);
+      if (opaque_info && opaque_info->pData)
+         replay_address = *((const uint64_t *)opaque_info->pData->address);
+   }
+
+   result = radv_bo_create(device, &image->vk.base, image->size, image->alignment, 0, flags, RADV_BO_PRIORITY_VIRTUAL,
+                           replay_address, true, &image->bindings[0].bo);
+   if (result != VK_SUCCESS)
+      return result;
+
+   image->bindings[0].addr = radv_buffer_get_va(image->bindings[0].bo);
+
+   radv_rmv_log_image_bind(device, 0, radv_image_to_handle(image));
+
+   return VK_SUCCESS;
+}
+
 VKAPI_ATTR VkResult VKAPI_CALL
 radv_CreateImage(VkDevice _device, const VkImageCreateInfo *pCreateInfo, const VkAllocationCallbacks *pAllocator,
                  VkImage *pImage)
 {
+   VkResult result;
+
 #ifdef VK_USE_PLATFORM_ANDROID_KHR
    const VkNativeBufferANDROID *gralloc_info = vk_find_struct_const(pCreateInfo->pNext, NATIVE_BUFFER_ANDROID);
 
@@ -1805,13 +1813,27 @@ radv_CreateImage(VkDevice _device, const VkImageCreateInfo *pCreateInfo, const V
    bool scanout = wsi_info && wsi_info->scanout;
    bool prime_blit_src = wsi_info && wsi_info->blit_src;
 
-   return radv_image_create(_device,
-                            &(struct radv_image_create_info){
-                               .vk_info = pCreateInfo,
-                               .scanout = scanout,
-                               .prime_blit_src = prime_blit_src,
-                            },
-                            pAllocator, pImage, false);
+   result = radv_image_create(_device,
+                              &(struct radv_image_create_info){
+                                 .vk_info = pCreateInfo,
+                                 .scanout = scanout,
+                                 .prime_blit_src = prime_blit_src,
+                              },
+                              pAllocator, pImage, false);
+   if (result != VK_SUCCESS)
+      return result;
+
+   struct radv_image *image = radv_image_from_handle(*pImage);
+
+   if (image->vk.create_flags & VK_IMAGE_CREATE_2_SPARSE_BINDING_BIT_KHR) {
+      result = radv_image_create_sparse_bo(device, pCreateInfo, image);
+      if (result != VK_SUCCESS) {
+         radv_destroy_image(device, pAllocator, image);
+         return vk_error(device, result);
+      }
+   }
+
+   return VK_SUCCESS;
 }
 
 VKAPI_ATTR void VKAPI_CALL
