@@ -74,3 +74,4 @@ SPV_KHR_float_controls2 on rusticl
 SPV_INTEL_fp_fast_math_mode on rusticl
 Completed OpenCL 2.0 coarse grain buffer SVM support for freedreno
 VK_EXT_cooperative_matrix_maintenance1 on anv
+VK_KHR_shader_abort on anv/gfx20+

@@ -411,6 +411,8 @@ get_device_extensions(const struct anv_physical_device *device,
       .KHR_sampler_mirror_clamp_to_edge      = true,
       .KHR_sampler_ycbcr_conversion          = true,
       .KHR_separate_depth_stencil_layouts    = true,
+      .KHR_shader_abort                      = device->can_get_vm_faults ||
+                                               device->drirc.debug.spv_abort_by_timeout,
       .KHR_shader_atomic_int64               = true,
       .KHR_shader_clock                      = true,
       .KHR_shader_constant_data              = true,
@@ -1292,6 +1294,10 @@ get_features(const struct anv_physical_device *pdevice,
 
       /* VK_EXT_external_semaphore_drm_syncobj */
       .externalSemaphoreDrmSyncobj = true,
+
+      /* VK_KHR_shader_abort */
+      .shaderAbort = pdevice->can_get_vm_faults ||
+                     pdevice->drirc.debug.spv_abort_by_timeout,
    };
 
    /* The new DOOM and Wolfenstein games require depthBounds without
@@ -2483,6 +2489,11 @@ get_properties(const struct anv_physical_device *pdevice,
       props->deviceIpVersionArch = devinfo->gfx_ip_ver >> 16;
       props->deviceIpVersionRelease = devinfo->gfx_ip_ver & 0xffff;
       props->deviceIpVersionRevision = devinfo->revision;
+   }
+
+   /* VK_KHR_shader_abort */
+   {
+      props->maxShaderAbortMessageSize = ANV_MAX_SHADER_ABORT_MESSAGE_SIZE;
    }
 }
 
