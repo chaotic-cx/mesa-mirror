@@ -9674,7 +9674,7 @@
         "description": "mesa: Don't pass a sample count of 1 to drivers for MSRTT",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "095d1b6bcc328d551948fd27acf9369a4157a9c2",
         "notes": null
