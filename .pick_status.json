@@ -6084,7 +6084,7 @@
         "description": "v3dv: fix fd handling when ending a performance query",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f392b6c1ad4a360a02eb2a4024e3d7bb03a4b759",
         "notes": null
