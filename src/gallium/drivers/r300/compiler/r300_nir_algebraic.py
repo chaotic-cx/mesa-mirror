@@ -146,6 +146,12 @@ r300_nir_post_integer_lowering = [
                                      ('fneg', ('fadd', ('fabs', a), ('fneg', ('ffract', ('fabs', a)))))))
 ]
 
+# Let CMP select the other operand of a boolean OR, saving a MAX.
+for op in ['flt', 'fge', 'feq', 'fneu']:
+    r300_nir_post_integer_lowering.append(
+        (('ior@1', (op + '(is_used_once)', a, b), c), ('bcsel', (op, a, b), True, c),
+         'info->stage == MESA_SHADER_FRAGMENT'))
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('-p', '--import-path', required=True)
