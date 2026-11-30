@@ -61,8 +61,8 @@ pan_query_thread_tls_alloc(const struct pan_kmod_dev_props *props)
 }
 
 unsigned
-pan_compute_max_thread_count(const struct pan_kmod_dev_props *props,
-                             unsigned work_reg_count)
+pan_compute_max_threads_per_core(const struct pan_kmod_dev_props *props,
+                                 unsigned work_reg_count)
 {
    unsigned aligned_reg_count;
 
@@ -76,7 +76,7 @@ pan_compute_max_thread_count(const struct pan_kmod_dev_props *props,
       aligned_reg_count = work_reg_count <= 32 ? 32 : 64;
    }
 
-   return MIN3(props->max_threads_per_wg, props->max_threads_per_core,
+   return MIN2(props->max_threads_per_core,
                props->num_registers_per_core / aligned_reg_count);
 }
 
