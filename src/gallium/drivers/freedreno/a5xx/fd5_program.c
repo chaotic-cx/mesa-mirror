@@ -496,8 +496,7 @@ fd5_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
           * unset it, so that's not the trick.
           */
          0x2 |
-         A5XX_SP_VS_CTRL_REG0_BRANCHSTACK(ir3_shader_branchstack_hw(s[VS].v)) |
-         COND(s[VS].v->need_pixlod, A5XX_SP_VS_CTRL_REG0_PIXLODENABLE));
+         A5XX_SP_VS_CTRL_REG0_BRANCHSTACK(ir3_shader_branchstack_hw(s[VS].v)));
 
    struct vs_link vl;
    link_vs(emit, s, &vl);

@@ -312,8 +312,7 @@ fd4_program_emit(struct fd_context *ctx, struct fd_ringbuffer *ring,
          A4XX_SP_VS_CTRL_REG0_FULLREGFOOTPRINT(s[VS].i->max_reg + 1) |
          A4XX_SP_VS_CTRL_REG0_INOUTREGOVERLAP(0) |
          A4XX_SP_VS_CTRL_REG0_THREADSIZE(TWO_QUADS) |
-         A4XX_SP_VS_CTRL_REG0_SUPERTHREADMODE |
-         COND(s[VS].v->need_pixlod, A4XX_SP_VS_CTRL_REG0_PIXLODENABLE));
+         A4XX_SP_VS_CTRL_REG0_SUPERTHREADMODE);
    OUT_RING(ring,
             A4XX_SP_VS_CTRL_REG1_CONSTLENGTH(s[VS].constlen) |
                A4XX_SP_VS_CTRL_REG1_INITIALOUTSTANDING(s[VS].v->total_in));
