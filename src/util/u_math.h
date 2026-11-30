@@ -230,7 +230,8 @@ util_is_double_inf_or_nan(double x)
 {
    union di tmp;
    tmp.d = x;
-   return (tmp.ui & 0x7ff0000000000000ULL) == 0x7ff0000000000000ULL;
+   return (tmp.ui & UINT64_C(0x7ff0000000000000)) ==
+      UINT64_C(0x7ff0000000000000);
 }
 
 
@@ -239,7 +240,8 @@ util_is_double_nan(double x)
 {
    union di tmp;
    tmp.d = x;
-   return (tmp.ui & 0x7fffffffffffffffULL) > 0x7ff0000000000000ULL;
+   return (tmp.ui & UINT64_C(0x7fffffffffffffff)) >
+      UINT64_C(0x7ff0000000000000);
 }
 
 
@@ -248,7 +250,7 @@ util_double_inf_sign(double x)
 {
    union di tmp;
    tmp.d = x;
-   if ((tmp.ui & 0x7fffffffffffffffULL) != 0x7ff0000000000000ULL) {
+   if ((tmp.ui & UINT64_C(0x7fffffffffffffff)) != UINT64_C(0x7ff0000000000000)) {
       return 0;
    }
 
@@ -470,13 +472,13 @@ util_logbase2_64(uint64_t n)
 #if defined(HAVE___BUILTIN_CLZLL)
    return ((sizeof(uint64_t) * 8 - 1) - __builtin_clzll(n | 1));
 #else
-   uint64_t pos = 0ull;
-   if (n >= 1ull<<32) { n >>= 32; pos += 32; }
-   if (n >= 1ull<<16) { n >>= 16; pos += 16; }
-   if (n >= 1ull<< 8) { n >>=  8; pos +=  8; }
-   if (n >= 1ull<< 4) { n >>=  4; pos +=  4; }
-   if (n >= 1ull<< 2) { n >>=  2; pos +=  2; }
-   if (n >= 1ull<< 1) {           pos +=  1; }
+   uint64_t pos = UINT64_C(0);
+   if (n >= UINT64_C(1)<<32) { n >>= 32; pos += 32; }
+   if (n >= UINT64_C(1)<<16) { n >>= 16; pos += 16; }
+   if (n >= UINT64_C(1)<< 8) { n >>=  8; pos +=  8; }
+   if (n >= UINT64_C(1)<< 4) { n >>=  4; pos +=  4; }
+   if (n >= UINT64_C(1)<< 2) { n >>=  2; pos +=  2; }
+   if (n >= UINT64_C(1)<< 1) {           pos +=  1; }
    return pos;
 #endif
 }
@@ -500,7 +502,7 @@ util_logbase2_ceil64(uint64_t n)
    if (n <= 1)
       return 0;
 
-   return 1ull + util_logbase2_64(n - 1);
+   return UINT64_C(1) + util_logbase2_64(n - 1);
 }
 
 /**
@@ -541,7 +543,7 @@ util_next_power_of_two64(uint64_t x)
    if (x <= 1)
        return 1;
 
-   return (1ull << ((sizeof(uint64_t) * 8) - __builtin_clzll(x - 1)));
+   return (UINT64_C(1) << ((sizeof(uint64_t) * 8) - __builtin_clzll(x - 1)));
 #else
    uint64_t val = x;
 
