@@ -11994,7 +11994,7 @@
         "description": "d3d12: Properly initialize d3d12_desired_resource_state",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "3f31cf64e49d9de57ea7dc2b0447840255bbca9e",
         "notes": null
