@@ -8,6 +8,7 @@
 
 #include "drm-uapi/rocket_accel.h"
 
+#include <unistd.h>
 #include <xf86drm.h>
 #include "util/os_mman.h"
 #include "util/ralloc.h"
@@ -32,6 +33,7 @@ rkt_destroy_screen(struct pipe_screen *pscreen)
    if (screen->ro)
       screen->ro->destroy(screen->ro);
 
+   close(screen->fd);
    ralloc_free(screen);
 }
 
