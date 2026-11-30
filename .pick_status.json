@@ -11274,7 +11274,7 @@
         "description": "dzn: Enable bindless for Vulkan 1.2 descriptor indexing sub-features",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "19818ecc37ec422e00914afbc1fe2814a81136c4",
         "notes": null
