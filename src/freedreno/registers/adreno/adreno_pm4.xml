@@ -446,7 +446,7 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 	<doc>
 		Latch a draw predicate into the internal register.
 	</doc>
-	<value name="CP_DRAW_PRED_SET" value="0x4e"/>
+	<value name="CP_SET_DRAW_PREDICATE" value="0x4e"/>
 
 	<doc>
 		for A4xx
@@ -1085,8 +1085,8 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 	</reg32>
 </domain>
 
-<domain name="CP_DRAW_PRED_SET" width="32" varset="chip">
-	<enum name="cp_draw_pred_src">
+<domain name="CP_SET_DRAW_PREDICATE" width="32" varset="chip">
+	<enum name="cp_set_draw_predicate_src">
 		<!--
 			Sources 1-4 seem to be about combining reading
 			SO/primitive queries and setting the predicate, which is
@@ -1123,7 +1123,7 @@ opcode: CP_LOAD_STATE4 (30) (4 dwords)
 		<value name="EQ_0_PASS" value="1"/>
 	</enum>
 	<reg32 offset="0" name="0">
-		<bitfield name="SRC" low="4" high="7" type="cp_draw_pred_src"/>
+		<bitfield name="SRC" low="4" high="7" type="cp_set_draw_predicate_src"/>
 		<bitfield name="TEST" pos="8" type="cp_draw_pred_test"/>
 	</reg32>
 	<reg64 offset="1" name="MEM_ADDR" type="address"/>
