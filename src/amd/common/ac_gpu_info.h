@@ -355,6 +355,7 @@ struct radeon_info {
    uint64_t high_va_offset;
    uint64_t high_va_max;
    uint64_t virtual_address_max;
+   uint64_t sparse_va_size;
    uint64_t virtual_address_alignment;
    bool has_l2_uncached;
    bool r600_has_virtual_memory;

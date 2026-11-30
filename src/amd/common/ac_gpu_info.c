@@ -570,6 +570,7 @@ ac_fill_memory_info(struct radeon_info *info, const struct drm_amdgpu_info_devic
    info->high_va_offset = device_info->high_va_offset;
    info->high_va_max = device_info->high_va_max;
    info->virtual_address_max = device_info->virtual_address_max;
+   info->sparse_va_size = info->virtual_address_max;
    info->virtual_address_alignment = device_info->virtual_address_alignment;
    /* Set which chips have dedicated VRAM. */
    info->has_dedicated_vram = !(device_info->ids_flags & AMDGPU_IDS_FLAGS_FUSION);
@@ -1880,6 +1881,9 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
          fprintf(stderr, "amdgpu: failed to get a valid PRT control bit.\n");
          return false;
       }
+
+      /* Half of the address space is reserved for the workaround. */
+      info->sparse_va_size -= 1ull << info->address_prt_wa_control_bit;
    }
 
    const char *ib_filename = debug_get_option("AMD_PARSE_IB", NULL);
@@ -2099,6 +2103,7 @@ void ac_print_gpu_info(FILE *f, const struct radeon_info *info, int fd)
    fprintf(f, "    high_va_offset = %" PRIx64 "\n", info->high_va_offset);
    fprintf(f, "    high_va_max = %" PRIx64 "\n", info->high_va_max);
    fprintf(f, "    virtual_address_max = %" PRIx64 "\n", info->virtual_address_max);
+   fprintf(f, "    sparse_va_size = %" PRIx64 "\n", info->sparse_va_size);
    fprintf(f, "    virtual_address_alignment = %" PRIx64 "\n", info->virtual_address_alignment);
    fprintf(f, "    max_tcc_blocks = %i\n", info->max_tcc_blocks);
    fprintf(f, "    tcc_cache_line_size = %u\n", info->tcc_cache_line_size);
