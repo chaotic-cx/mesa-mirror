@@ -2452,13 +2452,7 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
       update_ps_extra_wm(hw_state, gfx, device);
    }
 
-   if (gfx->dirty &
-#if GFX_VERx10 >= 125
-       ANV_CMD_DIRTY_PS
-#else
-       (ANV_CMD_DIRTY_PS | ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE)
-#endif
-      )
+   if (gfx->dirty & (ANV_CMD_DIRTY_PS | ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE))
       update_ps_extra_has_uav(hw_state, gfx);
 
    if ((gfx->dirty & ANV_CMD_DIRTY_PS) ||
