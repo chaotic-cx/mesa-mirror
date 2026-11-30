@@ -105,12 +105,14 @@ d3d12_context_destroy(struct pipe_context *pctx)
    mtx_lock(&screen->submit_mutex);
    list_del(&ctx->context_list_entry);
    if (ctx->id != D3D12_CONTEXT_NO_ID) {
-      unsigned context_bit = 1u << ctx->id;
+      uint16_t context_bit = (uint16_t)(1u << ctx->id);
       set_foreach(ctx->local_state_bos, entry) {
          struct d3d12_bo *bo = (struct d3d12_bo *)entry->key;
          if (bo->local_context_state_mask & context_bit) {
             d3d12_destroy_context_state_table_entry(&bo->local_context_states[ctx->id]);
-            bo->local_context_state_mask &= ~context_bit;
+            d3d12_atomic_bitmask_clear(&bo->local_context_state_mask, context_bit);
+            if (bo->local_needs_resolve_state & context_bit)
+               d3d12_atomic_bitmask_clear(&bo->local_needs_resolve_state, context_bit);
          }
       }
       _mesa_set_clear(ctx->local_state_bos, nullptr);
