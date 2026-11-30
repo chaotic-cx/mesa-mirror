@@ -9664,7 +9664,7 @@
         "description": "tu: Avoid GMEM blit-event resolves for 4444 and 1555 formats",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
