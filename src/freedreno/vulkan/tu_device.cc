@@ -3799,10 +3799,7 @@ tu_AllocateMemory(VkDevice _device,
    const VkImportMemoryFdInfoKHR *fd_info =
       vk_find_struct_const(pAllocateInfo->pNext, IMPORT_MEMORY_FD_INFO_KHR);
 
-   const VkBufferDeviceAddressAlignmentAllocateInfoVALVE *align_info =
-      vk_find_struct_const(pAllocateInfo->pNext,
-                           BUFFER_DEVICE_ADDRESS_ALIGNMENT_ALLOCATE_INFO_VALVE);
-   uint64_t alignment = align_info ? align_info->alignment : 0;
+   const uint64_t alignment = mem->vk.alignment;
 
    if (fd_info && fd_info->handleType) {
       assert(fd_info->handleType ==
