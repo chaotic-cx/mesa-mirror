@@ -63,7 +63,7 @@ ffs(int i)
 #elif defined(_MSC_VER) && (_M_AMD64 || _M_ARM64 || _M_IA64)
 #else
 int
-ffsll(long long int val)
+util_ffs64(int64_t val)
 {
    int bit;
 

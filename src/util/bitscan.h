@@ -86,7 +86,8 @@ ffsll(long long int i)
 }
 #else
 extern int
-ffsll(long long int val);
+util_ffs64(int64_t val);
+#define ffsll util_ffs64
 #endif
 
 
