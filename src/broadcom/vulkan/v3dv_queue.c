@@ -338,16 +338,14 @@ export_perfmon_last_job_sync(struct v3dv_queue *queue, struct v3dv_job *job, int
                                      &tmp_fd);
 
       if (err) {
-         close(*fd);
          return vk_errorf(queue, VK_ERROR_UNKNOWN,
                           "sync file export failed: %m");
       }
 
       err = sync_accumulate("v3dv", fd, tmp_fd);
+      close(tmp_fd);
 
       if (err) {
-         close(tmp_fd);
-         close(*fd);
          return vk_errorf(queue, VK_ERROR_UNKNOWN,
                           "failed to accumulate sync files: %m");
       }
@@ -399,7 +397,7 @@ handle_end_query_cpu_job(struct v3dv_queue *queue, struct v3dv_job *job, uint32_
    }
 
 fail:
-   if (info->pool->query_type == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR)
+   if (fd >= 0)
       close(fd);
 
    cnd_broadcast(&job->device->query_ended);
