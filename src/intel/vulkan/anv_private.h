@@ -4653,7 +4653,9 @@ struct anv_cmd_graphics_state {
 
 
    anv_cmd_dirty_mask_t dirty;
+   anv_cmd_dirty_mask_t emitted;
    uint32_t vb_dirty;
+   uint32_t vb_emitted;
 
    struct anv_vb_cache_range ib_bound_range;
    struct anv_vb_cache_range ib_dirty_range;

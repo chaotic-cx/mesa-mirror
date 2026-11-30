@@ -4640,6 +4640,9 @@ genX(CmdExecuteCommands)(
       BITSET_OR(container->state.gfx.dyn_state.emit_dirty,
                 container->state.gfx.dyn_state.emit_dirty,
                 secondary->state.gfx.dyn_state.emitted);
+
+      container->state.gfx.dirty |= secondary->state.gfx.emitted;
+      container->state.gfx.vb_dirty |= secondary->state.gfx.vb_emitted;
    }
 
    /* The secondary isn't counted in our VF cache tracking so we need to

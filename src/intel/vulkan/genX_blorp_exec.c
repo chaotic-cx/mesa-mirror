@@ -449,13 +449,17 @@ blorp_exec_on_render(struct blorp_batch *batch,
    /* Add the flagged instructions as emitted */
    BITSET_OR(hw_state->emitted, hw_state->emitted, hw_state->emit_dirty);
 
-   anv_cmd_dirty_mask_t dirty = ~(ANV_CMD_DIRTY_INDEX_BUFFER |
-                                  ANV_CMD_DIRTY_XFB_ENABLE |
-                                  ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE |
-                                  ANV_CMD_DIRTY_INDEX_TYPE);
 
-   cmd_buffer->state.gfx.vb_dirty = ~0;
+   const uint32_t vb_dirty = BITFIELD_BIT(0) | BITFIELD_BIT(1);
+   const anv_cmd_dirty_mask_t dirty = ~(ANV_CMD_DIRTY_INDEX_BUFFER |
+                                        ANV_CMD_DIRTY_XFB_ENABLE |
+                                        ANV_CMD_DIRTY_OCCLUSION_QUERY_ACTIVE |
+                                        ANV_CMD_DIRTY_INDEX_TYPE);
+
+   cmd_buffer->state.gfx.vb_dirty |= vb_dirty;
+   cmd_buffer->state.gfx.vb_emitted |= vb_dirty;
    cmd_buffer->state.gfx.dirty |= dirty;
+   cmd_buffer->state.gfx.emitted |= dirty;
    if (blorp_uses_bti_rt_writes(batch, params))
       cmd_buffer->state.descriptors_pointers_dirty |= VK_SHADER_STAGE_ALL_GRAPHICS;
    cmd_buffer->state.push_constants_dirty |= VK_SHADER_STAGE_ALL_GRAPHICS;
