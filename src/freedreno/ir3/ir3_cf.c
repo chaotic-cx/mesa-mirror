@@ -9,8 +9,8 @@
 #include "ir3_shader.h"
 
 static bool
-is_safe_conv(struct ir3_instruction *instr, type_t src_type, opc_t *src_opc,
-             struct ir3_instruction *src_instr)
+is_safe_conv(struct ir3_instruction *instr, type_t src_type, type_t dst_type,
+             opc_t *src_opc, struct ir3_instruction *src_instr)
 {
    if (instr->opc != OPC_MOV)
       return false;
@@ -20,6 +20,12 @@ is_safe_conv(struct ir3_instruction *instr, type_t src_type, opc_t *src_opc,
     */
    if (type_size(instr->cat1.src_type) == type_size(instr->cat1.dst_type) ||
        full_type(instr->cat1.src_type) != full_type(instr->cat1.dst_type))
+      return false;
+
+   /* All uses are retyped to dst_type, so they must convert to the same size
+    * (u8 is a half type, so u16->u8 and u16->u32 can't both fold).
+    */
+   if (type_size(instr->cat1.dst_type) != type_size(dst_type))
       return false;
 
    /* mul.s24/u24 always return 32b result regardless of its sources size,
@@ -80,13 +86,14 @@ is_safe_conv(struct ir3_instruction *instr, type_t src_type, opc_t *src_opc,
 }
 
 static bool
-all_uses_safe_conv(struct ir3_instruction *conv_src, type_t src_type)
+all_uses_safe_conv(struct ir3_instruction *conv_src, type_t src_type,
+                   type_t dst_type)
 {
    opc_t opc = conv_src->opc;
    bool first = true;
    foreach_ssa_use (use, conv_src) {
       opc_t new_opc = conv_src->opc;
-      if (!is_safe_conv(use, src_type, &new_opc, conv_src))
+      if (!is_safe_conv(use, src_type, dst_type, &new_opc, conv_src))
          return false;
       /* Check if multiple uses have conflicting requirements on the opcode.
        */
@@ -210,7 +217,7 @@ try_conversion_folding(struct ir3_instruction *conv,
 
       src->cat1.src_type = conv->cat1.src_type;
       src->cat1.dst_type = conv->cat1.dst_type;
-   } else if (!all_uses_safe_conv(src, src_type)) {
+   } else if (!all_uses_safe_conv(src, src_type, conv->cat1.dst_type)) {
       return false;
    }
 
