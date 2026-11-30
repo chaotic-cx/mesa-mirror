@@ -10154,7 +10154,7 @@
         "description": "ir3/legalize: keep (ss)/(sy) of jumps removed by opt_jump",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "eefb1d9d3f9721f851283a4f62bb0571df6c5d43",
         "notes": null
