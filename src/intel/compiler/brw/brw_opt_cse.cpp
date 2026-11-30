@@ -236,6 +236,7 @@ mem_inst_match(brw_mem_inst *a, brw_mem_inst *b)
           a->coord_components == b->coord_components &&
           a->components == b->components &&
           a->flags == b->flags &&
+          a->surface_index == b->surface_index &&
           a->alignment == b->alignment &&
           a->address_offset == b->address_offset;
 }
