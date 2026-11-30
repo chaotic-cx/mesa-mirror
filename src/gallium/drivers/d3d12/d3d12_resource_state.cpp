@@ -38,9 +38,15 @@ static bool
 desired_resource_state_init(d3d12_desired_resource_state *state, uint32_t subresource_count)
 {
    state->homogenous = true;
+   state->pending_memory_barrier = false;
    state->num_subresources = subresource_count;
    state->subresource_states = (D3D12_RESOURCE_STATES *)calloc(subresource_count, sizeof(D3D12_RESOURCE_STATES));
-   return state->subresource_states != nullptr;
+   if (!state->subresource_states)
+      return false;
+
+   if (subresource_count > 0)
+      state->subresource_states[0] = UNKNOWN_RESOURCE_STATE;
+   return true;
 }
 
 static void
