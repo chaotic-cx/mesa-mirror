@@ -18,7 +18,11 @@ static inline float roundf(float x)
    return trunc(x + copysign(0.5f - 0.25f * CL_FLT_EPSILON, x));
 }
 
-static inline long long llroundf(float x)
+/* long long is a reserved type name in OpenCL C, intended for a future
+ * 128-bit integer type. Let's use long instead here, which is always
+ * 64-bit in OpenCL C anyway.
+ */
+static inline long llroundf(float x)
 {
    return roundf(x);
 }
