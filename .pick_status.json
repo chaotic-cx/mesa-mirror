@@ -11314,7 +11314,7 @@
         "description": "nir: consider VARYING_SLOT_CULL_PRIMITIVE as a sysval output",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "473ef0b6fb52ce91a16ca083c7be83fb605851a5",
         "notes": null
