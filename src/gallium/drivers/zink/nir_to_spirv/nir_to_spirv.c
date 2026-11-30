@@ -340,6 +340,7 @@ get_scope(mesa_scope scope)
       [SCOPE_WORKGROUP] = SpvScopeWorkgroup,
       [SCOPE_QUEUE_FAMILY] = SpvScopeQueueFamily,
       [SCOPE_DEVICE] = SpvScopeDevice,
+      [SCOPE_CROSS_DEVICE] = SpvScopeCrossDevice,
    };
    return conv[scope];
 }

@@ -2948,6 +2948,7 @@ translate_nir_scope(mesa_scope scope)
    case SCOPE_QUEUE_FAMILY: return scope_queuefamily;
    case SCOPE_DEVICE: return scope_device;
    case SCOPE_SHADER_CALL: return scope_invocation;
+   case SCOPE_CROSS_DEVICE: break;
    }
    UNREACHABLE("invalid scope");
 }

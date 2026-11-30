@@ -516,6 +516,7 @@ mesa_scope_name(mesa_scope scope)
       ENUM(SCOPE_WORKGROUP),
       ENUM(SCOPE_QUEUE_FAMILY),
       ENUM(SCOPE_DEVICE),
+      ENUM(SCOPE_CROSS_DEVICE),
    };
    return NAME(scope);
 }

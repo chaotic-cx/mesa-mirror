@@ -1659,6 +1659,7 @@ typedef enum {
    SCOPE_WORKGROUP,
    SCOPE_QUEUE_FAMILY,
    SCOPE_DEVICE,
+   SCOPE_CROSS_DEVICE,
 } mesa_scope;
 
 const char *mesa_scope_name(mesa_scope scope);
