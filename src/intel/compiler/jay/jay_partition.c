@@ -429,10 +429,17 @@ jay_partition_grf(jay_shader *shader)
       /* We want to determine a good GPR/UGPR split by the demand calculation.
        * At minimum we need to not spill UGPRs, but if GPR pressure is low we
        * want to take extra UGPRs to reduce shuffling.
+       *
+       * TODO: There is a LOT of room for improvement in this heuristic. We
+       * should revisit and experiment.
        */
-      unsigned bonus_grfs = 4 * grf_per_gpr;
-      if ((uniform_grfs + estimate_nonunif_grf + bonus_grfs) <= hw_grfs) {
-         uniform_grfs += bonus_grfs;
+      if (estimate_nonunif_grf == 0) {
+         uniform_grfs = hw_grfs;
+      } else {
+         unsigned bonus_grfs = 4 * grf_per_gpr;
+         if ((uniform_grfs + estimate_nonunif_grf + bonus_grfs) <= hw_grfs) {
+            uniform_grfs += bonus_grfs;
+         }
       }
 
       /* Finally, we need to snap to GPR bounds */
