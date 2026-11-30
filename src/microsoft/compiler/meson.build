@@ -12,6 +12,7 @@ files_libdxil_compiler = files(
   'dxil_nir_lower_int_cubemaps.c',
   'dxil_nir_lower_int_samplers.c',
   'dxil_nir_lower_vs_vertex_conversion.c',
+  'dxil_nir_lower_vulkan_ssbo_var_ptrs.c',
   'dxil_signature.c',
   'dxil_nir_tess.c',
   'nir_to_dxil.c',

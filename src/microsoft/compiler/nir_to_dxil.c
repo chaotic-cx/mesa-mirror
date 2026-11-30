@@ -29,6 +29,7 @@
 #include "dxil_function.h"
 #include "dxil_module.h"
 #include "dxil_nir.h"
+#include "dxil_nir_lower_vulkan_ssbo_var_ptrs.h"
 #include "dxil_signature.h"
 
 #include "nir/nir_builder.h"
@@ -6728,9 +6729,37 @@ nir_to_dxil_impl(struct ntd_context *ctx, struct blob *blob)
    NIR_PASS(_, s, dxil_nir_lower_system_values);
    NIR_PASS(_, s, nir_lower_io_to_scalar, nir_var_shader_in | nir_var_system_value | nir_var_shader_out, NULL, NULL);
 
+   /* Bound-mode SSBO variable pointer lowering must run inside nir_to_dxil_impl()
+    * around optimize_nir(), nir_opt_load_store_vectorize, and
+    * nir_lower_mem_access_bit_sizes so ids fold before resolving to handles.
+    */
+   struct dxil_nir_vulkan_ssbo_var_ptr_state ssbo_var_ptrs = { 0 };
+   bool lowered_bound_ssbo_var_ptrs = false;
+   if (opts->environment == DXIL_ENVIRONMENT_VULKAN && !opts->vulkan_bindless) {
+      if (!dxil_nir_lower_vulkan_ssbo_var_ptrs_prepare(s, ctx->ralloc_ctx,
+                                                       &ssbo_var_ptrs,
+                                                       &lowered_bound_ssbo_var_ptrs))
+         return false;
+      if (lowered_bound_ssbo_var_ptrs)
+         NIR_PASS(_, s, dxil_nir_lower_vulkan_ssbo_var_ptrs, &ssbo_var_ptrs);
+   }
+
    /* Do a round of optimization to try to vectorize loads/stores. Otherwise the addresses used for loads
     * might be too opaque for the pass to see that they're next to each other. */
    optimize_nir(s, opts);
+
+   /* Resolve constant bound-mode SSBO ids back to real descriptors before
+    * nir_opt_load_store_vectorize, whose nir_chase_binding() treats raw
+    * constant resource indices as GL bindings and could misattribute
+    * ACCESS_RESTRICT from an unrelated binding.
+    */
+   if (lowered_bound_ssbo_var_ptrs) {
+      bool resolved_const = false;
+      NIR_PASS(resolved_const, s, dxil_nir_resolve_vulkan_ssbo_var_ptrs_const,
+               &ssbo_var_ptrs);
+      if (resolved_const)
+         NIR_PASS(_, s, nir_opt_cse);
+   }
 
 /* Vectorize UBO/SSBO accesses aggressively. This can help increase alignment to enable us to do better
     * chunking of loads and stores after lowering bit sizes. Ignore load/store size limitations here, we'll
@@ -6751,6 +6780,11 @@ nir_to_dxil_impl(struct ntd_context *ctx, struct blob *blob)
       .cb_data = &mem_size_data
    };
    NIR_PASS(_, s, nir_lower_mem_access_bit_sizes, &mem_size_options);
+
+   if (opts->environment == DXIL_ENVIRONMENT_VULKAN) {
+      NIR_PASS(_, s, dxil_nir_resolve_vulkan_ssbo_var_ptrs,
+               lowered_bound_ssbo_var_ptrs ? &ssbo_var_ptrs : NULL);
+   }
 
    /* Lastly, conver byte-address UBO loads to vec-addressed. This pass can also deal with selecting sub-
     * components from the load and dealing with vec-straddling loads. */
