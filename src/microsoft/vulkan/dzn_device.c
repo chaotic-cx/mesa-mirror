@@ -2312,6 +2312,34 @@ dzn_device_check_status(struct vk_device *dev)
    return VK_SUCCESS;
 }
 
+static bool
+dzn_device_needs_bindless(const struct vk_device *vk)
+{
+   const struct vk_features *f = &vk->enabled_features;
+
+   return f->descriptorIndexing ||
+          f->shaderUniformBufferArrayNonUniformIndexing ||
+          f->shaderSampledImageArrayNonUniformIndexing ||
+          f->shaderStorageBufferArrayNonUniformIndexing ||
+          f->shaderStorageImageArrayNonUniformIndexing ||
+          f->shaderInputAttachmentArrayNonUniformIndexing ||
+          f->shaderUniformTexelBufferArrayNonUniformIndexing ||
+          f->shaderStorageTexelBufferArrayNonUniformIndexing ||
+          f->descriptorBindingUniformBufferUpdateAfterBind ||
+          f->descriptorBindingSampledImageUpdateAfterBind ||
+          f->descriptorBindingStorageImageUpdateAfterBind ||
+          f->descriptorBindingStorageBufferUpdateAfterBind ||
+          f->descriptorBindingUniformTexelBufferUpdateAfterBind ||
+          f->descriptorBindingStorageTexelBufferUpdateAfterBind ||
+          f->descriptorBindingUpdateUnusedWhilePending ||
+          f->descriptorBindingPartiallyBound ||
+          f->descriptorBindingVariableDescriptorCount ||
+          f->runtimeDescriptorArray ||
+          f->bufferDeviceAddress ||
+          vk->enabled_extensions.EXT_descriptor_indexing ||
+          vk->enabled_extensions.EXT_buffer_device_address;
+}
+
 static VkResult
 dzn_device_create(struct dzn_physical_device *pdev,
                   const VkDeviceCreateInfo *pCreateInfo,
@@ -2481,10 +2509,7 @@ dzn_device_create(struct dzn_physical_device *pdev,
 
    device->support_static_samplers = true;
    device->bindless = (instance->debug_flags & DZN_DEBUG_BINDLESS) != 0 ||
-      device->vk.enabled_features.descriptorIndexing ||
-      device->vk.enabled_extensions.EXT_descriptor_indexing ||
-      device->vk.enabled_features.bufferDeviceAddress ||
-      device->vk.enabled_extensions.EXT_buffer_device_address;
+      dzn_device_needs_bindless(&device->vk);
 
    if (device->bindless) {
       uint32_t sampler_count = MIN2(pdev->options19.MaxSamplerDescriptorHeapSize, 4000);
