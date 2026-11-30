@@ -747,7 +747,9 @@ d3d12_compare_shader_keys(struct d3d12_selection_context* sel_ctx, const d3d12_s
       break;
    case MESA_SHADER_TESS_EVAL:
       if (expect->ds.tcs_vertices_out != have->ds.tcs_vertices_out ||
-          expect->ds.prev_patch_outputs != have->ds.prev_patch_outputs)
+          expect->ds.prev_patch_outputs != have->ds.prev_patch_outputs ||
+          memcmp(expect->ds.prev_tcs_out_sig, have->ds.prev_tcs_out_sig,
+                 sizeof(expect->ds.prev_tcs_out_sig)) != 0)
          return false;
       break;
    case MESA_SHADER_FRAGMENT:
@@ -840,6 +842,8 @@ d3d12_shader_key_hash(const d3d12_shader_key *key)
    case MESA_SHADER_TESS_EVAL:
       hash += key->ds.tcs_vertices_out;
       hash += key->ds.prev_patch_outputs;
+      hash = _mesa_hash_data_with_seed(key->ds.prev_tcs_out_sig,
+                                       sizeof(key->ds.prev_tcs_out_sig), hash);
       break;
    default:
       /* No type specific information to hash for other stages. */
@@ -876,8 +880,7 @@ d3d12_fill_shader_key(struct d3d12_selection_context *sel_ctx,
       key->hs.all = 0;
       break;
    case MESA_SHADER_TESS_EVAL:
-      key->ds.tcs_vertices_out = 0;
-      key->ds.prev_patch_outputs = 0;
+      memset(&key->ds, 0, sizeof(key->ds));
       break;
    case MESA_SHADER_COMPUTE:
       memset(key->cs.workgroup_size, 0, sizeof(key->cs.workgroup_size));
@@ -894,8 +897,11 @@ d3d12_fill_shader_key(struct d3d12_selection_context *sel_ctx,
       key->prev_has_frac_outputs = prev->has_frac_outputs;
       key->prev_varying_frac_outputs = prev->varying_frac_outputs;
 
-      if (stage == MESA_SHADER_TESS_EVAL)
+      if (stage == MESA_SHADER_TESS_EVAL) {
          key->ds.prev_patch_outputs = prev->initial->info.patch_outputs_written;
+         if (prev->stage == MESA_SHADER_TESS_CTRL)
+            memcpy(key->ds.prev_tcs_out_sig, prev->tcs_out_sig, sizeof(key->ds.prev_tcs_out_sig));
+      }
 
       /* Set the provoking vertex based on the previous shader output. Only set the
        * key value if the driver actually supports changing the provoking vertex though */
@@ -1187,7 +1193,7 @@ select_shader_variant(struct d3d12_selection_context *sel_ctx, d3d12_shader_sele
       /* Pad TES input signature so HS<->DS match for D3D12 pipeline validation. */
       if (new_nir_variant->info.stage == MESA_SHADER_TESS_EVAL &&
           prev->initial->info.stage == MESA_SHADER_TESS_CTRL) {
-         dxil_nir_pad_tes_input_signature(new_nir_variant, prev->initial);
+         NIR_PASS(_, new_nir_variant, dxil_nir_pad_tes_input_signature, prev->initial);
       }
 
       dxil_reassign_driver_locations(new_nir_variant, nir_var_shader_in, key.prev_varying_outputs,
@@ -1326,6 +1332,23 @@ update_so_info(struct pipe_stream_output_info *so_info,
    return so_outputs;
 }
 
+static void
+hash_glsl_type(blake3_hasher *ctx, const struct glsl_type *type)
+{
+   uint32_t hdr[] = {
+      (uint32_t)glsl_get_base_type(type),
+      glsl_get_vector_elements(type) | (glsl_get_matrix_columns(type) << 8),
+      glsl_get_length(type),
+   };
+   _mesa_blake3_update(ctx, hdr, sizeof(hdr));
+   if (glsl_type_is_array(type)) {
+      hash_glsl_type(ctx, glsl_get_array_element(type));
+   } else if (glsl_type_is_struct_or_ifc(type)) {
+      for (unsigned i = 0; i < glsl_get_length(type); i++)
+         hash_glsl_type(ctx, glsl_get_struct_field(type, i));
+   }
+}
+
 static struct d3d12_shader_selector *
 d3d12_create_shader_impl(struct d3d12_context *ctx,
                          struct d3d12_shader_selector *sel,
@@ -1398,6 +1421,29 @@ d3d12_create_shader_impl(struct d3d12_context *ctx,
                     (var->data.location - VARYING_SLOT_VAR0) *
                     DXIL_IO_ROW_COMPONENTS + var->data.location_frac);
       }
+   }
+
+   if (nir->info.stage == MESA_SHADER_TESS_CTRL) {
+      blake3_hasher hash_ctx;
+      _mesa_blake3_init(&hash_ctx);
+      _mesa_blake3_update(&hash_ctx, &nir->info.outputs_read, sizeof(nir->info.outputs_read));
+      _mesa_blake3_update(&hash_ctx, &nir->info.patch_outputs_read, sizeof(nir->info.patch_outputs_read));
+      nir_foreach_variable_with_modes(var, nir, nir_var_shader_out) {
+         const struct glsl_type *elem =
+            nir_is_arrayed_io(var, MESA_SHADER_TESS_CTRL) ?
+            glsl_get_array_element(var->type) : var->type;
+         uint32_t info[] = {
+            (uint32_t)var->data.location,
+            var->data.location_frac | ((uint32_t)var->data.patch << 8) |
+               ((uint32_t)var->data.compact << 9) |
+               ((uint32_t)var->data.interpolation << 10) |
+               ((uint32_t)var->data.centroid << 13) |
+               ((uint32_t)var->data.sample << 14),
+         };
+         _mesa_blake3_update(&hash_ctx, info, sizeof(info));
+         hash_glsl_type(&hash_ctx, elem);
+      }
+      _mesa_blake3_final(&hash_ctx, sel->tcs_out_sig);
    }
 
    /* Keep this initial shader as the blue print for possible variants */

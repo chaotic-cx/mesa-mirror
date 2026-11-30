@@ -819,7 +819,7 @@ dxil_spirv_nir_link(nir_shader *nir, nir_shader *prev_stage_nir,
          prev_stage_nir->info.tess = nir->info.tess;
 
          /* Pad TES input signature so HS<->DS match for D3D12 pipeline validation. */
-         dxil_nir_pad_tes_input_signature(nir, prev_stage_nir);
+         NIR_PASS(_, nir, dxil_nir_pad_tes_input_signature, prev_stage_nir);
       }
 
       dxil_reassign_driver_locations(nir, nir_var_shader_in, prev_stage_nir->info.outputs_written, NULL);
