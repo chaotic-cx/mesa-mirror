@@ -645,8 +645,8 @@ _mesa_update_renderbuffer_surface(struct gl_context *ctx,
                            last_layer);
    }
 
-   int nr_samples = rb->rtt_nr_samples;
-   if (rb->rtt_nr_samples && rb->rtt_nr_samples != resource->nr_samples) {
+   unsigned nr_samples = rb->rtt_nr_samples > 1 ? rb->rtt_nr_samples : 0;
+   if (nr_samples && nr_samples != resource->nr_samples) {
       assert(!resource->nr_samples);
       /* EXT_multisampled_render_to_texture:
 

@@ -124,7 +124,6 @@ spec@ext_transform_feedback@tessellation quad_strip wireframe,Fail
 spec@!opengl 1.5@gl-1.5-gen-buffers-unique,Crash
 spec@ext_multisampled_render_to_texture@render,Crash
 spec@ext_multisampled_render_to_texture@render@mipmap level 1,Fail
-spec@ext_multisampled_render_to_texture@valid-usage,Crash
 spec@ext_multisampled_render_to_texture2@valid-usage,Crash
 spec@khr_texture_compression_astc@sliced-3d-miptree-gles srgb-fp,Fail
 spec@khr_texture_compression_astc@sliced-3d-miptree-gles srgb-fp@sRGB decode full precision,Fail
