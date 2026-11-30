@@ -27,7 +27,7 @@
 #ifndef ETNAVIV_FORMAT_H_
 #define ETNAVIV_FORMAT_H_
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "util/format/u_format.h"
 #include "pipe/p_state.h"
 #include <stdint.h>

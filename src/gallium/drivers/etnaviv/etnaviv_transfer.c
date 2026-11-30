@@ -45,7 +45,7 @@
 #include "util/u_transfer.h"
 #include "util/u_transfer_helper.h"
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "hw/common_3d.xml.h"
 
 #include "drm-uapi/drm_fourcc.h"

@@ -24,7 +24,7 @@
 #ifndef H_TRANSLATE
 #define H_TRANSLATE
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "pipe/p_defines.h"
 #include "util/format/u_formats.h"
 #include "pipe/p_state.h"

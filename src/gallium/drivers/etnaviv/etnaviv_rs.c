@@ -45,7 +45,7 @@
 #include "util/u_memory.h"
 #include "util/u_surface.h"
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "hw/state.xml.h"
 #include "hw/state_3d.xml.h"
 

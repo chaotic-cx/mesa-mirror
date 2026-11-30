@@ -34,7 +34,7 @@
 #include "etnaviv_translate.h"
 #include "etnaviv_yuv.h"
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "util/box.h"
 #include "util/detect_arch.h"
 #include "util/u_inlines.h"

@@ -34,7 +34,7 @@
 #include "etnaviv_texture_state.h"
 #include "etnaviv_translate.h"
 #include "etnaviv_yuv.h"
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "util/bitscan.h"
 #include "util/u_inlines.h"
 #include "util/u_memory.h"

@@ -46,7 +46,7 @@
 #include "etnaviv_transfer.h"
 #include "etnaviv_translate.h"
 #include "etnaviv_zsa.h"
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 
 #include "nir/nir_xfb_info.h"
 #include "pipe/p_context.h"

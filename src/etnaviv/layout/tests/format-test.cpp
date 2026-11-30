@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-#include "eil_format.h"
+#include "eil.h"
 
 #include "hw/common_3d.xml.h"
 #include "hw/state.xml.h"

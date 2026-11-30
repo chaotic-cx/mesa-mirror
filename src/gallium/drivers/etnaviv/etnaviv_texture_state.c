@@ -26,7 +26,7 @@
 
 #include "etnaviv_texture_state.h"
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "hw/common.xml.h"
 
 #include "etnaviv_clear_blit.h"

@@ -27,7 +27,7 @@
 
 #include "etnaviv_screen.h"
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "hw/common.xml.h"
 
 #include "etnaviv_compiler.h"

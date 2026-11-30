@@ -27,7 +27,7 @@
 
 #include "etnaviv_texture_desc.h"
 
-#include "layout/eil_format.h"
+#include "layout/eil.h"
 #include "hw/common.xml.h"
 #include "hw/texdesc_3d.xml.h"
 
