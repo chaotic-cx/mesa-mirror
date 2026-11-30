@@ -7264,7 +7264,7 @@
         "description": "spirv: fix lowering matrix multiply of transposes",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "393562f47b3a0a5f06f3c031e8e777dab6e6cc97",
         "notes": null
