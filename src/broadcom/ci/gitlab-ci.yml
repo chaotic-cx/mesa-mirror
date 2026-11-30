@@ -241,7 +241,7 @@ v3d-rpi5-gl:arm64:
     DEQP_SUITE: broadcom-rpi5-gl
     DEQP_FRACTION: 3
 
-.ci-tron-v3d-rpi5-gl:arm64:
+v3d-rpi5-gl-ci-tron:arm64:
   extends:
     - .ci-tron-arm64-test-gl
     - .ci-tron-broadcom-rpi5:arm64
@@ -252,11 +252,11 @@ v3d-rpi5-gl:arm64:
     CI_TRON_TIMEOUT__OVERALL__MINUTES: 20
     HWCI_START_WESTON: 1
     DEQP_SUITE: broadcom-rpi5-gl
-    DEQP_FRACTION: 4
+    DEQP_FRACTION: 3
 
 v3d-rpi5-gl-full:arm64:
   extends:
-    - .ci-tron-v3d-rpi5-gl:arm64
+    - v3d-rpi5-gl-ci-tron:arm64
     - .v3d-manual-rules
   timeout: 1h
   variables:
