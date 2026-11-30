@@ -269,9 +269,7 @@ brw_workaround_nomask_control_flow(brw_shader &s)
     * whether the flag register is live at any point.
     */
    foreach_block_reverse(block, s.cfg) {
-      BITSET_WORD flag_liveout = live_vars.block_data[block->num]
-                                               .flag_liveout[0];
-      STATIC_ASSERT(ARRAY_SIZE(live_vars.block_data[0].flag_liveout) == 1);
+      uint32_t flag_liveout = live_vars.block_data[block->num].flag_liveout;
 
       foreach_inst_in_block_reverse_safe(brw_inst, inst, block) {
          if (!inst->predicate && inst->exec_size >= 8)

@@ -94,7 +94,7 @@ brw_live_variables::setup_def_use()
                setup_one_read(bd, ip, var + j);
          }
 
-         bd->flag_use[0] |= inst->flags_read(devinfo) & ~bd->flag_def[0];
+         bd->flag_use |= inst->flags_read(devinfo) & ~bd->flag_def;
 
          /* Set def[] for this instruction */
          if (inst->dst.file == VGRF) {
@@ -105,7 +105,7 @@ brw_live_variables::setup_def_use()
          }
 
          if (!inst->predicate && inst->exec_size >= 8)
-            bd->flag_def[0] |= inst->flags_written(devinfo) & ~bd->flag_use[0];
+            bd->flag_def |= inst->flags_written(devinfo) & ~bd->flag_use;
 
          ip++;
       }
@@ -162,10 +162,10 @@ brw_live_variables::compute_live_variables()
                if (new_liveout)
                   bd->liveout[i] |= new_liveout;
             }
-            BITSET_WORD new_liveout = (child_bd->flag_livein[0] &
-                                       ~bd->flag_liveout[0]);
+            uint32_t new_liveout = (child_bd->flag_livein &
+                                    ~bd->flag_liveout);
             if (new_liveout)
-               bd->flag_liveout[0] |= new_liveout;
+               bd->flag_liveout |= new_liveout;
          }
 
          /* Update livein */
@@ -179,11 +179,11 @@ brw_live_variables::compute_live_variables()
                cont = true;
             }
          }
-         BITSET_WORD new_livein = (bd->flag_use[0] |
-                                   (bd->flag_liveout[0] &
-                                    ~bd->flag_def[0]));
-         if (new_livein & ~bd->flag_livein[0]) {
-            bd->flag_livein[0] |= new_livein;
+         uint32_t new_livein = (bd->flag_use |
+                                (bd->flag_liveout &
+                                 ~bd->flag_def));
+         if (new_livein & ~bd->flag_livein) {
+            bd->flag_livein |= new_livein;
             cont = true;
          }
       }
@@ -246,10 +246,10 @@ brw_live_variables::brw_live_variables(const brw_shader *s)
       block_data[i].defin = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
       block_data[i].defout = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
 
-      block_data[i].flag_def[0] = 0;
-      block_data[i].flag_use[0] = 0;
-      block_data[i].flag_livein[0] = 0;
-      block_data[i].flag_liveout[0] = 0;
+      block_data[i].flag_def = 0;
+      block_data[i].flag_use = 0;
+      block_data[i].flag_livein = 0;
+      block_data[i].flag_liveout = 0;
    }
 
    const brw_ip_ranges &ips = s->ip_ranges_analysis.require();

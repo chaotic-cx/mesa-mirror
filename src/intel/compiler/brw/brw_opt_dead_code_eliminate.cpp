@@ -21,11 +21,11 @@
  */
 static bool
 can_eliminate(const intel_device_info *devinfo, const brw_inst *inst,
-              BITSET_WORD *flag_live)
+              uint32_t flag_live)
 {
     return !inst->is_control_flow() &&
            !inst->has_side_effects() &&
-           !(flag_live[0] & inst->flags_written(devinfo)) &&
+           !(flag_live & inst->flags_written(devinfo)) &&
            !inst->writes_accumulator;
 }
 
@@ -60,7 +60,7 @@ can_omit_write(const brw_compiler *compiler, const brw_inst *inst, bool late)
 
 static bool
 can_eliminate_conditional_mod(const intel_device_info *devinfo,
-                              const brw_inst *inst, BITSET_WORD *flag_live)
+                              const brw_inst *inst, uint32_t flag_live)
 {
    /* CMP, CMPN, and CSEL must have a conditional modifier because the
     * modifier determines what the instruction does. SEL with a conditional
@@ -78,10 +78,10 @@ can_eliminate_conditional_mod(const intel_device_info *devinfo,
    /* The conditional modifier can be eliminated if none of the flags written
     * are read.
     */
-   const BITSET_WORD flags_written = inst->flags_written(devinfo);
+   const uint32_t flags_written = inst->flags_written(devinfo);
 
    assert(flags_written != 0);
-   return (flag_live[0] & flags_written) == 0;
+   return (flag_live & flags_written) == 0;
 }
 
 bool
@@ -95,13 +95,11 @@ brw_opt_dead_code_eliminate(brw_shader &s)
    const brw_live_variables &live_vars = s.live_analysis.require();
    int num_vars = live_vars.num_vars;
    BITSET_WORD *live = rzalloc_array(NULL, BITSET_WORD, BITSET_WORDS(num_vars));
-   BITSET_WORD *flag_live = rzalloc_array(NULL, BITSET_WORD, 1);
 
    foreach_block_reverse(block, s.cfg) {
       memcpy(live, live_vars.block_data[block->num].liveout,
              sizeof(BITSET_WORD) * BITSET_WORDS(num_vars));
-      memcpy(flag_live, live_vars.block_data[block->num].flag_liveout,
-             sizeof(BITSET_WORD));
+      uint32_t flag_live = live_vars.block_data[block->num].flag_liveout;
 
       foreach_inst_in_block_reverse_safe(brw_inst, inst, block) {
          if (inst->dst.file == VGRF) {
@@ -140,7 +138,7 @@ brw_opt_dead_code_eliminate(brw_shader &s)
          }
 
          if (!inst->predicate && inst->exec_size >= 8)
-            flag_live[0] &= ~inst->flags_written(devinfo);
+            flag_live &= ~inst->flags_written(devinfo);
 
          if (inst->opcode == BRW_OPCODE_NOP) {
             inst->remove();
@@ -157,12 +155,11 @@ brw_opt_dead_code_eliminate(brw_shader &s)
             }
          }
 
-         flag_live[0] |= inst->flags_read(devinfo);
+         flag_live |= inst->flags_read(devinfo);
       }
    }
 
    ralloc_free(live);
-   ralloc_free(flag_live);
 
    if (progress)
       s.invalidate_analysis(BRW_DEPENDENCY_INSTRUCTIONS);

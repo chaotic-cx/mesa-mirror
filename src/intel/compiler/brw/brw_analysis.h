@@ -440,10 +440,10 @@ public:
        */
       BITSET_WORD *defout;
 
-      BITSET_WORD flag_def[1];
-      BITSET_WORD flag_use[1];
-      BITSET_WORD flag_livein[1];
-      BITSET_WORD flag_liveout[1];
+      uint32_t flag_def;
+      uint32_t flag_use;
+      uint32_t flag_livein;
+      uint32_t flag_liveout;
 
       brw_range ip_range;
    };

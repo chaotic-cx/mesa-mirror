@@ -273,7 +273,7 @@ try_predicated_cmp(brw_shader &s, const brw_live_variables &live_vars,
 
    const unsigned flags_read_after_inst =
       flags_read_between(logic_inst, NULL, s.devinfo) |
-      live_vars.block_data[logic_inst->block->num].flag_liveout[0];
+      live_vars.block_data[logic_inst->block->num].flag_liveout;
 
    if (flags_read_after_inst & (nearer_flags & ~flags_written))
       return false;
