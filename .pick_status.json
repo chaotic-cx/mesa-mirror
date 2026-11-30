@@ -8984,7 +8984,7 @@
         "description": "ir3/cf: only fold when all uses convert to the same size",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f58e1ef7ec5f35d69d12a96c7a50991f595455db",
         "notes": null
