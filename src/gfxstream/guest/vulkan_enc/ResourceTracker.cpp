@@ -6122,17 +6122,36 @@ VkResult ResourceTracker::on_vkGetSemaphoreFdKHR(void* context, VkResult, VkDevi
             *pFd = (int)osHandle;
             return VK_SUCCESS;
         } else if (mFeatureInfo.hasVirtioGpuNativeSync) {
-            uint64_t syncId = ++mAtomicId;
-            int64_t osHandle = -1;
-
-            VkResult result = enc->vkGetSemaphoreGOOGLE(device, pGetFdInfo->semaphore, syncId,
-                                                        true /* do lock */);
-            if (result != VK_SUCCESS) {
-                mesa_loge("unable to get the semaphore");
-                return result;
+            VK_FROM_HANDLE(gfxstream_vk_semaphore, semInfo, pGetFdInfo->semaphore);
+            if (!semInfo) return VK_ERROR_OUT_OF_HOST_MEMORY;
+            if (semInfo->isTimeline) {
+                mesa_loge("SYNC_FD export is not supported for timeline semaphores");
+                return VK_ERROR_FEATURE_NOT_PRESENT;
             }
 
-            result = createFence(device, syncId, osHandle);
+            uint64_t syncId = 0;
+            int64_t osHandle = -1;
+
+            if (mHostSupportsSemaphoreSyncFdExport.load(std::memory_order_relaxed)) {
+                syncId = ++mAtomicId;
+                VkResult result = enc->vkGetSemaphoreGOOGLE(device, pGetFdInfo->semaphore, syncId,
+                                                            true /* do lock */);
+                if (result == VK_ERROR_FEATURE_NOT_PRESENT) {
+                    if (mHostSupportsSemaphoreSyncFdExport.exchange(false,
+                                                                    std::memory_order_relaxed)) {
+                        mesa_logw(
+                            "Host does not support vkGetSemaphoreGOOGLE without externalSync; "
+                            "falling back to immediate sync_file export");
+                    }
+                    // Pass 0 so older hosts skip VkFence unboxing and signal immediately.
+                    syncId = 0;
+                } else if (result != VK_SUCCESS) {
+                    mesa_loge("unable to get the semaphore");
+                    return result;
+                }
+            }
+
+            VkResult result = createFence(device, syncId, osHandle);
             if (result != VK_SUCCESS) {
                 mesa_loge("Failed to export sync handle for semaphore!");
                 return result;

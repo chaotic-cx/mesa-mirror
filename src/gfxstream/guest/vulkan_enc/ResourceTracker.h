@@ -795,6 +795,7 @@ class ResourceTracker {
     // 32 bits only for now, upper bits may be used later.
     std::atomic<uint32_t> mAtomicId = 0;
 #if defined(VK_USE_PLATFORM_ANDROID_KHR) || DETECT_OS_LINUX
+    std::atomic<bool> mHostSupportsSemaphoreSyncFdExport = true;
     int mSyncDeviceFd = -1;
 #endif
 
