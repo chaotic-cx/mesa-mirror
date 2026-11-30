@@ -111,9 +111,6 @@ spec@ext_framebuffer_multisample@alpha-to-coverage-no-draw-buffer-zero 2,Fail
 spec@ext_framebuffer_multisample@alpha-to-coverage-no-draw-buffer-zero 4,Fail
 spec@ext_framebuffer_multisample@draw-buffers-alpha-to-coverage 2,Fail
 spec@ext_framebuffer_multisample@draw-buffers-alpha-to-coverage 4,Fail
-spec@ext_framebuffer_multisample@formats 2,Fail
-spec@ext_framebuffer_multisample@formats 4,Fail
-spec@ext_framebuffer_multisample@formats all_samples,Fail
 spec@ext_framebuffer_multisample@sample-alpha-to-coverage 2 color,Fail
 spec@ext_framebuffer_multisample@sample-alpha-to-coverage 4 color,Fail
 
@@ -182,8 +179,6 @@ spec@egl 1.4@egl-arb-sync-shared-context egl-fence,Fail
 spec@egl 1.4@egl-arb-sync-shared-context released,Fail
 spec@egl 1.4@egl-arb-sync-shared-context threaded,Fail
 spec@egl 1.4@egl-arb-sync-shared-context unflushed,Fail
-spec@ext_multisampled_render_to_texture@valid-usage,Fail
-spec@ext_multisampled_render_to_texture@valid-usage@packed formats,Fail
 spec@khr_texture_compression_astc@miptree-gl srgb,Fail
 spec@khr_texture_compression_astc@miptree-gl srgb@sRGB decode,Fail
 spec@khr_texture_compression_astc@miptree-gles srgb,Fail
