@@ -120,7 +120,6 @@ static struct disk_cache* r300_get_disk_shader_cache(struct pipe_screen* pscreen
    .lower_fmod = true,                        \
    .lower_fsign = true,                       \
    .lower_fsqrt = true,                       \
-   .lower_ftrunc = true,                      \
    .lower_insert_byte = true,                 \
    .lower_insert_word = true,                 \
    .lower_uniforms_to_ubo = true,             \
@@ -182,6 +181,7 @@ static const nir_shader_compiler_options r300_fs_compiler_options = {
 
 static const nir_shader_compiler_options gallivm_compiler_options = {
    COMMON_NIR_OPTIONS_BASE,
+   .lower_ftrunc = true,
    .float_mul_add32 = nir_float_muladd_support_keep_weak_ffma,
    .has_fused_comp_and_csel = true,
    .max_unroll_iterations = 32,

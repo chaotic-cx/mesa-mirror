@@ -38,7 +38,10 @@ transform_trig_input_fs_r500 = [
 lowered_fsign = ('fadd', ('b2f', ('!flt', 0.0, a)),
                          ('fneg', ('b2f', ('!flt', a, 0.0))))
 
-r300_nir_fuse_fround_d3d9 = [
+r300_nir_opt_vs_rounding = [
+        # Don't truncate twice when converting a clamped value to an integer.
+        (('f2i32', ('fmin(is_used_once)', ('fmax(is_used_once)', ('ftrunc', 'a@32'), b), c)),
+         ('f2i32', ('fmin', ('fmax', a, b), c))),
         (('f2i32', ('fadd', a, ('fmul', lowered_fsign, 0.5))),
          ('f2i32', ('fround_even', a))),
         (('f2i32', ('fmad', lowered_fsign, 0.5, a)),
@@ -140,16 +143,17 @@ r300_nir_lower_comparison_fs = [
             ('fcsel_ge', ('fadd', a, ('fneg', b)), 1.0, 0.0)),
 ]
 
+# floor(abs(a)), shared by both signs of trunc(a).
+trunc_abs = ('fadd', ('fabs', a), ('fneg', ('ffract', ('fabs', a))))
+
 r300_nir_post_integer_lowering = [
-        # If ffloor result is used only for indirect constant load, we can get rid of it
-        # completely as ntt emits ARL by default which already does the flooring.
-        # This actually checks for the lowered ffloor(a) = a - ffract(a) patterns.
+        # ARL already floors indirect constant indices.
         (('fadd(is_only_used_by_load_ubo_vec4)', a, ('fneg', ('ffract', a))), a),
+        (('ftrunc(is_only_used_by_load_ubo_vec4)', 'a@32(is_a_number_not_negative)'), a),
         # This is a D3D9 pattern from Wine when shader wants ffloor instead of fround on register load.
         (('fround_even(is_only_used_by_load_ubo_vec4)', ('fadd', a, ('fneg', ('ffract', a)))), a),
-        # Lower ftrunc
-        (('ftrunc', 'a@32'), ('fcsel_ge', a, ('fadd', ('fabs', a), ('fneg', ('ffract', ('fabs', a)))),
-                                     ('fneg', ('fadd', ('fabs', a), ('fneg', ('ffract', ('fabs', a)))))))
+        (('ftrunc', 'a@32(is_a_number_not_negative)'), trunc_abs),
+        (('ftrunc', 'a@32'), ('fcsel_ge', a, trunc_abs, ('fneg', trunc_abs))),
 ]
 
 # Let CMP select the other operand of a boolean OR, saving a MAX.
@@ -218,8 +222,8 @@ def main():
         f.write(nir_algebraic.AlgebraicPass("r300_transform_fs_trig_input",
                                             transform_trig_input_fs_r500).render())
 
-        f.write(nir_algebraic.AlgebraicPass("r300_nir_fuse_fround_d3d9",
-                                            r300_nir_fuse_fround_d3d9).render())
+        f.write(nir_algebraic.AlgebraicPass("r300_nir_opt_vs_rounding",
+                                            r300_nir_opt_vs_rounding).render())
 
         f.write(nir_algebraic.AlgebraicPass("r300_nir_lower_bool_to_float",
                                             r300_nir_lower_bool_to_float).render())

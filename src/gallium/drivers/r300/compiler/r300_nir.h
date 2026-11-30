@@ -146,7 +146,7 @@ extern bool r300_transform_vs_trig_input(struct nir_shader *shader);
 
 extern bool r300_transform_fs_trig_input(struct nir_shader *shader);
 
-extern bool r300_nir_fuse_fround_d3d9(struct nir_shader *shader);
+extern bool r300_nir_opt_vs_rounding(struct nir_shader *shader);
 
 extern bool r300_nir_lower_bool_to_float(struct nir_shader *shader);
 

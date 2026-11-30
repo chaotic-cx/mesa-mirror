@@ -324,7 +324,7 @@ r300_optimize_nir(struct nir_shader *s, struct r300_screen *screen)
       if (s->info.stage == MESA_SHADER_VERTEX) {
          if (!is_r500)
             NIR_PASS(progress, s, r300_nir_lower_bool_to_float);
-         NIR_PASS(progress, s, r300_nir_fuse_fround_d3d9);
+         NIR_PASS(progress, s, r300_nir_opt_vs_rounding);
       }
       NIR_PASS(progress, s, nir_opt_constant_folding);
       NIR_PASS(progress, s, nir_opt_remove_phis);
