@@ -411,6 +411,11 @@ preprocess_nir(nir_shader *nir)
 
    v3d_optimize_nir(NULL, nir);
 
+   /* Lower any copies left by v3d_optimize_nir() before explicit I/O
+    * lowering, which cannot handle wildcard derefs.
+    */
+   NIR_PASS(_, nir, nir_lower_var_copies);
+
    NIR_PASS(_, nir, nir_lower_explicit_io,
             nir_var_mem_push_const,
             nir_address_format_32bit_offset);
@@ -426,8 +431,6 @@ preprocess_nir(nir_shader *nir)
    NIR_PASS(_, nir, nir_lower_load_const_to_scalar);
 
    /* Lower a bunch of stuff */
-   NIR_PASS(_, nir, nir_lower_var_copies);
-
    NIR_PASS(_, nir, nir_lower_indirect_derefs_to_if_else_trees,
             nir_var_shader_in, UINT32_MAX);
 
