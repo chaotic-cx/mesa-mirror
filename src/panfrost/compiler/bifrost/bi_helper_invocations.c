@@ -251,7 +251,8 @@ bi_is_tls_store(const bi_instr *I)
 void
 bi_analyze_helper_requirements(bi_context *ctx)
 {
-   BITSET_WORD *deps = calloc(sizeof(BITSET_WORD), ctx->ssa_alloc);
+   BITSET_WORD *deps =
+      calloc(sizeof(BITSET_WORD), BITSET_WORDS(ctx->ssa_alloc));
 
    /* Initialize with the sources of instructions consuming
     * derivatives and the sources of conditional branch instructions */
