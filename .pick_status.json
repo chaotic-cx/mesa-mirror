@@ -8194,7 +8194,7 @@
         "description": "brw/cse: Add surface_index to mem_inst_match()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "dfceddb18554084b8e68af65a36e0faed3426142",
         "notes": null
