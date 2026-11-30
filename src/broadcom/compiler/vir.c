@@ -2078,6 +2078,12 @@ v3d_attempt_compile(struct v3d_compile *c)
 
         v3d_optimize_nir(c, c->s);
 
+        /* Done after the last v3d_optimize_nir so that
+         * nir_opt_load_store_vectorize sees imul rather than umul24.
+         */
+        nir_opt_uub_options uub_options = {.opt_imul = true};
+        NIR_PASS(_, c->s, nir_opt_uub, &uub_options);
+
         const unsigned lower_flrp =
                 (c->s->options->lower_flrp16 ? 16 : 0) |
                 (c->s->options->lower_flrp32 ? 32 : 0) |
