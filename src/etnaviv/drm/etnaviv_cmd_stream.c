@@ -211,32 +211,21 @@ void etna_cmd_stream_flush(struct etna_cmd_stream *stream, int in_fence_fd,
 {
 	MESA_TRACE_FUNC();
 	struct etna_cmd_stream_priv *priv = etna_cmd_stream_priv(stream);
-	struct etna_gpu *gpu = priv->pipe->gpu;
 	int fence_fd = -1;
 
-	struct drm_etnaviv_gem_submit req = {
-		.pipe = gpu->core,
-		.exec_state = priv->pipe->id,
-		.bos = VOID2U64(priv->submit.bos),
+	struct etna_submit submit = {
+		.stream = stream->cs.buffer,
+		.stream_size = stream->cs.offset,
+		.bos = priv->submit.bos,
 		.nr_bos = priv->submit.nr_bos,
-		.relocs = VOID2U64(priv->submit.relocs),
+		.relocs = priv->submit.relocs,
 		.nr_relocs = priv->submit.nr_relocs,
-		.pmrs = VOID2U64(priv->submit.pmrs),
+		.pmrs = priv->submit.pmrs,
 		.nr_pmrs = priv->submit.nr_pmrs,
-		.stream = VOID2U64(stream->cs.buffer),
-		.stream_size = stream->cs.offset * 4, /* in bytes */
+		.in_fence_fd = in_fence_fd,
+		.out_fence_fd = out_fence_fd ? &fence_fd : NULL,
+		.no_implicit = in_fence_fd >= 0,
 	};
-
-	if (in_fence_fd >= 0) {
-		req.flags |= ETNA_SUBMIT_FENCE_FD_IN | ETNA_SUBMIT_NO_IMPLICIT;
-		req.fence_fd = in_fence_fd;
-	}
-
-	if (out_fence_fd)
-		req.flags |= ETNA_SUBMIT_FENCE_FD_OUT;
-
-	if (gpu->dev->use_softpin)
-		req.flags |= ETNA_SUBMIT_SOFTPIN;
 
 	if (stream->cs.offset == priv->offset_end_of_context_init && !out_fence_fd &&
 	    in_fence_fd < 0 && !priv->submit.nr_pmrs)
@@ -245,14 +234,12 @@ void etna_cmd_stream_flush(struct etna_cmd_stream *stream, int in_fence_fd,
 	if (likely(!is_noop)) {
 		int ret;
 
-		ret = drmCommandWriteRead(gpu->dev->fd, DRM_ETNAVIV_GEM_SUBMIT,
-				&req, sizeof(req));
+		ret = etna_pipe_submit(priv->pipe, &submit);
 
 		if (ret) {
 			ERROR_MSG("submit failed: %d (%s)", ret, strerror(errno));
 		} else {
-			priv->last_timestamp = req.fence;
-			fence_fd = req.fence_fd;
+			priv->last_timestamp = submit.fence;
 		}
 	}
 

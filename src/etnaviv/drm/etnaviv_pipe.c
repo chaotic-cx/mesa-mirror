@@ -73,3 +73,48 @@ struct etna_pipe *etna_pipe_new(struct etna_gpu *gpu, enum etna_pipe_id id)
 fail:
 	return NULL;
 }
+
+int etna_pipe_submit(struct etna_pipe *pipe, struct etna_submit *submit)
+{
+	MESA_TRACE_FUNC();
+	struct etna_gpu *gpu = pipe->gpu;
+	int ret;
+
+	struct drm_etnaviv_gem_submit req = {
+		.pipe = gpu->core,
+		.exec_state = pipe->id,
+		.bos = VOID2U64(submit->bos),
+		.nr_bos = submit->nr_bos,
+		.relocs = VOID2U64(submit->relocs),
+		.nr_relocs = submit->nr_relocs,
+		.pmrs = VOID2U64(submit->pmrs),
+		.nr_pmrs = submit->nr_pmrs,
+		.stream = VOID2U64(submit->stream),
+		.stream_size = submit->stream_size * 4, /* in bytes */
+	};
+
+	if (submit->no_implicit)
+		req.flags |= ETNA_SUBMIT_NO_IMPLICIT;
+
+	if (submit->in_fence_fd >= 0) {
+		req.flags |= ETNA_SUBMIT_FENCE_FD_IN;
+		req.fence_fd = submit->in_fence_fd;
+	}
+
+	if (submit->out_fence_fd)
+		req.flags |= ETNA_SUBMIT_FENCE_FD_OUT;
+
+	if (gpu->dev->use_softpin)
+		req.flags |= ETNA_SUBMIT_SOFTPIN;
+
+	ret = drmCommandWriteRead(gpu->dev->fd, DRM_ETNAVIV_GEM_SUBMIT,
+			&req, sizeof(req));
+	if (ret)
+		return ret;
+
+	submit->fence = req.fence;
+	if (submit->out_fence_fd)
+		*submit->out_fence_fd = req.fence_fd;
+
+	return 0;
+}

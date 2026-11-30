@@ -127,6 +127,30 @@ struct etna_pipe *etna_pipe_new(struct etna_gpu *gpu, enum etna_pipe_id id);
 void etna_pipe_del(struct etna_pipe *pipe);
 int etna_pipe_wait_ns(struct etna_pipe *pipe, uint32_t timestamp, uint64_t ns);
 
+struct drm_etnaviv_gem_submit_bo;
+struct drm_etnaviv_gem_submit_reloc;
+struct drm_etnaviv_gem_submit_pmr;
+
+struct etna_submit {
+	const uint32_t *stream;
+	uint32_t stream_size;	/* in 32-bit words */
+
+	const struct drm_etnaviv_gem_submit_bo *bos;
+	uint32_t nr_bos;
+	const struct drm_etnaviv_gem_submit_reloc *relocs;
+	uint32_t nr_relocs;
+	const struct drm_etnaviv_gem_submit_pmr *pmrs;
+	uint32_t nr_pmrs;
+
+	int in_fence_fd;	/* -1 for none */
+	int *out_fence_fd;	/* NULL if no fence fd is wanted */
+	bool no_implicit;
+
+	uint32_t fence;		/* out */
+};
+
+int etna_pipe_submit(struct etna_pipe *pipe, struct etna_submit *submit);
+
 
 /* buffer-object functions:
  */
