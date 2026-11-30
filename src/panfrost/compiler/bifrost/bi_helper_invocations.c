@@ -104,7 +104,8 @@ bi_add_branch_compare_values(const bi_instr *I, BITSET_WORD *deps)
    case BI_OPCODE_BRANCHZI:
    case BI_OPCODE_BRANCHC_I16:
    case BI_OPCODE_BRANCHC_I32:
-      BITSET_SET(deps, I->src[0].value);
+      if (bi_is_ssa(I->src[0]))
+         BITSET_SET(deps, I->src[0].value);
       break;
    case BI_OPCODE_BRANCH_F16:
    case BI_OPCODE_BRANCH_F32:
@@ -122,8 +123,10 @@ bi_add_branch_compare_values(const bi_instr *I, BITSET_WORD *deps)
    case BI_OPCODE_BRANCHZ_S32:
    case BI_OPCODE_BRANCHZ_U16:
    case BI_OPCODE_BRANCHZ_U32:
-      BITSET_SET(deps, I->src[0].value);
-      BITSET_SET(deps, I->src[1].value);
+      if (bi_is_ssa(I->src[0]))
+         BITSET_SET(deps, I->src[0].value);
+      if (bi_is_ssa(I->src[1]))
+         BITSET_SET(deps, I->src[1].value);
       break;
    default:
       break;
@@ -221,7 +224,7 @@ bi_helper_block_update(BITSET_WORD *deps, bi_block *block)
 
    bi_foreach_instr_in_block_rev(block, I) {
       /* If a destination is required by helper invocation... */
-      bi_foreach_dest(I, d) {
+      bi_foreach_ssa_dest(I, d) {
          if (!BITSET_TEST(deps, I->dest[d].value))
             continue;
 
@@ -278,7 +281,7 @@ bi_analyze_helper_requirements(bi_context *ctx)
 
       bool exec = false;
 
-      bi_foreach_dest(I, d)
+      bi_foreach_ssa_dest(I, d)
          exec |= BITSET_TEST(deps, I->dest[d].value);
 
       I->skip = !exec;
