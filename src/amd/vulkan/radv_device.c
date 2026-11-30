@@ -2141,12 +2141,15 @@ VKAPI_ATTR void VKAPI_CALL
 radv_GetDeviceImageSubresourceLayout(VkDevice device, const VkDeviceImageSubresourceInfo *pInfo,
                                      VkSubresourceLayout2 *pLayout)
 {
-   UNUSED VkResult result;
+   VkResult result;
    VkImage image;
 
    result =
       radv_image_create(device, &(struct radv_image_create_info){.vk_info = pInfo->pCreateInfo}, NULL, &image, true);
-   assert(result == VK_SUCCESS);
+   if (result != VK_SUCCESS) {
+      pLayout->subresourceLayout = (VkSubresourceLayout){0};
+      return;
+   }
 
    radv_GetImageSubresourceLayout2(device, image, pInfo->pSubresource, pLayout);
 
