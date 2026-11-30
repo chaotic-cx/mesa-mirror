@@ -423,7 +423,7 @@ struct radeon_info {
    bool has_trap_handler_support;
    bool kernel_has_modifiers;
    uint32_t userq_ip_mask; /* AMD_IP_* bits */
-   uint8_t address_prt_wa_control_bit;
+   uint32_t address_prt_wa_control_bit;
 
    struct ac_compiler_info compiler_info;
 
