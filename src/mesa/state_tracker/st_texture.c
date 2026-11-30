@@ -272,9 +272,14 @@ st_texture_image_insert_transfer(struct gl_texture_image *stImage,
 GLuint
 st_texture_image_resource_level(struct gl_texture_image *stImage)
 {
-   /* An image for a non-finalized texture object only has a single level. */
+   /* An image that isn't stored in the texture object's resource is usually
+    * stored on its own in a resource with a single level. But it can also
+    * still be stored in an older resource of the whole texture object, which
+    * was replaced when another level was redefined with a size that didn't
+    * fit it. That resource holds the image at its own level.
+    */
    if (stImage->pt != stImage->TexObject->pt)
-      return 0;
+      return stImage->pt->last_level == 0 ? 0 : stImage->Level;
 
    /* An immutable texture object may have views with an LOD offset. */
    if (stImage->TexObject->Immutable)
@@ -307,13 +312,9 @@ st_texture_image_map(struct st_context *st, struct gl_texture_image *stImage,
    if (!stImage->pt)
       return NULL;
 
-   if (stObj->pt != stImage->pt)
-      level = 0;
-   else
-      level = stImage->Level;
+   level = st_texture_image_resource_level(stImage);
 
    if (stObj->Immutable) {
-      level += stObj->Attrib.MinLevel;
       z += stObj->Attrib.MinLayer;
       if (stObj->pt->array_size > 1)
          d = MIN2(d, stObj->Attrib.NumLayers);

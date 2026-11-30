@@ -204,7 +204,8 @@ st_texture_image_insert_transfer(struct gl_texture_image *stImage,
 
 /**
  * Returns the level of the gl_texture_image with respect to the resource it
- * is allocated within. Example: returns 0 for non-finalized texture.
+ * is allocated within. Example: returns 0 for an image stored on its own in
+ * a single level resource.
  */
 GLuint
 st_texture_image_resource_level(struct gl_texture_image *stImage);
