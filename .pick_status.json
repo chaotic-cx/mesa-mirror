@@ -11944,7 +11944,7 @@
         "description": "freedreno: wait on in_fence_fd before linear transfer_map on shared resources",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0b98e84e9ba082b9aa00b24fded3fb56224c6fc6",
         "notes": null
