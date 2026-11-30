@@ -35,6 +35,7 @@
 #include "compiler/shader_info.h"
 
 #include "nir.h"
+#include "util/mesa-blake3.h"
 
 struct pipe_screen;
 struct d3d12_context;
@@ -158,6 +159,7 @@ struct d3d12_shader_key {
       struct {
          unsigned tcs_vertices_out;
          uint32_t prev_patch_outputs;
+         blake3_hash prev_tcs_out_sig;
       } ds;
 
       union {
@@ -267,6 +269,7 @@ struct d3d12_shader_selector {
 
    BITSET_DECLARE(varying_frac_inputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
    BITSET_DECLARE(varying_frac_outputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
+   blake3_hash tcs_out_sig;
 
    bool is_variant;
    union {
