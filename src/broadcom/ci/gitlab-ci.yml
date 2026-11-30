@@ -289,16 +289,6 @@ v3d-rpi5-opencl-cts-quick:
 
 v3d-rpi5-traces:arm64:
   extends:
-    - .igalia-bcm2712-rpi-5
-    - .broadcom-test:arm64-gl
-    - .piglit-traces-test
-    - .v3d-rules
-  timeout: 25m
-  variables:
-    PIGLIT_TRACES_FILE: traces-broadcom.yml
-
-v3d-rpi5-traces-citron:arm64:
-  extends:
     - .ci-tron-v3d-traces:arm64
     - .ci-tron-broadcom-rpi5:arm64
     - .v3d-rules
