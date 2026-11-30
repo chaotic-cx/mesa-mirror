@@ -1749,7 +1749,8 @@ find_accel_device()
 
    int n = pipe_loader_accel_probe(NULL, 0);
    devs = (struct pipe_loader_device **)malloc(sizeof(*devs) * n);
-   pipe_loader_accel_probe(devs, n);
+   int found = pipe_loader_accel_probe(devs, n);
+   n = MIN2(n, found);
 
    for (int i = 0; i < n; i++) {
       if (strstr("rocket", devs[i]->driver_name) ||
@@ -1772,7 +1773,8 @@ find_drm_device()
 
    int n = pipe_loader_probe(NULL, 0, false);
    devs = (struct pipe_loader_device **)malloc(sizeof(*devs) * n);
-   pipe_loader_probe(devs, n, false);
+   int found = pipe_loader_probe(devs, n, false);
+   n = MIN2(n, found);
 
    for (int i = 0; i < n; i++) {
       if (strstr("etnaviv", devs[i]->driver_name))
@@ -1811,6 +1813,13 @@ tflite_plugin_create_delegate(char **options_keys,
    teflon_debug("Teflon delegate: loaded %s driver\n", delegate->dev->driver_name);
 
    delegate->screen = pipe_loader_create_screen(delegate->dev, false);
+   if (delegate->screen == NULL) {
+      fprintf(stderr, "Couldn't create screen for %s\n", delegate->dev->driver_name);
+      pipe_loader_release(&delegate->dev, 1);
+      free(delegate);
+      return NULL;
+   }
+
    delegate->ml_dev = delegate->screen->get_ml_device(delegate->screen);
 
    return &delegate->base;
