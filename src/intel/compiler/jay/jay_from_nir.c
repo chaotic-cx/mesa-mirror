@@ -912,9 +912,10 @@ emit_lsc_fence(struct nir_to_jay_state *nj,
    nir_memory_semantics semantics = nir_intrinsic_memory_semantics(intrin);
    mesa_scope scope = nir_intrinsic_memory_scope(intrin);
 
-   enum lsc_fence_scope fence_scope = scope >= SCOPE_QUEUE_FAMILY ?
-                                        LSC_FENCE_TILE :
-                                        LSC_FENCE_THREADGROUP;
+   enum lsc_fence_scope fence_scope =
+      scope >= SCOPE_CROSS_DEVICE ? LSC_FENCE_SYSTEM_RELEASE :
+      scope >= SCOPE_QUEUE_FAMILY ? LSC_FENCE_TILE :
+                                    LSC_FENCE_THREADGROUP;
    enum lsc_flush_type flush_type =
       sfid == GEN_SFID_SLM ? LSC_FLUSH_TYPE_NONE :
                              translate_flush_type(semantics);
@@ -929,7 +930,7 @@ emit_lsc_fence(struct nir_to_jay_state *nj,
        * flush_type to the appropriate value, we also need to upgrade the scope
        * to at least TILE for the flush to actually take effect.
        */
-      fence_scope = LSC_FENCE_TILE;
+      fence_scope = MAX2(fence_scope, LSC_FENCE_TILE);
    }
 
    if (!(semantics & NIR_MEMORY_RELEASE) &&

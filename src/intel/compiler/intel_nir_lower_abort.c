@@ -81,14 +81,8 @@ abort_uint_deref(nir_builder *b, nir_deref_instr *buffer, nir_def *offset)
 static void
 emit_abort_fault(nir_builder *b)
 {
-   nir_def *fault_addr = nir_imm_int64(b, 0);
-   nir_def *payload = nir_imm_int(b, 1);
-   nir_barrier(b,
-               .execution_scope = SCOPE_SUBGROUP,
-               .memory_scope = SCOPE_DEVICE,
-               .memory_semantics = NIR_MEMORY_ACQ_REL,
-               .memory_modes = nir_var_mem_global);
-   nir_store_global(b, payload, fault_addr, .access = ACCESS_VOLATILE);
+   nir_store_global(b, nir_imm_int(b, 1), nir_imm_int64(b, 0),
+                    .access = ACCESS_VOLATILE);
 }
 
 static void
@@ -121,8 +115,9 @@ lower_abort_record(nir_builder *b, nir_deref_instr *buffer,
    }
    nir_pop_if(b, NULL);
 
-   /* Write payload first and flush before setting the per-record ready bit,
-    * so the host never observes a ready record ahead of its payload.
+   /* Write payload first and flush L1 and L3 to system memory before setting
+    * the per-record ready bit, so the host never observes a ready record
+    * ahead of its payload.
     */
    if (message_size > 0) {
       nir_deref_instr *dst =
@@ -132,7 +127,7 @@ lower_abort_record(nir_builder *b, nir_deref_instr *buffer,
       dst->cast.align_mul = 8;
       nir_copy_deref(b, dst, message);
 
-      nir_barrier(b, .memory_scope = SCOPE_DEVICE,
+      nir_barrier(b, .memory_scope = SCOPE_CROSS_DEVICE,
                   .memory_semantics = NIR_MEMORY_RELEASE,
                   .memory_modes = nir_var_mem_global);
    }
@@ -141,8 +136,15 @@ lower_abort_record(nir_builder *b, nir_deref_instr *buffer,
    nir_store_deref(b, length,
                    nir_imm_int(b, message_size | INTEL_SHADER_ABORT_RECORD_READY), ~0);
 
-   /* Only the first reservation may stop the queue, and only after marking
-    * its record ready.
+   /* Flush the ready marker from L3 to system memory before the queue faults
+    * or times out without executing a command-stream flush.
+    */
+   nir_barrier(b, .memory_scope = SCOPE_CROSS_DEVICE,
+               .memory_semantics = NIR_MEMORY_RELEASE,
+               .memory_modes = nir_var_mem_global);
+
+   /* Only the first reservation may stop the queue, and only after flushing
+    * its ready record.
     */
    nir_push_if(b, nir_ieq_imm(b, offset32, first_offset));
    {

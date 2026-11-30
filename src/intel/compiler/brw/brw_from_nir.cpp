@@ -4617,6 +4617,10 @@ lsc_fence_descriptor_for_intrinsic(const struct intel_device_info *devinfo,
    } else {
       if (nir_intrinsic_has_memory_scope(instr)) {
          switch (nir_intrinsic_memory_scope(instr)) {
+         case SCOPE_CROSS_DEVICE:
+            scope = LSC_FENCE_SYSTEM_RELEASE;
+            flush_type = LSC_FLUSH_TYPE_EVICT;
+            break;
          case SCOPE_DEVICE:
          case SCOPE_QUEUE_FAMILY:
             scope = LSC_FENCE_TILE;
