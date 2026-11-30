@@ -11954,7 +11954,7 @@
         "description": "freedreno: mark resources imported from memobj as valid",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6bef126c6214d68dccc82385f6bc91941ccabacc",
         "notes": null

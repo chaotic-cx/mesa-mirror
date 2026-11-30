@@ -1812,6 +1812,7 @@ fd_resource_from_memobj(struct pipe_screen *pscreen,
 
    /* Share the bo with the memory object. */
    fd_resource_set_bo(rsc, fd_bo_ref(memobj->bo));
+   rsc->valid = true;
 
    return prsc;
 }
