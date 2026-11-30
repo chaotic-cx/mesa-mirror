@@ -14,6 +14,15 @@ nir_builder_opcodes_h = custom_target(
   depend_files : nir_depends,
 )
 
+nir_builder_cl = custom_target(
+  'nir_builder.cl',
+  input : 'nir_builder_cl.py',
+  output : 'nir_builder.cl',
+  command : [prog_python, '@INPUT@'],
+  capture : true,
+  depend_files : nir_depends,
+)
+
 nir_constant_expressions_c = custom_target(
   'nir_constant_expressions.c',
   input : 'nir_constant_expressions.py',
@@ -379,7 +388,7 @@ inc_nir = include_directories('.')
 
 # Headers-only dependency
 idep_nir_headers = declare_dependency(
-  sources : [nir_opcodes_h, nir_builder_opcodes_h, nir_intrinsics_h, nir_intrinsics_indices_h,
+  sources : [nir_opcodes_h, nir_builder_opcodes_h, nir_builder_cl, nir_intrinsics_h, nir_intrinsics_indices_h,
              ir_expression_operation_h, builtin_types_h],
   include_directories : [inc_nir, inc_compiler, inc_src, inc_include],
 )
