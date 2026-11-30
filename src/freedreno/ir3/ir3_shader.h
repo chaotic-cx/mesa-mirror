@@ -1502,6 +1502,19 @@ ir3_shader_branchstack_hw(const struct ir3_shader_variant *v)
    return align(MIN2(v->branchstack, v->compiler->max_branchstack), 2);
 }
 
+/* The GPU launches workgroups in tiles of WGTILEWIDTH x WGTILEHEIGHT
+ * workgroups.
+ */
+static inline unsigned
+ir3_cs_wg_tile_height(unsigned local_size_y)
+{
+   assert(local_size_y > 0);
+   return (local_size_y % 8 == 0)   ? 3
+          : (local_size_y % 4 == 0) ? 5
+          : (local_size_y % 2 == 0) ? 9
+                                    : 17;
+}
+
 ENDC;
 
 #endif /* IR3_SHADER_H_ */

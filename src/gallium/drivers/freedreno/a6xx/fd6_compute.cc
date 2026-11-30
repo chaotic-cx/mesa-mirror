@@ -39,10 +39,7 @@ cs_program_emit_local_size(struct fd_screen *screen, fd_crb &crb,
       .supports_double_threadsize ? thrsz : THREAD128;
 
    if (CHIP >= A7XX) {
-      unsigned tile_height = (local_size[1] % 8 == 0)   ? 3
-                             : (local_size[1] % 4 == 0) ? 5
-                             : (local_size[1] % 2 == 0) ? 9
-                                                           : 17;
+      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
 
       crb.add(SP_CS_WGE_CNTL(CHIP,
          .linearlocalidregid = INVALID_REG,

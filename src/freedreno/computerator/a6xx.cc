@@ -216,10 +216,7 @@ cs_program_emit_regs(fd_cs &cs, struct kernel *kernel)
          .threadsize = thrsz,
       ));
    } else {
-      unsigned tile_height = (local_size[1] % 8 == 0)   ? 3
-                             : (local_size[1] % 4 == 0) ? 5
-                             : (local_size[1] % 2 == 0) ? 9
-                                                        : 17;
+      unsigned tile_height = ir3_cs_wg_tile_height(local_size[1]);
 
       crb.add(SP_CS_WGE_CNTL(CHIP,
          .linearlocalidregid = INVALID_REG,
