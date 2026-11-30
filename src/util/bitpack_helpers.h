@@ -114,7 +114,7 @@ util_bitpack_sint(int64_t v, uint32_t start, uint32_t end)
 ALWAYS_INLINE static uint64_t
 util_bitpack_sint_nonzero(int64_t v, uint32_t start, uint32_t end)
 {
-   assert(v != 0ll);
+   assert(v != 0);
    return util_bitpack_sint(v, start, end);
 }
 
