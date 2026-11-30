@@ -12014,7 +12014,7 @@
         "description": "microsoft, d3d12: Widen TES inputs to match wider HS output signatures",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "50ab52f135e42f6f52ccbfadf78b00eab0a2b3b6",
         "notes": null
