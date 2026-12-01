@@ -2016,6 +2016,60 @@ dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
 }
 
 static VkClearColorValue
+dzn_truncate_uint_clear_color(enum pipe_format pfmt,
+                              const VkClearColorValue *col)
+{
+   VkClearColorValue out = *col;
+
+   if (!util_format_is_pure_uint(pfmt))
+      return out;
+
+   const struct util_format_description *fmt_desc = util_format_description(pfmt);
+   for (uint32_t i = 0; i < 4; i++) {
+      unsigned char swz = fmt_desc->swizzle[i];
+      if (swz <= PIPE_SWIZZLE_W &&
+          fmt_desc->channel[swz].size > 0 &&
+          fmt_desc->channel[swz].size < 32)
+         out.uint32[i] &= BITFIELD_MASK(fmt_desc->channel[swz].size);
+   }
+
+   return out;
+}
+
+static bool
+dzn_clear_color_to_float(enum pipe_format pfmt,
+                         const VkClearColorValue *color,
+                         float vals[4])
+{
+   if (util_format_is_pure_integer(pfmt)) {
+      const struct util_format_description *fmt_desc = util_format_description(pfmt);
+      bool is_sint = util_format_is_pure_sint(pfmt);
+      for (uint32_t i = 0; i < 4; i++) {
+         unsigned char swz = fmt_desc->swizzle[i];
+         if (swz > PIPE_SWIZZLE_W) {
+            vals[i] = 0.0f;
+            continue;
+         }
+         if (is_sint) {
+            vals[i] = (float)color->int32[i];
+            if (vals[i] < -2147483648.0f || vals[i] >= 2147483648.0f ||
+                color->int32[i] != (int32_t)vals[i])
+               return false;
+         } else {
+            vals[i] = (float)color->uint32[i];
+            if (vals[i] >= 4294967296.0f ||
+                color->uint32[i] != (uint32_t)vals[i])
+               return false;
+         }
+      }
+   } else {
+      memcpy(vals, color->float32, sizeof(float) * 4);
+   }
+
+   return true;
+}
+
+static VkClearColorValue
 adjust_clear_color(struct dzn_physical_device *pdev,
                    VkFormat format, const VkClearColorValue *col)
 {
@@ -2232,35 +2286,18 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
          }
       }
    } else if (aspects & VK_IMAGE_ASPECT_COLOR_BIT) {
-      VkClearColorValue color = adjust_clear_color(pdev, view->vk.format, &value->color);
-      bool clear_with_cpy = false;
+      enum pipe_format pfmt = vk_format_to_pipe_format(view->vk.format);
+      VkClearColorValue raw_color =
+         dzn_truncate_uint_clear_color(pfmt, &value->color);
+      VkClearColorValue color =
+         adjust_clear_color(pdev, view->vk.format, &raw_color);
       float vals[4];
-
-      if (vk_format_is_sint(view->vk.format)) {
-         for (uint32_t i = 0; i < 4; i++) {
-            vals[i] = color.int32[i];
-            if (color.int32[i] != (int32_t)vals[i]) {
-               clear_with_cpy = true;
-               break;
-            }
-         }
-      } else if (vk_format_is_uint(view->vk.format)) {
-         for (uint32_t i = 0; i < 4; i++) {
-            vals[i] = color.uint32[i];
-            if (color.uint32[i] != (uint32_t)vals[i]) {
-               clear_with_cpy = true;
-               break;
-            }
-         }
-      } else {
-         for (uint32_t i = 0; i < 4; i++)
-            vals[i] = color.float32[i];
-      }
+      bool clear_with_cpy = !dzn_clear_color_to_float(pfmt, &color, vals);
 
       if (clear_with_cpy) {
          dzn_cmd_buffer_clear_rects_with_copy(cmdbuf, image,
                                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                              &value->color,
+                                              &raw_color,
                                               &range, rect_count, rects);
       } else {
          if (cmdbuf->enhanced_barriers) {
@@ -2303,36 +2340,21 @@ dzn_cmd_buffer_clear_color(struct dzn_cmd_buffer *cmdbuf,
 {
    struct dzn_physical_device *pdev =
       container_of(cmdbuf->vk.base.device->physical, struct dzn_physical_device, vk);
+   enum pipe_format pfmt = vk_format_to_pipe_format(image->vk.format);
+   VkClearColorValue raw_color = dzn_truncate_uint_clear_color(pfmt, col);
    if (!(image->desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) ||
        cmdbuf->type != D3D12_COMMAND_LIST_TYPE_DIRECT) {
-      dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, col, range_count, ranges);
+      dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
       return;
    }
 
-   VkClearColorValue color = adjust_clear_color(pdev, image->vk.format, col);
+   VkClearColorValue color = adjust_clear_color(pdev, image->vk.format, &raw_color);
    float clear_vals[4];
-
-   enum pipe_format pfmt = vk_format_to_pipe_format(image->vk.format);
    D3D12_BARRIER_LAYOUT restore_layout = D3D12_BARRIER_LAYOUT_COMMON;
 
-   if (util_format_is_pure_sint(pfmt)) {
-      for (uint32_t c = 0; c < ARRAY_SIZE(clear_vals); c++) {
-         clear_vals[c] = color.int32[c];
-         if (color.int32[c] != (int32_t)clear_vals[c]) {
-            dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, col, range_count, ranges);
-            return;
-         }
-      }
-   } else if (util_format_is_pure_uint(pfmt)) {
-      for (uint32_t c = 0; c < ARRAY_SIZE(clear_vals); c++) {
-         clear_vals[c] = color.uint32[c];
-         if (color.uint32[c] != (uint32_t)clear_vals[c]) {
-            dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, col, range_count, ranges);
-            return;
-         }
-      }
-   } else {
-      memcpy(clear_vals, color.float32, sizeof(clear_vals));
+   if (!dzn_clear_color_to_float(pfmt, &color, clear_vals)) {
+      dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
+      return;
    }
 
    for (uint32_t r = 0; r < range_count; r++) {
