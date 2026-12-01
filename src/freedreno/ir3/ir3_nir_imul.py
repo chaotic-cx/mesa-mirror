@@ -12,7 +12,7 @@ imul_lowering = [
         # with constant folding the (imul24, a, b).  Since this pass is
         # run late, and this is kinda imul related, this seems like a
         # good place for it:
-        (('iadd', ('imul24', 'a', 'b'), 'c'), ('imad24_ir3', 'a', 'b', 'c')),
+        (('iadd', ('imul24(is_only_used_by_iadd)', 'a', 'b'), 'c'), ('imad24_ir3', 'a', 'b', 'c')),
 ]
 
 
