@@ -1892,6 +1892,119 @@ dzn_cmd_buffer_set_render_targets(struct dzn_cmd_buffer *cmdbuf)
 }
 
 static void
+dzn_cmd_buffer_clear_rects_with_draw(struct dzn_cmd_buffer *cmdbuf,
+                                     const struct dzn_image *image,
+                                     VkFormat format,
+                                     const VkClearColorValue *color,
+                                     const VkImageSubresourceRange *range,
+                                     uint32_t rect_count,
+                                     const D3D12_RECT *rects)
+{
+   struct dzn_device *device = container_of(cmdbuf->vk.base.device, struct dzn_device, vk);
+   struct dzn_physical_device *pdev = container_of(device->vk.physical, struct dzn_physical_device, vk);
+   enum pipe_format pfmt = vk_format_to_pipe_format(format);
+   assert(util_format_is_pure_sint(pfmt) || util_format_is_pure_uint(pfmt));
+   assert(dzn_get_level_count(image, range) == 1);
+
+   DXGI_FORMAT out_format =
+      dzn_image_get_dxgi_format(pdev, format,
+                                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+                                VK_IMAGE_ASPECT_COLOR_BIT);
+   struct dzn_meta_clear_key key = {
+      .out_format = out_format,
+      .samples = (uint32_t)image->vk.samples,
+      .is_sint = util_format_is_pure_sint(pfmt),
+      .padding = 0,
+   };
+
+   ID3D12RootSignature *root_sig = NULL;
+   ID3D12PipelineState *pso = dzn_meta_clears_get_pso(device, &key, &root_sig);
+   if (!pso) {
+      vk_command_buffer_set_error(&cmdbuf->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      return;
+   }
+
+   uint32_t w = u_minify(image->vk.extent.width, range->baseMipLevel);
+   uint32_t h = u_minify(image->vk.extent.height, range->baseMipLevel);
+   D3D12_RECT full_rect = {
+      .left = 0,
+      .top = 0,
+      .right = (LONG)w,
+      .bottom = (LONG)h,
+   };
+   bool full_slice = !rect_count ||
+      (rect_count == 1 &&
+       rects[0].left <= 0 && rects[0].top <= 0 &&
+       rects[0].right >= (LONG)w && rects[0].bottom >= (LONG)h);
+   if (!rect_count) {
+      rects = &full_rect;
+      rect_count = 1;
+   }
+
+   if (cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].root_sig != root_sig) {
+      cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].root_sig = root_sig;
+      ID3D12GraphicsCommandList1_SetGraphicsRootSignature(cmdbuf->cmdlist, root_sig);
+   }
+   ID3D12GraphicsCommandList1_SetPipelineState(cmdbuf->cmdlist, pso);
+   ID3D12GraphicsCommandList1_IASetPrimitiveTopology(cmdbuf->cmdlist, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+   ID3D12GraphicsCommandList1_SetGraphicsRoot32BitConstants(cmdbuf->cmdlist, 0, 4, color->uint32, 0);
+
+   D3D12_VIEWPORT vp = {
+      .TopLeftX = 0,
+      .TopLeftY = 0,
+      .Width = (float)w,
+      .Height = (float)h,
+      .MinDepth = 0.0f,
+      .MaxDepth = 1.0f,
+   };
+   ID3D12GraphicsCommandList1_RSSetViewports(cmdbuf->cmdlist, 1, &vp);
+
+   uint32_t layer_count = dzn_get_layer_count(image, range);
+   for (uint32_t layer = 0; layer < layer_count; layer++) {
+      VkImageSubresourceRange slice_range = {
+         .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+         .baseMipLevel = range->baseMipLevel,
+         .levelCount = 1,
+         .baseArrayLayer = range->baseArrayLayer + layer,
+         .layerCount = 1,
+      };
+      if (full_slice) {
+         D3D12_DISCARD_REGION discard_region = {
+            .FirstSubresource =
+               dzn_image_range_get_subresource_index(image, &slice_range,
+                                                     VK_IMAGE_ASPECT_COLOR_BIT, 0, 0),
+            .NumSubresources = 1,
+         };
+         ID3D12GraphicsCommandList1_DiscardResource(cmdbuf->cmdlist, image->res, &discard_region);
+      }
+      D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, &slice_range, 0);
+      desc.Format = out_format;
+      D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
+      ID3D12GraphicsCommandList1_OMSetRenderTargets(cmdbuf->cmdlist, 1, &handle, false, NULL);
+
+      for (uint32_t r = 0; r < rect_count; r++) {
+         D3D12_RECT scissor = {
+            .left = MAX2(rects[r].left, 0),
+            .top = MAX2(rects[r].top, 0),
+            .right = MIN2(rects[r].right, (LONG)w),
+            .bottom = MIN2(rects[r].bottom, (LONG)h),
+         };
+         if (scissor.left >= scissor.right || scissor.top >= scissor.bottom)
+            continue;
+         ID3D12GraphicsCommandList1_RSSetScissorRects(cmdbuf->cmdlist, 1, &scissor);
+         ID3D12GraphicsCommandList1_DrawInstanced(cmdbuf->cmdlist, 3, 1, 0, 0);
+      }
+   }
+
+   cmdbuf->state.pipeline = NULL;
+   cmdbuf->state.dirty |= DZN_CMD_DIRTY_VIEWPORTS | DZN_CMD_DIRTY_SCISSORS;
+   if (cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].pipeline) {
+      cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].dirty |=
+         DZN_CMD_BINDPOINT_DIRTY_PIPELINE;
+   }
+}
+
+static void
 dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
                                      const struct dzn_image *image,
                                      VkImageLayout layout,
@@ -1899,6 +2012,7 @@ dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
                                      const VkImageSubresourceRange *range,
                                      uint32_t rect_count, D3D12_RECT *rects)
 {
+   assert(image->vk.samples == 1);
    enum pipe_format pfmt = vk_format_to_pipe_format(image->vk.format);
    uint32_t blksize = util_format_get_blocksize(pfmt);
    uint8_t buf[D3D12_TEXTURE_DATA_PITCH_ALIGNMENT * 3] = { 0 };
@@ -2218,7 +2332,7 @@ dzn_cmd_buffer_clear_ranges_with_copy(struct dzn_cmd_buffer *cmdbuf,
    }
 }
 
-static void
+static bool
 dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
                                 struct dzn_image_view *view,
                                 VkImageLayout layout,
@@ -2233,6 +2347,7 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
       container_of(view->vk.image, struct dzn_image, vk);
    struct dzn_physical_device *pdev =
       container_of(cmdbuf->vk.base.device->physical, struct dzn_physical_device, vk);
+   bool cleared_with_draw = false;
 
    VkImageSubresourceRange range = {
       .aspectMask = aspects,
@@ -2292,9 +2407,9 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
       VkClearColorValue color =
          adjust_clear_color(pdev, view->vk.format, &raw_color);
       float vals[4];
-      bool clear_with_cpy = !dzn_clear_color_to_float(pfmt, &color, vals);
+      bool fallback_clear = !dzn_clear_color_to_float(pfmt, &color, vals);
 
-      if (clear_with_cpy) {
+      if (fallback_clear && image->vk.samples == 1) {
          dzn_cmd_buffer_clear_rects_with_copy(cmdbuf, image,
                                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                               &raw_color,
@@ -2311,9 +2426,16 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
                                                                DZN_QUEUE_TRANSITION_FLUSH);
          }
 
-         D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, &range, 0);
-         D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
-         ID3D12GraphicsCommandList1_ClearRenderTargetView(cmdbuf->cmdlist, handle, vals, rect_count, rects);
+         if (fallback_clear) {
+            dzn_cmd_buffer_clear_rects_with_draw(cmdbuf, image, view->vk.format,
+                                                 &color, &range,
+                                                 rect_count, rects);
+            cleared_with_draw = true;
+         } else {
+            D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, &range, 0);
+            D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
+            ID3D12GraphicsCommandList1_ClearRenderTargetView(cmdbuf->cmdlist, handle, vals, rect_count, rects);
+         }
 
          if (cmdbuf->enhanced_barriers) {
             dzn_cmd_buffer_restore_layout(cmdbuf, image,
@@ -2328,6 +2450,8 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
          }
       }
    }
+
+   return cleared_with_draw;
 }
 
 static void
@@ -2350,9 +2474,10 @@ dzn_cmd_buffer_clear_color(struct dzn_cmd_buffer *cmdbuf,
 
    VkClearColorValue color = adjust_clear_color(pdev, image->vk.format, &raw_color);
    float clear_vals[4];
+   bool fallback_clear = !dzn_clear_color_to_float(pfmt, &color, clear_vals);
    D3D12_BARRIER_LAYOUT restore_layout = D3D12_BARRIER_LAYOUT_COMMON;
 
-   if (!dzn_clear_color_to_float(pfmt, &color, clear_vals)) {
+   if (fallback_clear && image->vk.samples == 1) {
       dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
       return;
    }
@@ -2372,17 +2497,27 @@ dzn_cmd_buffer_clear_color(struct dzn_cmd_buffer *cmdbuf,
                                                             DZN_QUEUE_TRANSITION_FLUSH);
       }
 
-      for (uint32_t lvl = 0; lvl < level_count; lvl++) {
-         VkImageSubresourceRange view_range = *range;
-
-         if (image->vk.image_type == VK_IMAGE_TYPE_3D) {
-            view_range.baseArrayLayer = 0;
-            view_range.layerCount = u_minify(image->vk.extent.depth, range->baseMipLevel + lvl);
+      if (fallback_clear) {
+         for (uint32_t lvl = 0; lvl < level_count; lvl++) {
+            VkImageSubresourceRange lvl_range = *range;
+            lvl_range.baseMipLevel += lvl;
+            lvl_range.levelCount = 1;
+            dzn_cmd_buffer_clear_rects_with_draw(cmdbuf, image, image->vk.format,
+                                                 &color, &lvl_range, 0, NULL);
          }
+      } else {
+         for (uint32_t lvl = 0; lvl < level_count; lvl++) {
+            VkImageSubresourceRange view_range = *range;
 
-         D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, &view_range, lvl);
-         D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
-         ID3D12GraphicsCommandList1_ClearRenderTargetView(cmdbuf->cmdlist, handle, clear_vals, 0, NULL);
+            if (image->vk.image_type == VK_IMAGE_TYPE_3D) {
+               view_range.baseArrayLayer = 0;
+               view_range.layerCount = u_minify(image->vk.extent.depth, range->baseMipLevel + lvl);
+            }
+
+            D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, &view_range, lvl);
+            D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
+            ID3D12GraphicsCommandList1_ClearRenderTargetView(cmdbuf->cmdlist, handle, clear_vals, 0, NULL);
+         }
       }
 
       if (cmdbuf->enhanced_barriers) {
@@ -4714,6 +4849,7 @@ dzn_CmdClearAttachments(VkCommandBuffer commandBuffer,
                         const VkClearRect *pRects)
 {
    VK_FROM_HANDLE(dzn_cmd_buffer, cmdbuf, commandBuffer);
+   bool restore_render_targets = false;
 
    for (unsigned i = 0; i < attachmentCount; i++) {
       VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -4748,23 +4884,28 @@ dzn_CmdClearAttachments(VkCommandBuffer commandBuffer,
          uint32_t view_mask = cmdbuf->state.multiview.view_mask;
          if (view_mask != 0) {
             u_foreach_bit(layer, view_mask) {
+               restore_render_targets |=
+                  dzn_cmd_buffer_clear_attachment(cmdbuf, view, layout,
+                                                  &pAttachments[i].clearValue,
+                                                  pAttachments[i].aspectMask,
+                                                  pRects[j].baseArrayLayer + layer,
+                                                  pRects[j].layerCount,
+                                                  1, &rect);
+            }
+         } else {
+            restore_render_targets |=
                dzn_cmd_buffer_clear_attachment(cmdbuf, view, layout,
                                                &pAttachments[i].clearValue,
                                                pAttachments[i].aspectMask,
-                                               pRects[j].baseArrayLayer + layer,
+                                               pRects[j].baseArrayLayer,
                                                pRects[j].layerCount,
                                                1, &rect);
-            }
-         } else {
-            dzn_cmd_buffer_clear_attachment(cmdbuf, view, layout,
-                                            &pAttachments[i].clearValue,
-                                            pAttachments[i].aspectMask,
-                                            pRects[j].baseArrayLayer,
-                                            pRects[j].layerCount,
-                                            1, &rect);
          }
       }
    }
+
+   if (restore_render_targets)
+      dzn_cmd_buffer_set_render_targets(cmdbuf);
 }
 
 static D3D12_RESOLVE_MODE
@@ -5099,8 +5240,6 @@ dzn_CmdBeginRendering(VkCommandBuffer commandBuffer,
                                                   VK_IMAGE_ASPECT_STENCIL_BIT);
    }
 
-   dzn_cmd_buffer_set_render_targets(cmdbuf);
-
    for (uint32_t a = 0; a < pRenderingInfo->colorAttachmentCount; a++) {
       const VkRenderingAttachmentInfo *att = &pRenderingInfo->pColorAttachments[a];
       VK_FROM_HANDLE(dzn_image_view, iview, att->imageView);
@@ -5165,6 +5304,8 @@ dzn_CmdBeginRendering(VkCommandBuffer commandBuffer,
          }
       }
    }
+
+   dzn_cmd_buffer_set_render_targets(cmdbuf);
 
    cmdbuf->state.multiview.num_views = MAX2(util_bitcount(pRenderingInfo->viewMask), 1);
    cmdbuf->state.multiview.view_mask = MAX2(pRenderingInfo->viewMask, 1);

@@ -411,6 +411,29 @@ out:
    return ret;
 }
 
+static bool
+dzn_meta_compile_and_copy_shader(struct dzn_device *device, nir_shader *nir,
+                                 D3D12_SHADER_BYTECODE *slot)
+{
+   D3D12_SHADER_BYTECODE bc = { 0 };
+   dzn_meta_compile_shader(device, nir, &bc);
+   if (!bc.pShaderBytecode || !bc.BytecodeLength) {
+      free((void *)bc.pShaderBytecode);
+      return false;
+   }
+
+   void *bytecode =
+      vk_alloc(&device->vk.alloc, bc.BytecodeLength, 8,
+               VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
+   if (bytecode) {
+      memcpy(bytecode, bc.pShaderBytecode, bc.BytecodeLength);
+      slot->pShaderBytecode = bytecode;
+      slot->BytecodeLength = bc.BytecodeLength;
+   }
+   free((void *)bc.pShaderBytecode);
+   return bytecode != NULL;
+}
+
 static const D3D12_SHADER_BYTECODE *
 dzn_meta_blits_get_vs(struct dzn_device *device)
 {
@@ -431,23 +454,16 @@ dzn_meta_blits_get_vs(struct dzn_device *device)
       NIR_PASS(_, nir, dxil_nir_lower_system_values_to_zero, system_values,
                 ARRAY_SIZE(system_values));
 
-      D3D12_SHADER_BYTECODE bc;
-
-      dzn_meta_compile_shader(device, nir, &bc);
-      meta->vs.pShaderBytecode =
-         vk_alloc(&device->vk.alloc, bc.BytecodeLength, 8,
-                  VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
-      if (meta->vs.pShaderBytecode) {
-         meta->vs.BytecodeLength = bc.BytecodeLength;
-         memcpy((void *)meta->vs.pShaderBytecode, bc.pShaderBytecode, bc.BytecodeLength);
-      }
-      free((void *)bc.pShaderBytecode);
+      dzn_meta_compile_and_copy_shader(device, nir, &meta->vs);
       ralloc_free(nir);
    }
 
+   const D3D12_SHADER_BYTECODE *out =
+      meta->vs.pShaderBytecode ? &meta->vs : NULL;
+
    mtx_unlock(&meta->shaders_lock);
 
-   return &meta->vs;
+   return out;
 }
 
 static const D3D12_SHADER_BYTECODE *
@@ -787,6 +803,159 @@ dzn_meta_blits_init(struct dzn_device *device)
    return VK_SUCCESS;
 }
 
+static VkResult
+dzn_meta_clears_init_shaders_locked(struct dzn_device *device, bool is_sint)
+{
+   struct dzn_meta_clears *meta = &device->clears;
+   struct dzn_instance *instance =
+      container_of(device->vk.physical->instance, struct dzn_instance, vk);
+
+   if (!meta->root_sig) {
+      D3D12_ROOT_PARAMETER1 root_param = {
+         .ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS,
+         .Constants = {
+            .ShaderRegister = 0,
+            .RegisterSpace = 0,
+            .Num32BitValues = 4,
+         },
+         .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL,
+      };
+      D3D12_VERSIONED_ROOT_SIGNATURE_DESC root_sig_desc = {
+         .Version = D3D_ROOT_SIGNATURE_VERSION_1_1,
+         .Desc_1_1 = {
+            .NumParameters = 1,
+            .pParameters = &root_param,
+            .Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE,
+         },
+      };
+
+      meta->root_sig = dzn_device_create_root_sig(device, &root_sig_desc);
+      if (!meta->root_sig)
+         return vk_error(instance, VK_ERROR_INITIALIZATION_FAILED);
+   }
+
+   if (!meta->psos) {
+      meta->psos = _mesa_hash_table_u64_create(NULL);
+      if (!meta->psos)
+         return vk_error(instance, VK_ERROR_OUT_OF_HOST_MEMORY);
+   }
+
+   if (!meta->vs.pShaderBytecode) {
+      glsl_type_singleton_init_or_ref();
+      nir_shader *nir = dzn_nir_clear_vs();
+
+      NIR_PASS(_, nir, nir_lower_system_values);
+
+      gl_system_value system_values[] = {
+         SYSTEM_VALUE_FIRST_VERTEX,
+         SYSTEM_VALUE_BASE_VERTEX,
+      };
+      NIR_PASS(_, nir, dxil_nir_lower_system_values_to_zero, system_values,
+               ARRAY_SIZE(system_values));
+
+      bool ok = dzn_meta_compile_and_copy_shader(device, nir, &meta->vs);
+      ralloc_free(nir);
+      glsl_type_singleton_decref();
+      if (!ok)
+         return vk_error(instance, VK_ERROR_OUT_OF_HOST_MEMORY);
+   }
+
+   D3D12_SHADER_BYTECODE *fs = &meta->fs[is_sint];
+   if (!fs->pShaderBytecode) {
+      glsl_type_singleton_init_or_ref();
+      nir_shader *nir =
+         dzn_nir_clear_fs(is_sint ? GLSL_TYPE_INT : GLSL_TYPE_UINT);
+      bool ok = dzn_meta_compile_and_copy_shader(device, nir, fs);
+      ralloc_free(nir);
+      glsl_type_singleton_decref();
+      if (!ok)
+         return vk_error(instance, VK_ERROR_OUT_OF_HOST_MEMORY);
+   }
+
+   return VK_SUCCESS;
+}
+
+ID3D12PipelineState *
+dzn_meta_clears_get_pso(struct dzn_device *device,
+                        const struct dzn_meta_clear_key *key,
+                        ID3D12RootSignature **root_sig)
+{
+   struct dzn_meta_clears *meta = &device->clears;
+   ID3D12PipelineState *pso = NULL;
+
+   uint64_t key_u64;
+   STATIC_ASSERT(sizeof(*key) == sizeof(key_u64));
+   memcpy(&key_u64, key, sizeof(key_u64));
+   assert(key_u64 != 0);
+
+   *root_sig = NULL;
+   mtx_lock(&meta->lock);
+
+   if (meta->psos)
+      pso = _mesa_hash_table_u64_search(meta->psos, key_u64);
+
+   if (!pso &&
+       dzn_meta_clears_init_shaders_locked(device, key->is_sint) == VK_SUCCESS) {
+      D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {
+         .pRootSignature = meta->root_sig,
+         .VS = meta->vs,
+         .PS = meta->fs[key->is_sint],
+         .BlendState = {
+            .RenderTarget[0] = {
+               .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL,
+            },
+         },
+         .SampleMask = D3D12_DEFAULT_SAMPLE_MASK,
+         .RasterizerState = {
+            .FillMode = D3D12_FILL_MODE_SOLID,
+            .CullMode = D3D12_CULL_MODE_NONE,
+            .DepthClipEnable = true,
+         },
+         .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+         .NumRenderTargets = 1,
+         .RTVFormats = { key->out_format },
+         .SampleDesc = {
+            .Count = key->samples,
+            .Quality = 0,
+         },
+         .Flags = D3D12_PIPELINE_STATE_FLAG_NONE,
+      };
+
+      if (SUCCEEDED(ID3D12Device1_CreateGraphicsPipelineState(device->dev, &desc,
+                                                              &IID_ID3D12PipelineState,
+                                                              (void **)&pso))) {
+         _mesa_hash_table_u64_insert(meta->psos, key_u64, pso);
+      }
+   }
+
+   if (pso)
+      *root_sig = meta->root_sig;
+
+   mtx_unlock(&meta->lock);
+   return pso;
+}
+
+static void
+dzn_meta_clears_finish(struct dzn_device *device)
+{
+   struct dzn_meta_clears *meta = &device->clears;
+
+   if (meta->root_sig)
+      ID3D12RootSignature_Release(meta->root_sig);
+
+   vk_free(&device->vk.alloc, (void *)meta->vs.pShaderBytecode);
+   for (uint32_t i = 0; i < ARRAY_SIZE(meta->fs); i++)
+      vk_free(&device->vk.alloc, (void *)meta->fs[i].pShaderBytecode);
+
+   if (meta->psos) {
+      hash_table_foreach(&meta->psos->table, he)
+         ID3D12PipelineState_Release((ID3D12PipelineState *)he->data);
+      _mesa_hash_table_u64_destroy(meta->psos);
+   }
+
+   mtx_destroy(&meta->lock);
+}
+
 void
 dzn_meta_finish(struct dzn_device *device)
 {
@@ -796,6 +965,7 @@ dzn_meta_finish(struct dzn_device *device)
    for (uint32_t i = 0; i < ARRAY_SIZE(device->indirect_draws); i++)
       dzn_meta_indirect_draw_finish(device, (struct dzn_indirect_draw_type) { .value = i });
 
+   dzn_meta_clears_finish(device);
    dzn_meta_blits_finish(device);
 }
 
@@ -803,6 +973,8 @@ VkResult
 dzn_meta_init(struct dzn_device *device)
 {
    struct dzn_physical_device *pdev = container_of(device->vk.physical, struct dzn_physical_device, vk);
+   mtx_init(&device->clears.lock, mtx_plain);
+
    VkResult result = dzn_meta_blits_init(device);
    if (result != VK_SUCCESS)
       return result;

@@ -175,6 +175,26 @@ const struct dzn_meta_blit *
 dzn_meta_blits_get_context(struct dzn_device *device,
                            const struct dzn_meta_blit_key *key);
 
+struct dzn_meta_clear_key {
+   DXGI_FORMAT out_format;
+   uint32_t samples : 8;
+   uint32_t is_sint : 1;
+   uint32_t padding : 23;
+};
+
+struct dzn_meta_clears {
+   mtx_t lock;
+   ID3D12RootSignature *root_sig;
+   D3D12_SHADER_BYTECODE vs;
+   D3D12_SHADER_BYTECODE fs[2];
+   struct hash_table_u64 *psos;
+};
+
+ID3D12PipelineState *
+dzn_meta_clears_get_pso(struct dzn_device *device,
+                        const struct dzn_meta_clear_key *key,
+                        ID3D12RootSignature **root_sig);
+
 #define MAX_SYNC_TYPES 3
 #define MAX_QUEUE_FAMILIES 2
 
@@ -292,6 +312,7 @@ struct dzn_device {
    struct dzn_meta_indirect_draw indirect_draws[DZN_NUM_INDIRECT_DRAW_TYPES];
    struct dzn_meta_triangle_fan_rewrite_index triangle_fan[DZN_NUM_INDEX_TYPE];
    struct dzn_meta_blits blits;
+   struct dzn_meta_clears clears;
 
    struct {
 #define DZN_QUERY_REFS_SECTION_SIZE 4096
