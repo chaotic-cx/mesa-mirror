@@ -499,6 +499,21 @@ radv_shader_stage_key_init(const struct radv_compiler_info *compiler_info, uint3
    }
 }
 
+void
+radv_shader_stage_init(VkShaderStageFlagBits stage, const char *entrypoint, const VkSpecializationInfo *spec_info,
+                       const void *pNext, const struct radv_shader_stage_key *key, struct radv_shader_stage *out_stage)
+{
+   memset(out_stage, 0, sizeof(*out_stage));
+
+   out_stage->stage = vk_to_mesa_shader_stage(stage);
+   out_stage->next_stage = MESA_SHADER_NONE;
+   out_stage->entrypoint = entrypoint;
+   out_stage->spec_info = spec_info;
+   out_stage->feedback.flags = VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT;
+   out_stage->key = *key;
+   out_stage->layout.mapping = vk_find_struct_const(pNext, SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT);
+}
+
 nir_shader *
 radv_shader_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct radv_shader_stage *stage,
                          const struct radv_spirv_to_nir_options *options, bool is_internal)

@@ -194,14 +194,7 @@ radv_pipeline_stage_init(VkPipelineCreateFlags2 pipeline_flags, const VkPipeline
    if (sinfo->module == VK_NULL_HANDLE && !minfo && !iinfo)
       return;
 
-   memset(out_stage, 0, sizeof(*out_stage));
-
-   out_stage->stage = vk_to_mesa_shader_stage(sinfo->stage);
-   out_stage->next_stage = MESA_SHADER_NONE;
-   out_stage->entrypoint = sinfo->pName;
-   out_stage->spec_info = sinfo->pSpecializationInfo;
-   out_stage->feedback.flags = VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT;
-   out_stage->key = *stage_key;
+   radv_shader_stage_init(sinfo->stage, sinfo->pName, sinfo->pSpecializationInfo, sinfo->pNext, stage_key, out_stage);
 
    if (sinfo->module != VK_NULL_HANDLE) {
       struct vk_shader_module *module = vk_shader_module_from_handle(sinfo->module);
@@ -216,10 +209,6 @@ radv_pipeline_stage_init(VkPipelineCreateFlags2 pipeline_flags, const VkPipeline
       out_stage->spirv.data = (const char *)minfo->pCode;
       out_stage->spirv.size = minfo->codeSize;
    }
-
-   const VkShaderDescriptorSetAndBindingMappingInfoEXT *mapping =
-      vk_find_struct_const(sinfo->pNext, SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT);
-   out_stage->layout.mapping = mapping;
 
    radv_shader_layout_init(pipeline_layout, out_stage->stage, &out_stage->layout);
 

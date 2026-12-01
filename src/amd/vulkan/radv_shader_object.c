@@ -109,25 +109,17 @@ radv_shader_object_get_shader_key(const struct radv_compiler_info *compiler_info
 }
 
 static void
-radv_shader_stage_init(struct radv_device *device, const VkShaderCreateInfoEXT *sinfo,
-                       const VkPipelineLayoutCreateInfo *layout_info, struct radv_shader_stage *out_stage)
+radv_shader_object_stage_init(struct radv_device *device, const VkShaderCreateInfoEXT *sinfo,
+                              const VkPipelineLayoutCreateInfo *layout_info, struct radv_shader_stage *out_stage)
 {
-   memset(out_stage, 0, sizeof(*out_stage));
+   const struct radv_shader_stage_key key = radv_shader_object_get_shader_key(&device->compiler_info, sinfo);
 
-   out_stage->stage = vk_to_mesa_shader_stage(sinfo->stage);
-   out_stage->next_stage = MESA_SHADER_NONE;
-   out_stage->entrypoint = sinfo->pName;
-   out_stage->spec_info = sinfo->pSpecializationInfo;
-   out_stage->feedback.flags = VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT;
-   out_stage->key = radv_shader_object_get_shader_key(&device->compiler_info, sinfo);
+   radv_shader_stage_init(sinfo->stage, sinfo->pName, sinfo->pSpecializationInfo, sinfo->pNext, &key, out_stage);
+
    out_stage->spirv.data = (const char *)sinfo->pCode;
    out_stage->spirv.size = sinfo->codeSize;
 
    radv_get_shader_layout(device, layout_info, out_stage->stage, &out_stage->layout);
-
-   const VkShaderDescriptorSetAndBindingMappingInfoEXT *mapping =
-      vk_find_struct_const(sinfo->pNext, SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT);
-   out_stage->layout.mapping = mapping;
 }
 
 static VkResult
@@ -146,7 +138,7 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
       stages[i].next_stage = MESA_SHADER_NONE;
    }
 
-   radv_shader_stage_init(device, pCreateInfo, layout_info, &stages[stage]);
+   radv_shader_object_stage_init(device, pCreateInfo, layout_info, &stages[stage]);
 
    struct radv_graphics_state_key gfx_state = {0};
 
@@ -193,7 +185,7 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
       radv_foreach_stage (next_stage, next_stages) {
          struct radv_shader *shaders[MESA_VULKAN_SHADER_STAGES] = {NULL};
 
-         radv_shader_stage_init(device, pCreateInfo, layout_info, &stages[stage]);
+         radv_shader_object_stage_init(device, pCreateInfo, layout_info, &stages[stage]);
          stages[stage].next_stage = next_stage;
 
          radv_graphics_shaders_spirv_to_nir(&device->compiler_info, stages, false);
@@ -235,7 +227,7 @@ radv_shader_object_init_compute(struct radv_shader_object *shader_obj, struct ra
    struct radv_shader_stage stage = {0};
    struct radv_shader *cs_shader;
 
-   radv_shader_stage_init(device, pCreateInfo, layout_info, &stage);
+   radv_shader_object_stage_init(device, pCreateInfo, layout_info, &stage);
 
    cs_shader = radv_compute_shader_create(device, NULL, &stage, true, false);
 
@@ -411,7 +403,7 @@ radv_shader_object_create_linked(VkDevice _device, uint32_t createInfoCount, con
       const VkShaderCreateInfoEXT *pCreateInfo = &pCreateInfos[i];
       mesa_shader_stage s = vk_to_mesa_shader_stage(pCreateInfo->stage);
 
-      radv_shader_stage_init(device, pCreateInfo, &layout_infos[i], &stages[s]);
+      radv_shader_object_stage_init(device, pCreateInfo, &layout_infos[i], &stages[s]);
       stage_layout_infos[s] = &layout_infos[i];
    }
 
