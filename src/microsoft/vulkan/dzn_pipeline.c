@@ -1966,13 +1966,16 @@ dzn_graphics_pipeline_create(struct dzn_device *device,
             pipeline->zsa.depth_bounds.dynamic = true;
             break;
          case VK_DYNAMIC_STATE_DEPTH_BIAS:
-            pipeline->zsa.dynamic_depth_bias = true;
-            if (pdev->options16.DynamicDepthBiasSupported) {
-               *flags |= D3D12_PIPELINE_STATE_FLAG_DYNAMIC_DEPTH_BIAS;
-            } else {
-               ret = dzn_graphics_pipeline_prepare_for_variants(device, pipeline);
-               if (ret)
-                  goto out;
+            if (pCreateInfo->pRasterizationState &&
+                pCreateInfo->pRasterizationState->depthBiasEnable) {
+               pipeline->zsa.dynamic_depth_bias = true;
+               if (pdev->options16.DynamicDepthBiasSupported) {
+                  *flags |= D3D12_PIPELINE_STATE_FLAG_DYNAMIC_DEPTH_BIAS;
+               } else {
+                  ret = dzn_graphics_pipeline_prepare_for_variants(device, pipeline);
+                  if (ret)
+                     goto out;
+               }
             }
             break;
          case VK_DYNAMIC_STATE_LINE_WIDTH:
