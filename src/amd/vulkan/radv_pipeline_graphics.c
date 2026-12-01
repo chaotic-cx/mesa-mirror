@@ -308,43 +308,11 @@ radv_pipeline_needed_dynamic_state(const struct radv_device *device, const struc
    return states;
 }
 
-static uint32_t
-radv_get_attrib_stride(const VkPipelineVertexInputStateCreateInfo *vi, uint32_t attrib_binding)
-{
-   for (uint32_t i = 0; i < vi->vertexBindingDescriptionCount; i++) {
-      const VkVertexInputBindingDescription *input_binding = &vi->pVertexBindingDescriptions[i];
-
-      if (input_binding->binding == attrib_binding)
-         return input_binding->stride;
-   }
-
-   return 0;
-}
-
 #define ALL_GRAPHICS_LIB_FLAGS                                                                                         \
    (VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT |                                                      \
     VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT |                                                   \
     VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT |                                                             \
     VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT)
-
-static VkGraphicsPipelineLibraryFlagBitsEXT
-shader_stage_to_pipeline_library_flags(VkShaderStageFlagBits stage)
-{
-   assert(util_bitcount(stage) == 1);
-   switch (stage) {
-   case VK_SHADER_STAGE_VERTEX_BIT:
-   case VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT:
-   case VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT:
-   case VK_SHADER_STAGE_GEOMETRY_BIT:
-   case VK_SHADER_STAGE_TASK_BIT_EXT:
-   case VK_SHADER_STAGE_MESH_BIT_EXT:
-      return VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT;
-   case VK_SHADER_STAGE_FRAGMENT_BIT:
-      return VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT;
-   default:
-      UNREACHABLE("Invalid shader stage");
-   }
-}
 
 static void
 radv_pipeline_import_graphics_info(struct radv_device *device, struct radv_graphics_pipeline *pipeline,
