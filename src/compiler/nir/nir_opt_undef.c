@@ -154,6 +154,7 @@ opt_undef_store(nir_intrinsic_instr *intrin)
    case nir_intrinsic_store_ssbo:
    case nir_intrinsic_store_shared:
    case nir_intrinsic_store_global:
+   case nir_intrinsic_store_global_bounded:
    case nir_intrinsic_store_scratch:
       arg_index = 0;
       break;

@@ -539,6 +539,7 @@ intrin_to_variable_mode(nir_intrinsic_op intrin)
    case nir_intrinsic_load_global:
    case nir_intrinsic_load_global_bounded:
    case nir_intrinsic_store_global:
+   case nir_intrinsic_store_global_bounded:
    case nir_intrinsic_load_global_offset:
    case nir_intrinsic_store_global_offset:
       return nir_var_mem_global;
@@ -600,6 +601,7 @@ lower_mem_access_instr(nir_builder *b, nir_intrinsic_instr *intrin, void *_data)
       return lower_mem_load(b, intrin, state->callback, state->cb_data);
 
    case nir_intrinsic_store_global:
+   case nir_intrinsic_store_global_bounded:
    case nir_intrinsic_store_global_offset:
    case nir_intrinsic_store_ssbo:
    case nir_intrinsic_store_shared:

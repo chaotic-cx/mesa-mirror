@@ -21,6 +21,7 @@ lower(nir_builder *b, nir_intrinsic_instr *intr, void *data)
    case nir_intrinsic_store_ssbo:
    case nir_intrinsic_store_shared:
    case nir_intrinsic_store_global:
+   case nir_intrinsic_store_global_bounded:
    case nir_intrinsic_store_scratch:
       break;
    default:

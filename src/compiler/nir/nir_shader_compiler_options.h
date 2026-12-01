@@ -748,6 +748,9 @@ typedef struct nir_shader_compiler_options {
    /** Backend supports load_global_bounded intrinsics. */
    bool has_load_global_bounded;
 
+   /** Backend supports store_global_bounded intrinsics. */
+   bool has_store_global_bounded;
+
    /** Backend supports load/store_global_offset*/
    bool has_global_offset;
 
