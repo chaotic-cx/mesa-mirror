@@ -9854,7 +9854,7 @@
         "description": "dzn: Propagate D3D12 device-removed state on submit and memory failures",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0371b1707b2ff1b5c60fa2248a1eeea79d977544",
         "notes": null
