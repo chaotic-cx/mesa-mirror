@@ -899,6 +899,104 @@ fn test_ld_pka() {
     assert!(expected, "LD_PKA assumptions wrong for lanes: {failures:?}");
 }
 
+/// Test the bounds check of all ST_CHECKED widths
+/// A byte is written only if offset + i < bound, no fault otherwise
+#[test]
+fn test_st_checked() {
+    let run = RunSingleton::get();
+
+    if run.model.arch() < 12 {
+        println!("ST_CHECKED needs v12+, skipping");
+        return;
+    }
+
+    const SENTINEL: u8 = 0xA5;
+    const VALUE: [u32; 4] =
+        [0x1234_5678, 0x9ABC_DEF0, 0x0BAD_F00D, 0xCAFE_BABE];
+
+    // (offset, bound)
+    let cases: [(u32, u32); 7] = [
+        (6, 8),
+        (7, 8),
+        (8, 8),
+        (0, 0),
+        (0, 2),
+        (4, 16),
+        (0xFFFF_FFFE, 8),
+    ];
+
+    for bits in [8u8, 16, 24, 32, 48, 64, 96, 128] {
+        let bin = {
+            let mut b = RawTestShaderBuilder::new(&*run.model);
+            let addr = RegRef::new(2, RegRange::Regs(2));
+            let offset = RegRef::new(4, RegRange::Regs(1));
+            let bound = RegRef::new(5, RegRange::Regs(1));
+            let range = match bits {
+                8 => RegRange::Byte0,
+                16 => RegRange::Half0,
+                _ => RegRange::Regs(bits.div_ceil(32)),
+            };
+            let value = RegRef::new(6, range);
+
+            let instr = b.push_op(OpLeaPka {
+                dst: addr.into(),
+                offset: 0u32.into(),
+                handle: 0u32.into(),
+            });
+            instr.flow.set_msg_slot_idx(0);
+            instr.flow.set_wait_bit(FlowWaitBit::Slot0);
+
+            b.ld_test_data_to(offset.into(), 0, 32);
+            b.ld_test_data_to(bound.into(), 4, 32);
+
+            for w in 0..4u8 {
+                let reg = RegRef::new(6 + w, RegRange::Regs(1));
+                b.ld_test_data_to(reg.into(), 8 + 4 * u16::from(w), 32);
+            }
+
+            let instr = b.push_op(OpStChecked {
+                src_type: DataType::i(bits),
+                access: MemAccess::None,
+                data: value.into(),
+                addr: addr.into(),
+                offset: offset.into(),
+                bound: bound.into(),
+            });
+            instr.flow.set_msg_slot_idx(0);
+            instr.flow.set_wait_bit(FlowWaitBit::Slot0);
+
+            b.compile()
+        };
+
+        for (offset, bound) in cases {
+            let mut data =
+                [[offset, bound, VALUE[0], VALUE[1], VALUE[2], VALUE[3]]];
+            let mut buf = [SENTINEL; 32];
+            let res = {
+                let mut buffers: [&mut [u8]; 1] = [&mut buf];
+                let case = bin.with_data(&mut data).with_buffers(&mut buffers);
+                run.try_execute(case.0)
+            };
+
+            let mut expected = [SENTINEL; 32];
+            let value: Vec<u8> =
+                VALUE.iter().flat_map(|w| w.to_le_bytes()).collect();
+            for (i, byte) in value[..usize::from(bits / 8)].iter().enumerate() {
+                let pos = u64::from(offset) + i as u64;
+                if pos < u64::from(bound) && pos < 32 {
+                    expected[pos as usize] = *byte;
+                }
+            }
+
+            assert!(
+                res.is_ok(),
+                "I{bits} offset {offset} bound {bound}: {res:?}"
+            );
+            assert_eq!(buf, expected, "I{bits} offset {offset} bound {bound}");
+        }
+    }
+}
+
 /// Test lower_copy.rs
 #[test]
 fn test_lower_copy() {
