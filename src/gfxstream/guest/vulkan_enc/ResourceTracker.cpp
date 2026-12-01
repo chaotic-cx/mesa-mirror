@@ -4909,10 +4909,12 @@ VkResult ResourceTracker::on_vkResetFences(void* context, VkResult, VkDevice dev
     // Permanence: temporary
     // on fence reset, close the fence fd
     // and act like we need to GetFenceFdKHR/ImportFenceFdKHR again
+    // (sync fd imports are always temporary, so this applies to any fence,
+    // exportable or not)
 #if DETECT_OS_LINUX
     for (uint32_t i = 0; i < hostFenceCount; ++i) {
         VK_FROM_HANDLE(gfxstream_vk_fence, info, hostFences[i]);
-        if (!info || !info->external) continue;
+        if (!info) continue;
 
         if (info->syncFd && *info->syncFd >= 0) {
             MESA_TRACE_SCOPE("%s: resetting fence. make fd -1\n", __func__);
