@@ -110,13 +110,18 @@ radv_pipeline_get_shader_key(const struct radv_compiler_info *compiler_info,
 {
    mesa_shader_stage s = vk_to_mesa_shader_stage(stage->stage);
    struct vk_pipeline_robustness_state rs;
-   struct radv_shader_stage_key key = {0};
+   struct radv_shader_stage_key key;
 
-   key.keep_shader_arg_info = compiler_info->debug.keep_shader_info;
-   key.keep_statistic_info =
-      (flags & VK_PIPELINE_CREATE_2_CAPTURE_STATISTICS_BIT_KHR) || compiler_info->debug.capture_shader_stats;
-   key.keep_executable_info =
-      (flags & VK_PIPELINE_CREATE_2_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_KHR) || compiler_info->debug.capture_shaders;
+   const VkPipelineShaderStageRequiredSubgroupSizeCreateInfo *const subgroup_size =
+      vk_find_struct_const(stage->pNext, PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO);
+
+   radv_shader_stage_key_init(compiler_info, subgroup_size ? subgroup_size->requiredSubgroupSize : 0, &key);
+
+   if (flags & VK_PIPELINE_CREATE_2_CAPTURE_STATISTICS_BIT_KHR)
+      key.keep_statistic_info = 1;
+
+   if (flags & VK_PIPELINE_CREATE_2_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_KHR)
+      key.keep_executable_info = 1;
 
    if (flags & VK_PIPELINE_CREATE_2_DISABLE_OPTIMIZATION_BIT)
       key.optimisations_disabled = 1;
@@ -142,18 +147,6 @@ radv_pipeline_get_shader_key(const struct radv_compiler_info *compiler_info,
    vk_pipeline_robustness_state_fill(&compiler_info->device_robustness_state, &rs, pNext, stage->pNext);
 
    radv_set_stage_key_robustness(&rs, s, &key);
-
-   const VkPipelineShaderStageRequiredSubgroupSizeCreateInfo *const subgroup_size =
-      vk_find_struct_const(stage->pNext, PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO);
-
-   if (subgroup_size) {
-      if (subgroup_size->requiredSubgroupSize == 32)
-         key.subgroup_required_size = RADV_REQUIRED_WAVE32;
-      else if (subgroup_size->requiredSubgroupSize == 64)
-         key.subgroup_required_size = RADV_REQUIRED_WAVE64;
-      else
-         UNREACHABLE("Unsupported required subgroup size.");
-   }
 
    if (stage->flags & VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT) {
       key.subgroup_require_full = 1;

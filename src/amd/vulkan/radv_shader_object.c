@@ -81,6 +81,33 @@ radv_merge_shader_layout(struct radv_device *device, const VkPipelineLayoutCreat
    radv_pipeline_layout_finish(device, &dst_layout);
 }
 
+static struct radv_shader_stage_key
+radv_shader_object_get_shader_key(const struct radv_compiler_info *compiler_info, const VkShaderCreateInfoEXT *sinfo)
+{
+   const VkShaderRequiredSubgroupSizeCreateInfoEXT *const subgroup_size =
+      vk_find_struct_const(sinfo->pNext, SHADER_REQUIRED_SUBGROUP_SIZE_CREATE_INFO_EXT);
+   struct radv_shader_stage_key key;
+
+   radv_shader_stage_key_init(compiler_info, subgroup_size ? subgroup_size->requiredSubgroupSize : 0, &key);
+
+   if (sinfo->flags & VK_SHADER_CREATE_REQUIRE_FULL_SUBGROUPS_BIT_EXT)
+      key.subgroup_require_full = 1;
+
+   if (sinfo->flags & VK_SHADER_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT)
+      key.subgroup_allow_varying = 1;
+
+   if (sinfo->flags & VK_SHADER_CREATE_INDIRECT_BINDABLE_BIT_EXT)
+      key.indirect_bindable = 1;
+
+   if (sinfo->flags & VK_SHADER_CREATE_DESCRIPTOR_HEAP_BIT_EXT)
+      key.descriptor_heap = 1;
+
+   if (sinfo->stage == VK_SHADER_STAGE_MESH_BIT_EXT)
+      key.has_task_shader = !(sinfo->flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT);
+
+   return key;
+}
+
 static void
 radv_shader_stage_init(struct radv_device *device, const VkShaderCreateInfoEXT *sinfo,
                        const VkPipelineLayoutCreateInfo *layout_info, struct radv_shader_stage *out_stage)
@@ -92,6 +119,7 @@ radv_shader_stage_init(struct radv_device *device, const VkShaderCreateInfoEXT *
    out_stage->entrypoint = sinfo->pName;
    out_stage->spec_info = sinfo->pSpecializationInfo;
    out_stage->feedback.flags = VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT;
+   out_stage->key = radv_shader_object_get_shader_key(&device->compiler_info, sinfo);
    out_stage->spirv.data = (const char *)sinfo->pCode;
    out_stage->spirv.size = sinfo->codeSize;
 
@@ -100,36 +128,6 @@ radv_shader_stage_init(struct radv_device *device, const VkShaderCreateInfoEXT *
    const VkShaderDescriptorSetAndBindingMappingInfoEXT *mapping =
       vk_find_struct_const(sinfo->pNext, SHADER_DESCRIPTOR_SET_AND_BINDING_MAPPING_INFO_EXT);
    out_stage->layout.mapping = mapping;
-
-   const VkShaderRequiredSubgroupSizeCreateInfoEXT *const subgroup_size =
-      vk_find_struct_const(sinfo->pNext, SHADER_REQUIRED_SUBGROUP_SIZE_CREATE_INFO_EXT);
-
-   if (subgroup_size) {
-      if (subgroup_size->requiredSubgroupSize == 32)
-         out_stage->key.subgroup_required_size = RADV_REQUIRED_WAVE32;
-      else if (subgroup_size->requiredSubgroupSize == 64)
-         out_stage->key.subgroup_required_size = RADV_REQUIRED_WAVE64;
-      else
-         UNREACHABLE("Unsupported required subgroup size.");
-   }
-
-   if (sinfo->flags & VK_SHADER_CREATE_REQUIRE_FULL_SUBGROUPS_BIT_EXT) {
-      out_stage->key.subgroup_require_full = 1;
-   }
-
-   if (sinfo->flags & VK_SHADER_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT) {
-      out_stage->key.subgroup_allow_varying = 1;
-   }
-
-   if (sinfo->flags & VK_SHADER_CREATE_INDIRECT_BINDABLE_BIT_EXT)
-      out_stage->key.indirect_bindable = 1;
-
-   if (sinfo->flags & VK_SHADER_CREATE_DESCRIPTOR_HEAP_BIT_EXT)
-      out_stage->key.descriptor_heap = 1;
-
-   if (out_stage->stage == MESA_SHADER_MESH) {
-      out_stage->key.has_task_shader = !(sinfo->flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT);
-   }
 }
 
 static VkResult

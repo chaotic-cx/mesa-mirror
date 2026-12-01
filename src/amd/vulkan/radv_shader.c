@@ -475,6 +475,30 @@ ycbcr_conversion_lookup(const void *data, uint32_t set, uint32_t binding, uint32
    }
 }
 
+void
+radv_shader_stage_key_init(const struct radv_compiler_info *compiler_info, uint32_t required_subgroup_size,
+                           struct radv_shader_stage_key *key)
+{
+   memset(key, 0, sizeof(*key));
+
+   key->keep_shader_arg_info = compiler_info->debug.keep_shader_info;
+   key->keep_statistic_info = compiler_info->debug.capture_shader_stats;
+   key->keep_executable_info = compiler_info->debug.capture_shaders;
+
+   switch (required_subgroup_size) {
+   case 0:
+      break;
+   case 32:
+      key->subgroup_required_size = RADV_REQUIRED_WAVE32;
+      break;
+   case 64:
+      key->subgroup_required_size = RADV_REQUIRED_WAVE64;
+      break;
+   default:
+      UNREACHABLE("Unsupported required subgroup size.");
+   }
+}
+
 nir_shader *
 radv_shader_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct radv_shader_stage *stage,
                          const struct radv_spirv_to_nir_options *options, bool is_internal)
