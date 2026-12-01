@@ -3129,16 +3129,18 @@ radv_get_binning_state(struct radv_cmd_buffer *cmd_buffer)
    const struct radv_physical_device *pdev = radv_device_physical(device);
    const bool pbb_allowed = radv_should_enable_binning(cmd_buffer);
    unsigned pa_sc_binner_cntl_0;
-   VkExtent2D bin_size;
+   VkExtent2D bin_size = {0};
 
-   if (pdev->info.gfx_level >= GFX10) {
-      bin_size = radv_gfx10_compute_bin_size(cmd_buffer);
-   } else {
-      assert(pdev->info.gfx_level == GFX9);
-      bin_size = radv_gfx9_compute_bin_size(cmd_buffer);
+   if (pbb_allowed) {
+      if (pdev->info.gfx_level >= GFX10) {
+         bin_size = radv_gfx10_compute_bin_size(cmd_buffer);
+      } else {
+         assert(pdev->info.gfx_level == GFX9);
+         bin_size = radv_gfx9_compute_bin_size(cmd_buffer);
+      }
    }
 
-   if (pbb_allowed && bin_size.width && bin_size.height) {
+   if (bin_size.width && bin_size.height) {
       const struct radv_binning_settings *settings = &pdev->binning_settings;
 
       pa_sc_binner_cntl_0 =
