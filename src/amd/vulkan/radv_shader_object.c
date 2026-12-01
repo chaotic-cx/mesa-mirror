@@ -140,23 +140,9 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
 
    radv_shader_object_stage_init(device, pCreateInfo, layout_info, &stages[stage]);
 
-   struct radv_graphics_state_key gfx_state = {0};
+   struct radv_graphics_state_key gfx_state;
 
-   gfx_state.vs.has_prolog = true;
-   gfx_state.ps.color_outputs_need_epilog = true;
-   gfx_state.ps.depth_output_needs_epilog = true;
-   gfx_state.ps.stencil_output_needs_epilog = true;
-   gfx_state.ps.sample_mask_output_needs_epilog = true;
-   gfx_state.dynamic_rasterization_samples = true;
-   gfx_state.dynamic_provoking_vtx_mode = true;
-   gfx_state.smooth_lines_may_be_enabled = true;
-   gfx_state.vrs_may_be_enabled = device->compiler_info.ac->gfx_level >= GFX10_3;
-   gfx_state.adjust_frag_coord_z = device->compiler_info.ac->has_vrs_frag_pos_z_bug;
-   gfx_state.custom_sample_locs_may_be_enabled = true;
-   gfx_state.rs.polygon_mode_unknown = true;
-
-   for (uint32_t i = 0; i < MAX_RTS; i++)
-      gfx_state.ps.epilog.color_map[i] = i;
+   radv_graphics_state_key_init(&device->compiler_info, &gfx_state);
 
    struct radv_shader *shader = NULL;
 
@@ -382,23 +368,9 @@ radv_shader_object_create_linked(VkDevice _device, uint32_t createInfoCount, con
       stages[i].next_stage = MESA_SHADER_NONE;
    }
 
-   struct radv_graphics_state_key gfx_state = {0};
+   struct radv_graphics_state_key gfx_state;
 
-   gfx_state.vs.has_prolog = true;
-   gfx_state.ps.color_outputs_need_epilog = true;
-   gfx_state.ps.depth_output_needs_epilog = true;
-   gfx_state.ps.stencil_output_needs_epilog = true;
-   gfx_state.ps.sample_mask_output_needs_epilog = true;
-   gfx_state.dynamic_rasterization_samples = true;
-   gfx_state.dynamic_provoking_vtx_mode = true;
-   gfx_state.smooth_lines_may_be_enabled = true;
-   gfx_state.vrs_may_be_enabled = device->compiler_info.ac->gfx_level >= GFX10_3;
-   gfx_state.adjust_frag_coord_z = device->compiler_info.ac->has_vrs_frag_pos_z_bug;
-   gfx_state.custom_sample_locs_may_be_enabled = true;
-   gfx_state.rs.polygon_mode_unknown = true;
-
-   for (uint32_t i = 0; i < MAX_RTS; i++)
-      gfx_state.ps.epilog.color_map[i] = i;
+   radv_graphics_state_key_init(&device->compiler_info, &gfx_state);
 
    const VkPipelineLayoutCreateInfo *stage_layout_infos[MESA_VULKAN_SHADER_STAGES] = {0};
 

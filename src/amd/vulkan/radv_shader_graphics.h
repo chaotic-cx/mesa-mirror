@@ -153,6 +153,8 @@ void radv_init_ps_epilog_format_infos(struct radv_compiler_info *compiler_info);
 struct radv_ps_epilog_key radv_generate_ps_epilog_key(const struct radv_compiler_info *compiler_info,
                                                       const struct radv_ps_epilog_state *state);
 
+void radv_graphics_state_key_init(const struct radv_compiler_info *compiler_info, struct radv_graphics_state_key *key);
+
 void radv_graphics_shaders_spirv_to_nir(const struct radv_compiler_info *compiler_info,
                                         struct radv_shader_stage *stages,
                                         bool is_internal);

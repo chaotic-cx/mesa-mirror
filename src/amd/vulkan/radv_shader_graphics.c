@@ -1835,6 +1835,28 @@ radv_get_num_raster_vertices_per_prim(enum amd_gfx_level gfx_level, const struct
 }
 
 void
+radv_graphics_state_key_init(const struct radv_compiler_info *compiler_info, struct radv_graphics_state_key *key)
+{
+   memset(key, 0, sizeof(*key));
+
+   key->vrs_may_be_enabled = compiler_info->ac->gfx_level >= GFX10_3;
+   key->adjust_frag_coord_z = compiler_info->ac->has_vrs_frag_pos_z_bug;
+
+   /* Assume everything is unknown or dynammic by default. */
+   key->vs.has_prolog = true;
+   key->ps.color_outputs_need_epilog = true;
+   key->ps.depth_output_needs_epilog = true;
+   key->ps.stencil_output_needs_epilog = true;
+   key->ps.sample_mask_output_needs_epilog = true;
+   key->dynamic_rasterization_samples = true;
+   key->dynamic_provoking_vtx_mode = true;
+   key->smooth_lines_may_be_enabled = true;
+   key->custom_sample_locs_may_be_enabled = true;
+   key->rs.polygon_mode_unknown = true;
+   key->ms.alpha_to_coverage_unknown = true;
+}
+
+void
 radv_graphics_shaders_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct radv_shader_stage *stages,
                                    bool is_internal)
 {
