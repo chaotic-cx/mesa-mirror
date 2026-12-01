@@ -9684,7 +9684,7 @@
         "description": "anv: Use separate scratch pool buckets for 1K and 2K",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ee42a48984d0ce17ac5d1d4c2218e789d6b6a9f0",
         "notes": null
