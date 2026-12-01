@@ -881,6 +881,9 @@ hk_image_init(struct hk_device *dev, struct hk_image *image,
          format = (plane == 0) ? VK_FORMAT_D32_SFLOAT : VK_FORMAT_S8_UINT;
       }
 
+      if (mod_explicit_info)
+         image->planes[plane].offset = mod_explicit_info->pPlaneLayouts[plane].offset;
+
       const uint8_t width_scale =
          ycbcr_info ? ycbcr_info->planes[plane].denominator_scales[0] : 1;
       const uint8_t height_scale =
@@ -1382,6 +1385,11 @@ hk_BindImageMemory2(VkDevice device, uint32_t bindInfoCount,
          hk_image_plane_bind(dev, &image->planes[plane], mem, &offset_B);
       } else {
          for (unsigned plane = 0; plane < image->plane_count; plane++) {
+            /* Use explictit per plane offsets if specified via
+             * IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT.
+             */
+            if (image->planes[plane].offset)
+               offset_B = image->planes[plane].offset;
             hk_image_plane_bind(dev, &image->planes[plane], mem, &offset_B);
          }
       }

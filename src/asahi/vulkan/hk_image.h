@@ -54,6 +54,13 @@ struct hk_image_plane {
    uint64_t addr;
    struct agx_va *va;
 
+   /* Multiplane images may have offsets larger than the previous plane's
+    * size. NV12 images created for DMA-bufs allocated by the video decoder
+    * with IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT require explicit
+    * offsets.
+    */
+   uint64_t offset;
+
    /* For host image copy */
    void *map;
    uint32_t rem;
