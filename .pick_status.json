@@ -8284,7 +8284,7 @@
         "description": "freedreno/a6xx: synchronize GMEM blits before framebuffer fetch",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ad90bf0500e07b1bc35f87a406f284c0a7fa7049",
         "notes": null

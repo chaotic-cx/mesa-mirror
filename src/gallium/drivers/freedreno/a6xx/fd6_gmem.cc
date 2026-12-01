@@ -1941,8 +1941,29 @@ emit_restore_blits(struct fd_batch *batch, fd_cs &cs)
 
 template <chip CHIP>
 static void
+emit_fbfetch_barrier(struct fd_batch *batch, fd_cs &cs)
+{
+   struct fd_context *ctx = batch->ctx;
+
+   /* Complete GMEM BLIT writes before framebuffer-fetch reads. */
+   if (!ctx->screen->info->props.subpass_fence_cleans_resolve)
+      fd6_event_write<CHIP>(ctx, cs, FD_CCU_CLEAN_BLIT_CACHE);
+
+   if (CHIP >= A8XX) {
+      fd6_event_write<CHIP>(ctx, cs, FD_DUMMY_EVENT);
+      fd6_event_write<CHIP>(ctx, cs, FD_SUBPASS_SLICE_FENCE);
+      fd6_event_write<CHIP>(ctx, cs, FD_DUMMY_EVENT);
+   } else {
+      fd6_event_write<CHIP>(ctx, cs, FD_SUBPASS_FENCE);
+   }
+}
+
+template <chip CHIP>
+static void
 prepare_tile_setup(struct fd_batch *batch)
 {
+   const bool fb_read = CHIP >= A7XX && (batch->gmem_reason & FD_GMEM_FB_READ);
+
    if (batch->restore) {
       batch->tile_loads =
          fd_submit_new_ringbuffer(batch->submit, 0x1000, FD_RINGBUFFER_STREAMING);
@@ -1951,6 +1972,12 @@ prepare_tile_setup(struct fd_batch *batch)
 
       set_blit_scissor(batch, cs);
       emit_restore_blits<CHIP>(batch, cs);
+
+      const auto *first =
+         list_first_entry(&batch->subpasses, struct fd_batch_subpass, node);
+      if (fb_read && (batch->restore & FD_BUFFER_COLOR) &&
+          !(first->fast_cleared & FD_BUFFER_COLOR))
+         emit_fbfetch_barrier<CHIP>(batch, cs);
    }
 
    foreach_subpass (subpass, batch) {
@@ -1964,6 +1991,8 @@ prepare_tile_setup(struct fd_batch *batch)
 
       set_blit_scissor(batch, cs);
       emit_subpass_clears<CHIP>(batch, cs, subpass);
+      if (fb_read && (subpass->fast_cleared & FD_BUFFER_COLOR))
+         emit_fbfetch_barrier<CHIP>(batch, cs);
    }
 }
 
