@@ -3052,30 +3052,41 @@ radv_gfx9_compute_bin_size(struct radv_cmd_buffer *cmd_buffer)
 }
 
 static bool
-radv_should_enable_binning(struct radv_cmd_buffer *cmd_buffer, enum amd_gfx_level gfx_level)
+radv_should_enable_binning(struct radv_cmd_buffer *cmd_buffer)
 {
+   const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_physical_device *pdev = radv_device_physical(device);
    const struct radv_shader *ps = cmd_buffer->state.shaders[MESA_SHADER_FRAGMENT];
    const struct radv_dynamic_state *d = &cmd_buffer->state.dynamic;
 
-   if (!ps)
-      return true;
+   if (!device->pbb_allowed)
+      return false;
 
-   uint32_t db_shader_control = ps->regs.ps.db_shader_control;
+   /* Binning doesn't support line stipples on GFX10+. */
+   if (pdev->info.gfx_level >= GFX10 && d->vk.rs.line.stipple.enable)
+      return false;
 
-   if (ps->info.ps.has_epilog)
-      db_shader_control |= cmd_buffer->state.ps_epilog->db_shader_control;
+   if (ps) {
+      uint32_t db_shader_control = ps->regs.ps.db_shader_control;
 
-   /* ShaderCanKill = KILL_ENABLE || MASK_EXPORT_ENABLE || alpha-to-coverage */
-   const bool can_kill = G_02880C_KILL_ENABLE(db_shader_control) || G_02880C_MASK_EXPORT_ENABLE(db_shader_control) ||
-                         d->vk.ms.alpha_to_coverage_enable;
+      if (ps->info.ps.has_epilog)
+         db_shader_control |= cmd_buffer->state.ps_epilog->db_shader_control;
 
-   /* CanTriviallyReject = !Z_EXPORT_ENABLE || CONSERVATIVE_Z_EXPORT || EarlyDepthStencil */
-   const bool can_reject =
-      !G_02880C_Z_EXPORT_ENABLE(db_shader_control) || G_02880C_DEPTH_BEFORE_SHADER(db_shader_control) ||
-      (gfx_level >= GFX12 ? G_028BBC_CONSERVATIVE_Z_EXPORT(ps->regs.ps.pa_sc_hisz_control)
-                          : G_02880C_CONSERVATIVE_Z_EXPORT(db_shader_control));
+      /* ShaderCanKill = KILL_ENABLE || MASK_EXPORT_ENABLE || alpha-to-coverage */
+      const bool can_kill = G_02880C_KILL_ENABLE(db_shader_control) || G_02880C_MASK_EXPORT_ENABLE(db_shader_control) ||
+                            d->vk.ms.alpha_to_coverage_enable;
 
-   return !(can_kill && can_reject);
+      /* CanTriviallyReject = !Z_EXPORT_ENABLE || CONSERVATIVE_Z_EXPORT || EarlyDepthStencil */
+      const bool can_reject =
+         !G_02880C_Z_EXPORT_ENABLE(db_shader_control) || G_02880C_DEPTH_BEFORE_SHADER(db_shader_control) ||
+         (pdev->info.gfx_level >= GFX12 ? G_028BBC_CONSERVATIVE_Z_EXPORT(ps->regs.ps.pa_sc_hisz_control)
+                                        : G_02880C_CONSERVATIVE_Z_EXPORT(db_shader_control));
+
+      if (can_kill && can_reject)
+         return false;
+   }
+
+   return true;
 }
 
 static unsigned
@@ -3116,6 +3127,7 @@ radv_get_binning_state(struct radv_cmd_buffer *cmd_buffer)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
+   const bool pbb_allowed = radv_should_enable_binning(cmd_buffer);
    unsigned pa_sc_binner_cntl_0;
    VkExtent2D bin_size;
 
@@ -3126,13 +3138,7 @@ radv_get_binning_state(struct radv_cmd_buffer *cmd_buffer)
       bin_size = radv_gfx9_compute_bin_size(cmd_buffer);
    }
 
-   const struct radv_dynamic_state *d = &cmd_buffer->state.dynamic;
-   const bool shader_gating_allows_pbb = radv_should_enable_binning(cmd_buffer, pdev->info.gfx_level);
-   const bool line_stipple_disallows =
-      pdev->info.gfx_level >= GFX10 && d->vk.rs.line.stipple.enable;
-
-   if (device->pbb_allowed && bin_size.width && bin_size.height && shader_gating_allows_pbb &&
-       !line_stipple_disallows) {
+   if (pbb_allowed && bin_size.width && bin_size.height) {
       const struct radv_binning_settings *settings = &pdev->binning_settings;
 
       pa_sc_binner_cntl_0 =
