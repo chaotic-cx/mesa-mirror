@@ -15,7 +15,7 @@ SPDX-License-Identifier: MIT
 </template>
 
 <template name="INSTR_TEX">
-	{NAME}{THREAD}
+	{NAME}{TYPE}{THREAD}
 </template>
 
 <template name="INSTR_CF">
@@ -1995,6 +1995,10 @@ SPDX-License-Identifier: MIT
 
 <bitset name="bit_findmsb" extends="#extended-instruction-alu-src0">
 	<pattern low="100" high="108">000001100</pattern> <!-- OPC -->
+</bitset>
+
+<bitset name="lodq" extends="#extended-instruction-tex-src0-src1">
+	<pattern low="100" high="108">000000100</pattern> <!-- OPC -->
 </bitset>
 
 <bitset name="txf_ms" extends="#extended-instruction-tex-src0-src1">
