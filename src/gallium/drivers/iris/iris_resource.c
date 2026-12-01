@@ -1980,7 +1980,7 @@ iris_resource_get_handle(struct pipe_screen *pscreen,
    iris_resource_get_param(pscreen, ctx, resource, whandle->plane, 0, 0,
                            PIPE_RESOURCE_PARAM_OFFSET, usage, &offset);
 
-   uint64_t modifier;
+   uint64_t modifier = DRM_FORMAT_MOD_INVALID;
    iris_resource_get_param(pscreen, ctx, resource, whandle->plane, 0, 0,
                            PIPE_RESOURCE_PARAM_MODIFIER, usage, &modifier);
 
