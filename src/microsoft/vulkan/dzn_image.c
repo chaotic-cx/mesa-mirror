@@ -548,6 +548,7 @@ dzn_image_get_dsv_desc(const struct dzn_image *image,
 
 D3D12_RENDER_TARGET_VIEW_DESC
 dzn_image_get_rtv_desc(const struct dzn_image *image,
+                       VkFormat format,
                        const VkImageSubresourceRange *range,
                        uint32_t level)
 {
@@ -556,7 +557,7 @@ dzn_image_get_rtv_desc(const struct dzn_image *image,
    uint32_t layer_count = dzn_get_layer_count(image, range);
    D3D12_RENDER_TARGET_VIEW_DESC rtv_desc = {
       .Format =
-         dzn_image_get_dxgi_format(pdev, image->vk.format,
+         dzn_image_get_dxgi_format(pdev, format,
                                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
                                    VK_IMAGE_ASPECT_COLOR_BIT),
    };

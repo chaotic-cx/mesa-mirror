@@ -1115,6 +1115,7 @@ dzn_image_get_dsv_desc(const struct dzn_image *image,
 
 D3D12_RENDER_TARGET_VIEW_DESC
 dzn_image_get_rtv_desc(const struct dzn_image *image,
+                       VkFormat format,
                        const VkImageSubresourceRange *range,
                        uint32_t level);
 
