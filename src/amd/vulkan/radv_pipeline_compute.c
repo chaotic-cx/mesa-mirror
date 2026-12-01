@@ -175,14 +175,21 @@ radv_compute_pipeline_create(VkDevice _device, VkPipelineCache _cache, const VkC
    return VK_SUCCESS;
 }
 
-static VkResult
-radv_create_compute_pipelines(VkDevice _device, VkPipelineCache pipelineCache, uint32_t count,
-                              const VkComputePipelineCreateInfo *pCreateInfos, const VkAllocationCallbacks *pAllocator,
-                              VkPipeline *pPipelines)
+void
+radv_destroy_compute_pipeline(struct radv_device *device, struct radv_compute_pipeline *pipeline)
+{
+   if (pipeline->base.shaders[MESA_SHADER_COMPUTE])
+      radv_shader_unref(device, pipeline->base.shaders[MESA_SHADER_COMPUTE]);
+}
+
+VKAPI_ATTR VkResult VKAPI_CALL
+radv_CreateComputePipelines(VkDevice _device, VkPipelineCache pipelineCache, uint32_t count,
+                            const VkComputePipelineCreateInfo *pCreateInfos, const VkAllocationCallbacks *pAllocator,
+                            VkPipeline *pPipelines)
 {
    VkResult result = VK_SUCCESS;
-
    unsigned i = 0;
+
    for (; i < count; i++) {
       VkResult r;
       r = radv_compute_pipeline_create(_device, pipelineCache, &pCreateInfos[i], pAllocator, &pPipelines[i]);
@@ -200,19 +207,4 @@ radv_create_compute_pipelines(VkDevice _device, VkPipelineCache pipelineCache, u
       pPipelines[i] = VK_NULL_HANDLE;
 
    return result;
-}
-
-void
-radv_destroy_compute_pipeline(struct radv_device *device, struct radv_compute_pipeline *pipeline)
-{
-   if (pipeline->base.shaders[MESA_SHADER_COMPUTE])
-      radv_shader_unref(device, pipeline->base.shaders[MESA_SHADER_COMPUTE]);
-}
-
-VKAPI_ATTR VkResult VKAPI_CALL
-radv_CreateComputePipelines(VkDevice _device, VkPipelineCache pipelineCache, uint32_t count,
-                            const VkComputePipelineCreateInfo *pCreateInfos, const VkAllocationCallbacks *pAllocator,
-                            VkPipeline *pPipelines)
-{
-   return radv_create_compute_pipelines(_device, pipelineCache, count, pCreateInfos, pAllocator, pPipelines);
 }
