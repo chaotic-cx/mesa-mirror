@@ -496,7 +496,7 @@ gpu_supports_render_format(struct etna_screen *screen, enum pipe_format format,
             return false;
 
          /* RS format or u_blitter fallback support */
-         if (translate_rs_format(format, screen->info->halti >= 5) == ETNA_NO_MATCH &&
+         if (translate_rs_format(format, screen->info) == ETNA_NO_MATCH &&
              !gpu_supports_multisampled_blitter_resolve(screen, format, sample_count))
             return false;
       }

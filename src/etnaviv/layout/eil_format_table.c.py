@@ -46,6 +46,8 @@ def main():
             pe_gate = f"ETNA_FEATURE_{format['pe_gate']}" if "pe_gate" in format else "0"
             zs = f"VIVS_PE_DEPTH_CONFIG_DEPTH_FORMAT_{format['zs']}" if "zs" in format else "0"
             zs_gate = f"ETNA_FEATURE_{format['zs_gate']}" if "zs_gate" in format else "0"
+            rs = f"RS_FORMAT_{format['rs']}" if "rs" in format else "0"
+            rs_gate = f"ETNA_FEATURE_{format['rs_gate']}" if "rs_gate" in format else "0"
             pe_rb_swap = format.get("rb_swap", False)
             emulated = format.get("emulated", format["pipe"])
             emulation = format.get("emulation", "NONE")
@@ -59,12 +61,15 @@ def main():
             file.write(f".pe_gate = {pe_gate},\n")
             file.write(f".zs = {zs},\n")
             file.write(f".zs_gate = {zs_gate},\n")
+            file.write(f".rs = {rs},\n")
+            file.write(f".rs_gate = {rs_gate},\n")
             file.write(f".emulation = EIL_EMU_{emulation},\n")
             file.write(f".emulated = PIPE_FORMAT_{emulated},\n")
             file.write(f".has_vtx = {'vtx' in format:d},\n")
             file.write(f".has_tex = {'tex' in format:d},\n")
             file.write(f".has_pe = {'pe' in format:d},\n")
             file.write(f".has_zs = {'zs' in format:d},\n")
+            file.write(f".has_rs = {'rs' in format:d},\n")
             file.write(f".vtx_gated = {'vtx_gate' in format:d},\n")
             file.write(f".tex_ext = {'EXT_' in tex:d},\n")
             file.write(f".tex_astc = {'ASTC_' in tex:d},\n")
@@ -72,6 +77,7 @@ def main():
             file.write(f".pe_rb_swap = {pe_rb_swap:d},\n")
             file.write(f".pe_gated = {'pe_gate' in format:d},\n")
             file.write(f".zs_gated = {'zs_gate' in format:d},\n")
+            file.write(f".rs_gated = {'rs_gate' in format:d},\n")
             file.write("},\n")
 
         file.write("};\n")
