@@ -1856,6 +1856,42 @@ dzn_cmd_buffer_alloc_internal_buf(struct dzn_cmd_buffer *cmdbuf,
 }
 
 static void
+dzn_cmd_buffer_set_render_targets(struct dzn_cmd_buffer *cmdbuf)
+{
+   D3D12_CPU_DESCRIPTOR_HANDLE rt_handles[MAX_RTS] = { 0 };
+   D3D12_CPU_DESCRIPTOR_HANDLE zs_handle = { 0 };
+   uint32_t color_count = cmdbuf->state.render.attachments.color_count;
+
+   for (uint32_t i = 0; i < color_count; i++) {
+      struct dzn_image_view *iview = cmdbuf->state.render.attachments.colors[i].iview;
+
+      if (!iview) {
+         rt_handles[i] = dzn_cmd_buffer_get_null_rtv(cmdbuf);
+         continue;
+      }
+
+      struct dzn_image *img = container_of(iview->vk.image, struct dzn_image, vk);
+      rt_handles[i] = dzn_cmd_buffer_get_rtv(cmdbuf, img, &iview->rtv_desc);
+   }
+
+   struct dzn_image_view *z_iview = cmdbuf->state.render.attachments.depth.iview;
+   struct dzn_image_view *s_iview = cmdbuf->state.render.attachments.stencil.iview;
+   struct dzn_image_view *zs_iview = z_iview ? z_iview : s_iview;
+   assert(!z_iview || !s_iview || z_iview == s_iview);
+
+   if (zs_iview) {
+      struct dzn_image *img = container_of(zs_iview->vk.image, struct dzn_image, vk);
+      zs_handle = dzn_cmd_buffer_get_dsv(cmdbuf, img, &zs_iview->dsv_desc);
+   }
+
+   ID3D12GraphicsCommandList1_OMSetRenderTargets(cmdbuf->cmdlist,
+                                                 color_count,
+                                                 color_count ? rt_handles : NULL,
+                                                 false,
+                                                 zs_handle.ptr ? &zs_handle : NULL);
+}
+
+static void
 dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
                                      const struct dzn_image *image,
                                      VkImageLayout layout,
@@ -4991,9 +5027,6 @@ dzn_CmdBeginRendering(VkCommandBuffer commandBuffer,
    cmdbuf->state.render.layer_count = pRenderingInfo->layerCount;
    cmdbuf->state.render.view_mask = pRenderingInfo->viewMask;
 
-   D3D12_CPU_DESCRIPTOR_HANDLE rt_handles[MAX_RTS] = { 0 };
-   D3D12_CPU_DESCRIPTOR_HANDLE zs_handle = { 0 };
-
    cmdbuf->state.render.attachments.color_count = pRenderingInfo->colorAttachmentCount;
    for (uint32_t i = 0; i < pRenderingInfo->colorAttachmentCount; i++) {
       const VkRenderingAttachmentInfo *att = &pRenderingInfo->pColorAttachments[i];
@@ -5008,13 +5041,6 @@ dzn_CmdBeginRendering(VkCommandBuffer commandBuffer,
          att->resolveImageLayout;
       cmdbuf->state.render.attachments.colors[i].store_op = att->storeOp;
 
-      if (!iview) {
-         rt_handles[i] = dzn_cmd_buffer_get_null_rtv(cmdbuf);
-         continue;
-      }
-
-      struct dzn_image *img = container_of(iview->vk.image, struct dzn_image, vk);
-      rt_handles[i] = dzn_cmd_buffer_get_rtv(cmdbuf, img, &iview->rtv_desc);
       dzn_rendering_attachment_initial_transition(cmdbuf, att,
                                                   VK_IMAGE_ASPECT_COLOR_BIT);
    }
@@ -5051,29 +5077,7 @@ dzn_CmdBeginRendering(VkCommandBuffer commandBuffer,
                                                   VK_IMAGE_ASPECT_STENCIL_BIT);
    }
 
-   if (pRenderingInfo->pDepthAttachment || pRenderingInfo->pStencilAttachment) {
-      struct dzn_image_view *z_iview =
-         pRenderingInfo->pDepthAttachment ?
-         dzn_image_view_from_handle(pRenderingInfo->pDepthAttachment->imageView) :
-         NULL;
-      struct dzn_image_view *s_iview =
-         pRenderingInfo->pStencilAttachment ?
-         dzn_image_view_from_handle(pRenderingInfo->pStencilAttachment->imageView) :
-         NULL;
-      struct dzn_image_view *iview = z_iview ? z_iview : s_iview;
-      assert(!z_iview || !s_iview || z_iview == s_iview);
-
-      if (iview) {
-         struct dzn_image *img = container_of(iview->vk.image, struct dzn_image, vk);
-
-         zs_handle = dzn_cmd_buffer_get_dsv(cmdbuf, img, &iview->dsv_desc);
-      }
-   }
-
-   ID3D12GraphicsCommandList1_OMSetRenderTargets(cmdbuf->cmdlist,
-                                                 pRenderingInfo->colorAttachmentCount,
-                                                 pRenderingInfo->colorAttachmentCount ? rt_handles : NULL,
-                                                 false, zs_handle.ptr ? &zs_handle : NULL);
+   dzn_cmd_buffer_set_render_targets(cmdbuf);
 
    for (uint32_t a = 0; a < pRenderingInfo->colorAttachmentCount; a++) {
       const VkRenderingAttachmentInfo *att = &pRenderingInfo->pColorAttachments[a];
