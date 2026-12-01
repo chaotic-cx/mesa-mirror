@@ -99,6 +99,7 @@ fn nir_opts(arch: u8, merge_wg: bool) -> nir_shader_compiler_options {
         },
         lower_mediump_io: Some(pan_nir_lower_mediump_io),
         io_options: nir_io_has_intrinsics | nir_io_non_interpolated_as_uint,
+        has_store_global_bounded: arch >= 12,
         ..Default::default()
     }
 }
