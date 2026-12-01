@@ -106,6 +106,12 @@ gles_cts_commits_to_backport=(
   a3918c1dd4f409c28b3a85cc89e9875ff2ca864c
   # Allow half float R/RG/RGB to be color-renderable for ES2
   3e98747abfc47130a9f854ab1130b86d494de260
+  #Adjust epsilon for pixel formats with more than 10 bpc
+  7ef40daa36cbab48646f14ef58303f728d026e75
+  #Add support for 16-bit RGB framebuffers
+  ac6b521f2a2cfa86b3ec7f3713d0dd492317a87d
+  # Fix context create not checking if the supplied attributes are not supported.
+  5ed714def7321ee1188c530c77e6d03bf53f009b
 )
 
 # shellcheck disable=SC2034
