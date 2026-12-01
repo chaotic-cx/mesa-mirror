@@ -712,7 +712,6 @@
     <field name="Registers Per Thread" dword="3" bits="25:20" type="uint" />
     <field name="Number of Threads in GPGPU Thread Group" dword="4" bits="9:0" type="uint" />
     <field name="Shared Local Memory Size" dword="4" bits="20:16" type="uint" />
-    <field name="Barrier Enable" dword="4" bits="21:21" type="bool" />
     <field name="Rounding Mode" dword="4" bits="23:22" type="uint">
       <value name="RTNE" value="0" />
       <value name="RU" value="1" />
