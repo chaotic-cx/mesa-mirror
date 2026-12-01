@@ -162,7 +162,12 @@ static const nir_shader_compiler_options ir3_base_options = {
    .has_imul24 = true,
    .has_umul24 = true,
    .has_umad24 = true,
-   .has_umul_16x16 = true,
+
+    /* umul24 can be fused to umad24, there is no known umad version
+     * that does 16bit * 16bit + 32bit.
+     */
+   .has_umul_16x16 = false,
+
    .has_umul_32x16 = true,
    .has_icsel_eqz32 = true,
    .has_icsel_eqz16 = true,
