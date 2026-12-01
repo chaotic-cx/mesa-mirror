@@ -11134,7 +11134,7 @@
         "description": "dzn: Re-apply dynamic depth bias after PSO changes",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0b3f2a3c7dbbd62538a2a71725dc41c075dffaca",
         "notes": null
