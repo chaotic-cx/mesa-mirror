@@ -204,10 +204,10 @@ TEST(Format, format_supports_sampling)
    /* feature not set */
    EXPECT_FALSE(eil_format_supports_sampling(&info, PIPE_FORMAT_S8X24_UINT));
    /* wrong feature */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI0);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI0);
    EXPECT_FALSE(eil_format_supports_sampling(&info, PIPE_FORMAT_S8X24_UINT));
    /* feature set */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI2);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI2);
    EXPECT_TRUE(eil_format_supports_sampling(&info, PIPE_FORMAT_S8X24_UINT));
 }
 
@@ -220,10 +220,10 @@ TEST(Format, format_supports_vertex_fetch)
    /* feature not set */
    EXPECT_FALSE(eil_format_supports_vertex_fetch(&info, PIPE_FORMAT_R8_UINT));
    /* wrong feature */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI0);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI0);
    EXPECT_FALSE(eil_format_supports_vertex_fetch(&info, PIPE_FORMAT_R8_UINT));
    /* feature set */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI2);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI2);
    EXPECT_TRUE(eil_format_supports_vertex_fetch(&info, PIPE_FORMAT_R8_UINT));
 }
 
@@ -236,10 +236,10 @@ TEST(Format, format_supports_rendering)
    /* feature not set */
    EXPECT_FALSE(eil_format_supports_rendering(&info, PIPE_FORMAT_R8_UINT));
    /* wrong feature */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI0);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI0);
    EXPECT_FALSE(eil_format_supports_rendering(&info, PIPE_FORMAT_R8_UINT));
    /* feature set */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI5);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI5);
    EXPECT_TRUE(eil_format_supports_rendering(&info, PIPE_FORMAT_R8_UINT));
 }
 
@@ -254,9 +254,9 @@ TEST(Format, format_supports_depth_stencil)
    /* feature not set */
    EXPECT_FALSE(eil_format_supports_depth_stencil(&info, PIPE_FORMAT_S8_UINT));
    /* wrong feature */
-   BITSET_SET(info.feature, ETNA_FEATURE_HALTI0);
+   etna_core_enable_feature(&info, ETNA_FEATURE_HALTI0);
    EXPECT_FALSE(eil_format_supports_depth_stencil(&info, PIPE_FORMAT_S8_UINT));
    /* feature set */
-   BITSET_SET(info.feature, ETNA_FEATURE_S8);
+   etna_core_enable_feature(&info, ETNA_FEATURE_S8);
    EXPECT_TRUE(eil_format_supports_depth_stencil(&info, PIPE_FORMAT_S8_UINT));
 }
