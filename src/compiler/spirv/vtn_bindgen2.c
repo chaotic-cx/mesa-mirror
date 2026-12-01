@@ -105,6 +105,14 @@ optimize(nir_shader *nir)
       NIR_PASS(progress, nir, nir_opt_deref);
       NIR_PASS(progress, nir, nir_opt_copy_prop_vars);
       NIR_PASS(progress, nir, nir_opt_dead_write_vars);
+
+      bool memcpy_progress = false;
+      NIR_PASS(memcpy_progress, nir, nir_opt_memcpy);
+      if (memcpy_progress) {
+         NIR_PASS(_, nir, nir_split_var_copies);
+         progress = true;
+      }
+
       NIR_PASS(progress, nir, nir_opt_undef);
 
       NIR_PASS(progress, nir, nir_opt_loop_unroll);
