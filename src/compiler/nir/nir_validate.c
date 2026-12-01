@@ -2553,8 +2553,6 @@ dump_errors(validate_state *state, const char *when)
 #endif
 
    simple_mtx_unlock(&fail_dump_mutex);
-
-   abort();
 }
 
 void
@@ -2640,8 +2638,10 @@ nir_validate_shader(nir_shader *shader, const char *when)
    validate_assert(&state,
                    shader->info.min_subgroup_size <= shader->info.max_subgroup_size);
 
-   if (_mesa_hash_table_num_entries(state.errors) > 0)
+   if (_mesa_hash_table_num_entries(state.errors) > 0) {
       dump_errors(&state, when);
+      abort();
+   }
 
    destroy_validate_state(&state);
 }
@@ -2667,8 +2667,10 @@ nir_validate_ssa_dominance(nir_shader *shader, const char *when)
       validate_ssa_dominance(impl, &state);
    }
 
-   if (_mesa_hash_table_num_entries(state.errors) > 0)
+   if (_mesa_hash_table_num_entries(state.errors) > 0) {
       dump_errors(&state, when);
+      abort();
+   }
 
    destroy_validate_state(&state);
 }
