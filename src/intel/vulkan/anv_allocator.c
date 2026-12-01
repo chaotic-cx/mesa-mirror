@@ -1388,8 +1388,8 @@ anv_scratch_pool_alloc(struct anv_device *device, struct anv_scratch_pool *pool,
       return NULL;
 
    unsigned scratch_size_log2 =
-      per_thread_scratch < 2048 ? 11 : util_logbase2_ceil(per_thread_scratch);
-   unsigned bucket = scratch_size_log2 - 11;
+      per_thread_scratch < 1024 ? 10 : util_logbase2_ceil(per_thread_scratch);
+   unsigned bucket = scratch_size_log2 - 10;
    assert(bucket < 16);
 
    const struct intel_device_info *devinfo = device->info;
@@ -1456,8 +1456,8 @@ anv_scratch_pool_get_surf(struct anv_device *device,
       return 0;
 
    unsigned scratch_size_log2 =
-      per_thread_scratch < 2048 ? 11 : util_logbase2_ceil(per_thread_scratch);
-   unsigned bucket = scratch_size_log2 - 11;
+      per_thread_scratch < 1024 ? 10 : util_logbase2_ceil(per_thread_scratch);
+   unsigned bucket = scratch_size_log2 - 10;
    assert(bucket < 16);
 
    uint32_t surf = p_atomic_read(&pool->surfs[bucket]);
