@@ -19,10 +19,6 @@ struct radv_compute_pipeline {
 
 RADV_DECL_PIPELINE_DOWNCAST(compute, RADV_PIPELINE_COMPUTE)
 
-VkResult radv_compute_pipeline_create(VkDevice _device, VkPipelineCache _cache,
-                                      const VkComputePipelineCreateInfo *pCreateInfo,
-                                      const VkAllocationCallbacks *pAllocator, VkPipeline *pPipeline);
-
 void radv_destroy_compute_pipeline(struct radv_device *device, struct radv_compute_pipeline *pipeline);
 
 void radv_compute_pipeline_hash(const struct radv_device *device, const VkComputePipelineCreateInfo *pCreateInfo,
