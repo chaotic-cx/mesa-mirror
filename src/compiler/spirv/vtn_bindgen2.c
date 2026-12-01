@@ -218,6 +218,22 @@ compile(void *memctx, const uint32_t *spirv, size_t spirv_size)
 
    /* Now lower returns so we can get rid of derefs */
    NIR_PASS(_, nir, nir_lower_vars_to_ssa);
+
+   /* Remove dead variables so we don't generate unnecessary scratch */
+   NIR_PASS(_, nir, nir_remove_dead_derefs);
+   NIR_PASS(_, nir, nir_remove_dead_variables,
+            nir_var_function_temp | nir_var_shader_temp, NULL);
+
+   /* Reset scratch and shared memory before we call
+    * nir_lower_vars_to_explicit_types().  The previous values were set by our
+    * first call to nir_lower_vars_to_explicit_types() but we're about to
+    * re-assign locations so those no longer matter.  If we don't reset them
+    * first, nir_lower_vars_to_explicit_types() will simply append them on the
+    * end, resulting in using way more scratch and shared memory than needed.
+    */
+   nir->scratch_size = 0;
+   nir->info.shared_size = 0;
+
    NIR_PASS(_, nir, nir_lower_vars_to_explicit_types,
             nir_var_shader_temp | nir_var_function_temp | nir_var_mem_shared |
                nir_var_mem_global | nir_var_mem_constant,
