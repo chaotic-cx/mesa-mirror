@@ -158,6 +158,15 @@ TEST(FormatTable, get_entry_rs_gate)
    EXPECT_EQ(ETNA_FEATURE_HALTI5, z16_unorm->rs_gate);
 }
 
+TEST(FormatTable, get_entry_blt)
+{
+   auto r8_unorm = eil_get_format_entry(PIPE_FORMAT_R8_UNORM);
+   EXPECT_TRUE(r8_unorm->has_blt);
+
+   auto r8_snorm = eil_get_format_entry(PIPE_FORMAT_R8_SNORM);
+   EXPECT_FALSE(r8_snorm->has_blt);
+}
+
 TEST(Format, is_emulated_z32f)
 {
    /* not defined */

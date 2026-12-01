@@ -36,12 +36,14 @@ struct eil_format {
    enum etna_feature zs_gate;
    uint8_t rs; /* RS_FORMAT_ */
    enum etna_feature rs_gate;
+   uint8_t blt; /* BLT_FORMAT_ */
 
    bool has_vtx    : 1;
    bool has_tex    : 1;
    bool has_pe     : 1;
    bool has_zs     : 1;
    bool has_rs     : 1;
+   bool has_blt    : 1;
    bool vtx_gated  : 1;
    bool tex_ext    : 1; /* TEXTURE_FORMAT_EXT_* space */
    bool tex_astc   : 1; /* TEXTURE_FORMAT_ASTC_* space */
