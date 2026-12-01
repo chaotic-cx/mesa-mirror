@@ -11,3 +11,7 @@ dEQP-VK.ubo.random.all_shared_buffer.48
 dEQP-VK.ubo.random.16bit.nested_structs_arrays.0
 dEQP-VK.ubo.random.scalar.48
 
+# Invalid SPIR-V (OpSelect on descriptor array, VUID-StandaloneSpirv-Uniform-06807);
+# removed in VK-GL-CTS commit 1a38a9a1b (VK-GL-CTS issue 5998).
+dEQP-VK.spirv_assembly.instruction.compute.variable_pointers.dynamic_offset.select_descriptor_array
+
