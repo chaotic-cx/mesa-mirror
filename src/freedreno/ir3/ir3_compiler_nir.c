@@ -881,6 +881,18 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
          dst = ir3_MAD_U24_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
       }
       break;
+   case nir_op_imad:
+      compile_assert(ctx, alu->def.bit_size == 8 || alu->def.bit_size == 16);
+      if (use_shared) {
+         struct ir3_instruction_rpt mul =
+            ir3_MUL_U24_rpt(b, dst_sz, src[0], 0, src[1], 0);
+         set_dst_flags(mul.rpts, dst_sz, IR3_REG_HALF);
+
+         dst = ir3_ADD_U_rpt(b, dst_sz, mul, 0, src[2], 0);
+      } else {
+         dst = ir3_MAD_U16_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
+      }
+      break;
    case nir_op_imul:
       compile_assert(ctx, alu->def.bit_size == 8 || alu->def.bit_size == 16);
       dst = ir3_MUL_S24_rpt(b, dst_sz, src[0], 0, src[1], 0);
