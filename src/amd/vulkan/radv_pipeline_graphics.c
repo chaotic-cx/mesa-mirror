@@ -889,20 +889,16 @@ radv_generate_graphics_state_key(const struct radv_compiler_info *compiler_info,
 {
    struct radv_graphics_state_key key;
 
-   memset(&key, 0, sizeof(key));
+   radv_graphics_state_key_init(compiler_info, &key);
 
    key.lib_flags = lib_flags;
-
-   if (BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_VI)) {
-      key.vs.has_prolog = true;
-   }
 
    /* Make sure to require a VS prolog when the VS is compiled without the vertex input state (this
     * can happen with GPL).
     */
-   if ((state->shader_stages & VK_SHADER_STAGE_VERTEX_BIT) && !state->vi) {
-      key.vs.has_prolog = true;
-   }
+   if (!BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_VI) &&
+       (!(state->shader_stages & VK_SHADER_STAGE_VERTEX_BIT) || state->vi))
+      key.vs.has_prolog = false;
 
    /* Vertex input state */
    if (state->vi) {
@@ -953,9 +949,11 @@ radv_generate_graphics_state_key(const struct radv_compiler_info *compiler_info,
     */
    bool alpha_to_one_unknown = !state->ms || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_ALPHA_TO_ONE_ENABLE);
 
-   key.ms.alpha_to_coverage_unknown =
-      !state->ms || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_ALPHA_TO_COVERAGE_ENABLE);
-   key.ms.alpha_to_coverage_enable = !key.ms.alpha_to_coverage_unknown && state->ms->alpha_to_coverage_enable;
+   if (state->ms && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_ALPHA_TO_COVERAGE_ENABLE)) {
+      key.ms.alpha_to_coverage_unknown = false;
+      key.ms.alpha_to_coverage_enable = state->ms->alpha_to_coverage_enable;
+   }
+
    key.ms.alpha_to_one_enable = !alpha_to_one_unknown && state->ms->alpha_to_one_enable;
 
    if (state->ms) {
@@ -979,9 +977,9 @@ radv_generate_graphics_state_key(const struct radv_compiler_info *compiler_info,
       key.ia.topology = radv_translate_prim(state->ia->primitive_topology);
    }
 
-   key.rs.polygon_mode_unknown = !state->rs || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_RS_POLYGON_MODE);
+   if (state->rs && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_RS_POLYGON_MODE)) {
+      key.rs.polygon_mode_unknown = false;
 
-   if (!key.rs.polygon_mode_unknown) {
       switch (state->rs->polygon_mode) {
       case VK_POLYGON_MODE_FILL:
       case VK_POLYGON_MODE_LINE:
@@ -1021,64 +1019,67 @@ radv_generate_graphics_state_key(const struct radv_compiler_info *compiler_info,
                                   state->rs->rasterizer_discard_enable;
    }
 
-   key.dynamic_rasterization_samples = BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_RASTERIZATION_SAMPLES) ||
-                                       (!!(state->shader_stages & VK_SHADER_STAGE_FRAGMENT_BIT) && !state->ms);
+   if (!BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_RASTERIZATION_SAMPLES) &&
+       (!(state->shader_stages & VK_SHADER_STAGE_FRAGMENT_BIT) || state->ms))
+      key.dynamic_rasterization_samples = false;
 
    const bool vrs_disabled_by_msaa_8x = !key.dynamic_rasterization_samples && key.ms.rasterization_samples == 8;
    const bool vrs_disabled_by_sample_shading = key.ms.sample_shading_enable;
    const bool vrs_is_possible = !vrs_disabled_by_msaa_8x && !vrs_disabled_by_sample_shading;
 
    key.ps.force_vrs_enabled = vrs_is_possible && compiler_info->force_vrs_enabled && !radv_is_static_vrs_enabled(state);
-   key.vrs_may_be_enabled =
-      vrs_is_possible && (radv_is_static_vrs_enabled(state) || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_FSR) ||
-                          key.ps.force_vrs_enabled);
 
-   if (key.vrs_may_be_enabled && compiler_info->ac->has_vrs_frag_pos_z_bug)
-      key.adjust_frag_coord_z = true;
+   if (!vrs_is_possible || (!radv_is_static_vrs_enabled(state) && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_FSR) &&
+                            !key.ps.force_vrs_enabled)) {
+      key.vrs_may_be_enabled = false;
+      key.adjust_frag_coord_z = false;
+   }
 
-   key.custom_sample_locs_may_be_enabled = BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_SAMPLE_LOCATIONS_ENABLE) ||
-                                           !state->ms || state->ms->sample_locations_enable;
+   if (!BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_SAMPLE_LOCATIONS_ENABLE) && state->ms &&
+       !state->ms->sample_locations_enable)
+      key.custom_sample_locs_may_be_enabled = false;
 
-   key.ps.color_outputs_need_epilog = color_outputs_need_ps_epilog(state, lib_flags);
+   if (!color_outputs_need_ps_epilog(state, lib_flags))
+      key.ps.color_outputs_need_epilog = false;
+
    key.ps.epilog = radv_pipeline_generate_ps_epilog_key(compiler_info, state);
 
    /* Use the PS epilog if a FS depth/stencil/samplemask output is present and could be eliminated based on dynamic
     * state.
     */
-   key.ps.depth_output_needs_epilog = !key.ps.epilog.ignore_depth_output &&
-                                      (!state->rp || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_DS_DEPTH_TEST_ENABLE));
+   if (key.ps.epilog.ignore_depth_output ||
+       (state->rp && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_DS_DEPTH_TEST_ENABLE)))
+      key.ps.depth_output_needs_epilog = false;
 
-   key.ps.stencil_output_needs_epilog =
-      !key.ps.epilog.ignore_stencil_output &&
-      (!state->rp || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_DS_STENCIL_TEST_ENABLE));
+   if (key.ps.epilog.ignore_stencil_output ||
+       (state->rp && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_DS_STENCIL_TEST_ENABLE)))
+      key.ps.stencil_output_needs_epilog = false;
 
-   key.ps.sample_mask_output_needs_epilog =
-      !key.ps.epilog.lower_1bit_sample_mask_to_discard &&
-      (!state->ms || BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_RASTERIZATION_SAMPLES));
+   if (key.ps.epilog.lower_1bit_sample_mask_to_discard ||
+       (state->ms && !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_MS_RASTERIZATION_SAMPLES)))
+      key.ps.sample_mask_output_needs_epilog = false;
 
    /* Set whether alpha_to_one makes MRT0 alpha dead. */
    key.ps.mrt0_alpha_is_dead = !alpha_to_one_unknown && !key.ms.alpha_to_coverage_unknown &&
                                key.ms.alpha_to_one_enable && !key.ms.alpha_to_coverage_enable;
 
-   if (compiler_info->key.use_ngg) {
-      VkShaderStageFlags ngg_stage;
+   VkShaderStageFlags ngg_stage;
 
-      if (state->shader_stages & VK_SHADER_STAGE_GEOMETRY_BIT) {
-         ngg_stage = VK_SHADER_STAGE_GEOMETRY_BIT;
-      } else if (state->shader_stages & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) {
-         ngg_stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-      } else {
-         ngg_stage = VK_SHADER_STAGE_VERTEX_BIT;
-      }
-
-      key.dynamic_provoking_vtx_mode =
-         BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_RS_PROVOKING_VERTEX) &&
-         (ngg_stage == VK_SHADER_STAGE_VERTEX_BIT || ngg_stage == VK_SHADER_STAGE_GEOMETRY_BIT);
+   if (state->shader_stages & VK_SHADER_STAGE_GEOMETRY_BIT) {
+      ngg_stage = VK_SHADER_STAGE_GEOMETRY_BIT;
+   } else if (state->shader_stages & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) {
+      ngg_stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
+   } else {
+      ngg_stage = VK_SHADER_STAGE_VERTEX_BIT;
    }
 
-   key.smooth_lines_may_be_enabled =
-      compiler_info->smooth_lines && (BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_RS_LINE_MODE) || !state->rs ||
-                                      state->rs->line.mode == VK_LINE_RASTERIZATION_MODE_RECTANGULAR_SMOOTH);
+   if (!compiler_info->key.use_ngg || !BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_RS_PROVOKING_VERTEX) ||
+       ngg_stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT)
+      key.dynamic_provoking_vtx_mode = false;
+
+   if (!compiler_info->smooth_lines || (!BITSET_TEST(state->dynamic, MESA_VK_DYNAMIC_RS_LINE_MODE) && state->rs &&
+                                        state->rs->line.mode != VK_LINE_RASTERIZATION_MODE_RECTANGULAR_SMOOTH))
+      key.smooth_lines_may_be_enabled = false;
 
    key.dcc_decompress_gfx11 =
       compiler_info->ac->gfx_level >= GFX11 && custom_blend_mode == V_028808_CB_DCC_DECOMPRESS_GFX11;
