@@ -9694,7 +9694,7 @@
         "description": "etnaviv/ml: Use one input channel for V7 addition bias corrections",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "db866eca28c2e0f2688eb6151e1abcfb03b07492",
         "notes": null
