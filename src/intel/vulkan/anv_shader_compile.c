@@ -1485,6 +1485,19 @@ anv_shader_lower_nir(struct anv_device *device,
    if (nir->info.stage == MESA_SHADER_COMPUTE &&
        nir->info.cs.has_cooperative_matrix) {
       anv_fixup_subgroup_size(device, shader_data);
+
+      /* The lowering takes 8-row A and result matrices, split taller ones. */
+      const struct nir_lower_coopmat_args coopmat_args = { .m_gran = 8 };
+      bool split = false;
+      NIR_PASS(split, nir, nir_lower_cooperative_matrix_flexible_dimensions,
+               &coopmat_args);
+      if (split) {
+         NIR_PASS(_, nir, nir_opt_deref);
+         NIR_PASS(_, nir, nir_opt_dce);
+         NIR_PASS(_, nir, nir_remove_dead_variables,
+                  nir_var_function_temp | nir_var_shader_temp, NULL);
+      }
+
       NIR_PASS(_, nir, brw_nir_lower_cmat, nir->info.api_subgroup_size);
 
       /* Lowering of nir_instr_type_cmat_call will produce new

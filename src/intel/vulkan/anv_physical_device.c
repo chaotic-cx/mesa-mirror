@@ -3747,18 +3747,21 @@ anv_fill_cooperative_matrix_prop(struct __vk_outarray *base, unsigned exec_size,
 {
    vk_outarray(VkCooperativeMatrixPropertiesKHR) *out = (void *)base;
 
-   vk_outarray_append_typed(VkCooperativeMatrixPropertiesKHR, out, p)
-   {
-      *p = (struct VkCooperativeMatrixPropertiesKHR){.sType = VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR,
-                                                     .MSize = 8,
-                                                     .NSize = exec_size,
-                                                     .KSize = 8 * ops_per_chan,
-                                                     .AType = a_type,
-                                                     .BType = b_type,
-                                                     .CType = c_type,
-                                                     .ResultType = r_type,
-                                                     .saturatingAccumulation = saturate,
-                                                     .scope = VK_SCOPE_SUBGROUP_KHR};
+   /* The native shape has 8 rows.  16 rows are split in two by NIR. */
+   for (unsigned m = 8; m <= 16; m += 8) {
+      vk_outarray_append_typed(VkCooperativeMatrixPropertiesKHR, out, p)
+      {
+         *p = (struct VkCooperativeMatrixPropertiesKHR){.sType = VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR,
+                                                        .MSize = m,
+                                                        .NSize = exec_size,
+                                                        .KSize = 8 * ops_per_chan,
+                                                        .AType = a_type,
+                                                        .BType = b_type,
+                                                        .CType = c_type,
+                                                        .ResultType = r_type,
+                                                        .saturatingAccumulation = saturate,
+                                                        .scope = VK_SCOPE_SUBGROUP_KHR};
+      }
    }
 }
 
