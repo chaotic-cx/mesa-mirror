@@ -192,20 +192,9 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
 
    if (!pCreateInfo->nextStage) {
       struct radv_shader *shaders[MESA_VULKAN_SHADER_STAGES] = {NULL};
-      struct radv_shader_binary *binaries[MESA_VULKAN_SHADER_STAGES] = {NULL};
-      struct radv_shader_binary *gs_copy_binary = NULL;
-      struct radv_shader_debug_info debug[MESA_VULKAN_SHADER_STAGES] = {0};
-      struct radv_shader_debug_info gs_copy_debug = {0};
 
       radv_graphics_shaders_spirv_to_nir(&device->compiler_info, stages, false);
-      radv_graphics_shaders_compile(&device->compiler_info, stages, &gfx_state, false, debug, binaries, &gs_copy_debug,
-                                    &gs_copy_binary);
-      radv_graphics_shaders_create(device, NULL, true, shaders, binaries, debug, &shader_obj->gs.copy_shader,
-                                   gs_copy_binary, &gs_copy_debug);
-
-      for (unsigned i = 0; i < MESA_VULKAN_SHADER_STAGES; i++)
-         free(binaries[i]);
-      free(gs_copy_binary);
+      radv_graphics_shaders_create(device, NULL, stages, &gfx_state, true, false, shaders, &shader_obj->gs.copy_shader);
 
       shader = shaders[stage];
 
@@ -225,23 +214,13 @@ radv_shader_object_init_graphics(struct radv_shader_object *shader_obj, struct r
 
       radv_foreach_stage (next_stage, next_stages) {
          struct radv_shader *shaders[MESA_VULKAN_SHADER_STAGES] = {NULL};
-         struct radv_shader_binary *binaries[MESA_VULKAN_SHADER_STAGES] = {NULL};
-         struct radv_shader_binary *gs_copy_binary = NULL;
-         struct radv_shader_debug_info debug[MESA_VULKAN_SHADER_STAGES] = {0};
-         struct radv_shader_debug_info gs_copy_debug = {0};
 
          radv_shader_stage_init(device, pCreateInfo, layout_info, &stages[stage]);
          stages[stage].next_stage = next_stage;
 
          radv_graphics_shaders_spirv_to_nir(&device->compiler_info, stages, false);
-         radv_graphics_shaders_compile(&device->compiler_info, stages, &gfx_state, false, debug, binaries,
-                                       &gs_copy_debug, &gs_copy_binary);
-         radv_graphics_shaders_create(device, NULL, true, shaders, binaries, debug, &shader_obj->gs.copy_shader,
-                                      gs_copy_binary, &gs_copy_debug);
-
-         for (unsigned i = 0; i < MESA_VULKAN_SHADER_STAGES; i++)
-            free(binaries[i]);
-         free(gs_copy_binary);
+         radv_graphics_shaders_create(device, NULL, stages, &gfx_state, true, false, shaders,
+                                      &shader_obj->gs.copy_shader);
 
          shader = shaders[stage];
 
@@ -523,21 +502,10 @@ radv_shader_object_create_linked(VkDevice _device, uint32_t createInfoCount, con
    }
 
    struct radv_shader *shaders[MESA_VULKAN_SHADER_STAGES] = {NULL};
-   struct radv_shader_binary *binaries[MESA_VULKAN_SHADER_STAGES] = {NULL};
-   struct radv_shader_debug_info debug[MESA_VULKAN_SHADER_STAGES] = {0};
    struct radv_shader *gs_copy_shader = NULL;
-   struct radv_shader_binary *gs_copy_binary = NULL;
-   struct radv_shader_debug_info gs_copy_debug = {0};
 
    radv_graphics_shaders_spirv_to_nir(&device->compiler_info, stages, false);
-   radv_graphics_shaders_compile(&device->compiler_info, stages, &gfx_state, false, debug, binaries, &gs_copy_debug,
-                                 &gs_copy_binary);
-   radv_graphics_shaders_create(device, NULL, true, shaders, binaries, debug, &gs_copy_shader, gs_copy_binary,
-                                &gs_copy_debug);
-
-   for (unsigned i = 0; i < MESA_VULKAN_SHADER_STAGES; i++)
-      free(binaries[i]);
-   free(gs_copy_binary);
+   radv_graphics_shaders_create(device, NULL, stages, &gfx_state, true, false, shaders, &gs_copy_shader);
 
    for (unsigned i = 0; i < createInfoCount; i++) {
       const VkShaderCreateInfoEXT *pCreateInfo = &pCreateInfos[i];

@@ -1432,8 +1432,6 @@ radv_graphics_pipeline_compile(struct radv_device *device, struct vk_pipeline_ca
 {
    const bool fast_linking_enabled = radv_is_fast_linking_enabled(pCreateInfo);
    const struct radv_compiler_info *compiler_info = &device->compiler_info;
-   struct radv_shader_binary *binaries[MESA_VULKAN_SHADER_STAGES] = {NULL};
-   struct radv_shader_binary *gs_copy_binary = NULL;
    bool skip_shaders_cache = radv_pipeline_skip_shaders_cache(device, &pipeline->base);
    struct radv_shader_stage *stages = gfx_state->stages;
    const VkPipelineCreationFeedbackCreateInfo *creation_feedback =
@@ -1505,8 +1503,6 @@ radv_graphics_pipeline_compile(struct radv_device *device, struct vk_pipeline_ca
 
    const bool noop_fs = radv_pipeline_needs_noop_fs(pipeline, &gfx_state->key.gfx_state);
 
-   struct radv_shader_debug_info debug[MESA_VULKAN_SHADER_STAGES] = {0};
-   struct radv_shader_debug_info gs_copy_debug = {0};
    const VkShaderStageFlags nir_cache_misses = radv_graphics_shaders_lookup_nir(compiler_info, cache, stages);
    radv_graphics_shaders_spirv_to_nir(compiler_info, stages, pipeline->base.is_internal);
    radv_graphics_shaders_insert_nir(compiler_info, cache, stages, nir_cache_misses);
@@ -1514,18 +1510,14 @@ radv_graphics_pipeline_compile(struct radv_device *device, struct vk_pipeline_ca
    if (retained_shaders)
       radv_pipeline_retain_shaders(retained_shaders, stages);
 
-   radv_graphics_shaders_compile(compiler_info, stages, &gfx_state->key.gfx_state, noop_fs, debug, binaries,
-                                 &gs_copy_debug, &gs_copy_binary);
-   radv_graphics_shaders_create(device, cache, skip_shaders_cache, pipeline->base.shaders, binaries, debug,
-                                &pipeline->base.gs_copy_shader, gs_copy_binary, &gs_copy_debug);
+   radv_graphics_shaders_create(device, cache, stages, &gfx_state->key.gfx_state, skip_shaders_cache, noop_fs,
+                                pipeline->base.shaders, &pipeline->base.gs_copy_shader);
 
    if (!skip_shaders_cache) {
       radv_pipeline_cache_insert(device, cache, &pipeline->base);
    }
 
-   free(gs_copy_binary);
    for (int i = 0; i < MESA_VULKAN_SHADER_STAGES; ++i) {
-      free(binaries[i]);
       if (stages[i].nir) {
          if (radv_can_dump_shader_stats(&device->compiler_info, stages[i].nir) && pipeline->base.shaders[i]) {
             radv_dump_shader_stats(device, &pipeline->base, pipeline->base.shaders[i], stderr);

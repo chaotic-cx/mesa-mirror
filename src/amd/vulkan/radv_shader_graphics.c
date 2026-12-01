@@ -19,6 +19,7 @@
 #include "radv_formats.h"
 #include "radv_instance.h"
 #include "radv_physical_device.h"
+#include "radv_pipeline_cache.h"
 #include "radv_shader.h"
 #include "radv_shader_args.h"
 #include "vk_graphics_state.h"
@@ -1851,7 +1852,7 @@ radv_graphics_shaders_spirv_to_nir(const struct radv_compiler_info *compiler_inf
    }
 }
 
-void
+static void
 radv_graphics_shaders_compile(const struct radv_compiler_info *compiler_info, struct radv_shader_stage *stages,
                               const struct radv_graphics_state_key *gfx_state, bool noop_fs,
                               struct radv_shader_debug_info *debug, struct radv_shader_binary **binaries,
@@ -2204,6 +2205,34 @@ radv_graphics_shaders_compile(const struct radv_compiler_info *compiler_info, st
    /* Compile NIR shaders to AMD assembly. */
    radv_graphics_shaders_nir_to_asm(compiler_info, stages, gfx_state, active_nir_stages, debug, binaries, gs_copy_debug,
                                     gs_copy_binary);
+}
+
+void
+radv_graphics_shaders_create(struct radv_device *device, struct vk_pipeline_cache *cache,
+                             struct radv_shader_stage *stages, const struct radv_graphics_state_key *gfx_state,
+                             bool skip_cache, bool noop_fs, struct radv_shader **shaders,
+                             struct radv_shader **gs_copy_shader)
+{
+   struct radv_shader_binary *binaries[MESA_VULKAN_SHADER_STAGES] = {NULL};
+   struct radv_shader_debug_info debug[MESA_VULKAN_SHADER_STAGES] = {0};
+   struct radv_shader_binary *gs_copy_binary = NULL;
+   struct radv_shader_debug_info gs_copy_debug = {0};
+
+   radv_graphics_shaders_compile(&device->compiler_info, stages, gfx_state, noop_fs, debug, binaries, &gs_copy_debug,
+                                 &gs_copy_binary);
+
+   for (uint32_t i = 0; i < MESA_VULKAN_SHADER_STAGES; i++) {
+      if (!binaries[i])
+         continue;
+
+      shaders[i] = radv_shader_create(device, cache, binaries[i], skip_cache, &debug[i]);
+      free(binaries[i]);
+   }
+
+   if (gs_copy_binary) {
+      *gs_copy_shader = radv_shader_create(device, cache, gs_copy_binary, skip_cache, &gs_copy_debug);
+      free(gs_copy_binary);
+   }
 }
 
 struct radv_vgt_shader_key
