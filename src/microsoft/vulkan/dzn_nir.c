@@ -771,6 +771,58 @@ dzn_nir_blit_fs(const struct dzn_nir_blit_info *info)
    return b.shader;
 }
 
+nir_shader *
+dzn_nir_clear_vs(void)
+{
+   nir_builder b =
+      nir_builder_init_simple_shader(MESA_SHADER_VERTEX,
+                                     dxil_get_base_nir_compiler_options(),
+                                     "dzn_meta_clear_vs()");
+
+   nir_variable *out_pos =
+      nir_variable_create(b.shader, nir_var_shader_out, glsl_vec4_type(),
+                          "gl_Position");
+   out_pos->data.location = VARYING_SLOT_POS;
+   out_pos->data.driver_location = 0;
+
+   nir_def *vertex = nir_load_vertex_id(&b);
+   nir_def *x = nir_bcsel(&b, nir_ieq_imm(&b, vertex, 1),
+                          nir_imm_float(&b, 3.0f),
+                          nir_imm_float(&b, -1.0f));
+   nir_def *y = nir_bcsel(&b, nir_ieq_imm(&b, vertex, 2),
+                          nir_imm_float(&b, 3.0f),
+                          nir_imm_float(&b, -1.0f));
+   nir_def *pos = nir_vec4(&b, x, y, nir_imm_float(&b, 0.0f), nir_imm_float(&b, 1.0f));
+
+   nir_store_var(&b, out_pos, pos, 0xf);
+   return b.shader;
+}
+
+nir_shader *
+dzn_nir_clear_fs(enum glsl_base_type out_type)
+{
+   assert(out_type == GLSL_TYPE_INT || out_type == GLSL_TYPE_UINT);
+
+   nir_builder b =
+      nir_builder_init_simple_shader(MESA_SHADER_FRAGMENT,
+                                     dxil_get_base_nir_compiler_options(),
+                                     "dzn_meta_clear_fs()");
+
+   nir_def *params_desc =
+      dzn_nir_create_bo_desc(&b, nir_var_mem_ubo, 0, 0, "color", 0);
+   nir_def *color =
+      nir_load_ubo(&b, 4, 32, params_desc, nir_imm_int(&b, 0),
+                   .align_mul = 16, .align_offset = 0, .range_base = 0, .range = ~0);
+
+   nir_variable *out =
+      nir_variable_create(b.shader, nir_var_shader_out,
+                          glsl_vector_type(out_type, 4), "out");
+   out->data.location = FRAG_RESULT_DATA0;
+   nir_store_var(&b, out, color, 0xf);
+
+   return b.shader;
+}
+
 static nir_def *
 cull_face(nir_builder *b, nir_variable *vertices, bool ccw)
 {
