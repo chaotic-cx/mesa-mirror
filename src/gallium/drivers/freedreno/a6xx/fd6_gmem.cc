@@ -2018,6 +2018,16 @@ blit_can_resolve(enum pipe_format format)
    case PIPE_FORMAT_R8G8_UINT:
    case PIPE_FORMAT_R8G8_SINT:
    case PIPE_FORMAT_R8G8_SRGB:
+   /* For 4444 and 1555 blit event store doesn't seem to average samples */
+   case PIPE_FORMAT_R4G4B4A4_UNORM:
+   case PIPE_FORMAT_B4G4R4A4_UNORM:
+   case PIPE_FORMAT_A4R4G4B4_UNORM:
+   case PIPE_FORMAT_A4B4G4R4_UNORM:
+   case PIPE_FORMAT_R5G5B5A1_UNORM:
+   case PIPE_FORMAT_B5G5R5A1_UNORM:
+   case PIPE_FORMAT_B5G5R5X1_UNORM:
+   case PIPE_FORMAT_A1R5G5B5_UNORM:
+   case PIPE_FORMAT_A1B5G5R5_UNORM:
    /* TODO: this one should be able to work? */
    case PIPE_FORMAT_Z24_UNORM_S8_UINT:
       return false;
