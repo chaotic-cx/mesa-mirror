@@ -1161,8 +1161,13 @@ emit_cs_shader(struct anv_batch *batch,
          .WalkOrder              = walk_order,
          .TileLayout             = walk_order == INTEL_WALK_ORDER_YXZ ?
                                    TL_TileY32bpe : TL_Linear,
+         /* Y order spreads the workgroups of a matrix multiply over the L3
+          * banks.
+          */
          .DispatchWalkOrder      = bin->info.cs.uses_sampler ?
-                                   DWO_Morton2x2XYWalk : DWO_LinearWalk,
+                                   DWO_Morton2x2XYWalk :
+                                   bin->info.wg.uses_systolic ?
+                                   DWO_Yorderwalk : DWO_LinearWalk,
          .ThreadGroupBatchSize   = bin->info.cs.uses_sampler ?
                                    TGBS_TG_BATCH_4 : TGBS_TG_BATCH_1,
          .ExecutionMask          = dispatch.right_mask,
@@ -1205,8 +1210,13 @@ emit_cs_shader(struct anv_batch *batch,
           * increasing sample address locality within a subslice.
           */
 #if GFX_VER >= 30
+         /* Y order spreads the workgroups of a matrix multiply over the L3
+          * banks.
+          */
          .DispatchWalkOrder              = bin->info.cs.uses_sampler ?
-                                           MortonWalk : LinearWalk,
+                                           MortonWalk :
+                                           bin->info.wg.uses_systolic ?
+                                           Yorderwalk : LinearWalk,
          .ThreadGroupBatchSize           = bin->info.cs.uses_sampler ?
                                            TG_BATCH_4 : TG_BATCH_1,
 #endif
