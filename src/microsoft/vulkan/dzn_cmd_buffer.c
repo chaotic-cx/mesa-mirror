@@ -3216,6 +3216,15 @@ dzn_cmd_buffer_update_pipeline(struct dzn_cmd_buffer *cmdbuf, uint32_t bindpoint
          /* Changing root signature always requires re-binding descriptor heaps */
          cmdbuf->state.bindpoint[bindpoint].dirty |= DZN_CMD_BINDPOINT_DIRTY_HEAPS;
 
+         struct dzn_cmd_buffer_push_constant_state *pc =
+            bindpoint == VK_PIPELINE_BIND_POINT_GRAPHICS ?
+            &cmdbuf->state.push_constant.gfx : &cmdbuf->state.push_constant.compute;
+         uint32_t valid_end = MIN2(pc->valid_end, pipeline->root.push_constant_size);
+         if (valid_end > 0) {
+            pc->offset = 0;
+            pc->end = valid_end;
+         }
+
          if (device->bindless) {
             /* Note: The D3D12 spec for descriptor heap indexing requires that the descriptor heaps
              * are bound *before* the root signature. */
@@ -3551,18 +3560,25 @@ dzn_cmd_buffer_update_ibview(struct dzn_cmd_buffer *cmdbuf)
 static void
 dzn_cmd_buffer_update_push_constants(struct dzn_cmd_buffer *cmdbuf, uint32_t bindpoint)
 {
+   const struct dzn_pipeline *pipeline = cmdbuf->state.bindpoint[bindpoint].pipeline;
+   if (!pipeline->root.push_constant_size)
+      return;
+
    struct dzn_cmd_buffer_push_constant_state *state =
       bindpoint == VK_PIPELINE_BIND_POINT_GRAPHICS ?
       &cmdbuf->state.push_constant.gfx : &cmdbuf->state.push_constant.compute;
 
    uint32_t offset = state->offset / 4;
-   uint32_t end = align(state->end, 4) / 4;
-   uint32_t count = end - offset;
-
-   if (!count)
+   uint32_t end = align(state->end, 4);
+   end = MIN2(end, pipeline->root.push_constant_size) / 4;
+   if (offset >= end) {
+      state->offset = 0;
+      state->end = 0;
       return;
+   }
 
-   uint32_t slot = cmdbuf->state.pipeline->root.push_constant_cbv_param_idx;
+   uint32_t count = end - offset;
+   uint32_t slot = pipeline->root.push_constant_cbv_param_idx;
    uint32_t *vals = state->values + offset;
 
    if (bindpoint == VK_PIPELINE_BIND_POINT_GRAPHICS)
@@ -5312,6 +5328,7 @@ dzn_CmdPushConstants(VkCommandBuffer commandBuffer, VkPipelineLayout layout,
       states[i]->offset =
          states[i]->end > 0 ? MIN2(states[i]->offset, offset) : offset;
       states[i]->end = MAX2(states[i]->end, offset + size);
+      states[i]->valid_end = MAX2(states[i]->valid_end, offset + size);
    }
 }
 
