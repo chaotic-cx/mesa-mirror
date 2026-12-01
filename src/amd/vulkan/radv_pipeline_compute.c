@@ -38,11 +38,10 @@ radv_compute_pipeline_hash(const struct radv_device *device, const VkComputePipe
 }
 
 static VkResult
-radv_compute_pipeline_compile(const VkComputePipelineCreateInfo *pCreateInfo, struct radv_compute_pipeline *pipeline,
-                              struct radv_pipeline_layout *pipeline_layout, struct radv_device *device,
-                              struct vk_pipeline_cache *cache, const VkPipelineShaderStageCreateInfo *pStage,
-                              const VkPipelineCreationFeedbackCreateInfo *creation_feedback)
+radv_compute_pipeline_compile(struct radv_device *device, struct vk_pipeline_cache *cache,
+                              const VkComputePipelineCreateInfo *pCreateInfo, struct radv_compute_pipeline *pipeline)
 {
+   VK_FROM_HANDLE(radv_pipeline_layout, pipeline_layout, pCreateInfo->layout);
    const struct radv_compiler_info *compiler_info = &device->compiler_info;
    const bool skip_shaders_cache = radv_pipeline_skip_shaders_cache(device, &pipeline->base);
    struct radv_shader_stage cs_stage = {0};
@@ -74,7 +73,7 @@ radv_compute_pipeline_compile(const VkComputePipelineCreateInfo *pCreateInfo, st
    const struct radv_shader_stage_key stage_key =
       radv_pipeline_get_shader_key(compiler_info, &pCreateInfo->stage, pipeline->base.create_flags, pCreateInfo->pNext);
 
-   radv_pipeline_stage_init(pipeline->base.create_flags, pStage, pipeline_layout, &stage_key, &cs_stage);
+   radv_pipeline_stage_init(pipeline->base.create_flags, &pCreateInfo->stage, pipeline_layout, &stage_key, &cs_stage);
 
    struct radv_shader_debug_info cs_dbg = {0};
    struct radv_shader_binary *cs_binary =
@@ -97,6 +96,8 @@ radv_compute_pipeline_compile(const VkComputePipelineCreateInfo *pCreateInfo, st
 done:
    pipeline_feedback.duration = os_time_get_nano() - pipeline_start;
 
+   const VkPipelineCreationFeedbackCreateInfo *creation_feedback =
+      vk_find_struct_const(pCreateInfo->pNext, PIPELINE_CREATION_FEEDBACK_CREATE_INFO);
    if (creation_feedback) {
       *creation_feedback->pPipelineCreationFeedback = pipeline_feedback;
 
@@ -138,7 +139,6 @@ radv_compute_pipeline_create(VkDevice _device, VkPipelineCache _cache, const VkC
 {
    VK_FROM_HANDLE(radv_device, device, _device);
    VK_FROM_HANDLE(vk_pipeline_cache, cache, _cache);
-   VK_FROM_HANDLE(radv_pipeline_layout, pipeline_layout, pCreateInfo->layout);
    struct radv_compute_pipeline *pipeline;
    VkResult result;
 
@@ -151,16 +151,12 @@ radv_compute_pipeline_create(VkDevice _device, VkPipelineCache _cache, const VkC
    pipeline->base.create_flags = vk_compute_pipeline_create_flags(pCreateInfo);
    pipeline->base.is_internal = _cache == device->meta_state.cache;
 
-   const VkPipelineCreationFeedbackCreateInfo *creation_feedback =
-      vk_find_struct_const(pCreateInfo->pNext, PIPELINE_CREATION_FEEDBACK_CREATE_INFO);
-
    const VkPipelineBinaryInfoKHR *binary_info = vk_find_struct_const(pCreateInfo->pNext, PIPELINE_BINARY_INFO_KHR);
 
    if (binary_info && binary_info->binaryCount > 0) {
       result = radv_compute_pipeline_import_binary(device, pipeline, binary_info);
    } else {
-      result = radv_compute_pipeline_compile(pCreateInfo, pipeline, pipeline_layout, device, cache, &pCreateInfo->stage,
-                                             creation_feedback);
+      result = radv_compute_pipeline_compile(device, cache, pCreateInfo, pipeline);
    }
 
    if (result != VK_SUCCESS) {
