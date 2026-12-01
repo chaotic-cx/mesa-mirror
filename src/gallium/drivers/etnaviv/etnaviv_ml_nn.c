@@ -1258,9 +1258,12 @@ create_nn_config(struct etna_ml_subgraph *subgraph, const struct etna_operation 
 
    float conv_scale = (operation->input_scale * operation->weight_scale) / operation->output_scale;
    uint32_t scale_bits = fui(conv_scale);
+   const struct etna_core_info *npu_info = etna_gpu_get_core_info(screen->npu);
    /* Taken from https://github.com/pytorch/QNNPACK/blob/master/src/qnnpack/requantization.h#L130 */
    unsigned shift = 127 + 31 - 32 - (scale_bits >> 23);
-   if (nn_core_version == 8)
+   if (etna_core_has_feature(npu_info, ETNA_FEATURE_NN_FLOAT_POST_MULT))
+      shift = (scale_bits >> 23) & 0x7f;
+   else if (nn_core_version == 8)
       shift += 1;
    else
       shift += 16;
