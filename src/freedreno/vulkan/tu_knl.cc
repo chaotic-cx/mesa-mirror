@@ -18,6 +18,10 @@
 
 #include <sys/mman.h>
 
+#ifdef HAVE_LIBDRM
+#include <xf86drmMode.h>
+#endif
+
 #include "util/cache_ops.h"
 #include "util/libdrm.h"
 #include "vk_debug_utils.h"
@@ -457,9 +461,16 @@ tu_physical_device_try_create(struct vk_instance *vk_instance,
 
    assert(device);
 
+#ifdef HAVE_LIBDRM
    if (instance->vk.enabled_extensions.KHR_display) {
       master_fd = open(primary_path, O_RDWR | O_CLOEXEC);
+      /* The GPU and display controller can be separate DRM devices. */
+      if (master_fd >= 0 && !drmIsKMS(master_fd)) {
+         close(master_fd);
+         master_fd = -1;
+      }
    }
+#endif
 
    device->master_fd = master_fd;
    device->kgsl_dma_fd = -1;
