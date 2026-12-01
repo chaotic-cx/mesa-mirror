@@ -14595,6 +14595,11 @@ radv_bind_graphics_shaders(struct radv_cmd_buffer *cmd_buffer)
    if (pdev->info.gfx_level <= GFX9) {
       cmd_buffer->state.ia_multi_vgt_param = radv_compute_ia_multi_vgt_param(device, cmd_buffer->state.shaders);
    }
+
+   /* Set the default depth clip enable mode when the feature isn't enabled. */
+   if (!device->vk.enabled_features.depthClipEnable &&
+       cmd_buffer->state.dynamic.vk.rs.depth_clip_enable != VK_MESA_DEPTH_CLIP_ENABLE_NOT_CLAMP)
+      radv_cmd_set_depth_clip_enable(cmd_buffer, VK_MESA_DEPTH_CLIP_ENABLE_NOT_CLAMP);
 }
 
 /* MUST inline this function to avoid massive perf loss in drawoverhead */
