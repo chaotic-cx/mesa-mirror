@@ -1703,8 +1703,8 @@ genX(init_trtt_context_state)(struct anv_async_submit *submit)
    anv_batch_write_reg(batch, GENX(COMP_CTX0_TRTT_L3_BASE_HIGH), trtt_base_high)
       trtt_base_high.TRVAL3PointerUpperAddress = l3_addr_high;
 
-#if GFX_VER >= 20
    uint32_t trva_base = device->physical->va.trtt.addr >> 44;
+#if GFX_VER >= 20
    anv_batch_write_reg(batch, GENX(GFX_TRTT_VA_RANGE), trtt_va_range)
       trtt_va_range.TRVABase = trva_base;
    anv_batch_write_reg(batch, GENX(BLT_TRTT_VA_RANGE), trtt_va_range)
@@ -1714,15 +1714,15 @@ genX(init_trtt_context_state)(struct anv_async_submit *submit)
 #else
    anv_batch_write_reg(batch, GENX(GFX_TRTT_VA_RANGE), trtt_va_range) {
       trtt_va_range.TRVAMaskValue = 0xF;
-      trtt_va_range.TRVADataValue = 0xF;
+      trtt_va_range.TRVADataValue = trva_base & 0xF;
    }
    anv_batch_write_reg(batch, GENX(BLT_TRTT_VA_RANGE), trtt_va_range) {
       trtt_va_range.TRVAMaskValue = 0xF;
-      trtt_va_range.TRVADataValue = 0xF;
+      trtt_va_range.TRVADataValue = trva_base & 0xF;
    }
    anv_batch_write_reg(batch, GENX(COMP_CTX0_TRTT_VA_RANGE), trtt_va_range) {
       trtt_va_range.TRVAMaskValue = 0xF;
-      trtt_va_range.TRVADataValue = 0xF;
+      trtt_va_range.TRVADataValue = trva_base & 0xF;
    }
 #endif
 
