@@ -333,11 +333,7 @@ radv_shader_object_init(struct radv_shader_object *shader_obj, struct radv_devic
          }
       }
    } else {
-      struct radv_shader_layout layout = {0};
-
       assert(pCreateInfo->codeType == VK_SHADER_CODE_TYPE_SPIRV_EXT);
-
-      radv_get_shader_layout(device, layout_info, shader_obj->stage, &layout);
 
       if (pCreateInfo->stage == VK_SHADER_STAGE_COMPUTE_BIT) {
          result = radv_shader_object_init_compute(shader_obj, device, pCreateInfo, layout_info);
