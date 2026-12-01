@@ -2353,6 +2353,28 @@ impl<'a> ShaderFromNir<'a> {
                     offset: offset.try_into().unwrap(),
                 });
             }
+            nir_intrinsic_store_global_bounded => {
+                assert!(self.model.arch() >= 12);
+
+                let bits = srcs[0].bit_size() * srcs[0].num_components();
+                let mut data = self.get_src(&srcs[0]);
+                if bits == 8 {
+                    data = data.byte(0);
+                } else if bits == 16 {
+                    data = data.half(0);
+                }
+                let addr = self.get_src(&srcs[1]);
+                let offset = self.get_src(&srcs[2]);
+                let bound = self.get_src(&srcs[3]);
+                b.push_op(OpStChecked {
+                    src_type: DataType::i(bits),
+                    access: mem_access_from_nir(intrin),
+                    data,
+                    addr,
+                    offset,
+                    bound,
+                });
+            }
             nir_intrinsic_store_global_cvt_pan => {
                 assert_eq!(srcs[0].bit_size(), intrin.src_type().bit_size());
                 assert_eq!(srcs[0].num_components(), intrin.num_components);
