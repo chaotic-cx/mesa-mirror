@@ -16634,7 +16634,7 @@
         "description": "dzn: Respect attachment view formats during render-pass resolve",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "1c567ae3a2f2bad5badafc4f2e3615d719500ef5",
         "notes": null
