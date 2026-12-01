@@ -384,12 +384,6 @@ radv_graphics_pipeline_import_lib(struct radv_graphics_pipeline *pipeline, struc
    }
 }
 
-static void
-radv_pipeline_init_input_assembly_state(const struct radv_device *device, struct radv_graphics_pipeline *pipeline)
-{
-   pipeline->ia_multi_vgt_param = radv_compute_ia_multi_vgt_param(device, pipeline->base.shaders);
-}
-
 static bool
 radv_pipeline_uses_ds_feedback_loop(const struct radv_graphics_pipeline *pipeline,
                                     const struct vk_graphics_pipeline_state *state)
@@ -1579,12 +1573,6 @@ done:
    return result;
 }
 
-static void
-radv_pipeline_init_extra(struct radv_graphics_pipeline *pipeline, const VkGraphicsPipelineCreateInfoRADV *radv_info)
-{
-   pipeline->custom_blend_mode = radv_info->custom_blend_mode;
-}
-
 static VkResult
 radv_graphics_pipeline_import_binaries(struct radv_device *device, struct radv_graphics_pipeline *pipeline,
                                        const VkPipelineBinaryInfoKHR *binary_info)
@@ -1672,7 +1660,7 @@ radv_graphics_pipeline_init(struct radv_device *device, struct vk_pipeline_cache
    pipeline->base.pipeline_hash = *(uint64_t *)pipeline->base.blake3;
 
    if (!radv_pipeline_has_stage(pipeline, MESA_SHADER_MESH))
-      radv_pipeline_init_input_assembly_state(device, pipeline);
+      pipeline->ia_multi_vgt_param = radv_compute_ia_multi_vgt_param(device, pipeline->base.shaders);
    radv_pipeline_init_dynamic_state(device, pipeline, &gfx_state.vk);
 
    pipeline->uses_out_of_order_rast = gfx_state.vk.rs->rasterization_order_amd == VK_RASTERIZATION_ORDER_RELAXED_AMD;
@@ -1681,9 +1669,8 @@ radv_graphics_pipeline_init(struct radv_device *device, struct vk_pipeline_cache
 
    const VkGraphicsPipelineCreateInfoRADV *radv_info =
       vk_find_struct_const(pCreateInfo->pNext, GRAPHICS_PIPELINE_CREATE_INFO_RADV);
-   if (radv_info) {
-      radv_pipeline_init_extra(pipeline, radv_info);
-   }
+   if (radv_info)
+      pipeline->custom_blend_mode = radv_info->custom_blend_mode;
 
    radv_graphics_pipeline_state_finish(device, &gfx_state);
    return result;
