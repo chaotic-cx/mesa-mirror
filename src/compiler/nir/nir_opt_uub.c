@@ -11,20 +11,20 @@
 typedef struct {
    const nir_opt_uub_options *options;
    nir_shader *shader;
-   struct hash_table *range_ht;
-   struct hash_table *num_lsb_zero_ht;
+   struct hash_table uub_ht;
+   struct hash_table num_lsb_zero_ht;
 } opt_uub_state;
 
 static uint32_t
 uub(opt_uub_state *state, nir_scalar s)
 {
-   return nir_unsigned_upper_bound(state->shader, state->range_ht, s);
+   return nir_unsigned_upper_bound(state->shader, &state->uub_ht, s);
 }
 
 static uint32_t
 num_lsb_zero(opt_uub_state *state, nir_scalar s)
 {
-   return nir_def_num_lsb_zero(state->num_lsb_zero_ht, s);
+   return nir_def_num_lsb_zero(&state->num_lsb_zero_ht, s);
 }
 
 static void
@@ -673,7 +673,7 @@ src_is_const(nir_src *src, void *data)
 }
 
 static bool
-opt_uub(nir_builder *b, nir_alu_instr *alu, void *data)
+opt_uub(nir_builder *b, nir_alu_instr *alu, opt_uub_state *state)
 {
    /* Ignore non-scalar instructions to simplify the code. */
    if (alu->def.num_components > 1)
@@ -682,8 +682,6 @@ opt_uub(nir_builder *b, nir_alu_instr *alu, void *data)
    /* If all sources are constant, let constant folding handle this. */
    if (nir_foreach_src(&alu->instr, src_is_const, NULL))
       return false;
-
-   opt_uub_state *state = data;
 
    /* If the upper bound is zero, zero is the only possible value.
     * nir_unsigned_upper_bound calculates 32-bit upper bounds so ignore 64-bit
@@ -741,17 +739,31 @@ opt_uub(nir_builder *b, nir_alu_instr *alu, void *data)
 bool
 nir_opt_uub(nir_shader *shader, const nir_opt_uub_options *options)
 {
-   opt_uub_state state = {
-      .options = options,
-      .shader = shader,
-      .range_ht = _mesa_pointer_hash_table_create(NULL),
-      .num_lsb_zero_ht = _mesa_pointer_hash_table_create(NULL),
-   };
+   bool progress = false;
 
-   bool progress =
-      nir_shader_alu_pass(shader, opt_uub, nir_metadata_control_flow, &state);
+   nir_foreach_function_impl(impl, shader) {
+      opt_uub_state state = {
+         .options = options,
+         .shader = shader,
+      };
+      _mesa_pointer_hash_table_init(&state.uub_ht, NULL);
+      _mesa_pointer_hash_table_init(&state.num_lsb_zero_ht, NULL);
 
-   _mesa_hash_table_destroy(state.range_ht, NULL);
-   _mesa_hash_table_destroy(state.num_lsb_zero_ht, NULL);
+      bool impl_progress = false;
+      nir_builder b = nir_builder_create(impl);
+
+      nir_foreach_block(block, impl) {
+         nir_foreach_instr_safe(instr, block) {
+            if (instr->type == nir_instr_type_alu)
+               impl_progress |= opt_uub(&b, nir_instr_as_alu(instr), &state);
+         }
+      }
+
+      _mesa_hash_table_fini(&state.uub_ht, NULL);
+      _mesa_hash_table_fini(&state.num_lsb_zero_ht, NULL);
+
+      progress |= nir_progress(impl_progress, impl, nir_metadata_control_flow);
+   }
+
    return progress;
 }
