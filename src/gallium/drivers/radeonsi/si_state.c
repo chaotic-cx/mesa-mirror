@@ -1654,7 +1654,7 @@ void si_gfx12_update_hiz(struct si_context *sctx)
 
    if (sctx->framebuffer.gfx12_hiz.enabled != has_hiz) {
       sctx->framebuffer.gfx12_hiz.enabled = has_hiz;
-      sctx->framebuffer.dirty_zsbuf = true;
+      sctx->framebuffer.gfx12_hiz.dirty = true;
       si_mark_atom_dirty(sctx, &sctx->atoms.s.framebuffer);
       si_mark_atom_dirty(sctx, &sctx->atoms.s.msaa_config);
    }
@@ -3269,6 +3269,9 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
       }
 
    /* ZS buffer. */
+   uint32_t hiz_info = sctx->framebuffer.gfx12_hiz.enabled ?
+                          sctx->framebuffer.zs.ds.u.gfx12.hiz_info : S_028B94_SURFACE_ENABLE(0);
+
    if (state->zsbuf.texture && sctx->framebuffer.dirty_zsbuf) {
       struct si_zs_surface_info *zb = &sctx->framebuffer.zs;
       struct si_texture *tex = (struct si_texture *)sctx->framebuffer.state.zsbuf.texture;
@@ -3311,16 +3314,12 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
       }
       /* HiZ/S used only on gfx12 */
       if (sctx->gfx_level < GFX13) {
-         if (!sctx->framebuffer.gfx12_hiz.enabled) {
-            gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
-         } else {
-            gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, zb->ds.u.gfx12.hiz_info);
+         gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, hiz_info);
 
-            if (zb->ds.u.gfx12.hiz_info) {
-               gfx12_set_context_reg(R_028B9C_PA_SC_HIZ_BASE, zb->ds.u.gfx12.hiz_base);
-               gfx12_set_context_reg(R_028BA0_PA_SC_HIZ_BASE_EXT, zb->ds.u.gfx12.hiz_base >> 32);
-               gfx12_set_context_reg(R_028BA4_PA_SC_HIZ_SIZE_XY, zb->ds.u.gfx12.hiz_size_xy);
-            }
+         if (zb->ds.u.gfx12.hiz_info) {
+            gfx12_set_context_reg(R_028B9C_PA_SC_HIZ_BASE, zb->ds.u.gfx12.hiz_base);
+            gfx12_set_context_reg(R_028BA0_PA_SC_HIZ_BASE_EXT, zb->ds.u.gfx12.hiz_base >> 32);
+            gfx12_set_context_reg(R_028BA4_PA_SC_HIZ_SIZE_XY, zb->ds.u.gfx12.hiz_size_xy);
          }
       }
    } else if (sctx->framebuffer.dirty_zsbuf) {
@@ -3334,6 +3333,8 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
          gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, S_028B94_SURFACE_ENABLE(0));
          gfx12_set_context_reg(R_028B98_PA_SC_HIS_INFO, S_028B98_SURFACE_ENABLE(0));
       }
+   } else if (sctx->framebuffer.gfx12_hiz.dirty) {
+      gfx12_set_context_reg(R_028B94_PA_SC_HIZ_INFO, hiz_info);
    }
 
    /* Framebuffer dimensions. */
@@ -3351,6 +3352,7 @@ static void gfx12_emit_framebuffer_state(struct si_context *sctx, unsigned index
 
    sctx->framebuffer.dirty_cbufs = 0;
    sctx->framebuffer.dirty_zsbuf = false;
+   sctx->framebuffer.gfx12_hiz.dirty = false;
 }
 
 static bool si_out_of_order_rasterization(struct si_context *sctx)

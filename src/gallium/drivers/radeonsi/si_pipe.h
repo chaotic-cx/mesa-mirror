@@ -724,6 +724,7 @@ struct si_framebuffer {
 
    struct {
       bool enabled;               /* off for depth+stencil draws or invalid HiZ (full wa) */
+      bool dirty;                 /* enabled changed, PA_SC_HIZ_INFO must be emitted */
       bool invalidate_after_draw; /* each draw marks the zsbuf level invalid (depth write with HiZ off) */
       uint32_t invalid_level_mask; /* zsbuf invalid_level_mask as last seen by this context */
    } gfx12_hiz;
