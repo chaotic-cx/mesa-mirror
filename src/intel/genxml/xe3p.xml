@@ -558,6 +558,70 @@
     <field name="Color Calc State Pointer Valid" dword="1" bits="0:0" type="bool" />
     <field name="Color Calc State Pointer" dword="1" bits="63:6" type="address" />
   </instruction>
+  <instruction name="3DSTATE_MESH_SHADER" bias="2" length="8" engine="render">
+    <field name="DWord Length" dword="0" bits="7:0" type="uint" default="6" />
+    <field name="3D Command Sub Opcode" dword="0" bits="23:16" type="uint" default="122" />
+    <field name="3D Command Opcode" dword="0" bits="26:24" type="uint" default="0" />
+    <field name="Command SubType" dword="0" bits="28:27" type="uint" default="3" />
+    <field name="Command Type" dword="0" bits="31:29" type="uint" default="3" />
+    <field name="Kernel Start Pointer" dword="1" bits="63:6" type="offset" />
+    <field name="Local X Maximum" dword="3" bits="9:0" type="uint" />
+    <field name="Software Exception Enable" dword="3" bits="10:10" type="bool" />
+    <field name="Mask Stack Exception Enable" dword="3" bits="11:11" type="bool" />
+    <field name="Illegal Opcode Exception Enable" dword="3" bits="13:13" type="bool" />
+    <field name="Floating Point Mode" dword="3" bits="16:16" type="uint">
+      <value name="IEEE-754" value="0" />
+      <value name="Alternate" value="1" />
+    </field>
+    <field name="Single Program Flow" dword="3" bits="18:18" type="uint" />
+    <field name="Denorm Mode" dword="3" bits="19:19" type="uint">
+      <value name="Ftz" value="0" />
+      <value name="SetByKernel" value="1" />
+    </field>
+    <field name="Registers Per Thread" dword="3" bits="25:20" type="uint" />
+    <field name="Number of Threads in GPGPU Thread Group" dword="4" bits="9:0" type="uint" />
+    <field name="Shared Local Memory Size" dword="4" bits="21:16" type="uint" />
+    <field name="Rounding Mode" dword="4" bits="23:22" type="uint">
+      <value name="RTNE" value="0" />
+      <value name="RU" value="1" />
+      <value name="RD" value="2" />
+      <value name="RTZ" value="3" />
+    </field>
+    <field name="Preferred SLM Allocation Size" dword="4" bits="27:24" type="PREF_SLM_ALLOCATION_SIZE" />
+    <field name="Number of Barriers" dword="4" bits="30:28" type="uint" />
+    <field name="Indirect Data Length" dword="5" bits="16:0" type="uint" />
+    <field name="L3 Prefetch Disable" dword="5" bits="17:17" type="bool" />
+    <field name="Emit Local ID X" dword="5" bits="18:18" type="bool" />
+    <field name="Emit Inline Parameter" dword="5" bits="19:19" type="bool" />
+    <field name="Systolic Mode Enable" dword="5" bits="20:20" type="bool" />
+    <field name="Accesses UAV" dword="5" bits="21:21" type="bool" />
+    <field name="XP0 Required" dword="5" bits="22:22" type="uint" />
+    <field name="Message SIMD" dword="5" bits="29:28" type="uint">
+      <value name="SIMD16" value="1" />
+      <value name="SIMD32" value="2" />
+    </field>
+    <field name="SIMD Size" dword="5" bits="31:30" type="uint">
+      <value name="SIMD16" value="1" />
+      <value name="SIMD32" value="2" />
+    </field>
+    <field name="Execution Mask" dword="6" bits="31:0" type="uint" />
+    <field name="Maximum Primitive Count" dword="7" bits="9:0" type="uint" />
+    <field name="Per-Primitive Data Pitch" dword="7" bits="16:12" type="uint" />
+    <field name="Per-Vertex Data Pitch" dword="7" bits="24:20" type="uint" />
+    <field name="Index Format" dword="7" bits="27:25" type="uint" prefix="INDEX">
+      <value name="U888X" value="0" />
+      <value name="U101010X" value="1" />
+      <value name="U8" value="4" />
+      <value name="U16" value="5" />
+      <value name="U32" value="3" />
+    </field>
+    <field name="Output Topology" dword="7" bits="29:28" type="uint" prefix="OUTPUT">
+      <value name="POINT" value="0" />
+      <value name="LINE" value="1" />
+      <value name="TRI" value="2" />
+    </field>
+    <field name="Per-Primitive Data Present" dword="7" bits="31:31" type="uint" />
+  </instruction>
   <instruction name="3DSTATE_PS" bias="2" length="12" engine="render">
     <field name="DWord Length" dword="0" bits="7:0" type="uint" default="10" />
     <field name="3D Command Sub Opcode" dword="0" bits="23:16" type="uint" default="32" />
@@ -700,6 +764,54 @@
     <field name="Command SubType" dword="0" bits="28:27" type="uint" default="3" />
     <field name="Command Type" dword="0" bits="31:29" type="uint" default="3" />
     <field name="Scissor Rect Pointer" dword="1" bits="63:6" type="address" />
+  </instruction>
+  <instruction name="3DSTATE_TASK_SHADER" bias="2" length="7" engine="render">
+    <field name="DWord Length" dword="0" bits="7:0" type="uint" default="5" />
+    <field name="3D Command Sub Opcode" dword="0" bits="23:16" type="uint" default="125" />
+    <field name="3D Command Opcode" dword="0" bits="26:24" type="uint" default="0" />
+    <field name="Command SubType" dword="0" bits="28:27" type="uint" default="3" />
+    <field name="Command Type" dword="0" bits="31:29" type="uint" default="3" />
+    <field name="Kernel Start Pointer" dword="1" bits="63:6" type="offset" />
+    <field name="Local X Maximum" dword="3" bits="9:0" type="uint" />
+    <field name="Software Exception Enable" dword="3" bits="10:10" type="bool" />
+    <field name="Mask Stack Exception Enable" dword="3" bits="11:11" type="bool" />
+    <field name="Illegal Opcode Exception Enable" dword="3" bits="13:13" type="bool" />
+    <field name="Floating Point Mode" dword="3" bits="16:16" type="uint">
+      <value name="IEEE-754" value="0" />
+      <value name="Alternate" value="1" />
+    </field>
+    <field name="Single Program Flow" dword="3" bits="18:18" type="uint" />
+    <field name="Denorm Mode" dword="3" bits="19:19" type="uint">
+      <value name="Ftz" value="0" />
+      <value name="SetByKernel" value="1" />
+    </field>
+    <field name="Registers Per Thread" dword="3" bits="25:20" type="uint" />
+    <field name="Number of Threads in GPGPU Thread Group" dword="4" bits="9:0" type="uint" />
+    <field name="Shared Local Memory Size" dword="4" bits="21:16" type="uint" />
+    <field name="Rounding Mode" dword="4" bits="23:22" type="uint">
+      <value name="RTNE" value="0" />
+      <value name="RU" value="1" />
+      <value name="RD" value="2" />
+      <value name="RTZ" value="3" />
+    </field>
+    <field name="Preferred SLM Allocation Size" dword="4" bits="27:24" type="uint" />
+    <field name="Number of Barriers" dword="4" bits="30:28" type="uint" />
+    <field name="Indirect Data Length" dword="5" bits="16:0" type="uint" />
+    <field name="L3 Prefetch Disable" dword="5" bits="17:17" type="bool" />
+    <field name="Emit Local ID X" dword="5" bits="18:18" type="bool" />
+    <field name="Emit Inline Parameter" dword="5" bits="19:19" type="bool" />
+    <field name="Systolic Mode Enable" dword="5" bits="20:20" type="bool" />
+    <field name="Accesses UAV" dword="5" bits="21:21" type="bool" />
+    <field name="XP0 Required" dword="5" bits="22:22" type="uint" />
+    <field name="Message SIMD" dword="5" bits="29:28" type="uint">
+      <value name="SIMD16" value="1" />
+      <value name="SIMD32" value="2" />
+    </field>
+    <field name="SIMD Size" dword="5" bits="31:30" type="uint">
+      <value name="SIMD16" value="1" />
+      <value name="SIMD32" value="2" />
+    </field>
+    <field name="Execution Mask" dword="6" bits="31:0" type="uint" />
   </instruction>
   <instruction name="3DSTATE_TBIMR_TILE_PASS_INFO" bias="2" length="4" engine="render">
     <field name="DWord Length" dword="0" bits="7:0" type="uint" default="2" />
