@@ -219,7 +219,7 @@ handle_partial_const(nir_builder *b, nir_def **srcp, int *offp)
    nir_alu_instr *alu = nir_def_as_alu((*srcp));
    assert(alu->def.num_components == 1);
 
-   if (alu->op == nir_op_imad24_ir3) {
+   if (alu->op == nir_op_imad24_ir3 || alu->op == nir_op_umad24) {
       /* This case is slightly more complicated as we need to
        * replace the imad24_ir3 with an imul24:
        */
@@ -227,8 +227,13 @@ handle_partial_const(nir_builder *b, nir_def **srcp, int *offp)
          return;
 
       *offp += nir_src_as_uint(alu->src[2].src);
-      *srcp = nir_imul24(b, nir_ssa_for_alu_src(b, alu, 0),
-                         nir_ssa_for_alu_src(b, alu, 1));
+      if (alu->op == nir_op_imad24_ir3) {
+         *srcp = nir_imul24(b, nir_ssa_for_alu_src(b, alu, 0),
+                            nir_ssa_for_alu_src(b, alu, 1));
+      } else {
+         *srcp = nir_umul24(b, nir_ssa_for_alu_src(b, alu, 0),
+                            nir_ssa_for_alu_src(b, alu, 1));
+      }
 
       return;
    }

@@ -13,6 +13,7 @@ imul_lowering = [
         # run late, and this is kinda imul related, this seems like a
         # good place for it:
         (('iadd', ('imul24(is_only_used_by_iadd)', 'a', 'b'), 'c'), ('imad24_ir3', 'a', 'b', 'c')),
+        (('iadd', ('umul24(is_only_used_by_iadd)', 'a', 'b'), 'c'), ('umad24', 'a', 'b', 'c')),
 ]
 
 
