@@ -315,7 +315,7 @@ radv_pipeline_needed_dynamic_state(const struct radv_device *device, const struc
     VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT)
 
 static void
-radv_pipeline_import_graphics_info(struct radv_device *device, struct radv_graphics_pipeline *pipeline,
+radv_pipeline_import_graphics_info(struct radv_graphics_pipeline *pipeline,
                                    const VkGraphicsPipelineCreateInfo *pCreateInfo)
 {
    /* Mark all states declared dynamic at pipeline creation. */
@@ -348,8 +348,8 @@ radv_should_import_lib_binaries(const VkPipelineCreateFlags2 create_flags)
 }
 
 static void
-radv_graphics_pipeline_import_lib(const struct radv_device *device, struct radv_graphics_pipeline *pipeline,
-                                  struct radv_graphics_lib_pipeline *lib, bool import_pipeline_binaries)
+radv_graphics_pipeline_import_lib(struct radv_graphics_pipeline *pipeline, struct radv_graphics_lib_pipeline *lib,
+                                  bool import_pipeline_binaries)
 {
    bool import_binaries = false;
 
@@ -1431,10 +1431,12 @@ radv_graphics_pipeline_hash(const struct radv_device *device, const struct radv_
 }
 
 static VkResult
-radv_graphics_pipeline_compile(struct radv_graphics_pipeline *pipeline, const VkGraphicsPipelineCreateInfo *pCreateInfo,
-                               const struct radv_graphics_pipeline_state *gfx_state, struct radv_device *device,
-                               struct vk_pipeline_cache *cache, bool fast_linking_enabled)
+radv_graphics_pipeline_compile(struct radv_device *device, struct vk_pipeline_cache *cache,
+                               const VkGraphicsPipelineCreateInfo *pCreateInfo,
+                               const struct radv_graphics_pipeline_state *gfx_state,
+                               struct radv_graphics_pipeline *pipeline)
 {
+   const bool fast_linking_enabled = radv_is_fast_linking_enabled(pCreateInfo);
    const struct radv_compiler_info *compiler_info = &device->compiler_info;
    struct radv_shader_binary *binaries[MESA_VULKAN_SHADER_STAGES] = {NULL};
    struct radv_shader_binary *gs_copy_binary = NULL;
@@ -1578,8 +1580,7 @@ done:
 }
 
 static void
-radv_pipeline_init_extra(struct radv_graphics_pipeline *pipeline, const VkGraphicsPipelineCreateInfoRADV *radv_info,
-                         const struct vk_graphics_pipeline_state *state)
+radv_pipeline_init_extra(struct radv_graphics_pipeline *pipeline, const VkGraphicsPipelineCreateInfoRADV *radv_info)
 {
    pipeline->custom_blend_mode = radv_info->custom_blend_mode;
 }
@@ -1621,10 +1622,9 @@ radv_graphics_pipeline_import_binaries(struct radv_device *device, struct radv_g
 }
 
 static VkResult
-radv_graphics_pipeline_init(struct radv_graphics_pipeline *pipeline, struct radv_device *device,
-                            struct vk_pipeline_cache *cache, const VkGraphicsPipelineCreateInfo *pCreateInfo)
+radv_graphics_pipeline_init(struct radv_device *device, struct vk_pipeline_cache *cache,
+                            const VkGraphicsPipelineCreateInfo *pCreateInfo, struct radv_graphics_pipeline *pipeline)
 {
-   bool fast_linking_enabled = radv_is_fast_linking_enabled(pCreateInfo);
    struct radv_graphics_pipeline_state gfx_state;
    VkResult result = VK_SUCCESS;
 
@@ -1644,11 +1644,11 @@ radv_graphics_pipeline_init(struct radv_graphics_pipeline *pipeline, struct radv
 
          assert(pipeline_lib->type == RADV_PIPELINE_GRAPHICS_LIB);
 
-         radv_graphics_pipeline_import_lib(device, pipeline, gfx_pipeline_lib, import_pipeline_binaries);
+         radv_graphics_pipeline_import_lib(pipeline, gfx_pipeline_lib, import_pipeline_binaries);
       }
    }
 
-   radv_pipeline_import_graphics_info(device, pipeline, pCreateInfo);
+   radv_pipeline_import_graphics_info(pipeline, pCreateInfo);
 
    result = radv_generate_graphics_pipeline_state(device, pCreateInfo, &gfx_state);
    if (result != VK_SUCCESS)
@@ -1660,8 +1660,7 @@ radv_graphics_pipeline_init(struct radv_graphics_pipeline *pipeline, struct radv
       radv_graphics_pipeline_hash(device, &gfx_state, pipeline->base.blake3);
 
       if (gfx_state.compilation_required) {
-         result =
-            radv_graphics_pipeline_compile(pipeline, pCreateInfo, &gfx_state, device, cache, fast_linking_enabled);
+         result = radv_graphics_pipeline_compile(device, cache, pCreateInfo, &gfx_state, pipeline);
       }
    }
 
@@ -1683,7 +1682,7 @@ radv_graphics_pipeline_init(struct radv_graphics_pipeline *pipeline, struct radv
    const VkGraphicsPipelineCreateInfoRADV *radv_info =
       vk_find_struct_const(pCreateInfo->pNext, GRAPHICS_PIPELINE_CREATE_INFO_RADV);
    if (radv_info) {
-      radv_pipeline_init_extra(pipeline, radv_info, &gfx_state.vk);
+      radv_pipeline_init_extra(pipeline, radv_info);
    }
 
    radv_graphics_pipeline_state_finish(device, &gfx_state);
@@ -1707,7 +1706,7 @@ radv_graphics_pipeline_create(VkDevice _device, VkPipelineCache _cache, const Vk
    pipeline->base.create_flags = vk_graphics_pipeline_create_flags(pCreateInfo);
    pipeline->base.is_internal = _cache == device->meta_state.cache;
 
-   result = radv_graphics_pipeline_init(pipeline, device, cache, pCreateInfo);
+   result = radv_graphics_pipeline_init(device, cache, pCreateInfo, pipeline);
    if (result != VK_SUCCESS) {
       radv_pipeline_destroy(device, &pipeline->base, pAllocator);
       return result;
@@ -1733,8 +1732,9 @@ radv_destroy_graphics_pipeline(struct radv_device *device, struct radv_graphics_
 }
 
 static VkResult
-radv_graphics_lib_pipeline_init(struct radv_graphics_lib_pipeline *pipeline, struct radv_device *device,
-                                struct vk_pipeline_cache *cache, const VkGraphicsPipelineCreateInfo *pCreateInfo)
+radv_graphics_lib_pipeline_init(struct radv_device *device, struct vk_pipeline_cache *cache,
+                                const VkGraphicsPipelineCreateInfo *pCreateInfo,
+                                struct radv_graphics_lib_pipeline *pipeline)
 {
    VK_FROM_HANDLE(radv_pipeline_layout, pipeline_layout, pCreateInfo->layout);
    VkResult result;
@@ -1743,7 +1743,6 @@ radv_graphics_lib_pipeline_init(struct radv_graphics_lib_pipeline *pipeline, str
       vk_find_struct_const(pCreateInfo->pNext, GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT);
    const VkPipelineLibraryCreateInfoKHR *libs_info =
       vk_find_struct_const(pCreateInfo->pNext, PIPELINE_LIBRARY_CREATE_INFO_KHR);
-   bool fast_linking_enabled = radv_is_fast_linking_enabled(pCreateInfo);
 
    struct vk_graphics_pipeline_state *state = &pipeline->graphics_state;
 
@@ -1765,7 +1764,7 @@ radv_graphics_lib_pipeline_init(struct radv_graphics_lib_pipeline *pipeline, str
 
          radv_pipeline_layout_merge(&pipeline->layout, &gfx_pipeline_lib->layout);
 
-         radv_graphics_pipeline_import_lib(device, &pipeline->base, gfx_pipeline_lib, import_pipeline_binaries);
+         radv_graphics_pipeline_import_lib(&pipeline->base, gfx_pipeline_lib, import_pipeline_binaries);
 
          pipeline->lib_flags |= gfx_pipeline_lib->lib_flags;
       }
@@ -1776,7 +1775,7 @@ radv_graphics_lib_pipeline_init(struct radv_graphics_lib_pipeline *pipeline, str
    if (result != VK_SUCCESS)
       return result;
 
-   radv_pipeline_import_graphics_info(device, &pipeline->base, pCreateInfo);
+   radv_pipeline_import_graphics_info(&pipeline->base, pCreateInfo);
 
    if (pipeline_layout)
       radv_pipeline_layout_merge(&pipeline->layout, pipeline_layout);
@@ -1792,8 +1791,7 @@ radv_graphics_lib_pipeline_init(struct radv_graphics_lib_pipeline *pipeline, str
 
       radv_graphics_pipeline_hash(device, &gfx_state, pipeline->base.base.blake3);
 
-      result =
-         radv_graphics_pipeline_compile(&pipeline->base, pCreateInfo, &gfx_state, device, cache, fast_linking_enabled);
+      result = radv_graphics_pipeline_compile(device, cache, pCreateInfo, &gfx_state, &pipeline->base);
 
       radv_graphics_pipeline_state_finish(device, &gfx_state);
    }
@@ -1825,7 +1823,7 @@ radv_graphics_lib_pipeline_create(VkDevice _device, VkPipelineCache _cache,
 
    pipeline->mem_ctx = ralloc_context(NULL);
 
-   result = radv_graphics_lib_pipeline_init(pipeline, device, cache, pCreateInfo);
+   result = radv_graphics_lib_pipeline_init(device, cache, pCreateInfo, pipeline);
    if (result != VK_SUCCESS) {
       radv_pipeline_destroy(device, &pipeline->base.base, pAllocator);
       return result;
