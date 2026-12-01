@@ -66,25 +66,34 @@ struct jay_codegen {
    int final_halt_offset;
 };
 
-static inline gen_operand
-to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
+static inline void
+to_gen_reg_nr(jay_shader *s,
+              const jay_inst *I,
+              signed idx,
+              unsigned *restrict nr,
+              unsigned *restrict offset_B,
+              unsigned *restrict stride_B)
 {
-   const struct intel_device_info *devinfo = s->devinfo;
+   unsigned grf_size_B = jay_grf_size_B(s);
    bool is_dest = idx < 0;
    enum jay_type type = is_dest ? I->type : jay_src_type(I, idx);
    jay_def d = is_dest ? I->dst : I->src[idx];
 
-   gen_operand R;
    struct jay_register_block block = { .stride = JAY_STRIDE_4 /* default */ };
-   unsigned reg_w = d.reg, offset_B = 0, grf = 0, simd_offs = I->simd_offs;
+   unsigned reg_w = d.reg, simd_offs = I->simd_offs;
+
+   *nr = 0;
+   *offset_B = 0;
 
    if (!jay_is_null(d) && (d.file == GPR || d.file == UGPR)) {
       block = jay_lookup_block(&s->partition, reg_w, d.file);
-      grf = block.start_grf;
+      *nr = block.start_grf;
       reg_w -= block.start_gpr;
       assert(reg_w + jay_num_regs(d) <= block.len_gpr &&
              "must not cross partitions");
    }
+
+   *stride_B = jay_stride_to_bits(block.stride) / 8;
 
    if (!is_dest && jay_opcode_infos[I->op].split_src) {
       /* These opcodes supply one source per split instruction, so set the
@@ -94,7 +103,101 @@ to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
       simd_offs = 0;
    }
 
-   if (jay_is_imm(d)) {
+   if (d.file == UGPR || (d.file == ACCUM && I->uniform)) {
+      if (d.file == UGPR) {
+         *nr += (reg_w / (2 * jay_ugpr_per_grf(s)));
+         *offset_B = (reg_w % (2 * jay_ugpr_per_grf(s))) * 2;
+      } else {
+         *nr = reg_w * jay_grf_per_gpr(s) / 2;
+      }
+
+      /* Handle SIMD split of vectorized uniform code. The mov case comes up
+       * from the SEL_ACTIVE lowering for 64-bit code, CVT with lane IDs.
+       */
+      if (jay_num_values(d) > jay_type_vector_length(type) &&
+          (I->uniform || I->op == JAY_OPCODE_MOV || I->op == JAY_OPCODE_CVT)) {
+         unsigned simd_width = jay_simd_width_physical(s, I);
+
+         *offset_B += simd_offs * simd_width * jay_type_size_B(type);
+      }
+
+      /* Normalize */
+      *nr += *offset_B / grf_size_B;
+      *offset_B %= grf_size_B;
+   } else if (d.file == GPR || d.file == ACCUM) {
+      unsigned simd_width_instr = jay_simd_width_physical(s, I);
+      unsigned simd_width_block = s->dispatch_width >> block.split;
+
+      assert(!(block.split && block.stride == JAY_STRIDE_2) &&
+             "todo: handle this case");
+      assert(simd_width_block >= simd_width_instr);
+
+      unsigned subblock_grf =
+         jay_grf_per_gpr_at_width(s, simd_width_block);
+
+      if (block.stride == JAY_STRIDE_2) {
+         /* Select between lo/hi halves of the GPR */
+         *nr += (reg_w / 2) * jay_grf_per_gpr(s);
+         *offset_B = (reg_w & 1) * 2 * s->dispatch_width;
+      } else {
+         /* Treat low bits as an offset in 2-byte words into the GRF */
+         unsigned mask = BITFIELD_MASK(*stride_B / 4);
+         *nr += ((reg_w & ~mask) / 2) * subblock_grf;
+         *offset_B = (reg_w & mask) * 2;
+      }
+
+      /* SIMD split multiplication always uses acc0, so skip the usual SIMD
+       * offsetting for this case. Other accumulators use the zero-initialized
+       * (split = 0) default block per the data model.
+       */
+      if (I->op == JAY_OPCODE_MUL_32_PART && d.file == ACCUM) {
+         simd_offs = 0;
+      }
+
+      unsigned simd_offs_lanes = simd_offs * simd_width_instr;
+      unsigned offs_in_subblock_lanes = simd_offs_lanes % simd_width_block;
+      unsigned subblock_idx = simd_offs_lanes / simd_width_block;
+
+      unsigned subblock_B = (block.len_gpr / 2) * subblock_grf * grf_size_B;
+      unsigned subblock_offs_B = subblock_idx * subblock_B;
+      unsigned local_offs_B = offs_in_subblock_lanes * *stride_B;
+
+      *offset_B += subblock_offs_B + local_offs_B;
+
+      /* Normalize */
+      *nr += *offset_B / grf_size_B;
+      *offset_B %= grf_size_B;
+   } else if (d.file == FLAG) {
+      /* Explicit flags act like UGPRs. As sources they broadcast to all lanes,
+       * so we may ignore the SIMD offset. As destinations, they are written by
+       * SIMD1 instructions and are never SIMD split.
+       */
+      assert(simd_offs == 0 || idx >= 0);
+      *nr = GEN_ARF_FLAG + d.reg / 2;
+      *offset_B = (d.reg % 2) * 2;
+   } else if (d.file == J_ADDRESS) {
+      *nr = GEN_ARF_ADDRESS;
+      *offset_B = d.reg * 2;
+   } else if (d.file == J_ARF) {
+      *nr = jay_base_index(d);
+      *offset_B = d.reg * 4;
+   } else {
+      UNREACHABLE("unexpected file");
+   }
+}
+
+static inline gen_operand
+to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
+{
+   const struct intel_device_info *devinfo = s->devinfo;
+   bool is_dest = idx < 0;
+   enum jay_type type = is_dest ? I->type : jay_src_type(I, idx);
+   jay_def d = is_dest ? I->dst : I->src[idx];
+   gen_operand R;
+
+   if (jay_is_null(d)) {
+      R = gen_null();
+   } else if (jay_is_imm(d)) {
       uint32_t imm = jay_as_uint(d);
 
       /* Immediates have size restrictions but can sign/zero extend */
@@ -121,143 +224,99 @@ to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
       }
 
       R = gen_imm_ud(imm);
-   } else if (jay_is_null(d)) {
-      R = gen_null();
-   } else if (d.file == UGPR || (d.file == ACCUM && I->uniform)) {
-      if (d.file == UGPR) {
-         grf += (reg_w / (2 * jay_ugpr_per_grf(s)));
-         offset_B = (reg_w % (2 * jay_ugpr_per_grf(s))) * 2;
-         R = gen_grf(grf, 0);
-      } else {
-         R = gen_accumulator(reg_w * jay_grf_per_gpr(s) / 2);
-      }
-      R = gen_retype(gen_restride(R, 0, 1, 0), GEN_TYPE_UD);
-
-      /* Handle 3-src restrictions and vectorized uniform code. */
-      if (is_dest || jay_num_values(d) > jay_type_vector_length(type)) {
-         R = gen_restride(R, 2, 2, 1);
-      }
-
-      /* Handle SIMD split of vectorized uniform code. The mov case comes up
-       * from the SEL_ACTIVE lowering for 64-bit code, CVT with lane IDs.
-       */
-      if (jay_num_values(d) > jay_type_vector_length(type) &&
-          (I->uniform || I->op == JAY_OPCODE_MOV || I->op == JAY_OPCODE_CVT)) {
-         unsigned simd_width = jay_simd_width_physical(s, I);
-
-         R = gen_byte_offset(devinfo, R,
-                             simd_offs * simd_width * jay_type_size_B(type));
-      }
-
-      /* Some operations have special restrictions on the destination stride,
-       * but if we write a single UGPR the stride is ignored..  Specify
-       * whatever stride is needed to satisfy the rules.
-       */
-      if (is_dest && I->num_srcs > 0) {
-         /* BSpec 56640 "Special Restrictions" says:
-          *
-          *    "Conversion between HF and Integer must be DWord-aligned
-          *     and strided by a DWord on the destination."
-          */
-         enum jay_type src0_type = jay_src_type(I, 0);
-         if ((I->type == JAY_TYPE_F16 && !jay_type_is_any_float(src0_type)) ||
-             (src0_type == JAY_TYPE_F16 && !jay_type_is_any_float(I->type))) {
-            assert(jay_num_values(d) == 1 && "must not vectorize HF<->Int");
-            R = gen_restride(R, 4, 2, 2);
-         }
-
-         /* Packed floats have restrictions on mixed sizes.  Use <2>. */
-         if (I->type == JAY_TYPE_F16 && jay_type_size_bits(src0_type) != 16) {
-            assert(jay_num_values(d) == 1 && "must not vectorize mixed float");
-            R = gen_restride(R, 4, 2, 2);
-         }
-
-         /* bf16 destination has stride restrictions */
-         if (I->type == JAY_TYPE_BF16 && jay_num_values(d) == 1) {
-            R = gen_restride(R, 4, 2, 2);
-         }
-      }
-   } else if (d.file == GPR || d.file == ACCUM) {
-      uint32_t type_B = jay_type_size_B(type);
-      unsigned stride_B = jay_stride_to_bits(block.stride) / 8;
-      unsigned simd_width_instr = jay_simd_width_physical(s, I);
-      unsigned simd_width_block = s->dispatch_width >> block.split;
-
-      assert(!(block.split && block.stride == JAY_STRIDE_2) &&
-             "todo: handle this case");
-      assert(simd_width_block >= simd_width_instr);
-
-      unsigned subblock_grf =
-         jay_grf_per_gpr_at_width(s, simd_width_block);
-
-      if (block.stride == JAY_STRIDE_2) {
-         /* Select between lo/hi halves of the GPR */
-         grf += (reg_w / 2) * jay_grf_per_gpr(s);
-         offset_B = (reg_w & 1) * 2 * s->dispatch_width;
-      } else {
-         /* Treat low bits as an offset in 2-byte words into the GRF */
-         unsigned mask = BITFIELD_MASK(stride_B / 4);
-         grf += ((reg_w & ~mask) / 2) * subblock_grf;
-         offset_B = (reg_w & mask) * 2;
-      }
-
-      R = d.file == GPR ? gen_grf(grf, 0) : gen_accumulator(grf);
-      R = gen_restride(R, 1, 1, 0);
-
-      /* SIMD split multiplication always uses acc0, so skip the usual SIMD
-       * offsetting for this case. Other accumulators use the zero-initialized
-       * (split = 0) default block per the data model.
-       */
-      if (I->op == JAY_OPCODE_MUL_32_PART && d.file == ACCUM) {
-         simd_offs = 0;
-      }
-
-      unsigned simd_offs_lanes = simd_offs * simd_width_instr;
-      unsigned offs_in_subblock_lanes = simd_offs_lanes % simd_width_block;
-      unsigned subblock_idx = simd_offs_lanes / simd_width_block;
-
-      unsigned grf_size_B = jay_grf_size_B(s);
-      unsigned subblock_B = (block.len_gpr / 2) * subblock_grf * grf_size_B;
-      unsigned subblock_offs_B = subblock_idx * subblock_B;
-      unsigned local_offs_B = offs_in_subblock_lanes * stride_B;
-
-      R = gen_byte_offset(devinfo, R, subblock_offs_B + local_offs_B);
-
-      if (stride_B == (type_B * 4)) {
-         R = gen_restride(R, 8, 2, 4);
-      } else if (stride_B == (type_B * 2)) {
-         R = gen_restride(R, 4, 2, 2);
-      } else {
-         assert(stride_B == type_B);
-      }
-
-      /* Broadcast is equivalent to <8, 8, 1> for SIMD1 instructions. Use that
-       * instead due to regioning restrictions.
-       */
-      if (simd_width_instr == 1) {
-         R = gen_restride(R, 0, 1, 0);
-      }
-   } else if (d.file == FLAG) {
-      /* Explicit flags act like UGPRs. As sources they broadcast to all lanes,
-       * so we may ignore the SIMD offset. As destinations, they are written by
-       * SIMD1 instructions and are never SIMD split.
-       */
-      assert(simd_offs == 0 || idx >= 0);
-      R = gen_flag(d.reg);
-   } else if (d.file == J_ADDRESS) {
-      R = gen_address(d.reg);
-   } else if (d.file == J_ARF && jay_base_index(d) == GEN_ARF_STATE) {
-      R = gen_arf(GEN_ARF_STATE, d.reg * 4);
-   } else if (d.file == J_ARF) {
-      R = gen_arf(jay_base_index(d), 0);
    } else {
-      UNREACHABLE("unexpected file");
+      unsigned nr, offset_B, stride_B;
+      to_gen_reg_nr(s, I, idx, &nr, &offset_B, &stride_B);
+
+      if (d.file == UGPR || (d.file == ACCUM && I->uniform)) {
+         R = d.file == UGPR ? gen_grf(nr, 0) : gen_accumulator(nr);
+         R = gen_retype(gen_restride(R, 0, 1, 0), GEN_TYPE_UD);
+
+         /* Handle 3-src restrictions and vectorized uniform code. */
+         if (is_dest || jay_num_values(d) > jay_type_vector_length(type)) {
+            R = gen_restride(R, 2, 2, 1);
+         }
+
+         /* Some operations have special restrictions on the destination =
+          * stride, but if we write a single UGPR the stride is ignored..
+          * Specify whatever stride is needed to satisfy the rules.
+          */
+         if (is_dest && I->num_srcs > 0) {
+            /* BSpec 56640 "Special Restrictions" says:
+             *
+             *    "Conversion between HF and Integer must be DWord-aligned
+             *     and strided by a DWord on the destination."
+             */
+            enum jay_type src0_type = jay_src_type(I, 0);
+            if ((I->type == JAY_TYPE_F16 &&
+                 !jay_type_is_any_float(src0_type)) ||
+                (src0_type == JAY_TYPE_F16 &&
+                 !jay_type_is_any_float(I->type))) {
+               assert(jay_num_values(d) == 1 && "must not vectorize HF<->Int");
+               R = gen_restride(R, 4, 2, 2);
+            }
+
+            /* Packed floats have restrictions on mixed sizes.  Use <2>. */
+            if (I->type == JAY_TYPE_F16 &&
+                jay_type_size_bits(src0_type) != 16) {
+               assert(jay_num_values(d) == 1 &&
+                      "must not vectorize mixed float");
+               R = gen_restride(R, 4, 2, 2);
+            }
+
+            /* bf16 destination has stride restrictions */
+            if (I->type == JAY_TYPE_BF16 && jay_num_values(d) == 1) {
+               R = gen_restride(R, 4, 2, 2);
+            }
+         }
+      } else if (d.file == GPR || d.file == ACCUM) {
+         uint32_t type_B = jay_type_size_B(type);
+         R = d.file == GPR ? gen_grf(nr, 0) : gen_accumulator(nr);
+         R = gen_restride(R, 1, 1, 0);
+
+         if (stride_B == (type_B * 4)) {
+            R = gen_restride(R, 8, 2, 4);
+         } else if (stride_B == (type_B * 2)) {
+            R = gen_restride(R, 4, 2, 2);
+         } else {
+            assert(stride_B == type_B);
+         }
+
+         /* Broadcast is equivalent to <8, 8, 1> for SIMD1 instructions. Use that
+          * instead due to regioning restrictions.
+          */
+         if (jay_simd_width_physical(s, I) == 1) {
+            R = gen_restride(R, 0, 1, 0);
+         }
+      } else if (d.file == FLAG ||
+                 d.file == J_ADDRESS ||
+                 d.file == J_ARF) {
+         R = gen_arf(nr, 0);
+      } else {
+         UNREACHABLE("unexpected file");
+      }
+
+      R = gen_byte_offset(devinfo, R, offset_B);
    }
 
    R.negate = d.negate;
    R.abs = d.abs;
    R.type = to_gen_reg_type(type);
-   return gen_byte_offset(devinfo, R, offset_B);
+   return R;
+}
+
+/**
+ * Byte offset of a GPR/UGPR src from the start of the register file, as
+ * used for indirect addressing. Registers are in 16-bit units.
+ */
+unsigned
+jay_reg_offset_B(jay_shader *s, const jay_inst *I, signed idx)
+{
+   assert(I->src[idx].file == GPR || I->src[idx].file == UGPR);
+
+   unsigned nr, offset_B, _;
+   to_gen_reg_nr(s, I, idx, &nr, &offset_B, &_);
+   return nr * jay_grf_size_B(s) + offset_B;
 }
 
 static gen_operand
@@ -637,8 +696,8 @@ emit(struct jay_codegen *jc,
       break;
 
    case JAY_OPCODE_MOVI: {
-      unsigned base_B = jay_reg_offset_B(s, I->src[0]);
-      unsigned grf_size = jc->devinfo->grf_size;
+      unsigned base_B = jay_reg_offset_B(s, I, 0);
+      unsigned grf_size = jay_grf_size_B(s);
 
       assert(jay_type_size_bits(I->type) == 32);
       /* a0.n[5:0] + imm[5:0] wraps within the GRF, so the data must not

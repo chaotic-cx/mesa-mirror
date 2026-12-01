@@ -129,6 +129,8 @@ gen_pipe jay_inst_exec_pipe(const struct intel_device_info *devinfo,
 unsigned jay_latency(jay_shader *s, jay_inst *I, bool bias_acc);
 unsigned jay_estimate_cycles(jay_function *f);
 
+unsigned jay_reg_offset_B(jay_shader *s, const jay_inst *I, signed idx);
+
 intel_shader_bin *jay_to_binary(jay_shader *s,
                                 void *const_data,
                                 size_t const_data_size,

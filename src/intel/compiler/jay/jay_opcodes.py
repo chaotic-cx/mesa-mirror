@@ -237,7 +237,7 @@ op('not', 1, 'u1 u16 u32 s16 s32', Props.CMOD)
 op('mov_imm64', 0, 'u64', 0, ['uint64_t imm'])
 
 # Indirect move. src0=data, src1=offset in bytes. Clobbers an address reg.
-op('shuffle', 2, 'u1 u8 u16 u32')
+op('shuffle', 2, 'u1 u8 u16 u32', Props.SPLIT_SRC)
 
 # Indirect move directly from the register file. src0=data vector. src1=offset
 # in bytes inside the register file (as an address register).
