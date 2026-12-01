@@ -3125,9 +3125,19 @@ v3dX(job_patch_resume)(struct v3dv_job *first_suspend,
                        struct v3dv_job *resume)
 {
    assert(resume && resume->resuming);
-   assert(first_suspend && first_suspend->suspending);
+   assert(first_suspend && first_suspend->suspending &&
+          !first_suspend->resuming);
    assert(suspend && suspend->suspending);
    assert(suspend->suspend_branch_inst_ptr != NULL);
+
+   /* Only the first job in the chain is submitted, so state that is consumed
+    * at submit time must match across the chain. Barriers and performance
+    * queries recorded inside the render pass split the job, and they are not
+    * allowed between the suspended and the resumed render pass instances, so
+    * a resumed job can never carry its own serialization or perf state.
+    */
+   assert(!resume->serialize && !resume->needs_bcl_sync);
+   assert(resume->perf == first_suspend->perf);
 
    struct v3dv_bo *resume_bo =
       list_first_entry(&resume->bcl.bo_list, struct v3dv_bo, list_link);
@@ -3139,11 +3149,9 @@ v3dX(job_patch_resume)(struct v3dv_job *first_suspend,
    uint8_t *rewrite_addr = (uint8_t *) suspend->suspend_branch_inst_ptr;
    cl_packet_pack(BRANCH)(NULL, rewrite_addr, &branch);
 
-   if (resume != first_suspend) {
-      set_foreach(resume->bos, entry) {
-         struct v3dv_bo *bo = (void *)entry->key;
-         v3dv_job_add_bo(first_suspend, bo);
-      }
+   set_foreach(resume->bos, entry) {
+      struct v3dv_bo *bo = (void *)entry->key;
+      v3dv_job_add_bo(first_suspend, bo);
    }
 
    first_suspend->uses_buffer_device_address |=
