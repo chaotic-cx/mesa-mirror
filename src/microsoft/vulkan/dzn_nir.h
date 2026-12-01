@@ -124,6 +124,12 @@ dzn_nir_blit_vs(void);
 nir_shader *
 dzn_nir_blit_fs(const struct dzn_nir_blit_info *info);
 
+nir_shader *
+dzn_nir_clear_vs(void);
+
+nir_shader *
+dzn_nir_clear_fs(enum glsl_base_type out_type);
+
 struct dzn_nir_point_gs_info {
    unsigned cull_mode;
    bool front_ccw;
