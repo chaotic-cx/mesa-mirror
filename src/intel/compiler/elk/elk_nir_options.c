@@ -11,6 +11,8 @@
    .has_f2i_sat = true,                                                       \
    .has_f2u_sat = true,                                                       \
    .has_uclz = true,                                                          \
+   .has_imul_32x16 = true,                                                    \
+   .has_umul_32x16 = true,                                                    \
    .lower_fdiv = true,                                                        \
    .lower_scmp = true,                                                        \
    .lower_flrp16 = true,                                                      \

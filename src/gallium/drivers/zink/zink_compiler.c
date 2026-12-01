@@ -1402,6 +1402,11 @@ zink_screen_init_compiler(struct zink_screen *screen)
       if (screen->info.fma_feats.shaderFmaFloat64)
          screen->nir_options.float_mul_add64 |= nir_float_muladd_support_has_ffma;
    }
+
+   if (screen->info.have_INTEL_shader_integer_functions2) {
+      screen->nir_options.has_imul_32x16 = true;
+      screen->nir_options.has_umul_32x16 = true;
+   }
 }
 
 struct nir_shader *
