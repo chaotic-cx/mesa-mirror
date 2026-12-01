@@ -327,6 +327,24 @@ try_replace_imul(nir_builder *b, nir_alu_instr *alu, nir_scalar *srcs,
    return true;
 }
 
+static bool
+try_replace_imul_one_src(nir_builder *b, nir_alu_instr *alu, nir_scalar *srcs,
+                         nir_signed_range *src_ranges, int32_t upper_bound,
+                         int32_t lower_bound, nir_op op)
+{
+   for (unsigned i = 0; i < 2; i++) {
+      if (src_ranges[i].upper_bound > upper_bound || src_ranges[i].lower_bound < lower_bound)
+         continue;
+
+      b->cursor = nir_after_instr(&alu->instr);
+      nir_def_replace(&alu->def, nir_build_alu2(b, op, nir_mov_scalar(b, srcs[!i]),
+                                                nir_mov_scalar(b, srcs[i])));
+      return true;
+   }
+
+   return false;
+}
+
 /* imul src0, src1: if uub(srci) < UINT16_MAX -> umul_16x16 src0, src1
  * imul src0, src1: if uub(srci) < UINT24_MAX -> umul24 src0, src1
  * imul src0, src1: if uub(srci) < UINT23_MAX -> imul24 src0, src1
@@ -366,6 +384,18 @@ opt_uub_imul(nir_builder *b, nir_alu_instr *alu, opt_uub_state *state)
                         b->shader->options->has_mul24_relaxed
                            ? nir_op_imul24_relaxed
                            : nir_op_imul24)) {
+      return true;
+   }
+
+   if (shader_options->has_umul_32x16 &&
+       try_replace_imul_one_src(b, alu, srcs, src_range, UINT16_MAX, 0,
+                                nir_op_umul_32x16)) {
+      return true;
+   }
+
+   if (shader_options->has_imul_32x16 &&
+       try_replace_imul_one_src(b, alu, srcs, src_range, INT16_MAX, INT16_MIN,
+                                nir_op_imul_32x16)) {
       return true;
    }
 
