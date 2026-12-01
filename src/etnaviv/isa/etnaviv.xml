@@ -1712,6 +1712,15 @@ SPDX-License-Identifier: MIT
 	<pattern pos="80">1</pattern> <!-- OPCODE_BIT6 -->
 </bitset>
 
+<bitset name="bit_insert_scalar" extends="#instruction-alu-src0-src1-src2">
+	<doc>
+		Like bit_insert, with the offset and the bit count in one scalar:
+		src2 = (bits &lt;&lt; 8) | offset.
+	</doc>
+	<pattern low="0" high="5">010100</pattern> <!-- OPC -->
+	<pattern pos="80">1</pattern> <!-- OPCODE_BIT6 -->
+</bitset>
+
 <bitset name="movai" extends="#instruction-alu-src2">
 	<meta has_dest="false"/>
 
