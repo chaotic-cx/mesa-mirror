@@ -22,6 +22,7 @@
 
 #include "vk_util.h"
 #include "vk_log.h"
+#include "vk_memory.h"
 
 #include "hwdef/pvr_hw_utils.h"
 #include "hwdef/rogue_hw_utils.h"
@@ -102,6 +103,7 @@ void pvr_physical_device_destroy(struct vk_physical_device *vk_pdevice)
    vk_free(&pdevice->vk.instance->alloc, pdevice->display_path);
 
    vk_physical_device_finish(&pdevice->vk);
+   vk_memory_budget_release(pdevice->heaps_budget);
 
    vk_free(&pdevice->vk.instance->alloc, pdevice);
 }
@@ -219,6 +221,7 @@ static void pvr_physical_device_get_supported_extensions(
       .EXT_line_rasterization = true,
       .EXT_load_store_op_none = true,
       .EXT_map_memory_placed = true,
+      .EXT_memory_budget = true,
       .EXT_non_seamless_cube_map = true,
       .EXT_physical_device_drm = true,
       .EXT_primitive_topology_list_restart = true,
@@ -1279,6 +1282,12 @@ VkResult pvr_physical_device_init(struct pvr_physical_device *pdevice,
       VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
    pdevice->memory.memoryTypes[0].heapIndex = 0;
 
+   pdevice->heaps_budget = vk_memory_budget_acquire(pdevice->render_devid);
+   if (!pdevice->heaps_budget) {
+      result = vk_error(instance, VK_ERROR_OUT_OF_HOST_MEMORY);
+      goto err_pvr_winsys_destroy;
+   }
+
    pvr_physical_device_get_supported_extensions(&supported_extensions, instance);
    pvr_physical_device_get_supported_features(&pdevice->dev_info,
                                               &supported_features);
@@ -1286,7 +1295,7 @@ VkResult pvr_physical_device_init(struct pvr_physical_device *pdevice,
       result = vk_errorf(instance,
                          VK_ERROR_INITIALIZATION_FAILED,
                          "Failed to collect physical device properties");
-      goto err_pvr_winsys_destroy;
+      goto err_vk_memory_budget_release;
    }
 
    vk_physical_device_dispatch_table_from_entrypoints(
@@ -1306,7 +1315,7 @@ VkResult pvr_physical_device_init(struct pvr_physical_device *pdevice,
                                     &supported_properties,
                                     &dispatch_table);
    if (result != VK_SUCCESS)
-      goto err_pvr_winsys_destroy;
+      goto err_vk_memory_budget_release;
 
    pvr_physical_device_setup_formats(pdevice);
 
@@ -1351,6 +1360,9 @@ err_free_pipeline_cache:
 
 err_vk_physical_device_finish:
    vk_physical_device_finish(&pdevice->vk);
+
+err_vk_memory_budget_release:
+   vk_memory_budget_release(pdevice->heaps_budget);
 
 err_pvr_winsys_destroy:
    pvr_winsys_destroy(ws);
@@ -1418,7 +1430,46 @@ void pvr_GetPhysicalDeviceMemoryProperties2(
    pMemoryProperties->memoryProperties = pdevice->memory;
 
    vk_foreach_struct (sType, ext, pMemoryProperties->pNext) {
-      vk_debug_ignored_stype(sType);
+         switch (sType) {
+         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT: {
+            VkPhysicalDeviceMemoryBudgetPropertiesEXT *pMemoryBudget =
+               (VkPhysicalDeviceMemoryBudgetPropertiesEXT *)ext;
+            const uint64_t heap_size = pdevice->memory.memoryHeaps[0].size;
+            const uint64_t heap_used = vk_memory_budget_used(pdevice->heaps_budget, 0);
+            const float percent = 0.9f;
+
+            pMemoryBudget->heapBudget[0] =
+               vk_physical_device_heap_budget_from_system(&pdevice->vk,
+                                                          percent,
+                                                          heap_size,
+                                                          heap_used);
+            /* From the Vulkan 1.3.278 spec:
+             *
+             *    "heapUsage is an array of VK_MAX_MEMORY_HEAPS VkDeviceSize
+             *    values in which memory usages are returned, with one element
+             *    for each memory heap. A heap’s usage is an estimate of how
+             *    much memory the process is currently using in that heap."
+             */
+            pMemoryBudget->heapUsage[0] = heap_used;
+
+            /* From the Vulkan 1.3.278 spec:
+             *
+             *    "The heapBudget and heapUsage values must be zero for array
+             *    elements greater than or equal to
+             *    VkPhysicalDeviceMemoryProperties::memoryHeapCount. The
+             *    heapBudget value must be non-zero for array elements less than
+             *    VkPhysicalDeviceMemoryProperties::memoryHeapCount."
+             */
+            for (uint32_t i = 1; i < ARRAY_SIZE(pMemoryBudget->heapBudget); i++) {
+               pMemoryBudget->heapBudget[i] = 0u;
+               pMemoryBudget->heapUsage[i] = 0u;
+            }
+            break;
+         }
+         default:
+            vk_debug_ignored_stype(sType);
+            break;
+         }
    }
 }
 

@@ -53,3 +53,4 @@ cl_khr_external_memory_opaque_fd on freedreno
 GL_EXT_YUV_target on panfrost/v9+
 cl_ext_buffer_device_address on asahi
 VK_EXT_shader_early_and_late_fragment_tests on RADV
+VK_EXT_memory_budget on pvr

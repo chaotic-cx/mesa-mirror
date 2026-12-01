@@ -67,6 +67,7 @@
 #include "vk_device_memory.h"
 #include "vk_extensions.h"
 #include "vk_log.h"
+#include "vk_memory.h"
 #include "vk_object.h"
 #include "vk_physical_device_features.h"
 #include "vk_physical_device_properties.h"
@@ -269,8 +270,7 @@ VkResult pvr_AllocateMemory(VkDevice _device,
                             "%" PRIu64 "B > %" PRIu64 "B",
                             pAllocateInfo->allocationSize,
                             mem->bo->size);
-         device->ws->ops->buffer_destroy(mem->bo);
-         goto err_vk_device_memory_destroy;
+         goto err_winsys_buffer_destroy;
       }
 
       /* From the Vulkan spec:
@@ -307,6 +307,13 @@ VkResult pvr_AllocateMemory(VkDevice _device,
          goto err_vk_device_memory_destroy;
    }
 
+   if (!vk_memory_budget_try_add(device->pdevice->heaps_budget,
+                                 mem_type->heapIndex,
+                                 mem->bo->size, mem_heap->size)) {
+      result = vk_error(device, VK_ERROR_OUT_OF_DEVICE_MEMORY);
+      goto err_winsys_buffer_destroy;
+   }
+
    *pMem = pvr_device_memory_to_handle(mem);
 
    vk_device_memory_report_emit(&device->vk, VK_SUCCESS, /* is_alloc */ true,
@@ -317,6 +324,9 @@ VkResult pvr_AllocateMemory(VkDevice _device,
                                 (uintptr_t)mem, mem_type->heapIndex);
 
    return VK_SUCCESS;
+
+err_winsys_buffer_destroy:
+   device->ws->ops->buffer_destroy(mem->bo);
 
 err_vk_device_memory_destroy:
    vk_device_memory_report_emit(&device->vk, result, /* is_alloc */ true,
@@ -397,6 +407,10 @@ void pvr_FreeMemory(VkDevice _device,
     */
    if (mem->bo->map)
       device->ws->ops->buffer_unmap(mem->bo, false);
+
+   vk_memory_budget_sub(device->pdevice->heaps_budget,
+                        mem_type->heapIndex,
+                        mem->bo->size);
 
    device->ws->ops->buffer_destroy(mem->bo);
 

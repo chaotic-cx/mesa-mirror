@@ -251,10 +251,10 @@ pvr_physical_device_enumerate(struct vk_instance *const vk_instance)
       break;
    }
 
-   pdevice = vk_alloc(&vk_instance->alloc,
-                      sizeof(*pdevice),
-                      8,
-                      VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE);
+   pdevice = vk_zalloc(&vk_instance->alloc,
+                       sizeof(*pdevice),
+                       8,
+                       VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE);
    if (!pdevice) {
       result = vk_error(instance, VK_ERROR_OUT_OF_HOST_MEMORY);
       goto out_free_drm_devices;
