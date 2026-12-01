@@ -3092,6 +3092,32 @@ impl V9Instr for OpShiftLop {
     }
 }
 
+impl V9Instr for OpStChecked {
+    fn get_info(&self, arch: u8) -> Option<V9InstrInfo> {
+        V9InstrInfo::from_isa(
+            StChecked::get_info(self.src_type, arch),
+            src_map! {
+                sr_src: data,
+                src0: addr,
+                src1: offset,
+                src2: bound,
+            },
+        )
+    }
+
+    fn encode(&self, e: V9Encoder) -> EncodedInstr {
+        e.encode(StChecked {
+            variant: self.src_type.try_into().unwrap(),
+            access: self.access.into(),
+            message_slot_index: e.get_msg_slot_idx().unwrap(),
+            sr_src: op_encode_sr_read_swizz(self, &self.data),
+            src0: op_encode_src(self, &self.addr),
+            src1: op_encode_src(self, &self.offset),
+            src2: op_encode_src(self, &self.bound),
+        })
+    }
+}
+
 impl V9Instr for OpStCvt {
     fn get_info(&self, arch: u8) -> Option<V9InstrInfo> {
         V9InstrInfo::from_isa(
@@ -3951,6 +3977,7 @@ macro_rules! v9_op_match_else {
             Op::Nop($x) => $y,
             Op::PopCount($x) => $y,
             Op::ShiftLop($x) => $y,
+            Op::StChecked($x) => $y,
             Op::StCvt($x) => $y,
             Op::Store($x) => $y,
             Op::StTile($x) => $y,

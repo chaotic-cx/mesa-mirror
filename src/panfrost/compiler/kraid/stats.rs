@@ -118,6 +118,7 @@ impl VaStatCount {
                 | Op::LdPka(_)
                 | Op::LdTex(_)
                 | Op::Load(_)
+                | Op::StChecked(_)
                 | Op::StCvt(_)
                 | Op::Store(_) => {
                     self.ls += 1.0;
