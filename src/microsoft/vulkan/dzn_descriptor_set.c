@@ -860,6 +860,7 @@ dzn_pipeline_layout_create(struct dzn_device *device,
 
    if (push_constant_size > 0) {
       layout->root.push_constant_cbv_param_idx = layout->root.param_count;
+      layout->root.push_constant_size = align(push_constant_size, 4);
       D3D12_ROOT_PARAMETER1 *root_param = &root_params[layout->root.param_count++];
 
       root_param->ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
