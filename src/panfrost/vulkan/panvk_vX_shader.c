@@ -694,6 +694,47 @@ valhall_lower_get_ssbo_size(struct nir_builder *b,
 }
 
 static bool
+valhall_lower_robust_store_ssbo(struct nir_builder *b,
+                                nir_intrinsic_instr *intr, void *data)
+{
+   if (intr->intrinsic != nir_intrinsic_store_ssbo)
+      return false;
+
+   const VkPipelineRobustnessBufferBehaviorEXT *storage_buffers = data;
+
+   b->cursor = nir_before_instr(&intr->instr);
+
+   nir_def *value = intr->src[0].ssa;
+   nir_def *index = intr->src[1].ssa;
+   nir_def *offset = intr->src[2].ssa;
+
+   nir_def *size = nir_get_ssbo_size(b, 32, index);
+   nir_def *bound = size;
+
+   if (*storage_buffers ==
+       VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2_EXT) {
+      unsigned bytes = value->num_components * value->bit_size / 8;
+      nir_def *valid = nir_ult(b, nir_iadd_imm(b, offset, bytes - 1), size);
+
+      bound = nir_bcsel(b, valid, size, nir_imm_int(b, 0));
+   }
+
+   nir_def *packed_index =
+      nir_iadd(b, nir_channel(b, index, 0), nir_channel(b, index, 1));
+   nir_def *base =
+      nir_load_ssbo_address(b, 1, 64, packed_index, nir_imm_int(b, 0));
+
+   nir_store_global_bounded(b, value, base, offset, bound,
+                            .write_mask = nir_intrinsic_write_mask(intr),
+                            .access = nir_intrinsic_access(intr),
+                            .align_mul = nir_intrinsic_align_mul(intr),
+                            .align_offset = nir_intrinsic_align_offset(intr));
+
+   nir_instr_remove(&intr->instr);
+   return true;
+}
+
+static bool
 collect_push_constant(struct nir_builder *b, nir_intrinsic_instr *intr,
                       void *data)
 {
@@ -954,8 +995,17 @@ panvk_lower_nir(struct panvk_device *dev, nir_shader *nir,
    /* nir_lower_ssbo lowers SSBO writes to unbounded store_global, so the
     * descriptor-level bounds check Mali HW does for native buffer
     * loads/stores is bypassed. Insert software bounds checks here for SSBO
-    * accesses when robust storage buffer access is requested. */
+    * accesses when robust storage buffer access is requested.
+    *
+    * If the backend has store_global_bounded, stores are turned into that
+    * first. The bounds check is then part of the instruction, and only
+    * atomics are left for the software checks. */
    if (rs->storage_buffers != VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED_EXT) {
+      if (nir->options->has_store_global_bounded)
+         NIR_PASS(_, nir, nir_shader_intrinsics_pass,
+                  valhall_lower_robust_store_ssbo, nir_metadata_control_flow,
+                  (void *)&rs->storage_buffers);
+
       NIR_PASS(_, nir, nir_lower_robust_access, is_robust_ssbo_intr, NULL);
       NIR_PASS(_, nir, nir_opt_constant_folding);
       NIR_PASS(_, nir, nir_opt_dce);
