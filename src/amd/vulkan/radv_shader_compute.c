@@ -12,6 +12,7 @@
 #include "nir/nir.h"
 #include "radv_device.h"
 #include "radv_physical_device.h"
+#include "radv_pipeline_cache.h"
 #include "radv_shader.h"
 #include "radv_shader_args.h"
 
@@ -61,9 +62,9 @@ radv_get_compute_shader_metadata(const struct radv_device *device, const struct 
    metadata->cs_state_sgpr = radv_get_user_sgpr(cs, AC_UD_CS_STATE);
 }
 
-struct radv_shader_binary *
-radv_compile_cs(const struct radv_compiler_info *compiler_info, struct radv_shader_stage *cs_stage, bool is_internal,
-                struct radv_shader_debug_info *dbg)
+static struct radv_shader_binary *
+radv_compute_shader_compile(const struct radv_compiler_info *compiler_info, struct radv_shader_stage *cs_stage,
+                            bool is_internal, struct radv_shader_debug_info *dbg)
 {
 
    /* Compile SPIR-V shader to NIR. */
@@ -121,6 +122,25 @@ radv_compile_cs(const struct radv_compiler_info *compiler_info, struct radv_shad
    }
 
    return cs_binary;
+}
+
+struct radv_shader *
+radv_compute_shader_create(struct radv_device *device, struct vk_pipeline_cache *cache,
+                           struct radv_shader_stage *cs_stage, bool skip_cache, bool is_internal)
+{
+   const struct radv_compiler_info *compiler_info = &device->compiler_info;
+   struct radv_shader_debug_info cs_dbg = {0};
+   struct radv_shader_binary *cs_binary;
+   struct radv_shader *cs_shader;
+
+   cs_binary = radv_compute_shader_compile(compiler_info, cs_stage, is_internal, &cs_dbg);
+   if (!cs_binary)
+      return NULL;
+
+   cs_shader = radv_shader_create(device, cache, cs_binary, skip_cache, &cs_dbg);
+
+   free(cs_binary);
+   return cs_shader;
 }
 
 void

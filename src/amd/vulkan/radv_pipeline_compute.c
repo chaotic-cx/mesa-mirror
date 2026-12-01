@@ -75,11 +75,8 @@ radv_compute_pipeline_compile(struct radv_device *device, struct vk_pipeline_cac
 
    radv_pipeline_stage_init(pipeline->base.create_flags, &pCreateInfo->stage, pipeline_layout, &stage_key, &cs_stage);
 
-   struct radv_shader_debug_info cs_dbg = {0};
-   struct radv_shader_binary *cs_binary =
-      radv_compile_cs(compiler_info, &cs_stage, pipeline->base.is_internal, &cs_dbg);
    pipeline->base.shaders[MESA_SHADER_COMPUTE] =
-      radv_shader_create(device, cache, cs_binary, skip_shaders_cache, &cs_dbg);
+      radv_compute_shader_create(device, cache, &cs_stage, skip_shaders_cache, pipeline->base.is_internal);
 
    cs_stage.feedback.duration += os_time_get_nano() - stage_start;
 
@@ -87,7 +84,6 @@ radv_compute_pipeline_compile(struct radv_device *device, struct vk_pipeline_cac
       radv_pipeline_cache_insert(device, cache, &pipeline->base);
    }
 
-   free(cs_binary);
    if (radv_can_dump_shader_stats(&device->compiler_info, cs_stage.nir)) {
       radv_dump_shader_stats(device, &pipeline->base, pipeline->base.shaders[MESA_SHADER_COMPUTE], stderr);
    }

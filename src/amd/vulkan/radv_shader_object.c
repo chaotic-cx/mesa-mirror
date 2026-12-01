@@ -276,15 +276,13 @@ radv_shader_object_init_compute(struct radv_shader_object *shader_obj, struct ra
                                 const VkShaderCreateInfoEXT *pCreateInfo, const VkPipelineLayoutCreateInfo *layout_info)
 {
    struct radv_shader_stage stage = {0};
+   struct radv_shader *cs_shader;
 
    radv_shader_stage_init(device, pCreateInfo, layout_info, &stage);
 
-   struct radv_shader_debug_info cs_dbg = {0};
-   struct radv_shader_binary *cs_binary = radv_compile_cs(&device->compiler_info, &stage, false, &cs_dbg);
-   struct radv_shader *cs_shader = radv_shader_create(device, NULL, cs_binary, true, &cs_dbg);
+   cs_shader = radv_compute_shader_create(device, NULL, &stage, true, false);
 
    ralloc_free(stage.nir);
-   free(cs_binary);
 
    shader_obj->shader = cs_shader;
 

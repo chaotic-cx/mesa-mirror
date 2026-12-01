@@ -14,14 +14,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-struct radv_compiler_info;
 struct radv_device;
-struct radv_physical_device;
 struct radv_shader;
-struct radv_shader_binary;
-struct radv_shader_debug_info;
-struct radv_shader_info;
 struct radv_shader_stage;
+struct vk_pipeline_cache;
 
 struct radv_compute_shader_metadata {
    uint32_t wave32;
@@ -37,9 +33,8 @@ struct radv_compute_shader_metadata {
 void radv_get_compute_shader_metadata(const struct radv_device *device, const struct radv_shader *cs,
                                       struct radv_compute_shader_metadata *metadata);
 
-struct radv_shader_binary *radv_compile_cs(const struct radv_compiler_info *compiler_info,
-                                           struct radv_shader_stage *cs_stage, bool is_internal,
-                                           struct radv_shader_debug_info *dbg);
+struct radv_shader *radv_compute_shader_create(struct radv_device *device, struct vk_pipeline_cache *cache,
+                                               struct radv_shader_stage *cs_stage, bool skip_cache, bool is_internal);
 
 void radv_precompute_registers_hw_cs(struct radv_device *device, struct radv_shader *shader);
 
