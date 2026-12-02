@@ -8444,7 +8444,7 @@
         "description": "nir/algebraic: Use BFM in some BFE optimizations",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "3b6449d45317f4441eef464b415f5c65e5103dab",
         "notes": null
