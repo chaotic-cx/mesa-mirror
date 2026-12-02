@@ -780,6 +780,17 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
                      load_may_tear(state, instr);
       break;
 
+   case nir_intrinsic_image_deref_depth_input_attachment_load:
+   case nir_intrinsic_image_deref_stencil_input_attachment_load:
+      is_divergent = (src_divergent(instr->src[0], state) &&
+                      ((nir_intrinsic_access(instr) & ACCESS_NON_UNIFORM) ||
+                       (state->options & nir_divergence_vertex) ||
+                       (state->options & nir_divergence_across_subgroups))) ||
+                     src_divergent(instr->src[1], state) ||
+                     src_divergent(instr->src[2], state) ||
+                     load_may_tear(state, instr);
+      break;
+
    case nir_intrinsic_optimization_barrier_vgpr_amd:
       is_divergent = src_divergent(instr->src[0], state);
       break;
