@@ -2016,18 +2016,25 @@ dzn_cmd_buffer_clear_rects_with_draw(struct dzn_cmd_buffer *cmdbuf,
 static void
 dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
                                      const struct dzn_image *image,
+                                     VkFormat format,
                                      VkImageLayout layout,
                                      const VkClearColorValue *color,
                                      const VkImageSubresourceRange *range,
                                      uint32_t rect_count, D3D12_RECT *rects)
 {
    assert(image->vk.samples == 1);
-   enum pipe_format pfmt = vk_format_to_pipe_format(image->vk.format);
+   struct dzn_physical_device *pdev =
+      container_of(cmdbuf->vk.base.device->physical, struct dzn_physical_device, vk);
+   enum pipe_format pfmt = vk_format_to_pipe_format(format);
+   enum pipe_format img_pfmt = vk_format_to_pipe_format(image->vk.format);
    uint32_t blksize = util_format_get_blocksize(pfmt);
+   uint32_t blkw = util_format_get_blockwidth(img_pfmt);
+   uint32_t blkh = util_format_get_blockheight(img_pfmt);
    uint8_t buf[D3D12_TEXTURE_DATA_PITCH_ALIGNMENT * 3] = { 0 };
    uint32_t raw[4] = { 0 };
 
    assert(blksize <= sizeof(raw));
+   assert(blksize == util_format_get_blocksize(img_pfmt));
    assert(!(sizeof(buf) % blksize));
 
    util_format_write_4(pfmt, color, 0, raw, 0, 0, 0, 1, 1);
@@ -2036,10 +2043,10 @@ dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
    while (fill_step % blksize)
       fill_step += D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
 
-   uint32_t max_w = u_minify(image->vk.extent.width, range->baseMipLevel);
-   uint32_t max_h = u_minify(image->vk.extent.height, range->baseMipLevel);
-   uint32_t row_pitch = ALIGN_NPOT(max_w * blksize, fill_step);
-   uint32_t res_size = max_h * row_pitch;
+   uint32_t max_w = ALIGN_POT(u_minify(image->vk.extent.width, range->baseMipLevel), blkw);
+   uint32_t max_h = ALIGN_POT(u_minify(image->vk.extent.height, range->baseMipLevel), blkh);
+   uint32_t row_pitch = ALIGN_NPOT((max_w / blkw) * blksize, fill_step);
+   uint32_t res_size = (max_h / blkh) * row_pitch;
 
    assert(fill_step <= sizeof(buf));
 
@@ -2078,7 +2085,7 @@ dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
             .Width = max_w,
             .Height = max_h,
             .Depth = 1,
-            .RowPitch = (UINT)ALIGN_NPOT(max_w * blksize, fill_step),
+            .RowPitch = row_pitch,
          },
       },
    };
@@ -2108,22 +2115,22 @@ dzn_cmd_buffer_clear_rects_with_copy(struct dzn_cmd_buffer *cmdbuf,
          src_loc.PlacedFootprint.Footprint.Format =
             dst_loc.Type == D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT ?
             dst_loc.PlacedFootprint.Footprint.Format :
-            image->desc.Format;
+            dzn_image_get_placed_footprint_format(pdev, image->vk.format, aspect);
 
          for (uint32_t r = 0; r < rect_count; r++) {
             D3D12_BOX src_box = {
                .left = 0,
                .top = 0,
                .front = 0,
-               .right = (UINT)(rects[r].right - rects[r].left),
-               .bottom = (UINT)(rects[r].bottom - rects[r].top),
+               .right = (UINT)(rects[r].right - rects[r].left) * blkw,
+               .bottom = (UINT)(rects[r].bottom - rects[r].top) * blkh,
                .back = 1,
             };
 
             ID3D12GraphicsCommandList1_CopyTextureRegion(cmdbuf->cmdlist,
                                                          &dst_loc,
-                                                         rects[r].left,
-                                                         rects[r].top, 0,
+                                                         rects[r].left * blkw,
+                                                         rects[r].top * blkh, 0,
                                                          &src_loc,
                                                          &src_box);
          }
@@ -2220,6 +2227,8 @@ dzn_cmd_buffer_clear_ranges_with_copy(struct dzn_cmd_buffer *cmdbuf,
                                       uint32_t range_count,
                                       const VkImageSubresourceRange *ranges)
 {
+   struct dzn_physical_device *pdev =
+      container_of(cmdbuf->vk.base.device->physical, struct dzn_physical_device, vk);
    enum pipe_format pfmt = vk_format_to_pipe_format(image->vk.format);
    uint32_t blksize = util_format_get_blocksize(pfmt);
    uint8_t buf[D3D12_TEXTURE_DATA_PITCH_ALIGNMENT * 3] = { 0 };
@@ -2310,7 +2319,7 @@ dzn_cmd_buffer_clear_ranges_with_copy(struct dzn_cmd_buffer *cmdbuf,
                src_loc.PlacedFootprint.Footprint.Format =
                   dst_loc.Type == D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT ?
                   dst_loc.PlacedFootprint.Footprint.Format :
-                  image->desc.Format;
+                  dzn_image_get_placed_footprint_format(pdev, image->vk.format, aspect);
                src_loc.PlacedFootprint.Footprint.Width = w;
                src_loc.PlacedFootprint.Footprint.Height = h;
                src_loc.PlacedFootprint.Footprint.Depth = d;
@@ -2420,6 +2429,7 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
 
       if (fallback_clear && image->vk.samples == 1) {
          dzn_cmd_buffer_clear_rects_with_copy(cmdbuf, image,
+                                              view->vk.format,
                                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                               &raw_color,
                                               &range, rect_count, rects);
@@ -2441,7 +2451,7 @@ dzn_cmd_buffer_clear_attachment(struct dzn_cmd_buffer *cmdbuf,
                                                  rect_count, rects);
             cleared_with_draw = true;
          } else {
-            D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, image->vk.format, &range, 0);
+            D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, view->vk.format, &range, 0);
             D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
             ID3D12GraphicsCommandList1_ClearRenderTargetView(cmdbuf->cmdlist, handle, vals, rect_count, rects);
          }
@@ -2481,14 +2491,62 @@ dzn_cmd_buffer_clear_color(struct dzn_cmd_buffer *cmdbuf,
       return;
    }
 
+   D3D12_FEATURE_DATA_FORMAT_SUPPORT base_fmt_info =
+      dzn_physical_device_get_format_support(pdev, image->vk.format, 0);
+   bool native_rt = image->vk.samples > 1 ?
+      ((base_fmt_info.Support1 & D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET) &&
+       dzn_dxgi_format_supports_msaa(pdev, base_fmt_info.Format, image->vk.samples)) :
+      (base_fmt_info.Support1 & D3D12_FORMAT_SUPPORT1_RENDER_TARGET) != 0;
+
    VkClearColorValue color = adjust_clear_color(pdev, image->vk.format, &raw_color);
-   float clear_vals[4];
-   bool fallback_clear = !dzn_clear_color_to_float(pfmt, &color, clear_vals);
+   float clear_vals[4] = { 0 };
+   bool fallback_clear = false;
    D3D12_BARRIER_LAYOUT restore_layout = D3D12_BARRIER_LAYOUT_COMMON;
 
-   if (fallback_clear && image->vk.samples == 1) {
-      dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
-      return;
+   if (!native_rt) {
+      if (image->vk.samples == 1) {
+         dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
+         return;
+      }
+
+      /* CopyTextureRegion does not support copying a 1x upload buffer into an
+       * MSAA texture. dzn_image_create() substitutes a byte/word UNORM base
+       * format for non-MSAA-RT extended-usage images, so pack the raw clear
+       * bits into UNORM channels and clear via ClearRenderTargetView in
+       * image->desc.Format (always valid even if omitted from castable_formats).
+       */
+      uint32_t raw[4] = { 0 };
+      switch (image->desc.Format) {
+      case DXGI_FORMAT_R8_UNORM:
+      case DXGI_FORMAT_R8G8B8A8_UNORM: {
+         util_format_write_4(pfmt, &raw_color, 0, raw, 0, 0, 0, 1, 1);
+         uint8_t raw8[4];
+         memcpy(raw8, raw, sizeof(raw8));
+         uint32_t comps = image->desc.Format == DXGI_FORMAT_R8_UNORM ? 1 : 4;
+         for (uint32_t c = 0; c < comps; c++)
+            clear_vals[c] = raw8[c] / 255.0f;
+         break;
+      }
+      case DXGI_FORMAT_R16_UNORM:
+      case DXGI_FORMAT_R16G16B16A16_UNORM: {
+         util_format_write_4(pfmt, &raw_color, 0, raw, 0, 0, 0, 1, 1);
+         uint16_t raw16[4];
+         memcpy(raw16, raw, sizeof(raw16));
+         uint32_t comps = image->desc.Format == DXGI_FORMAT_R16_UNORM ? 1 : 4;
+         for (uint32_t c = 0; c < comps; c++)
+            clear_vals[c] = raw16[c] / 65535.0f;
+         break;
+      }
+      default:
+         dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
+         return;
+      }
+   } else {
+      fallback_clear = !dzn_clear_color_to_float(pfmt, &color, clear_vals);
+      if (fallback_clear && image->vk.samples == 1) {
+         dzn_cmd_buffer_clear_ranges_with_copy(cmdbuf, image, layout, &raw_color, range_count, ranges);
+         return;
+      }
    }
 
    for (uint32_t r = 0; r < range_count; r++) {
@@ -2524,6 +2582,8 @@ dzn_cmd_buffer_clear_color(struct dzn_cmd_buffer *cmdbuf,
             }
 
             D3D12_RENDER_TARGET_VIEW_DESC desc = dzn_image_get_rtv_desc(image, image->vk.format, &view_range, lvl);
+            if (!native_rt)
+               desc.Format = image->desc.Format;
             D3D12_CPU_DESCRIPTOR_HANDLE handle = dzn_cmd_buffer_get_rtv(cmdbuf, image, &desc);
             ID3D12GraphicsCommandList1_ClearRenderTargetView(cmdbuf->cmdlist, handle, clear_vals, 0, NULL);
          }
