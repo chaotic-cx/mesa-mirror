@@ -50,6 +50,13 @@ void ac_llvm_context_init(struct ac_llvm_context *ctx, struct ac_llvm_compiler *
    ctx->module = ac_create_module(compiler->tm, ctx->context);
    ctx->builder = ac_create_builder(ctx->module, float_mode);
 
+#if LLVM_VERSION_MAJOR >= 24
+   /* Match ACO, which assumes xnack is disabled. Truthfully we should be
+    * querying the driver for whether xnack is enabled. */
+   ac_add_module_flag(ctx->module, "amdgpu.xnack", false);
+   ac_add_module_flag(ctx->module, "amdgpu.sramecc", info->has_sram_ecc_enabled);
+#endif
+
    ctx->voidt = LLVMVoidTypeInContext(ctx->context);
    ctx->i1 = LLVMInt1TypeInContext(ctx->context);
    ctx->i8 = LLVMInt8TypeInContext(ctx->context);

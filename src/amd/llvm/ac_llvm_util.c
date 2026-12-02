@@ -144,6 +144,15 @@ void ac_add_function_attr(LLVMContextRef ctx, LLVMValueRef function, int attr_id
    LLVMAddAttributeAtIndex(function, attr_idx, ac_get_llvm_attribute(ctx, attr));
 }
 
+void ac_add_module_flag(LLVMModuleRef module, const char *name, unsigned value)
+{
+   LLVMContextRef ctx = LLVMGetModuleContext(module);
+   LLVMValueRef md = LLVMConstInt(LLVMInt32TypeInContext(ctx), value, false);
+
+   LLVMAddModuleFlag(module, LLVMModuleFlagBehaviorError, name, strlen(name),
+                     LLVMValueAsMetadata(md));
+}
+
 void ac_dump_module(LLVMModuleRef module)
 {
    char *str = LLVMPrintModuleToString(module);

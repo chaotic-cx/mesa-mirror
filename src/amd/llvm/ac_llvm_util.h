@@ -63,6 +63,7 @@ void ac_add_attr_alignment(LLVMValueRef val, uint64_t bytes);
 LLVMAttributeRef ac_get_llvm_attribute(LLVMContextRef ctx, const char *str);
 void ac_add_function_attr(LLVMContextRef ctx, LLVMValueRef function, int attr_idx,
                           const char *attr);
+void ac_add_module_flag(LLVMModuleRef module, const char *name, unsigned value);
 void ac_dump_module(LLVMModuleRef module);
 LLVMModuleRef ac_create_module(LLVMTargetMachineRef tm, LLVMContextRef ctx);
 LLVMBuilderRef ac_create_builder(LLVMModuleRef module, enum ac_float_mode float_mode);
