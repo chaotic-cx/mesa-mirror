@@ -665,6 +665,11 @@ struct dzn_cmd_buffer_state {
       uint32_t num_views;
       uint32_t view_mask;
    } multiview;
+   struct {
+      const struct dzn_query_pool *qpool;
+      uint32_t query;
+      uint64_t invocations;
+   } compute_stats_query;
 };
 
 struct dzn_cmd_buffer_rtv_key {

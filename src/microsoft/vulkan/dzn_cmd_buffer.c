@@ -892,6 +892,14 @@ dzn_cmd_buffer_get_query_pool_state(struct dzn_cmd_buffer *cmdbuf,
    return state;
 }
 
+static bool
+dzn_cmd_buffer_is_compute_pipeline_stats_query(const struct dzn_cmd_buffer *cmdbuf,
+                                               const struct dzn_query_pool *qpool)
+{
+   return cmdbuf->type == D3D12_COMMAND_LIST_TYPE_COMPUTE &&
+          qpool->heap_type == D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS;
+}
+
 static VkResult
 dzn_cmd_buffer_collect_queries(struct dzn_cmd_buffer *cmdbuf,
                                const struct dzn_query_pool *qpool,
@@ -931,16 +939,18 @@ dzn_cmd_buffer_collect_queries(struct dzn_cmd_buffer *cmdbuf,
    BITSET_WORD *collect =
       util_dynarray_element(&state->collect, BITSET_WORD, 0);
 
-   for (start = first_query, end = first_query,
-        __bitset_next_range(&start, &end, collect, nbits_collect);
-        start < nbits_collect;
-        __bitset_next_range(&start, &end, collect, nbits_collect)) {
-      ID3D12GraphicsCommandList1_ResolveQueryData(cmdbuf->cmdlist,
-                                                  qpool->heap,
-                                                  qpool->queries[start].type,
-                                                  start, end - start,
-                                                  qpool->resolve_buffer,
-                                                  qpool->query_size * start);
+   if (!dzn_cmd_buffer_is_compute_pipeline_stats_query(cmdbuf, qpool)) {
+      for (start = first_query, end = first_query,
+           __bitset_next_range(&start, &end, collect, nbits_collect);
+           start < nbits_collect;
+           __bitset_next_range(&start, &end, collect, nbits_collect)) {
+         ID3D12GraphicsCommandList1_ResolveQueryData(cmdbuf->cmdlist,
+                                                     qpool->heap,
+                                                     qpool->queries[start].type,
+                                                     start, end - start,
+                                                     qpool->resolve_buffer,
+                                                     qpool->query_size * start);
+      }
    }
 
    /* Zero out sections of the resolve buffer that contain queries for multi-view rendering
@@ -4770,6 +4780,15 @@ dzn_CmdDispatchBase(VkCommandBuffer commandBuffer,
    if (dzn_cmd_buffer_prepare_dispatch(cmdbuf) != VK_SUCCESS)
       return;
 
+   if (cmdbuf->state.compute_stats_query.qpool) {
+      const struct dzn_compute_pipeline *pipeline = (const struct dzn_compute_pipeline *)
+         cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_COMPUTE].pipeline;
+      assert(pipeline);
+      cmdbuf->state.compute_stats_query.invocations +=
+         (uint64_t)groupCountX * groupCountY * groupCountZ *
+         pipeline->local_size.x * pipeline->local_size.y * pipeline->local_size.z;
+   }
+
    ID3D12GraphicsCommandList1_Dispatch(cmdbuf->cmdlist, groupCountX, groupCountY, groupCountZ);
 }
 
@@ -5879,6 +5898,56 @@ dzn_CmdWaitEvents2(VkCommandBuffer commandBuffer,
    }
 }
 
+static void
+dzn_cmd_buffer_end_compute_stats_query(struct dzn_cmd_buffer *cmdbuf,
+                                       const struct dzn_query_pool *qpool,
+                                       uint32_t query)
+{
+   uint64_t invocations = cmdbuf->state.compute_stats_query.invocations;
+   uint32_t result_offset = dzn_query_pool_get_result_offset(qpool, query);
+
+   assert(cmdbuf->state.compute_stats_query.qpool == qpool &&
+          cmdbuf->state.compute_stats_query.query == query);
+   memset(&cmdbuf->state.compute_stats_query, 0, sizeof(cmdbuf->state.compute_stats_query));
+
+   if (cmdbuf->enhanced_barriers) {
+      dzn_cmd_buffer_buffer_barrier(cmdbuf, qpool->resolve_buffer,
+                                    D3D12_BARRIER_SYNC_COPY,
+                                    D3D12_BARRIER_SYNC_COPY,
+                                    D3D12_BARRIER_ACCESS_COPY_SOURCE | D3D12_BARRIER_ACCESS_COPY_DEST,
+                                    D3D12_BARRIER_ACCESS_COPY_DEST);
+   } else {
+      dzn_cmd_buffer_flush_transition_barriers(cmdbuf, qpool->resolve_buffer, 0, 1);
+   }
+
+   ID3D12Resource *upload_buf;
+   uint64_t upload_offset;
+   VkResult result =
+      dzn_cmd_buffer_alloc_internal_buf(cmdbuf,
+                                        sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS),
+                                        DZN_INTERNAL_BUF_UPLOAD,
+                                        D3D12_RESOURCE_STATE_GENERIC_READ,
+                                        8, &upload_buf, &upload_offset);
+   if (result != VK_SUCCESS)
+      return;
+
+   D3D12_QUERY_DATA_PIPELINE_STATISTICS stats = {
+      .CSInvocations = invocations,
+   };
+   void *cpu_ptr;
+   if (FAILED(ID3D12Resource_Map(upload_buf, 0, NULL, &cpu_ptr))) {
+      vk_command_buffer_set_error(&cmdbuf->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      return;
+   }
+   memcpy((uint8_t *)cpu_ptr + upload_offset, &stats, sizeof(stats));
+   ID3D12Resource_Unmap(upload_buf, 0, NULL);
+
+   ID3D12GraphicsCommandList1_CopyBufferRegion(cmdbuf->cmdlist,
+                                               qpool->resolve_buffer, result_offset,
+                                               upload_buf, upload_offset,
+                                               sizeof(stats));
+}
+
 VKAPI_ATTR void VKAPI_CALL
 dzn_CmdBeginQuery(VkCommandBuffer commandBuffer,
                   VkQueryPool queryPool,
@@ -5896,7 +5965,13 @@ dzn_CmdBeginQuery(VkCommandBuffer commandBuffer,
    for (uint32_t i = 0; i < cmdbuf->state.multiview.num_views; ++i)
       qpool->queries[query + i].type = dzn_query_pool_get_query_type(qpool, flags);
 
-   ID3D12GraphicsCommandList1_BeginQuery(cmdbuf->cmdlist, qpool->heap, qpool->queries[query].type, query);
+   if (dzn_cmd_buffer_is_compute_pipeline_stats_query(cmdbuf, qpool)) {
+      cmdbuf->state.compute_stats_query.qpool = qpool;
+      cmdbuf->state.compute_stats_query.query = query;
+      cmdbuf->state.compute_stats_query.invocations = 0;
+   } else {
+      ID3D12GraphicsCommandList1_BeginQuery(cmdbuf->cmdlist, qpool->heap, qpool->queries[query].type, query);
+   }
 
    dzn_cmd_buffer_dynbitset_clear_range(cmdbuf, &state->collect, query, cmdbuf->state.multiview.num_views);
    dzn_cmd_buffer_dynbitset_clear_range(cmdbuf, &state->zero, query, cmdbuf->state.multiview.num_views);
@@ -5915,7 +5990,10 @@ dzn_CmdEndQuery(VkCommandBuffer commandBuffer,
    if (!state)
       return;
 
-   ID3D12GraphicsCommandList1_EndQuery(cmdbuf->cmdlist, qpool->heap, qpool->queries[query].type, query);
+   if (dzn_cmd_buffer_is_compute_pipeline_stats_query(cmdbuf, qpool))
+      dzn_cmd_buffer_end_compute_stats_query(cmdbuf, qpool, query);
+   else
+      ID3D12GraphicsCommandList1_EndQuery(cmdbuf->cmdlist, qpool->heap, qpool->queries[query].type, query);
 
    dzn_cmd_buffer_dynbitset_set(cmdbuf, &state->collect, query);
    if (cmdbuf->state.multiview.num_views > 1)
