@@ -86,6 +86,13 @@ struct dzn_indirect_draw_type {
 };
 #define DZN_NUM_INDIRECT_DRAW_TYPES (1 << 6)
 
+struct dzn_compute_stats_params {
+   uint32_t local_size;
+   uint32_t add_lo;
+   uint32_t add_hi;
+   uint32_t first;
+};
+
 nir_shader *
 dzn_nir_indirect_draw_shader(struct dzn_indirect_draw_type type);
 
@@ -94,6 +101,9 @@ dzn_nir_triangle_fan_rewrite_index_shader(uint8_t old_index_size);
 
 nir_shader *
 dzn_nir_triangle_fan_prim_restart_rewrite_index_shader(uint8_t old_index_size);
+
+nir_shader *
+dzn_nir_compute_stats_shader(const nir_shader_compiler_options *options);
 
 enum dzn_blit_resolve_mode {
    dzn_blit_resolve_none,

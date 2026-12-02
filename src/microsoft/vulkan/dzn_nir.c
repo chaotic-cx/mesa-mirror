@@ -545,6 +545,69 @@ dzn_nir_triangle_fan_rewrite_index_shader(uint8_t old_index_size)
 }
 
 nir_shader *
+dzn_nir_compute_stats_shader(const nir_shader_compiler_options *options)
+{
+   nir_builder b =
+      nir_builder_init_simple_shader(MESA_SHADER_COMPUTE,
+                                     options,
+                                     "dzn_meta_compute_stats()");
+   b.shader->info.workgroup_size[0] = 1;
+   b.shader->info.workgroup_size[1] = 1;
+   b.shader->info.workgroup_size[2] = 1;
+
+   nir_def *params_desc =
+      dzn_nir_create_bo_desc(&b, nir_var_mem_ubo, 0, 0, "params", 0);
+   nir_def *dispatch_buf_desc =
+      dzn_nir_create_bo_desc(&b, nir_var_mem_ssbo, 0, 1, "dispatch_buf", ACCESS_NON_WRITEABLE);
+   nir_def *accum_buf_desc =
+      dzn_nir_create_bo_desc(&b, nir_var_mem_ssbo, 0, 2, "accum_buf", 0);
+
+   STATIC_ASSERT(sizeof(struct dzn_compute_stats_params) == 4 * sizeof(uint32_t));
+   nir_def *params =
+      nir_load_ubo(&b, 4, 32, params_desc, nir_imm_int(&b, 0),
+                   .align_mul = 4, .align_offset = 0, .range_base = 0, .range = ~0);
+   nir_def *local_size = nir_channel(&b, params, 0);
+   nir_def *add_lo = nir_channel(&b, params, 1);
+   nir_def *add_hi = nir_channel(&b, params, 2);
+   nir_def *first = nir_channel(&b, params, 3);
+
+   nir_def *groups =
+      nir_load_ssbo(&b, 3, 32, dispatch_buf_desc, nir_imm_int(&b, 0), .align_mul = 4);
+   nir_def *gx = nir_channel(&b, groups, 0);
+   nir_def *gy = nir_channel(&b, groups, 1);
+   nir_def *gz = nir_channel(&b, groups, 2);
+
+   /* D3D12 caps each dispatch dim at 65535 and local_size at 1024, so neither
+    * gx * gy nor gz * local_size overflows 32 bits. Emitting 64-bit NIR ops
+    * produces compact native i64 DXIL when Int64ShaderOps is supported and
+    * lowers to pure 32-bit ops via nir_lower_int64 otherwise.
+    */
+   nir_def *xy = nir_imul(&b, gx, gy);
+   nir_def *z_threads = nir_imul(&b, gz, local_size);
+   nir_def *prod = nir_imul(&b, nir_u2u64(&b, xy), nir_u2u64(&b, z_threads));
+   nir_def *sum = nir_iadd(&b, prod, nir_pack_64_2x32_split(&b, add_lo, add_hi));
+
+   nir_push_if(&b, nir_ieq_imm(&b, first, 0));
+   nir_def *prev =
+      nir_load_ssbo(&b, 2, 32, accum_buf_desc, nir_imm_int(&b, 0), .align_mul = 4);
+   nir_def *acc =
+      nir_iadd(&b, sum,
+               nir_pack_64_2x32_split(&b, nir_channel(&b, prev, 0), nir_channel(&b, prev, 1)));
+   nir_store_ssbo(&b, nir_vec2(&b, nir_unpack_64_2x32_split_x(&b, acc),
+                               nir_unpack_64_2x32_split_y(&b, acc)),
+                  accum_buf_desc, nir_imm_int(&b, 0),
+                  .write_mask = 0x3, .align_mul = 4);
+   nir_push_else(&b, NULL);
+   nir_store_ssbo(&b, nir_vec2(&b, nir_unpack_64_2x32_split_x(&b, sum),
+                               nir_unpack_64_2x32_split_y(&b, sum)),
+                  accum_buf_desc, nir_imm_int(&b, 0),
+                  .write_mask = 0x3, .align_mul = 4);
+   nir_pop_if(&b, NULL);
+
+   return b.shader;
+}
+
+nir_shader *
 dzn_nir_blit_vs(void)
 {
    nir_builder b =
