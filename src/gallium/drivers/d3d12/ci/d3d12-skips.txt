@@ -6,14 +6,22 @@ glsl-es
 spec@oes
 
 # These are GLES extensions
+apple_sync
 ext_clear_texture
 ext_disjoint_timer_query
 ext_draw_instanced
+ext_multisampled_render_to_texture
 ext_occlusion_query_boolean
 ext_render_snorm
+ext_shader_clock
+ext_shader_pixel_local_storage
+ext_shader_realtime_clock
 ext_texture_format_bgra8888
 ext_texture_norm16
+ext_texture_storage
 ext_unpack_subimage
+ext_yuv_target
+ovr_multiview_multisampled_render_to_texture
 
 # These are Vulkan tests which aren't built on Windows either
 ext_external_objects@vk
@@ -27,6 +35,7 @@ amd_compressed_atc_texture
 intel_performance_query
 
 # This test will timeout and slows down the whole job, so just skip it
+spec@arb_sync@flush-readback
 spec@arb_tessellation_shader@arb_tessellation_shader-tes-gs-max-output
 spec@glsl-1.50@gs-max-output
 

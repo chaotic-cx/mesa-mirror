@@ -53,7 +53,7 @@ New-Item -ItemType Directory -Path "$piglit_source" | Out-Null
 Push-Location -Path $piglit_source
 git init
 git remote add origin https://gitlab.freedesktop.org/mesa/piglit.git
-git fetch --depth 1 origin 814046fe6942eac660ee4a6cc5fcc54011a49945 # of branch main
+git fetch --depth 1 origin 10f962925a2592bbb5b6c57b2af1c1d9d19a41c7 # of branch main
 if (!$?) {
   Write-Host "Failed to fetch Piglit repository"
   Pop-Location
