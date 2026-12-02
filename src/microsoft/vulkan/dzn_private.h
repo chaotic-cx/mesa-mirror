@@ -669,6 +669,8 @@ struct dzn_cmd_buffer_state {
       const struct dzn_query_pool *qpool;
       uint32_t query;
       uint64_t invocations;
+      ID3D12Resource *gpu_buf;
+      ID3D12Resource *last_exec_buf;
    } compute_stats_query;
 };
 

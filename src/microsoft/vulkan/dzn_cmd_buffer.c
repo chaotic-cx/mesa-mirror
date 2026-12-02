@@ -5899,53 +5899,159 @@ dzn_CmdWaitEvents2(VkCommandBuffer commandBuffer,
 }
 
 static void
+dzn_cmd_buffer_dispatch_compute_stats(struct dzn_cmd_buffer *cmdbuf,
+                                      ID3D12Resource *exec_buf,
+                                      ID3D12Resource *gpu_buf,
+                                      uint32_t local_size,
+                                      uint64_t add,
+                                      bool first)
+{
+   struct dzn_device *device = container_of(cmdbuf->vk.base.device, struct dzn_device, vk);
+   struct dzn_meta_compute_stats *meta = &device->compute_stats;
+   assert(meta->root_sig && meta->pipeline_state);
+   struct dzn_compute_stats_params params = {
+      .local_size = local_size,
+      .add_lo = (uint32_t)add,
+      .add_hi = (uint32_t)(add >> 32),
+      .first = first ? 1 : 0,
+   };
+
+   if (!first) {
+      if (cmdbuf->enhanced_barriers) {
+         dzn_cmd_buffer_buffer_barrier(cmdbuf, gpu_buf,
+                                       D3D12_BARRIER_SYNC_COMPUTE_SHADING,
+                                       D3D12_BARRIER_SYNC_COMPUTE_SHADING,
+                                       D3D12_BARRIER_ACCESS_UNORDERED_ACCESS,
+                                       D3D12_BARRIER_ACCESS_UNORDERED_ACCESS);
+      } else {
+         D3D12_RESOURCE_BARRIER uav_barrier = {
+            .Type = D3D12_RESOURCE_BARRIER_TYPE_UAV,
+            .Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE,
+            .UAV = { .pResource = gpu_buf },
+         };
+         ID3D12GraphicsCommandList1_ResourceBarrier(cmdbuf->cmdlist, 1, &uav_barrier);
+      }
+   }
+
+   ID3D12GraphicsCommandList1_SetComputeRootSignature(cmdbuf->cmdlist, meta->root_sig);
+   ID3D12GraphicsCommandList1_SetPipelineState(cmdbuf->cmdlist, meta->pipeline_state);
+   ID3D12GraphicsCommandList1_SetComputeRoot32BitConstants(cmdbuf->cmdlist, 0,
+                                                           sizeof(params) / 4, &params, 0);
+   ID3D12GraphicsCommandList1_SetComputeRootShaderResourceView(cmdbuf->cmdlist, 1,
+                                                               ID3D12Resource_GetGPUVirtualAddress(exec_buf));
+   ID3D12GraphicsCommandList1_SetComputeRootUnorderedAccessView(cmdbuf->cmdlist, 2,
+                                                                ID3D12Resource_GetGPUVirtualAddress(gpu_buf));
+   ID3D12GraphicsCommandList1_Dispatch(cmdbuf->cmdlist, 1, 1, 1);
+
+   cmdbuf->state.pipeline = NULL;
+   cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_COMPUTE].root_sig = NULL;
+   cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_COMPUTE].dirty |=
+      DZN_CMD_BINDPOINT_DIRTY_PIPELINE;
+}
+
+static void
 dzn_cmd_buffer_end_compute_stats_query(struct dzn_cmd_buffer *cmdbuf,
                                        const struct dzn_query_pool *qpool,
                                        uint32_t query)
 {
+   struct dzn_device *device = container_of(cmdbuf->vk.base.device, struct dzn_device, vk);
    uint64_t invocations = cmdbuf->state.compute_stats_query.invocations;
+   ID3D12Resource *gpu_buf = cmdbuf->state.compute_stats_query.gpu_buf;
+   ID3D12Resource *last_exec_buf = cmdbuf->state.compute_stats_query.last_exec_buf;
    uint32_t result_offset = dzn_query_pool_get_result_offset(qpool, query);
 
    assert(cmdbuf->state.compute_stats_query.qpool == qpool &&
           cmdbuf->state.compute_stats_query.query == query);
    memset(&cmdbuf->state.compute_stats_query, 0, sizeof(cmdbuf->state.compute_stats_query));
 
+   if (gpu_buf && invocations != 0) {
+      assert(last_exec_buf);
+      dzn_cmd_buffer_dispatch_compute_stats(cmdbuf, last_exec_buf, gpu_buf,
+                                            0, invocations, false);
+   }
+
    if (cmdbuf->enhanced_barriers) {
-      dzn_cmd_buffer_buffer_barrier(cmdbuf, qpool->resolve_buffer,
-                                    D3D12_BARRIER_SYNC_COPY,
-                                    D3D12_BARRIER_SYNC_COPY,
-                                    D3D12_BARRIER_ACCESS_COPY_SOURCE | D3D12_BARRIER_ACCESS_COPY_DEST,
-                                    D3D12_BARRIER_ACCESS_COPY_DEST);
+      D3D12_BUFFER_BARRIER buf_barriers[2];
+      uint32_t num_barriers = 0;
+      buf_barriers[num_barriers++] = (D3D12_BUFFER_BARRIER) {
+         .SyncBefore = D3D12_BARRIER_SYNC_COPY,
+         .SyncAfter = D3D12_BARRIER_SYNC_COPY,
+         .AccessBefore = D3D12_BARRIER_ACCESS_COPY_SOURCE | D3D12_BARRIER_ACCESS_COPY_DEST,
+         .AccessAfter = D3D12_BARRIER_ACCESS_COPY_DEST,
+         .pResource = qpool->resolve_buffer,
+         .Offset = 0,
+         .Size = UINT64_MAX,
+      };
+      if (gpu_buf) {
+         buf_barriers[num_barriers++] = (D3D12_BUFFER_BARRIER) {
+            .SyncBefore = D3D12_BARRIER_SYNC_COMPUTE_SHADING,
+            .SyncAfter = D3D12_BARRIER_SYNC_COPY,
+            .AccessBefore = D3D12_BARRIER_ACCESS_UNORDERED_ACCESS,
+            .AccessAfter = D3D12_BARRIER_ACCESS_COPY_SOURCE,
+            .pResource = gpu_buf,
+            .Offset = 0,
+            .Size = UINT64_MAX,
+         };
+      }
+      D3D12_BARRIER_GROUP group = {
+         .Type = D3D12_BARRIER_TYPE_BUFFER,
+         .NumBarriers = num_barriers,
+         .pBufferBarriers = buf_barriers,
+      };
+      ID3D12GraphicsCommandList8_Barrier(cmdbuf->cmdlist8, 1, &group);
    } else {
       dzn_cmd_buffer_flush_transition_barriers(cmdbuf, qpool->resolve_buffer, 0, 1);
+      if (gpu_buf) {
+         dzn_cmd_buffer_queue_transition_barriers(cmdbuf, gpu_buf, 0, 1,
+                                                  D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                                  D3D12_RESOURCE_STATE_COPY_SOURCE,
+                                                  DZN_QUEUE_TRANSITION_FLUSH);
+      }
    }
 
-   ID3D12Resource *upload_buf;
-   uint64_t upload_offset;
-   VkResult result =
-      dzn_cmd_buffer_alloc_internal_buf(cmdbuf,
-                                        sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS),
-                                        DZN_INTERNAL_BUF_UPLOAD,
-                                        D3D12_RESOURCE_STATE_GENERIC_READ,
-                                        8, &upload_buf, &upload_offset);
-   if (result != VK_SUCCESS)
-      return;
+   if (!gpu_buf) {
+      ID3D12Resource *upload_buf;
+      uint64_t upload_offset;
+      VkResult result =
+         dzn_cmd_buffer_alloc_internal_buf(cmdbuf,
+                                           sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS),
+                                           DZN_INTERNAL_BUF_UPLOAD,
+                                           D3D12_RESOURCE_STATE_GENERIC_READ,
+                                           8, &upload_buf, &upload_offset);
+      if (result != VK_SUCCESS)
+         return;
 
-   D3D12_QUERY_DATA_PIPELINE_STATISTICS stats = {
-      .CSInvocations = invocations,
-   };
-   void *cpu_ptr;
-   if (FAILED(ID3D12Resource_Map(upload_buf, 0, NULL, &cpu_ptr))) {
-      vk_command_buffer_set_error(&cmdbuf->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
-      return;
+      D3D12_QUERY_DATA_PIPELINE_STATISTICS stats = {
+         .CSInvocations = invocations,
+      };
+      void *cpu_ptr;
+      if (FAILED(ID3D12Resource_Map(upload_buf, 0, NULL, &cpu_ptr))) {
+         vk_command_buffer_set_error(&cmdbuf->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+         return;
+      }
+      memcpy((uint8_t *)cpu_ptr + upload_offset, &stats, sizeof(stats));
+      ID3D12Resource_Unmap(upload_buf, 0, NULL);
+
+      ID3D12GraphicsCommandList1_CopyBufferRegion(cmdbuf->cmdlist,
+                                                  qpool->resolve_buffer, result_offset,
+                                                  upload_buf, upload_offset,
+                                                  sizeof(stats));
+   } else {
+      STATIC_ASSERT(offsetof(D3D12_QUERY_DATA_PIPELINE_STATISTICS, CSInvocations) + sizeof(uint64_t) ==
+                    sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS));
+      STATIC_ASSERT(offsetof(D3D12_QUERY_DATA_PIPELINE_STATISTICS, CSInvocations) <=
+                    DZN_QUERY_REFS_SECTION_SIZE);
+
+      ID3D12GraphicsCommandList1_CopyBufferRegion(cmdbuf->cmdlist,
+                                                  qpool->resolve_buffer, result_offset,
+                                                  device->queries.refs,
+                                                  DZN_QUERY_REFS_ALL_ZEROS_OFFSET,
+                                                  offsetof(D3D12_QUERY_DATA_PIPELINE_STATISTICS, CSInvocations));
+      ID3D12GraphicsCommandList1_CopyBufferRegion(cmdbuf->cmdlist,
+                                                  qpool->resolve_buffer,
+                                                  result_offset + offsetof(D3D12_QUERY_DATA_PIPELINE_STATISTICS, CSInvocations),
+                                                  gpu_buf, 0, sizeof(uint64_t));
    }
-   memcpy((uint8_t *)cpu_ptr + upload_offset, &stats, sizeof(stats));
-   ID3D12Resource_Unmap(upload_buf, 0, NULL);
-
-   ID3D12GraphicsCommandList1_CopyBufferRegion(cmdbuf->cmdlist,
-                                               qpool->resolve_buffer, result_offset,
-                                               upload_buf, upload_offset,
-                                               sizeof(stats));
 }
 
 VKAPI_ATTR void VKAPI_CALL
@@ -5969,6 +6075,8 @@ dzn_CmdBeginQuery(VkCommandBuffer commandBuffer,
       cmdbuf->state.compute_stats_query.qpool = qpool;
       cmdbuf->state.compute_stats_query.query = query;
       cmdbuf->state.compute_stats_query.invocations = 0;
+      cmdbuf->state.compute_stats_query.gpu_buf = NULL;
+      cmdbuf->state.compute_stats_query.last_exec_buf = NULL;
    } else {
       ID3D12GraphicsCommandList1_BeginQuery(cmdbuf->cmdlist, qpool->heap, qpool->queries[query].type, query);
    }
@@ -6206,9 +6314,6 @@ dzn_CmdDispatchIndirect(VkCommandBuffer commandBuffer,
    cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_COMPUTE].dirty |=
       DZN_CMD_BINDPOINT_DIRTY_SYSVALS;
 
-   if (dzn_cmd_buffer_prepare_dispatch(cmdbuf) != VK_SUCCESS)
-      return;
-
    struct dzn_compute_pipeline *pipeline = (struct dzn_compute_pipeline *)
       cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_COMPUTE].pipeline;
    ID3D12CommandSignature *cmdsig =
@@ -6249,16 +6354,49 @@ dzn_CmdDispatchIndirect(VkCommandBuffer commandBuffer,
                                      offset,
                                      sizeof(D3D12_DISPATCH_ARGUMENTS));
 
+   bool compute_stats = cmdbuf->state.compute_stats_query.qpool != NULL;
    if (cmdbuf->enhanced_barriers) {
       dzn_cmd_buffer_buffer_barrier(cmdbuf, exec_buf,
-                                    D3D12_BARRIER_SYNC_COPY, D3D12_BARRIER_SYNC_EXECUTE_INDIRECT,
-                                    D3D12_BARRIER_ACCESS_COPY_DEST, D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT);
+                                    D3D12_BARRIER_SYNC_COPY,
+                                    D3D12_BARRIER_SYNC_EXECUTE_INDIRECT |
+                                    (compute_stats ? D3D12_BARRIER_SYNC_COMPUTE_SHADING : 0),
+                                    D3D12_BARRIER_ACCESS_COPY_DEST,
+                                    D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT |
+                                    (compute_stats ? D3D12_BARRIER_ACCESS_SHADER_RESOURCE : 0));
    } else {
       dzn_cmd_buffer_queue_transition_barriers(cmdbuf, exec_buf, 0, 1,
                                                D3D12_RESOURCE_STATE_COPY_DEST,
-                                               D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
+                                               D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT |
+                                               (compute_stats ? D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE : 0),
                                                DZN_QUEUE_TRANSITION_FLUSH);
    }
+
+   if (compute_stats) {
+      bool first = cmdbuf->state.compute_stats_query.gpu_buf == NULL;
+      if (first) {
+         result = dzn_cmd_buffer_alloc_internal_buf(cmdbuf, sizeof(uint64_t),
+                                                    DZN_INTERNAL_BUF_DEFAULT,
+                                                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                                    0,
+                                                    &cmdbuf->state.compute_stats_query.gpu_buf,
+                                                    NULL);
+         if (result != VK_SUCCESS)
+            return;
+      }
+
+      uint32_t local_size =
+         pipeline->local_size.x * pipeline->local_size.y * pipeline->local_size.z;
+      dzn_cmd_buffer_dispatch_compute_stats(cmdbuf, exec_buf,
+                                            cmdbuf->state.compute_stats_query.gpu_buf,
+                                            local_size,
+                                            cmdbuf->state.compute_stats_query.invocations,
+                                            first);
+      cmdbuf->state.compute_stats_query.invocations = 0;
+      cmdbuf->state.compute_stats_query.last_exec_buf = exec_buf;
+   }
+
+   if (dzn_cmd_buffer_prepare_dispatch(cmdbuf) != VK_SUCCESS)
+      return;
 
    ID3D12GraphicsCommandList1_ExecuteIndirect(cmdbuf->cmdlist, cmdsig, 1, exec_buf, 0, NULL, 0);
 }
