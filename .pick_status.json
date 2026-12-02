@@ -12894,7 +12894,7 @@
         "description": "radv: fix the null export workaround with PS epilogs",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ccb8eb5cb7aec9368dc5bad6ad007921bd17bbed",
         "notes": null
