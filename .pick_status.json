@@ -9574,7 +9574,7 @@
         "description": "mesa: release the query ID when glCreatePerfQueryINTEL() fails",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "bccc983012758266a142ea29d9aaf6df43ca8092",
         "notes": null
