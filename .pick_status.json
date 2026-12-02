@@ -1494,7 +1494,7 @@
         "description": "tu: reject images exceeding maxResourceSize with VK_ERROR_OUT_OF_DEVICE_MEMORY",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
