@@ -2451,9 +2451,15 @@ dzn_compute_pipeline_destroy(struct dzn_compute_pipeline *pipeline,
    vk_free2(&pipeline->base.base.device->alloc, alloc, pipeline);
 }
 
+struct dzn_cached_compute_pipeline_header {
+   uint32_t local_size[3];
+   uint8_t dxil_hash[BLAKE3_KEY_LEN];
+};
+
 static VkResult
-dzn_pipeline_cache_lookup_compute_pipeline(struct vk_pipeline_cache *cache,
-                                           uint8_t *pipeline_hash,
+dzn_pipeline_cache_lookup_compute_pipeline(struct dzn_compute_pipeline *pipeline,
+                                           struct vk_pipeline_cache *cache,
+                                           const uint8_t *pipeline_hash,
                                            D3D12_PIPELINE_STATE_STREAM_DESC *stream_desc,
                                            D3D12_SHADER_BYTECODE *dxil,
                                            bool *cache_hit)
@@ -2463,9 +2469,7 @@ dzn_pipeline_cache_lookup_compute_pipeline(struct vk_pipeline_cache *cache,
    if (!cache)
       return VK_SUCCESS;
 
-   struct vk_pipeline_cache_object *cache_obj = NULL;
-
-   cache_obj =
+   struct vk_pipeline_cache_object *cache_obj =
       vk_pipeline_cache_lookup_object(cache, pipeline_hash, BLAKE3_KEY_LEN,
                                       &dzn_cached_blob_ops,
                                       NULL);
@@ -2474,19 +2478,24 @@ dzn_pipeline_cache_lookup_compute_pipeline(struct vk_pipeline_cache *cache,
 
    struct dzn_cached_blob *cached_blob =
       container_of(cache_obj, struct dzn_cached_blob, base);
+   VkResult ret = VK_SUCCESS;
 
-   assert(cached_blob->size == BLAKE3_KEY_LEN);
+   if (cached_blob->size != sizeof(struct dzn_cached_compute_pipeline_header))
+      goto out;
 
-   const uint8_t *dxil_hash = cached_blob->data;
+   struct dzn_cached_compute_pipeline_header info;
+   memcpy(&info, cached_blob->data, sizeof(info));
+
    mesa_shader_stage stage;
-
-   VkResult ret =
-      dzn_pipeline_cache_lookup_dxil_shader(cache, dxil_hash, &stage, dxil);
-
+   ret = dzn_pipeline_cache_lookup_dxil_shader(cache, info.dxil_hash, &stage, dxil);
    if (ret != VK_SUCCESS || stage == MESA_SHADER_NONE)
       goto out;
 
    assert(stage == MESA_SHADER_COMPUTE);
+
+   pipeline->local_size.x = MAX2(info.local_size[0], 1);
+   pipeline->local_size.y = MAX2(info.local_size[1], 1);
+   pipeline->local_size.z = MAX2(info.local_size[2], 1);
 
    d3d12_compute_pipeline_state_stream_new_desc(stream_desc, CS, D3D12_SHADER_BYTECODE, slot);
    *slot = *dxil;
@@ -2498,19 +2507,24 @@ out:
 }
 
 static void
-dzn_pipeline_cache_add_compute_pipeline(struct vk_pipeline_cache *cache,
-                                        uint8_t *pipeline_hash,
-                                        uint8_t *dxil_hash)
+dzn_pipeline_cache_add_compute_pipeline(const struct dzn_compute_pipeline *pipeline,
+                                        struct vk_pipeline_cache *cache,
+                                        const uint8_t *pipeline_hash,
+                                        const uint8_t *dxil_hash)
 {
+   struct dzn_cached_compute_pipeline_header info = {
+      .local_size = {
+         pipeline->local_size.x,
+         pipeline->local_size.y,
+         pipeline->local_size.z,
+      },
+   };
+   memcpy(info.dxil_hash, dxil_hash, BLAKE3_KEY_LEN);
+
    struct vk_pipeline_cache_object *cache_obj =
-      dzn_cached_blob_create(cache->base.device, pipeline_hash, NULL, BLAKE3_KEY_LEN);
+      dzn_cached_blob_create(cache->base.device, pipeline_hash, &info, sizeof(info));
    if (!cache_obj)
       return;
-
-   struct dzn_cached_blob *cached_blob =
-      container_of(cache_obj, struct dzn_cached_blob, base);
-
-   memcpy((void *)cached_blob->data, dxil_hash, BLAKE3_KEY_LEN);
 
    cache_obj = vk_pipeline_cache_add_object(cache, cache_obj);
    vk_pipeline_cache_object_unref(cache->base.device, cache_obj);
@@ -2543,7 +2557,7 @@ dzn_compute_pipeline_compile_shader(struct dzn_device *device,
       _mesa_blake3_final(&pipeline_hash_ctx, pipeline_hash);
 
       bool cache_hit = false;
-      ret = dzn_pipeline_cache_lookup_compute_pipeline(cache, pipeline_hash,
+      ret = dzn_pipeline_cache_lookup_compute_pipeline(pipeline, cache, pipeline_hash,
                                                        stream_desc, shader,
                                                        &cache_hit);
       if (ret != VK_SUCCESS || cache_hit)
@@ -2571,6 +2585,10 @@ dzn_compute_pipeline_compile_shader(struct dzn_device *device,
    if (ret != VK_SUCCESS)
       return ret;
 
+   pipeline->local_size.x = MAX2(nir->info.workgroup_size[0], 1);
+   pipeline->local_size.y = MAX2(nir->info.workgroup_size[1], 1);
+   pipeline->local_size.z = MAX2(nir->info.workgroup_size[2], 1);
+
    uint8_t bindings_hash[BLAKE3_KEY_LEN], dxil_hash[BLAKE3_KEY_LEN];
 
    NIR_PASS(_, nir, adjust_var_bindings, device, layout, cache ? bindings_hash : NULL);
@@ -2594,7 +2612,7 @@ dzn_compute_pipeline_compile_shader(struct dzn_device *device,
          assert(stage == MESA_SHADER_COMPUTE);
          d3d12_compute_pipeline_state_stream_new_desc(stream_desc, CS, D3D12_SHADER_BYTECODE, cs);
          *cs = *shader;
-         dzn_pipeline_cache_add_compute_pipeline(cache, pipeline_hash, dxil_hash);
+         dzn_pipeline_cache_add_compute_pipeline(pipeline, cache, pipeline_hash, dxil_hash);
          goto out;
       }
    }
@@ -2608,7 +2626,7 @@ dzn_compute_pipeline_compile_shader(struct dzn_device *device,
 
    if (cache) {
       dzn_pipeline_cache_add_dxil_shader(cache, dxil_hash, MESA_SHADER_COMPUTE, shader);
-      dzn_pipeline_cache_add_compute_pipeline(cache, pipeline_hash, dxil_hash);
+      dzn_pipeline_cache_add_compute_pipeline(pipeline, cache, pipeline_hash, dxil_hash);
    }
 
 out:
