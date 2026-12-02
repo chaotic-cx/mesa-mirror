@@ -4170,15 +4170,6 @@ late_optimizations.extend([
    (('fmul(contract)', a, ('ldexp(is_used_once)', 1.0, b)), ('ldexp', a, b), 'options->has_ldexp'),
    (('frcp(contract,ninf)', ('ldexp', 1.0, b)), ('ldexp', 1.0, ('ineg', b)), 'options->has_ldexp'),
 
-   # Section 8.8 (Integer Functions) of the GLSL 4.60 spec says:
-   #
-   #    If bits is zero, the result will be zero.
-   #
-   # These prevent the next two lowerings generating incorrect results when
-   # count is zero.
-   (('ubfe', a, b, 0), 0),
-   (('ibfe', a, b, 0), 0),
-
    # On Intel GPUs, BFE is a 3-source instruction.  Like all 3-source
    # instructions on Intel GPUs, it cannot have immediate values as
    # sources.  There are also limitations on source register strides.  As a
