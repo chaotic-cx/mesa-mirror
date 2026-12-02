@@ -9684,7 +9684,7 @@
         "description": "etnaviv/ml: Use the unsigned zero points in the V7 addition bias",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "41531544232a94030583295e498f7888e302a83a",
         "notes": null
