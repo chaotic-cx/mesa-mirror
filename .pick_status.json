@@ -12914,7 +12914,7 @@
         "description": "radv: fix dirtying DB_SHADER_CONTROL when binding a new PS epilog",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9ea322b5524849828e29332075ab120588b04d95",
         "notes": null
