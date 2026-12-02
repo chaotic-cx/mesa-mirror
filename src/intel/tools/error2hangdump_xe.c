@@ -21,6 +21,7 @@ void
 read_xe_data_file(FILE *dump_file, FILE *hang_dump_file, bool verbose)
 {
    enum  xe_topic xe_topic = XE_TOPIC_UNKNOWN;
+   struct intel_device_info devinfo = {0};
    uint32_t *vm_entry_data = NULL;
    uint32_t vm_entry_len = 0;
    struct xe_vm xe_vm;
@@ -33,19 +34,28 @@ read_xe_data_file(FILE *dump_file, FILE *hang_dump_file, bool verbose)
    uint32_t i;
 
    write_header(hang_dump_file);
-   error_decode_xe_vm_init(&xe_vm);
+   error_decode_xe_vm_init(&xe_vm, &devinfo);
 
    while (getline(&line, &line_size, dump_file) > 0) {
       if (error_decode_xe_decode_topic(line, &xe_topic))
          continue;
 
       switch (xe_topic) {
+      case XE_TOPIC_DEVICE: {
+         uint32_t pci_id;
+
+         if (error_decode_xe_read_hexacimal_parameter(line, "PCI ID", &pci_id) &&
+             !intel_get_device_info_from_pci_id(pci_id, &devinfo))
+            printf("Unable to identify devid: 0x%x\n", pci_id);
+         break;
+      }
       case XE_TOPIC_JOB: {
          uint64_t u64_value;
 
          if (error_decode_xe_read_u64_hexacimal_parameter(line, "batch_addr[", &u64_value)) {
             batch_buffers.addrs = realloc(batch_buffers.addrs, sizeof(uint64_t) * (batch_buffers.len + 1));
-            batch_buffers.addrs[batch_buffers.len] = intel_48b_address(u64_value);
+            batch_buffers.addrs[batch_buffers.len] =
+               intel_uncanonical_address(&devinfo, u64_value);
             batch_buffers.len++;
          }
 

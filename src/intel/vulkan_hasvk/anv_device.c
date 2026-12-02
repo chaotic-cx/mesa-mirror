@@ -2269,7 +2269,8 @@ get_bo_from_pool(struct intel_batch_decode_bo *ret,
                  uint64_t address)
 {
    anv_block_pool_foreach_bo(bo, pool) {
-      uint64_t bo_address = intel_48b_address(bo->offset);
+      uint64_t bo_address = intel_uncanonical_address(pool->device->info,
+                                                      bo->offset);
       if (address >= bo_address && address < (bo_address + bo->size)) {
          *ret = (struct intel_batch_decode_bo) {
             .addr = bo_address,
@@ -2907,7 +2908,7 @@ anv_vma_alloc(struct anv_device *device,
 done:
    pthread_mutex_unlock(&device->vma_mutex);
 
-   assert(addr == intel_48b_address(addr));
+   assert(addr == intel_uncanonical_address(device->info, addr));
    return intel_canonical_address(device->info, addr);
 }
 
@@ -2915,7 +2916,7 @@ void
 anv_vma_free(struct anv_device *device,
              uint64_t address, uint64_t size)
 {
-   const uint64_t addr_48b = intel_48b_address(address);
+   const uint64_t addr_48b = intel_uncanonical_address(device->info, address);
 
    pthread_mutex_lock(&device->vma_mutex);
 
@@ -3743,12 +3744,13 @@ uint64_t anv_GetDeviceMemoryOpaqueCaptureAddress(
     VkDevice                                    device,
     const VkDeviceMemoryOpaqueCaptureAddressInfo* pInfo)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_device_memory, memory, pInfo->memory);
 
    assert(anv_bo_is_pinned(memory->bo));
    assert(memory->bo->has_client_visible_address);
 
-   return intel_48b_address(memory->bo->offset);
+   return intel_uncanonical_address(anv_device->info, memory->bo->offset);
 }
 
 void

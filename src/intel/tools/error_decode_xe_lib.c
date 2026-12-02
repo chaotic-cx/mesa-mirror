@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "error_decode_lib.h"
+#include "dev/intel_device_info.h"
 #include "intel/common/intel_gem.h"
 #include "util/macros.h"
 #include "util/compiler.h"
@@ -315,8 +316,10 @@ error_decode_xe_binary_line(const char *line, char *name, int name_len, enum xe_
    return true;
 }
 
-void error_decode_xe_vm_init(struct xe_vm *xe_vm)
+void error_decode_xe_vm_init(struct xe_vm *xe_vm,
+                             const struct intel_device_info *devinfo)
 {
+   xe_vm->devinfo = devinfo;
    xe_vm->entries = NULL;
    xe_vm->entries_len = 0;
    memset(&xe_vm->hw_context, 0, sizeof(xe_vm->hw_context));
@@ -334,15 +337,15 @@ void error_decode_xe_vm_fini(struct xe_vm *xe_vm)
 }
 
 static void
-xe_vm_entry_set(struct xe_vm_entry *entry, const uint64_t address, const uint32_t length,
+xe_vm_entry_set(const struct intel_device_info *devinfo, struct xe_vm_entry *entry,
+                const uint64_t address, const uint32_t length,
                 const struct xe_vma_properties *props, const uint32_t *data)
 {
    /* Newer versions of Xe KMD will give us the canonical VMA address while
-    * older will give us 48b address.
-    * intel_batch_decoder.c convert addresses to 48b address before calling
-    * get_bo() so here converting all VMA addresses to 48b.
+    * older versions give us an uncanonical address. The batch decoder also
+    * uncanonicalizes addresses before calling get_bo().
     */
-   entry->address = intel_48b_address(address);
+   entry->address = intel_uncanonical_address(devinfo, address);
    entry->length = length;
    entry->data = data;
    memcpy(&entry->props, props, sizeof(struct xe_vma_properties));
@@ -354,7 +357,7 @@ error_decode_xe_vm_hw_ctx_set(struct xe_vm *xe_vm, const uint32_t length,
 {
    struct xe_vma_properties props = {0};
 
-   xe_vm_entry_set(&xe_vm->hw_context, 0, length, &props, data);
+   xe_vm_entry_set(xe_vm->devinfo, &xe_vm->hw_context, 0, length, &props, data);
 }
 
 void error_decode_xe_vm_hw_ctx_set_offset(struct xe_vm *xe_vm, uint64_t offset)
@@ -377,7 +380,8 @@ error_decode_xe_vm_append(struct xe_vm *xe_vm, const uint64_t address,
 
    if (!xe_vm->entries)
       return false;
-   xe_vm_entry_set(&xe_vm->entries[xe_vm->entries_len], address, length, props, data);
+   xe_vm_entry_set(xe_vm->devinfo, &xe_vm->entries[xe_vm->entries_len],
+                   address, length, props, data);
    xe_vm->entries_len++;
    return true;
 }

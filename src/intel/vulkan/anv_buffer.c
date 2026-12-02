@@ -354,9 +354,10 @@ uint64_t anv_GetDeviceMemoryOpaqueCaptureAddress(
     VkDevice                                    device,
     const VkDeviceMemoryOpaqueCaptureAddressInfo* pInfo)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_device_memory, memory, pInfo->memory);
 
-   return intel_48b_address(memory->bo->offset);
+   return intel_uncanonical_address(anv_device->info, memory->bo->offset);
 }
 
 void

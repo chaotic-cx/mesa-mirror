@@ -172,7 +172,7 @@ xe_gem_vm_bind_op(struct iris_bo *bo, uint32_t op, enum bo_alloc_flags iris_flag
       .bind.obj = handle,
       .bind.obj_offset = obj_offset,
       .bind.range = range,
-      .bind.addr = intel_48b_address(bo->address),
+      .bind.addr = intel_uncanonical_address(devinfo, bo->address),
       .bind.op = op,
       .bind.pat_index = iris_heap_to_pat_entry(devinfo, bo->real.heap, bo->real.scanout)->index,
       .bind.flags = flags,

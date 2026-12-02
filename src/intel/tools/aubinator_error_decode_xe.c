@@ -90,7 +90,7 @@ read_xe_data_file(FILE *file,
                   enum decode_color option_color)
 {
    struct intel_batch_decode_ctx batch_ctx;
-   struct intel_device_info devinfo;
+   struct intel_device_info devinfo = {0};
    struct intel_spec *spec = NULL;
    struct {
       uint64_t *addrs;
@@ -106,7 +106,7 @@ read_xe_data_file(FILE *file,
    size_t line_size;
    enum xe_topic xe_topic = XE_TOPIC_UNKNOWN;
 
-   error_decode_xe_vm_init(&xe_vm);
+   error_decode_xe_vm_init(&xe_vm, &devinfo);
 
    while (getline(&line, &line_size, file) > 0) {
       bool topic_changed = false;
@@ -211,7 +211,8 @@ read_xe_data_file(FILE *file,
 
          if (error_decode_xe_read_u64_hexacimal_parameter(line, "batch_addr[", &u64_value)) {
             batch_buffers.addrs = realloc(batch_buffers.addrs, sizeof(uint64_t) * (batch_buffers.len + 1));
-            batch_buffers.addrs[batch_buffers.len] = intel_48b_address(u64_value);
+            batch_buffers.addrs[batch_buffers.len] =
+               intel_uncanonical_address(&devinfo, u64_value);
             batch_buffers.len++;
          }
 

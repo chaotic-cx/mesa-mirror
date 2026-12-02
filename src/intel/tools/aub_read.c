@@ -150,8 +150,9 @@ handle_trace_block(struct aub_read *read, const uint32_t *p)
    int header_length = p[0] & 0xffff;
    enum intel_engine_class engine = INTEL_ENGINE_CLASS_RENDER;
    const void *data = p + header_length + 2;
-   uint64_t address = intel_48b_address((read->devinfo.ver >= 8 ? ((uint64_t) p[5] << 32) : 0) |
-                                        ((uint64_t) p[3]));
+   uint64_t address = intel_uncanonical_address(&read->devinfo,
+                                                (read->devinfo.ver >= 8 ? ((uint64_t) p[5] << 32) : 0) |
+                                                ((uint64_t) p[3]));
    uint32_t size = p[4];
 
    switch (operation) {
@@ -299,7 +300,7 @@ static void
 handle_memtrace_mem_write(struct aub_read *read, const uint32_t *p)
 {
    const void *data = p + 5;
-   uint64_t addr = intel_48b_address(*(uint64_t*)&p[1]);
+   uint64_t addr = intel_uncanonical_address(&read->devinfo, *(uint64_t*)&p[1]);
    uint32_t size = p[4];
    uint32_t address_space = p[3] >> 28;
 
@@ -317,7 +318,7 @@ handle_memtrace_mem_write_discont(struct aub_read *read, const uint32_t *p)
    const void *data = p + 2 + 3 * 63;
 
    for (unsigned i = 0; i < 63; ++i, ++cur) {
-      uint64_t addr = intel_48b_address(cur->address);
+      uint64_t addr = intel_uncanonical_address(&read->devinfo, cur->address);
       uint32_t size = cur->size;
 
       if (size == 0)

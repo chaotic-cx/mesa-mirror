@@ -129,13 +129,12 @@ struct intel_batch_decode_bo
 ctx_get_bo(struct intel_batch_decode_ctx *ctx, bool ppgtt, uint64_t addr)
 {
    if (intel_spec_get_gen(ctx->spec) >= intel_make_gen(8,0)) {
-      /* On Broadwell and above, we have 48-bit addresses which consume two
-       * dwords.  Some packets require that these get stored in a "canonical
-       * form" which means that bit 47 is sign-extended through the upper
-       * bits. In order to correctly handle those aub dumps, we need to mask
-       * off the top 16 bits.
+      /* On Broadwell and above, addresses consume two dwords. Some packets
+       * require that these get stored in a "canonical form" which means that
+       * the high address bit is sign-extended through the upper bits. In order
+       * to correctly handle those aub dumps, we need to remove that extension.
        */
-      addr = intel_48b_address(addr);
+      addr = intel_uncanonical_address(&ctx->devinfo, addr);
    }
 
    struct intel_batch_decode_bo bo = ctx->get_bo(ctx->user_data, ppgtt, addr);

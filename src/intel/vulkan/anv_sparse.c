@@ -1004,7 +1004,7 @@ anv_init_sparse_bindings(struct anv_device *device,
 
    sparse->address = anv_vma_alloc(device, size, ANV_SPARSE_BLOCK_SIZE,
                                    alloc_flags,
-                                   intel_48b_address(client_address),
+                                   intel_uncanonical_address(device->info, client_address),
                                    &sparse->vma_heap);
    sparse->size = size;
 

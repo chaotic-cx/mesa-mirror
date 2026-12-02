@@ -420,7 +420,7 @@ vma_free(struct iris_bufmgr *bufmgr,
       return;
 
    /* Un-canonicalize the address. */
-   address = intel_48b_address(address);
+   address = intel_uncanonical_address(&bufmgr->devinfo, address);
 
    if (address == 0ull)
       return;

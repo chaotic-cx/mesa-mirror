@@ -9,6 +9,8 @@
 #include <stdint.h>
 #include "common/intel_hang_dump.h"
 
+struct intel_device_info;
+
 enum xe_topic {
    XE_TOPIC_DEVICE = 0,
    XE_TOPIC_GUC_CT,
@@ -56,6 +58,8 @@ struct xe_vm_entry {
 };
 
 struct xe_vm {
+   const struct intel_device_info *devinfo;
+
    /* TODO: entries could be appended sorted or a hash could be used to
     * optimize performance
     */
@@ -75,7 +79,7 @@ enum xe_vm_topic_type error_decode_xe_read_vm_line(const char *line, uint64_t *a
 bool error_decode_xe_read_vm_property_line(struct xe_vma_properties *props, const char *line);
 bool error_decode_xe_binary_line(const char *line, char *name, int name_len, enum xe_vm_topic_type *type, const char **value_ptr);
 
-void error_decode_xe_vm_init(struct xe_vm *xe_vm);
+void error_decode_xe_vm_init(struct xe_vm *xe_vm, const struct intel_device_info *devinfo);
 void error_decode_xe_vm_fini(struct xe_vm *xe_vm);
 void error_decode_xe_vm_hw_ctx_set(struct xe_vm *xe_vm, const uint32_t length, const uint32_t *data);
 void error_decode_xe_vm_hw_ctx_set_offset(struct xe_vm *xe_vm, uint64_t offset);

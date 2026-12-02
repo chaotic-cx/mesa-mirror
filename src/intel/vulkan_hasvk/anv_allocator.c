@@ -1555,7 +1555,8 @@ anv_bo_vma_alloc_or_close(struct anv_device *device,
                           uint64_t explicit_address)
 {
    assert(anv_bo_is_pinned(bo));
-   assert(explicit_address == intel_48b_address(explicit_address));
+   assert(explicit_address == intel_uncanonical_address(device->info,
+                                                        explicit_address));
 
    uint32_t align = 4096;
 
@@ -1734,7 +1735,8 @@ anv_device_import_bo_from_host_ptr(struct anv_device *device,
                           "device address");
       }
 
-      if (client_address && client_address != intel_48b_address(bo->offset)) {
+      if (client_address &&
+          client_address != intel_uncanonical_address(device->info, bo->offset)) {
          pthread_mutex_unlock(&cache->mutex);
          return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
                           "The same BO was imported at two different "
@@ -1851,7 +1853,8 @@ anv_device_import_bo(struct anv_device *device,
                           "device address");
       }
 
-      if (client_address && client_address != intel_48b_address(bo->offset)) {
+      if (client_address &&
+          client_address != intel_uncanonical_address(device->info, bo->offset)) {
          pthread_mutex_unlock(&cache->mutex);
          return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
                           "The same BO was imported at two different "

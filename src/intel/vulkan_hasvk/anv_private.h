@@ -2341,7 +2341,8 @@ anv_gfx8_9_vb_cache_range_needs_workaround(const struct intel_device_info *devin
    }
 
    assert(vb_address.bo && anv_bo_is_pinned(vb_address.bo));
-   bound->start = intel_48b_address(anv_address_physical(devinfo, vb_address));
+   bound->start = intel_uncanonical_address(devinfo,
+                                            anv_address_physical(devinfo, vb_address));
    bound->end = bound->start + vb_size;
    assert(bound->end > bound->start); /* No overflow */
 

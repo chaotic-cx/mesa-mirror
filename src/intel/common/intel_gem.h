@@ -60,12 +60,12 @@ intel_canonical_address(const struct intel_device_info *devinfo, uint64_t v)
 }
 
 /**
- * This returns a 48-bit address with the high 16 bits zeroed.
+ * This removes the canonical sign extension from an address.
  *
- * It's the opposite of intel_canonicalize_address.
+ * It's the opposite of intel_canonical_address.
  */
 static inline uint64_t
-intel_48b_address(uint64_t v)
+intel_uncanonical_address(const struct intel_device_info *devinfo, uint64_t v)
 {
    const int shift = 63 - 47;
    return (uint64_t)(v << shift) >> shift;

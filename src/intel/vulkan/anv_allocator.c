@@ -436,7 +436,8 @@ anv_block_pool_expand_range(struct anv_block_pool *pool, uint32_t size)
                                          pool->name,
                                          new_bo_size,
                                          pool->bo_alloc_flags,
-                                         intel_48b_address(pool->start_address + pool->size),
+                                         intel_uncanonical_address(pool->device->info,
+                                                                   pool->start_address + pool->size),
                                          &new_bo);
    if (result != VK_SUCCESS)
       return result;
@@ -1605,7 +1606,8 @@ anv_bo_vma_alloc_or_close(struct anv_device *device,
                           uint32_t align)
 {
    assert(bo->vma_heap == NULL);
-   assert(explicit_address == intel_48b_address(explicit_address));
+   assert(explicit_address == intel_uncanonical_address(device->info,
+                                                        explicit_address));
    const bool is_small_heap = anv_bo_is_small_heap(alloc_flags);
 
    /* KMD alignment requirement */
@@ -1958,7 +1960,8 @@ anv_device_import_bo_from_host_ptr(struct anv_device *device,
                           "same host pointer imported two different ways");
       }
 
-      if (client_address && client_address != intel_48b_address(bo->offset)) {
+      if (client_address &&
+          client_address != intel_uncanonical_address(device->info, bo->offset)) {
          simple_mtx_unlock(&cache->mutex);
          return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
                           "The same BO was imported at two different "
@@ -2048,7 +2051,8 @@ anv_device_import_bo(struct anv_device *device,
    }
 
    if (bo->refcount > 0) {
-      if (client_address && client_address != intel_48b_address(bo->offset)) {
+      if (client_address &&
+          client_address != intel_uncanonical_address(device->info, bo->offset)) {
          simple_mtx_unlock(&cache->mutex);
          return vk_errorf(device, VK_ERROR_INVALID_EXTERNAL_HANDLE,
                           "The same BO was imported at two different "
