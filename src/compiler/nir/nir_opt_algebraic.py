@@ -4193,14 +4193,21 @@ late_optimizations.extend([
    # -(b + c).  The outer shift moves the bit that was at b to bit zero.
    # After the first shift, that bit is now at b + (32 - (b + c)) or 32 - c.
    # This means that it must be shifted right by 32 - c or -c bits.
-   (('ibfe', a, '#b', '#c'), ('ishr', ('ishl', a, ('ineg', ('iadd', b, c))), ('ineg', c)), 'options->avoid_ternary_with_two_constants', TestStatus.XFAIL), # XFAIL is that ibfe(1,0,0) produces 1 instead of 0
+   (('ibfe', a, '#b', '#c'),
+    ('bcsel', ('ieq', ('iand', 31, c), 0),
+     0,
+     ('bcsel', ('uge', ('iadd', ('iand', 31, b), ('iand', 31, c)), 32),
+      ('ishr', a, b),
+      ('ishr', ('ishl', a, ('ineg', ('iadd', ('iand', 31, b), ('iand', 31, c)))), ('ineg', c)))),
+    'options->avoid_ternary_with_two_constants'),
 
    # Clean up no-op shifts that may result from the bfe lowerings.
-   (('ishl', a, 0), a),
-   (('ishl', a, -32), a),
    (('ishr', a, 0), a),
-   (('ishr', a, -32), a),
+   (('ishr', 'a@32', -32), a),
    (('ushr', a, 0), a),
+
+   (('bcsel', True, a, b), a),
+   (('bcsel', False, a, b), b),
 
    (('extract_i8', ('extract_i8', a, b), 0), ('extract_i8', a, b)),
    (('extract_i8', ('extract_u8', a, b), 0), ('extract_i8', a, b)),
