@@ -745,7 +745,8 @@ etna_ml_lower_add_v7(struct etna_ml_subgraph *subgraph,
    operation->bias_tensor_size = 4;
    int32_t *bias_map = (int32_t *)operation->bias_tensor;
    bias_map[0] = compute_bias_add(poperation->input_tensors[1]->scale, poperation->input_tensors[0]->scale,
-                                  poperation->input_tensors[1]->zero_point, poperation->input_tensors[0]->zero_point,
+                                  etna_tensor_zero_point(poperation->input_tensors[1]),
+                                  etna_tensor_zero_point(poperation->input_tensors[0]),
                                   operation->weight_scale);
 }
 
