@@ -770,7 +770,7 @@ struct si_shader_binary {
 
    char *llvm_ir_string;
 
-   const char *disasm_string;
+   char *disasm_string;
    size_t disasm_size;
 
    const unsigned *symbols;

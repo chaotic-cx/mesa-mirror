@@ -106,7 +106,7 @@ si_aco_build_shader_binary(void **data, const aco_callback_params *params)
    struct si_shader *shader = (struct si_shader *)data;
 
    unsigned code_size = params->code_dw * 4;
-   char *buffer = MALLOC(code_size + params->disasm_size);
+   char *buffer = MALLOC(code_size);
    memcpy(buffer, params->code, code_size);
 
    shader->binary.type = SI_SHADER_BINARY_RAW;
@@ -115,8 +115,8 @@ si_aco_build_shader_binary(void **data, const aco_callback_params *params)
    shader->binary.exec_size = params->exec_size;
 
    if (params->disasm_size) {
-      memcpy(buffer + code_size, params->disasm_str, params->disasm_size);
-      shader->binary.disasm_string = buffer + code_size;
+      shader->binary.disasm_string = MALLOC(params->disasm_size);
+      memcpy(shader->binary.disasm_string, params->disasm_str, params->disasm_size);
       shader->binary.disasm_size = params->disasm_size;
    }
 
@@ -217,7 +217,7 @@ si_aco_build_shader_part_binary(void** priv_ptr, const aco_callback_params *para
    struct si_shader_part *result = (struct si_shader_part *)priv_ptr;
    unsigned code_size = params->code_dw * 4;
 
-   char *buffer = MALLOC(code_size + params->disasm_size);
+   char *buffer = MALLOC(code_size);
    memcpy(buffer, params->code, code_size);
 
    result->binary.type = SI_SHADER_BINARY_RAW;
@@ -226,8 +226,8 @@ si_aco_build_shader_part_binary(void** priv_ptr, const aco_callback_params *para
    result->binary.exec_size = params->exec_size;
 
    if (params->disasm_size) {
-      memcpy(buffer + code_size, params->disasm_str, params->disasm_size);
-      result->binary.disasm_string = buffer + code_size;
+      result->binary.disasm_string = MALLOC(params->disasm_size);
+      memcpy(result->binary.disasm_string, params->disasm_str, params->disasm_size);
       result->binary.disasm_size = params->disasm_size;
    }
 
