@@ -99,7 +99,7 @@ int amdvgpu_device_initialize(int fd, uint32_t *drm_major, uint32_t *drm_minor,
                               struct util_sync_provider **p) {
    simple_mtx_lock(&dev_mutex);
    amdvgpu_device_handle dev;
-   uint8_t gfx_ip_version_major = 0;
+   uint32_t gfx_version = 0;
    uint32_t va_mgr_flags = 0;
 
    for (dev = dev_list; dev; dev = dev->next)
@@ -175,16 +175,25 @@ int amdvgpu_device_initialize(int fd, uint32_t *drm_major, uint32_t *drm_minor,
          dev->virtio_ring_mapping[i] = next_ring_idx;
          next_ring_idx += count;
 
-         if (i == AMD_IP_GFX)
-            gfx_ip_version_major = ip_info.hw_ip_version_major;
+         if (i == AMD_IP_GFX) {
+            if (ip_info.ip_discovery_version)
+               gfx_version = ip_info.ip_discovery_version;
+            else
+               gfx_version = ip_info.hw_ip_version_major << 16 |
+                             ip_info.hw_ip_version_minor << 8;
+         }
       }
    }
    /* VIRTGPU_CONTEXT_PARAM_NUM_RINGS is hardcoded for now. */
    assert(next_ring_idx <= 64);
    dev->num_virtio_rings = next_ring_idx - 1;
 
-   if (gfx_ip_version_major >= 6 && gfx_ip_version_major <= 12 &&
-       gfx_ip_version_major != 9)
+   const uint8_t gfx_major = (gfx_version >> 16) & 0xff;
+   const uint8_t gfx_minor = (gfx_version >> 8) & 0xff;
+   const uint8_t gfx_rev = gfx_version & 0xff;
+
+   if (gfx_major >= 6 && gfx_major <= 12 && gfx_major != 9 &&
+       !(gfx_major == 11 && gfx_minor == 5 && gfx_rev == 6))
       va_mgr_flags |= AMDGPU_VA_MGR_RESERVE_HALF_VA_FOR_PRT;
 
    dev->va_mgr = amdgpu_va_manager_alloc();
