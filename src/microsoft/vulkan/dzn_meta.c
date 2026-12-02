@@ -227,6 +227,83 @@ out:
    return ret;
 }
 
+static void
+dzn_meta_compute_stats_finish(struct dzn_device *device)
+{
+   struct dzn_meta_compute_stats *meta = &device->compute_stats;
+
+   if (meta->root_sig)
+      ID3D12RootSignature_Release(meta->root_sig);
+
+   if (meta->pipeline_state)
+      ID3D12PipelineState_Release(meta->pipeline_state);
+}
+
+static VkResult
+dzn_meta_compute_stats_init(struct dzn_device *device)
+{
+   struct dzn_meta_compute_stats *meta = &device->compute_stats;
+   struct dzn_physical_device *pdev =
+      container_of(device->vk.physical, struct dzn_physical_device, vk);
+   struct dzn_instance *instance =
+      container_of(device->vk.physical->instance, struct dzn_instance, vk);
+   VkResult ret = VK_SUCCESS;
+
+   glsl_type_singleton_init_or_ref();
+
+   nir_shader_compiler_options nir_opts;
+   unsigned supported_int_sizes = pdev->options1.Int64ShaderOps ? (32 | 64) : 32;
+   dxil_get_nir_compiler_options(&nir_opts, dzn_get_shader_model(pdev), supported_int_sizes, 32);
+   nir_shader *nir = dzn_nir_compute_stats_shader(&nir_opts);
+   D3D12_ROOT_PARAMETER1 root_params[] = {
+      {
+         .ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS,
+         .Constants = { .ShaderRegister = 0, .Num32BitValues = sizeof(struct dzn_compute_stats_params) / 4 },
+         .ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL,
+      },
+      {
+         .ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV,
+         .Descriptor = { .ShaderRegister = 1 },
+         .ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL,
+      },
+      {
+         .ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV,
+         .Descriptor = { .ShaderRegister = 2 },
+         .ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL,
+      },
+   };
+   D3D12_VERSIONED_ROOT_SIGNATURE_DESC root_sig_desc = {
+      .Version = D3D_ROOT_SIGNATURE_VERSION_1_1,
+      .Desc_1_1 = {
+         .NumParameters = ARRAY_SIZE(root_params),
+         .pParameters = root_params,
+      },
+   };
+   D3D12_COMPUTE_PIPELINE_STATE_DESC desc = { 0 };
+
+   meta->root_sig = dzn_device_create_root_sig(device, &root_sig_desc);
+   if (!meta->root_sig) {
+      ret = vk_error(instance, VK_ERROR_INITIALIZATION_FAILED);
+      goto out;
+   }
+
+   desc.pRootSignature = meta->root_sig;
+   dzn_meta_compile_shader(device, nir, &desc.CS);
+   assert(desc.CS.pShaderBytecode);
+
+   if (FAILED(ID3D12Device1_CreateComputePipelineState(device->dev, &desc,
+                                                       &IID_ID3D12PipelineState,
+                                                       (void **)&meta->pipeline_state)))
+      ret = vk_error(instance, VK_ERROR_INITIALIZATION_FAILED);
+
+out:
+   free((void *)desc.CS.pShaderBytecode);
+   ralloc_free(nir);
+   glsl_type_singleton_decref();
+
+   return ret;
+}
+
 #define DZN_META_TRIANGLE_FAN_REWRITE_IDX_MAX_PARAM_COUNT 4
 
 static void
@@ -959,6 +1036,8 @@ dzn_meta_clears_finish(struct dzn_device *device)
 void
 dzn_meta_finish(struct dzn_device *device)
 {
+   dzn_meta_compute_stats_finish(device);
+
    for (uint32_t i = 0; i < ARRAY_SIZE(device->triangle_fan); i++)
       dzn_meta_triangle_fan_rewrite_index_finish(device, i);
 
@@ -978,6 +1057,12 @@ dzn_meta_init(struct dzn_device *device)
    VkResult result = dzn_meta_blits_init(device);
    if (result != VK_SUCCESS)
       return result;
+
+   if (device->vk.enabled_features.pipelineStatisticsQuery) {
+      result = dzn_meta_compute_stats_init(device);
+      if (result != VK_SUCCESS)
+         return result;
+   }
 
    for (uint32_t i = 0; i < ARRAY_SIZE(device->indirect_draws); i++) {
       struct dzn_indirect_draw_type type = { .value = i };
