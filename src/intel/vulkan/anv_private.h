@@ -4940,6 +4940,11 @@ struct anv_cmd_state {
    enum anv_color_aux_op_class                  color_aux_op;
 
    /**
+    * Whether RHWO optimization is set (on or off for Wa_1508744258 and Wa_14024015672).
+    */
+   bool                                         rhwo_optimization_set;
+
+   /**
     * Whether RHWO optimization is enabled (Wa_1508744258 and Wa_14024015672).
     */
    bool                                         rhwo_optimization_enabled;
