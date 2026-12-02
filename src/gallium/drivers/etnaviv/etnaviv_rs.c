@@ -224,7 +224,7 @@ etna_submit_rs_state(struct etna_context *ctx,
       etna_coalesce_end(stream, &coalesce);
    } else if (screen->specs.pixel_pipes > 1 ||
               VIV_FEATURE(screen, ETNA_FEATURE_RS_NEW_BASEADDR)) {
-      etna_cmd_stream_reserve(stream, 34); /* worst case - both pipes multi=1 */
+      etna_cmd_stream_reserve(stream, 38); /* worst case - both pipes multi=1, RS_SINGLE_BUFFER */
       ETNA_CONTEXT_ATOMIC_EMIT(ctx);
       etna_coalesce_start(stream, &coalesce);
       /* 0/1 */ EMIT_STATE(RS_CONFIG, cs->RS_CONFIG);
