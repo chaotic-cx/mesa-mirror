@@ -119,7 +119,7 @@ impl UseMod {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum SrcType {
     #[default]
     None,
@@ -326,27 +326,21 @@ impl<A: AllocSSA> DstModProp<'_, A> {
         &self,
         clamp: &mut FClamp,
         src_ssa: SSAValue,
-        src_type: DataType,
+        src_type: SrcType,
     ) -> bool {
         if clamp.is_none() {
             return false;
         }
 
-        let def_clamp = match self.def_clamp.get(&src_ssa) {
+        let (def_clamp, def_type) = match self.def_clamp.get(&src_ssa) {
             None => return false,
-            Some(ClampUses::F16(def_clamp)) => {
-                debug_assert!(matches!(
-                    src_type,
-                    DataType::F16 | DataType::V2F16
-                ));
-                *def_clamp
-            }
-            Some(ClampUses::F32(def_clamp)) => {
-                debug_assert!(src_type == DataType::F32);
-                *def_clamp
-            }
+            Some(ClampUses::F16(def_clamp)) => (*def_clamp, SrcType::F16),
+            Some(ClampUses::F32(def_clamp)) => (*def_clamp, SrcType::F32),
             Some(_) => unreachable!(),
         };
+        if def_type != src_type {
+            return false;
+        }
 
         if def_clamp == def_clamp.min(*clamp) {
             *clamp = FClamp::None;
@@ -374,8 +368,9 @@ impl<A: AllocSSA> DstModProp<'_, A> {
                 debug_assert!(vec.comps() == 1);
                 let ssa = vec[0];
 
+                let src_type = SrcType::from_src(src, op.dst_type);
                 let clamp_changed =
-                    self.try_remove_clamp(&mut op.clamp, ssa, op.dst_type);
+                    self.try_remove_clamp(&mut op.clamp, ssa, src_type);
 
                 if let Some(ssa_f16) = self.def_f16.get(&ssa) {
                     debug_assert!(op.dst_type == DataType::F32);
