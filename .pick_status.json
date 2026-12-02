@@ -5704,7 +5704,7 @@
         "description": "nir: Handle depth and stencil input attachment loads in divergence analysis",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "80e0ca8480e791d11c3fba53e8a268619034b4c8",
         "notes": null
@@ -5784,7 +5784,7 @@
         "description": "anv: fix descriptor reemission after vkCmdExecuteCommands()",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
@@ -5794,7 +5794,7 @@
         "description": "anv: add missing error handling in simple_shader",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
