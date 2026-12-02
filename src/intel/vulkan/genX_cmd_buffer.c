@@ -4661,6 +4661,15 @@ genX(CmdExecuteCommands)(
    container->state.current_l3_config = NULL;
    container->state.current_hash_scale = 0;
    container->state.gfx.push_constant_stages = 0;
+   /* Force reemission of 3DSTATE_CONSTANT* commands in case a secondary set
+    * any of them.
+    */
+   container->state.push_constants_dirty = ~0;
+   /* Force reemission of 3DSTATE_BINDING_TABLE_POINTERS* commands in case a
+    * secondary set any of them.
+    */
+   container->state.descriptors_pointers_dirty =
+   VK_SHADER_STAGE_ALL_GRAPHICS | VK_SHADER_STAGE_COMPUTE_BIT;
 
    memset(&container->state.gfx.urb_cfg, 0, sizeof(struct intel_urb_config));
 
