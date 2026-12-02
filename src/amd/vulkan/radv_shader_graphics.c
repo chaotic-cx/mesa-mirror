@@ -2303,7 +2303,7 @@ radv_get_vgt_shader_key(const struct radv_device *device, struct radv_shader **s
 
 bool
 radv_needs_null_export_workaround(const struct radv_device *device, const struct radv_shader *ps,
-                                  unsigned custom_blend_mode)
+                                  const struct radv_shader_part *ps_epilog, unsigned custom_blend_mode)
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
    const enum amd_gfx_level gfx_level = pdev->info.gfx_level;
@@ -2334,9 +2334,13 @@ radv_needs_null_export_workaround(const struct radv_device *device, const struct
     * fbfetch Z/S reads via input attachments expect pre-depth values (late-Z) to be returned but
     * Z_ORDER has no effect without any exports.
     */
-   return (gfx_level <= GFX9 || ps->info.ps.can_discard || ps->info.ps.pops || ps->info.ps.uses_fbfetch_output ||
+   const uint32_t z_format = ps_epilog ? ps_epilog->spi_shader_z_format : ps->regs.ps.spi_shader_z_format;
+   const bool can_discard =
+      ps->info.ps.can_discard || (ps_epilog && ps_epilog->key.ps.lower_1bit_sample_mask_to_discard);
+
+   return (gfx_level <= GFX9 || can_discard || ps->info.ps.pops || ps->info.ps.uses_fbfetch_output ||
            (custom_blend_mode == V_028808_CB_DCC_DECOMPRESS_GFX11 && gfx_level >= GFX11)) &&
-          !radv_ps_writes_mrtz(&ps->info);
+          !z_format;
 }
 
 struct radv_shader_part *

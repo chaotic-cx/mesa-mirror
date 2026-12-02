@@ -9202,7 +9202,8 @@ radv_bind_fragment_output_state(struct radv_cmd_buffer *cmd_buffer, const struct
    const bool rbplus_depth_only_enabled =
       radv_can_enable_rbplus_depth_only(cmd_buffer, ps, col_format, custom_blend_mode);
 
-   if ((radv_needs_null_export_workaround(device, ps, custom_blend_mode) && !col_format) || rbplus_depth_only_enabled)
+   if ((radv_needs_null_export_workaround(device, ps, ps_epilog, custom_blend_mode) && !col_format) ||
+       rbplus_depth_only_enabled)
       col_format = V_028714_SPI_SHADER_32_R;
 
    if (cmd_buffer->state.spi_shader_col_format != col_format) {
