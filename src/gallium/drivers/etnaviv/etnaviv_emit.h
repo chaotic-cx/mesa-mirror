@@ -27,6 +27,7 @@
 #ifndef H_ETNA_EMIT
 #define H_ETNA_EMIT
 
+#include "etna_cs_encode.h"
 #include "etnaviv_screen.h"
 #include "etnaviv_resource.h"
 #include "etnaviv_util.h"
@@ -34,32 +35,18 @@
 
 struct etna_context;
 
-struct etna_coalesce {
-   uint32_t start;
-   uint32_t last_reg;
-   uint32_t last_fixp;
-};
-
 static inline void
-etna_emit_load_state(struct etna_cmd_stream *stream, const uint16_t offset,
+etna_emit_load_state(struct etna_cmd_stream *stream, const uint32_t offset,
                      const uint16_t count, const int fixp)
 {
-   uint32_t v;
-
-   v = VIV_FE_LOAD_STATE_HEADER_OP_LOAD_STATE |
-       COND(fixp, VIV_FE_LOAD_STATE_HEADER_FIXP) |
-       VIV_FE_LOAD_STATE_HEADER_OFFSET(offset) |
-       VIV_FE_LOAD_STATE_HEADER_COUNT(count);
-
-   etna_cmd_stream_emit(stream, v);
+   etna_cs_emit_load_state(&stream->cs, offset, count, fixp);
 }
 
 static inline void
 etna_set_state(struct etna_cmd_stream *stream, uint32_t address, uint32_t value)
 {
    etna_cmd_stream_reserve(stream, 2);
-   etna_emit_load_state(stream, address >> 2, 1, 0);
-   etna_cmd_stream_emit(stream, value);
+   etna_cs_set_state(&stream->cs, address, value);
 }
 
 static inline void
@@ -78,23 +65,12 @@ etna_set_state_multi(struct etna_cmd_stream *stream, uint32_t base,
    if (num == 0)
       return;
 
-   /* A single LOAD_STATE can update at most 1023 states due to the count being
-    * 10 bits wide in HW. Split larger updates into batches. Reserve one header
-    * word per batch, num words of data and one word for potential alignment */
-   etna_cmd_stream_reserve(stream, DIV_ROUND_UP(num, 1023) + num + 1);
-
-   for (; num > 0; num -= 1023, base += 4092, values += 1023) {
-      int batch_words = MIN2(num, 1023);
-
-      etna_emit_load_state(stream, base >> 2, batch_words, 0);
-
-      for (uint32_t i = 0; i < batch_words; i++)
-         etna_cmd_stream_emit(stream, values[i]);
-
-      /* add potential padding */
-      if ((batch_words % 2) == 0)
-         etna_cmd_stream_emit(stream, 0);
-   }
+   /* Reserve one header word per batch, num words of data and one word for
+    * potential alignment */
+   etna_cmd_stream_reserve(stream,
+                           DIV_ROUND_UP(num, ETNA_CS_LOAD_STATE_MAX_COUNT) +
+                           num + 1);
+   etna_cs_set_state_multi(&stream->cs, base, num, values);
 }
 
 void
@@ -169,77 +145,41 @@ etna_draw_indirect(struct etna_cmd_stream *stream,
 
 static inline void
 etna_coalesce_start(struct etna_cmd_stream *stream,
-                    struct etna_coalesce *coalesce)
+                    struct etna_cs_coalesce *coalesce)
 {
-   coalesce->start = etna_cmd_stream_offset(stream);
-   coalesce->last_reg = 0;
-   coalesce->last_fixp = 0;
+   etna_cs_coalesce_start(&stream->cs, coalesce);
 }
 
 static inline void
 etna_coalesce_end(struct etna_cmd_stream *stream,
-                  struct etna_coalesce *coalesce)
+                  struct etna_cs_coalesce *coalesce)
 {
-   uint32_t end = etna_cmd_stream_offset(stream);
-   uint32_t size = end - coalesce->start;
-
-   if (size) {
-      uint32_t offset = coalesce->start - 1;
-      uint32_t value = etna_cmd_stream_get(stream, offset);
-
-      value |= VIV_FE_LOAD_STATE_HEADER_COUNT(size);
-      etna_cmd_stream_set(stream, offset, value);
-   }
-
-   /* append needed padding */
-   if (end % 2 == 1)
-      etna_cmd_stream_emit(stream, 0xdeadbeef);
-}
-
-static inline void
-check_coalsence(struct etna_cmd_stream *stream, struct etna_coalesce *coalesce,
-                uint32_t reg, uint32_t fixp)
-{
-   if (coalesce->last_reg != 0) {
-      if (((coalesce->last_reg + 4) != reg) || (coalesce->last_fixp != fixp)) {
-         etna_coalesce_end(stream, coalesce);
-         etna_emit_load_state(stream, reg >> 2, 0, fixp);
-         coalesce->start = etna_cmd_stream_offset(stream);
-      }
-   } else {
-      etna_emit_load_state(stream, reg >> 2, 0, fixp);
-      coalesce->start = etna_cmd_stream_offset(stream);
-   }
-
-   coalesce->last_reg = reg;
-   coalesce->last_fixp = fixp;
+   etna_cs_coalesce_end(&stream->cs, coalesce);
 }
 
 static inline void
 etna_coalsence_emit(struct etna_cmd_stream *stream,
-                    struct etna_coalesce *coalesce, uint32_t reg,
+                    struct etna_cs_coalesce *coalesce, uint32_t reg,
                     uint32_t value)
 {
-   check_coalsence(stream, coalesce, reg, 0);
-   etna_cmd_stream_emit(stream, value);
+   etna_cs_coalesce_emit(&stream->cs, coalesce, reg, value);
 }
 
 static inline void
 etna_coalsence_emit_fixp(struct etna_cmd_stream *stream,
-                         struct etna_coalesce *coalesce, uint32_t reg,
+                         struct etna_cs_coalesce *coalesce, uint32_t reg,
                          uint32_t value)
 {
-   check_coalsence(stream, coalesce, reg, 1);
-   etna_cmd_stream_emit(stream, value);
+   etna_cs_coalesce_emit_fixp(&stream->cs, coalesce, reg, value);
 }
 
 static inline void
 etna_coalsence_emit_reloc(struct etna_cmd_stream *stream,
-                          struct etna_coalesce *coalesce, uint32_t reg,
+                          struct etna_cs_coalesce *coalesce, uint32_t reg,
                           const struct etna_reloc *r)
 {
    if (r->bo) {
-      check_coalsence(stream, coalesce, reg, 0);
+      etna_cs_coalesce_reg(&stream->cs, coalesce, reg, false);
       etna_cmd_stream_reloc(stream, r);
    }
 }

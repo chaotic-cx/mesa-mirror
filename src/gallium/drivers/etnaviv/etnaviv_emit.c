@@ -132,7 +132,7 @@ emit_halti5_only_state(struct etna_context *ctx, int vs_output_count)
 {
    struct etna_cmd_stream *stream = ctx->stream;
    uint32_t dirty = ctx->dirty;
-   struct etna_coalesce coalesce;
+   struct etna_cs_coalesce coalesce;
 
    etna_coalesce_start(stream, &coalesce);
    if (unlikely(dirty & (ETNA_DIRTY_SHADER))) {
@@ -191,7 +191,7 @@ emit_pre_halti5_state(struct etna_context *ctx)
    struct etna_cmd_stream *stream = ctx->stream;
    struct etna_screen *screen = ctx->screen;
    uint32_t dirty = ctx->dirty;
-   struct etna_coalesce coalesce;
+   struct etna_cs_coalesce coalesce;
 
    etna_coalesce_start(stream, &coalesce);
    if (unlikely(!screen->specs.has_unified_instmem && (dirty & (ETNA_DIRTY_SHADER)))) {
@@ -346,7 +346,7 @@ etna_emit_state(struct etna_context *ctx)
     * - move update of GL_MULTI_SAMPLE_CONFIG first
     * - add unlikely()/likely()
     */
-   struct etna_coalesce coalesce;
+   struct etna_cs_coalesce coalesce;
 
    etna_coalesce_start(stream, &coalesce);
 

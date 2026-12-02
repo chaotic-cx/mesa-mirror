@@ -184,17 +184,6 @@ static inline void etna_cmd_stream_emit(struct etna_cmd_stream *stream, uint32_t
 	etna_cs_emit(&stream->cs, data);
 }
 
-static inline uint32_t etna_cmd_stream_get(struct etna_cmd_stream *stream, uint32_t offset)
-{
-	return stream->cs.buffer[offset];
-}
-
-static inline void etna_cmd_stream_set(struct etna_cmd_stream *stream, uint32_t offset,
-		uint32_t data)
-{
-	stream->cs.buffer[offset] = data;
-}
-
 static inline uint32_t etna_cmd_stream_offset(struct etna_cmd_stream *stream)
 {
 	return stream->cs.offset;
