@@ -316,7 +316,12 @@ util_idalloc_sparse_alloc_range(struct util_idalloc_sparse *buf, unsigned num)
 {
    unsigned max_ids = UTIL_IDALLOC_MAX_IDS_PER_SEGMENT(buf);
 
-   /* TODO: This doesn't try to find a range that spans 2 different segments */
+   /* TODO: This doesn't try to find a range that spans 2 different segments,
+    * so a range larger than a segment always fails. Callers handle 0.
+    */
+   if (num > max_ids)
+      return 0;
+
    for (unsigned i = 0; i < ARRAY_SIZE(buf->segment); i++) {
       unsigned base = idalloc_alloc_range(&buf->segment[i], num,
                                           UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf));

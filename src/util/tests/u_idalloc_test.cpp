@@ -5,6 +5,7 @@
 
 #include "util/u_idalloc.h"
 
+#include <climits>
 #include <gtest/gtest.h>
 #include <memory>
 #include <vector>
@@ -108,4 +109,11 @@ TEST_F(u_idalloc_sparse_test, reserve_stays_inside_segment)
    util_idalloc_sparse_reserve(buf.get(), seg_ids - 1);
    EXPECT_EQ(buf->segment[0].num_elements,
              UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf.get()));
+}
+
+TEST_F(u_idalloc_sparse_test, alloc_range_larger_than_segment_fails)
+{
+   EXPECT_EQ(util_idalloc_sparse_alloc_range(buf.get(), seg_ids + 1), 0u);
+   EXPECT_EQ(util_idalloc_sparse_alloc_range(buf.get(), UINT_MAX), 0u);
+   EXPECT_EQ(util_idalloc_sparse_alloc(buf.get()), 0u);
 }
