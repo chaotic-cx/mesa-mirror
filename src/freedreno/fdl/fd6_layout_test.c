@@ -1255,6 +1255,71 @@ static const struct testcase
                      },
                },
          },
+         {
+            .format = PIPE_FORMAT_R32G32B32A32_FLOAT,
+            .expected_size = 16384ull * 16384ull * 16ull,
+            .layout =
+               {
+                  .tile_mode = TILE6_LINEAR,
+                  .width0 = 16384,
+                  .height0 = 16384,
+                  .slices =
+                     {
+                        {.offset = 0, .pitch = 262144, .size0 = 4294967296ull},
+                     },
+               },
+         },
+         {
+            .format = PIPE_FORMAT_R32G32B32A32_FLOAT,
+            .array_size = 2048,
+            .expected_size =
+               (16384ull * 16384ull * 16ull + 4096ull * 4096ull) * 2048ull,
+            .layout =
+               {
+                  .tile_mode = TILE6_3,
+                  .ubwc = true,
+                  .width0 = 16384,
+                  .height0 = 16384,
+                  .slices =
+                     {
+                        {
+                           .offset = 4096ull * 4096ull * 2048ull,
+                           .pitch = 262144,
+                           .size0 = 4294967296ull,
+                        },
+                     },
+                  .ubwc_slices =
+                     {
+                        {.offset = 0, .pitch = 4096},
+                     },
+               },
+         },
+         {
+            .format = PIPE_FORMAT_R32G32B32A32_FLOAT,
+            .is_3d = true,
+            .expected_size =
+               (2048ull * 2048ull * 16ull + 512ull * 512ull) * 2048ull,
+            .layout =
+               {
+                  .tile_mode = TILE6_3,
+                  .ubwc = true,
+                  .width0 = 2048,
+                  .height0 = 2048,
+                  .depth0 = 2048,
+                  .slices =
+                     {
+                        {
+                           .offset = 512ull * 512ull * 2048ull,
+                           .pitch = 32768,
+                           .size0 = 67108864ull,
+                        },
+                     },
+                  .ubwc_slices =
+                     {
+                        {.offset = 0, .pitch = 512},
+                     },
+               },
+         },
       };
 
 int

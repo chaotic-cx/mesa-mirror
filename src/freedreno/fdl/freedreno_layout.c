@@ -48,8 +48,8 @@ fdl_dump_layout(struct fdl_layout *layout)
 
       fprintf(
          stderr,
-         "%s: %ux%ux%u@%ux%u:\t%2u: stride=%4u, size=%6u,%6u, "
-         "aligned_height=%3u, offset=0x%x,0x%x, layersz %5" PRIu64 ",%5" PRIu64 " %s %s\n",
+         "%s: %ux%ux%u@%ux%u:\t%2u: stride=%4u, size=%6" PRIu64 ",%6" PRIu64 ", "
+         "aligned_height=%3" PRIu64 ", offset=0x%" PRIx64 ",0x%" PRIx64 ", layersz %5" PRIu64 ",%5" PRIu64 " %s %s\n",
          util_format_name(layout->format), u_minify(layout->width0, level),
          u_minify(layout->height0, level), u_minify(layout->depth0, level),
          layout->cpp, layout->nr_samples, level, fdl_pitch(layout, level),

@@ -99,7 +99,8 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
                   const struct fdl_image_params *params,
                   const struct fdl_explicit_layout *explicit_layout)
 {
-   uint32_t offset = 0, heightalign;
+   uint64_t offset = 0;
+   uint32_t heightalign;
    uint32_t ubwc_blockwidth, ubwc_blockheight;
    uint32_t sparse_blockwidth, sparse_blockheight;
 
@@ -218,7 +219,7 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
    if (explicit_layout) {
       offset = explicit_layout->offset;
       layout->pitch0 = explicit_layout->pitch;
-      if (align(layout->pitch0, 1 << layout->pitchalign) != layout->pitch0)
+      if (!util_is_aligned(layout->pitch0, 1u << layout->pitchalign))
          return false;
    }
 
@@ -247,7 +248,7 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
       layout->ubwc_layer_size = 0;
    }
 
-   uint32_t min_3d_layer_size = 0;
+   uint64_t min_3d_layer_size = 0;
    bool in_sparse_miptail = false;
 
    for (uint32_t level = 0; level < params->mip_levels; level++) {
@@ -289,6 +290,8 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
 
       slice->offset = offset + layout->size;
 
+      uint64_t level_size = (uint64_t)nblocksy * pitch;
+
       /* 1d array and 2d array textures must all have the same layer size for
        * each miplevel on a6xx.  For 3D, the layer size automatically reduces
        * until the value we specify in TEX_CONST_3_MIN_LAYERSZ, which is used to
@@ -296,30 +299,29 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
        */
       if (params->is_3d) {
          if (level == 0) {
-            slice->size0 = align(nblocksy * pitch, 4096);
+            slice->size0 = align64(level_size, 4096);
          } else if (min_3d_layer_size) {
             slice->size0 = min_3d_layer_size;
          } else {
             /* Note: level * 2 for minifying in both X and Y. */
-            slice->size0 = u_minify(layout->slices[0].size0, level * 2);
+            slice->size0 = MAX2(1ull, layout->slices[0].size0 >> (level * 2));
 
             /* If this level didn't reduce the pitch by half, then fix it up,
              * and this is the end of layer size reduction.
              */
-            uint32_t pitch = fdl_pitch(layout, level);
             if (pitch != fdl_pitch(layout, level - 1) / 2)
-               min_3d_layer_size = slice->size0 = nblocksy * pitch;
+               min_3d_layer_size = slice->size0 = level_size;
 
             /* If the height wouldn't be aligned, stay aligned instead */
-            if (slice->size0 < nblocksy * pitch)
-               min_3d_layer_size = slice->size0 = nblocksy * pitch;
+            if (slice->size0 < level_size)
+               min_3d_layer_size = slice->size0 = level_size;
 
             /* If the size would become un-page-aligned, stay aligned instead. */
-            if (align(slice->size0, 4096) != slice->size0)
-               min_3d_layer_size = slice->size0 = align(slice->size0, 4096);
+            if (align64(slice->size0, 4096) != slice->size0)
+               min_3d_layer_size = slice->size0 = align64(slice->size0, 4096);
          }
       } else {
-         slice->size0 = nblocksy * pitch;
+         slice->size0 = level_size;
       }
 
       layout->size += slice->size0 * depth * layers_in_level;
@@ -333,7 +335,7 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
             align(u_minify(ubwc_height0, level), ubwc_tile_height_alignment);
 
          ubwc_slice->size0 =
-            align(meta_pitch * meta_height, UBWC_PLANE_SIZE_ALIGNMENT);
+            align64((uint64_t)meta_pitch * meta_height, UBWC_PLANE_SIZE_ALIGNMENT);
          ubwc_slice->offset = offset + layout->ubwc_layer_size;
          layout->ubwc_layer_size += ubwc_slice->size0;
       }
@@ -356,7 +358,7 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
           * offset is controlled by the HW. The partial block before the
           * miptail will only be partially mapped.
           */
-         uint32_t mip_tail_size = fdl_sparse_miptail_size(layout);
+         uint64_t mip_tail_size = fdl_sparse_miptail_size(layout);
 
          /* Vulkan CTS requires that as the image size decreases, the
           * memory requirements always decrease or stay the same. If there
@@ -371,7 +373,7 @@ fdl6_layout_image(struct fdl_layout *layout, const struct fd_dev_info *info,
          assert(mip_tail_size % 4096 == 0);
 
          layout->layer_size +=
-            (sparse_blocksize - mip_tail_size) % sparse_blocksize;
+            align64(mip_tail_size, sparse_blocksize) - mip_tail_size;
       }
 
       layout->size = layout->layer_size * params->array_size;

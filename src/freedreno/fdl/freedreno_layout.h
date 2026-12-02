@@ -65,13 +65,13 @@ BEGINC;
 #define FDL_MAX_MIP_LEVELS 15
 
 struct fdl_slice {
-   uint32_t offset; /* offset of first layer in slice */
-   uint32_t size0;  /* size of first layer in slice */
+   uint64_t offset; /* offset of first layer in slice */
+   uint64_t size0;  /* size of first layer in slice */
 };
 
 /* parameters for explicit (imported) layout */
 struct fdl_explicit_layout {
-   uint32_t offset;
+   uint64_t offset;
    uint32_t pitch;
 };
 
@@ -204,7 +204,7 @@ fdl_ubwc_pitch(const struct fdl_layout *layout, unsigned level)
    return align(u_minify(layout->ubwc_width0, level), RGB_TILE_WIDTH_ALIGNMENT);
 }
 
-static inline uint32_t
+static inline uint64_t
 fdl_layer_stride(const struct fdl_layout *layout, unsigned level)
 {
    if (layout->layer_first)
@@ -229,7 +229,7 @@ fdl2_pitch_pixels(const struct fdl_layout *layout, unsigned level)
    return fdl2_pitch(layout, level) >> fdl_cpp_shift(layout);
 }
 
-static inline uint32_t
+static inline uint64_t
 fdl_surface_offset(const struct fdl_layout *layout, unsigned level,
                    unsigned layer)
 {
@@ -237,7 +237,7 @@ fdl_surface_offset(const struct fdl_layout *layout, unsigned level,
    return slice->offset + fdl_layer_stride(layout, level) * layer;
 }
 
-static inline uint32_t
+static inline uint64_t
 fdl_ubwc_offset(const struct fdl_layout *layout, unsigned level, unsigned layer)
 {
    const struct fdl_slice *slice = &layout->ubwc_slices[level];
@@ -273,7 +273,7 @@ fdl_level_linear(const struct fdl_layout *layout, int level)
    return false;
 }
 
-static inline uint32_t
+static inline uint64_t
 fdl_sparse_miptail_offset(const struct fdl_layout *layout)
 {
    assert(layout->layer_first);
@@ -284,7 +284,7 @@ fdl_sparse_miptail_offset(const struct fdl_layout *layout)
       return layout->slices[layout->mip_tail_first_lod].offset;
 }
 
-static inline uint32_t
+static inline uint64_t
 fdl_sparse_miptail_size(const struct fdl_layout *layout)
 {
    assert(layout->layer_first);

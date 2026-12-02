@@ -7,6 +7,7 @@
 #include "fd_layout_test.h"
 #include "fd6_hw.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 
 bool
@@ -56,7 +57,7 @@ fdl_test_layout(const struct testcase *testcase, const struct fd_dev_id *dev_id)
 
    for (int l = 0; l < mip_levels; l++) {
       if (layout.slices[l].offset != testcase->layout.slices[l].offset) {
-         fprintf(stderr, "%s %dx%dx%d@%dx lvl%d: offset 0x%x != 0x%x\n",
+         fprintf(stderr, "%s %dx%dx%d@%dx lvl%d: offset 0x%" PRIx64 " != 0x%" PRIx64 "\n",
                  util_format_short_name(testcase->format), layout.width0,
                  layout.height0, layout.depth0, layout.nr_samples, l,
                  layout.slices[l].offset, testcase->layout.slices[l].offset);
@@ -75,7 +76,7 @@ fdl_test_layout(const struct testcase *testcase, const struct fd_dev_id *dev_id)
        */
       if (testcase->layout.slices[l].size0 && layout.slices[l].size0 !=
           testcase->layout.slices[l].size0) {
-         fprintf(stderr, "%s %dx%dx%d@%dx lvl%d: slice size %d != %d\n",
+         fprintf(stderr, "%s %dx%dx%d@%dx lvl%d: slice size %" PRIu64 " != %" PRIu64 "\n",
                  util_format_short_name(testcase->format), layout.width0,
                  layout.height0, layout.depth0, layout.nr_samples, l,
                  layout.slices[l].size0,
@@ -85,7 +86,7 @@ fdl_test_layout(const struct testcase *testcase, const struct fd_dev_id *dev_id)
 
       if (layout.ubwc_slices[l].offset !=
           testcase->layout.ubwc_slices[l].offset) {
-         fprintf(stderr, "%s %dx%dx%d@%dx lvl%d: UBWC offset 0x%x != 0x%x\n",
+         fprintf(stderr, "%s %dx%dx%d@%dx lvl%d: UBWC offset 0x%" PRIx64 " != 0x%" PRIx64 "\n",
                  util_format_short_name(testcase->format), layout.width0,
                  layout.height0, layout.depth0, layout.nr_samples, l,
                  layout.ubwc_slices[l].offset,
@@ -100,6 +101,14 @@ fdl_test_layout(const struct testcase *testcase, const struct fd_dev_id *dev_id)
                  testcase->layout.ubwc_slices[l].pitch);
          ok = false;
       }
+   }
+
+   if (testcase->expected_size && layout.size != testcase->expected_size) {
+      fprintf(stderr, "%s %dx%dx%d@%dx: size %" PRIu64 " != %" PRIu64 "\n",
+              util_format_short_name(testcase->format), layout.width0,
+              layout.height0, layout.depth0, layout.nr_samples,
+              layout.size, testcase->expected_size);
+      ok = false;
    }
 
    if (!ok) {
