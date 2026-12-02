@@ -96,7 +96,15 @@ compute_ztest_mode(struct fd6_emit *emit, bool lrz_valid) assert_dt
        * that could discard samples that would otherwise only be
        * hidden by a later draw.
        */
-      return lrz_valid ? A6XX_EARLY_Z_LATE_Z : A6XX_LATE_Z;
+      if (!lrz_valid)
+         return A6XX_LATE_Z;
+
+      if (FD_QUIRK(ctx->screen->info, QCTDD05884411_stencil_toggle) &&
+          ctx->batch->framebuffer.zsbuf.format == PIPE_FORMAT_Z32_FLOAT_S8X24_UINT &&
+          zsa->base.stencil[0].enabled)
+         return A6XX_LATE_Z;
+
+      return A6XX_EARLY_Z_LATE_Z;
    } else {
       return A6XX_EARLY_Z;
    }
