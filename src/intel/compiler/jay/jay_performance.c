@@ -213,6 +213,8 @@ jay_occupancy(jay_shader *s, jay_inst *I)
       return LAT(lat, oc_math) * scale;
    if (false /* TODO: isFastHFInstruction */) {
       scale = (exec_size <= native * 2) ? 1 : 2;
+   } else if (I->op == JAY_OPCODE_MOV_INDIRECT) {
+      scale = exec_size;
    } else if (I->op == JAY_OPCODE_SHUFFLE) {
       /* TODO: This isn't quite right because macro stuff */
       scale = exec_size;
