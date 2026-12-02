@@ -16324,7 +16324,7 @@
         "description": "dzn: Fix color clears for extended-usage and mutable images",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "29a0bcdd84c0ced9aa72604bd9af3e9ad3e51185",
         "notes": null
