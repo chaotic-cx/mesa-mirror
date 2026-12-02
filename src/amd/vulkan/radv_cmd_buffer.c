@@ -6864,6 +6864,9 @@ lookup_ps_epilog(struct radv_cmd_buffer *cmd_buffer)
 
    struct radv_ps_epilog_key key = radv_generate_ps_epilog_key(&device->compiler_info, &state);
 
+   /* Use the same wave size as the main shader. */
+   key.wave32 = ps->info.wave_size == 32;
+
    /* Adjust the remapping for alpha-to-coverage without any color attachment and dual-source
     * blending to make sure colors written aren't cleared.
     */

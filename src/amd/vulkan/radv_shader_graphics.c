@@ -2427,7 +2427,7 @@ radv_create_ps_epilog(struct radv_device *device, const struct radv_ps_epilog_ke
 
    struct radv_shader_info info = {0};
    info.stage = MESA_SHADER_FRAGMENT;
-   info.wave_size = pdev->ps_wave_size;
+   info.wave_size = key->wave32 ? 32 : 64;
    info.workgroup_size = 64;
 
    radv_declare_ps_epilog_args(compiler_info, key, &args);

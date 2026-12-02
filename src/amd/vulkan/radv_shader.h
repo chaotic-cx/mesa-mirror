@@ -115,6 +115,7 @@ struct radv_ps_epilog_key {
    uint32_t colors_written;
    uint8_t color_map[MAX_RTS];
    uint8_t spi_shader_z_format : 4;
+   bool wave32 : 1;
    bool mrt0_is_dual_src : 1;
    bool has_depth_output : 1;
    bool has_stencil_output : 1;
@@ -124,7 +125,7 @@ struct radv_ps_epilog_key {
    bool lower_1bit_sample_mask_to_discard : 1;
    bool alpha_to_coverage_via_mrtz : 1;
    bool alpha_to_one : 1;
-   uint32_t reserved : 19;
+   uint32_t reserved : 18;
 };
 
 struct radv_spirv_to_nir_options {
