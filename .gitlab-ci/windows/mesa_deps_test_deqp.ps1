@@ -64,7 +64,11 @@ foreach($file in $files) {
 Write-Host "Installing deqp-runner at:"
 Get-Date
 $env:Path += ";$($env:USERPROFILE)\.cargo\bin"
-cargo install --git https://gitlab.freedesktop.org/anholt/deqp-runner.git --tag v0.16.1
+cargo install --locked --git https://gitlab.freedesktop.org/mesa/deqp-runner.git --tag v0.16.3
+if (!$?) {
+  Write-Host "Failed to install deqp-runner"
+  Exit 1
+}
 
 $depsInstallPath="C:\mesa-deps"
 $vk_cts_bin = "$deqp_build\external\vulkancts\modules\vulkan"
