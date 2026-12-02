@@ -113,7 +113,7 @@ op('max',        2, 'u32 s32 u64 s64 u16 s16 f32 f64 f16 bf16',
 op('min',        2, 'u32 s32 u64 s64 u16 s16 f32 f64 f16 bf16',
    Props.NEGATE | Props.SAT | Props.COMMUTATIVE)
 op('mov',        1, 'u1 u16 u32 u64', Props.NEGATE0 | Props.CMOD)
-op('modifier',   1, 'f32 f64 f16 s16 s32 s64 u16 u32 u64 s8',
+op('modifier',   1, 'f32 f64 f16 s16 s32 s64 u16 u32 u64',
    Props.NEGATE | Props.SAT | Props.CMOD)
 op('mul',        2, 'u16 s16 f32 f64 f16 bf16',
    Props.NEGATE | Props.SAT | Props.CMOD | Props.COMMUTATIVE)

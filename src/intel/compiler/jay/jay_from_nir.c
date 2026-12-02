@@ -631,6 +631,15 @@ jay_emit_alu(struct nir_to_jay_state *nj, nir_alu_instr *alu)
 
    case nir_op_fabs:
    case nir_op_iabs:
+      /* Like ineg, keep 8-bit off the destination. abs reads the sign bit, so
+       * sign-extend in the same instruction instead of only retyping.
+       */
+      if (type == JAY_TYPE_S8) {
+         jay_CVT(b, JAY_TYPE_S16, dst, jay_abs(src[0]), JAY_TYPE_S8, JAY_ROUND,
+                 0);
+         break;
+      }
+
       jay_MODIFIER(b, type, dst, jay_abs(src[0]));
       break;
 
