@@ -60,10 +60,12 @@ cmd_copy_data(struct cs_builder *b, uint64_t dst_addr, uint64_t src_addr,
       cs_move64_to(b, dst_addr_reg, dst_addr);
       cs_move64_to(b, src_addr_reg, src_addr);
 
-      const uint32_t max_offset = 1 << 16;
+      const uint32_t max_offset = INT16_MAX;
       uint32_t copy_count = MIN2(size, max_offset) / sizeof(uint32_t);
       uint32_t offset = 0;
       while (copy_count) {
+         assert(offset <= max_offset);
+
          const uint32_t count = MIN2(copy_count, temp_count);
          const struct cs_index reg = cs_scratch_reg_tuple(b, 4, count);
 
