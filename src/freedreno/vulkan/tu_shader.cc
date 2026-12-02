@@ -3420,6 +3420,7 @@ tu_shader_init(struct tu_device *dev, const void *key_data, size_t key_size)
 
    shader->const_state.fdm_ubo.idx = -1;
    shader->const_state.dynamic_offsets_ubo.idx = -1;
+   shader->const_state.dynamic_offset_loc = UINT32_MAX;
    shader->const_state.inline_uniforms_ubo.idx = -1;
    shader->const_state.bindless_base_addrs_ubo.idx = -1;
 
