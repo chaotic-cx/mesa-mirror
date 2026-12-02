@@ -552,6 +552,11 @@ struct fd_dev_info {
       /* Set RB_DBG_ECO_CNTL b24 for 2d blits
        */
       bool QCTDD04536579 : 1;
+      /* Two back-to-back draws in EARLY_Z_LATE_Z mode with D32_SFLOAT_S8_UINT
+       * depth/stencil, which differ in whether stencil test is enabled, may
+       * hang the GPU.
+       */
+      bool QCTDD05884411_stencil_toggle : 1;
       /* movs performs half->full conversion if src_type is half, regardless
        * of dst_type
        */

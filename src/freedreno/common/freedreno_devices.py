@@ -146,6 +146,7 @@ a6xx_gen1_low = GPUProps(
         draw_auto_stale_stride_quirk = True,
         predicated_binning_quirk = True,
         depth_bounds_require_depth_test_quirk = True,
+        QCTDD05884411 = True,
 
         has_gmem_fast_clear = False,
         has_hw_multiview = False,
@@ -167,6 +168,7 @@ a6xx_gen1 = GPUProps(
         draw_auto_stale_stride_quirk = True,
         predicated_binning_quirk = True,
         depth_bounds_require_depth_test_quirk = True,
+        QCTDD05884411 = True,
     )
 
 a6xx_gen2 = GPUProps(
@@ -181,6 +183,7 @@ a6xx_gen2 = GPUProps(
         depth_bounds_require_depth_test_quirk = True, # TODO: check if true
         has_dp2acc = False, # TODO: check if true
         has_8bpp_ubwc = False,
+        QCTDD05884411 = True,
     )
 
 a6xx_gen3 = GPUProps(
@@ -210,6 +213,7 @@ a6xx_gen3 = GPUProps(
         # Be safe and don't enable it either.
         # supports_linear_mipmap_threshold_in_blocks = True,
         round_robin_errata = True,
+        QCTDD05884411 = True,
     )
 
 a6xx_gen4 = GPUProps(
