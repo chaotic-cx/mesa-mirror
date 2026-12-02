@@ -10,6 +10,7 @@
 #include "radv_formats.h"
 #include "radv_meta.h"
 #include "radv_sdma.h"
+#include "vk_command_pool.h"
 #include "vk_shader_module.h"
 
 /*
@@ -314,10 +315,16 @@ fixup_gfx9_cs_copy(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_bl
          const uint64_t img_va = image->bindings[0].addr + img_offset;
          /* buf_bsurf->offset already includes the layer offset */
          const uint64_t mem_va = buf_bsurf->addr + buf_bsurf->offset + y * buf_bsurf->pitch * surf->bpe + x * surf->bpe;
-         if (to_image) {
-            radv_copy_memory(cmd_buffer, mem_va, img_va, surf->bpe, mem_copy_flags, img_copy_flags);
+
+         if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+            radv_sdma_copy_memory(device, cmd_buffer->cs, to_image ? mem_va : img_va, to_image ? img_va : mem_va,
+                                  surf->bpe, cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT);
          } else {
-            radv_copy_memory(cmd_buffer, img_va, mem_va, surf->bpe, img_copy_flags, mem_copy_flags);
+            if (to_image) {
+               radv_copy_memory(cmd_buffer, mem_va, img_va, surf->bpe, mem_copy_flags, img_copy_flags);
+            } else {
+               radv_copy_memory(cmd_buffer, img_va, mem_va, surf->bpe, img_copy_flags, mem_copy_flags);
+            }
          }
       }
    }
