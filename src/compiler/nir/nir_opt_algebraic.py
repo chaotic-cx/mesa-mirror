@@ -1523,6 +1523,11 @@ optimizations.extend([
     (('ushr', a, ('ishl(is_used_once)', ('iand', b, 3), '#c(uint)')),
      ('ushr', a, ('ishl', b, c)),
      when('c == (util_logbase2(a->bit_size) - 2)')),
+
+    (('ishr', ('ishl', ('extract_u8', a, b), '#c(uint)'), c), ('extract_u8', a, b), when('c < (a->bit_size - 8)')),
+    (('ishr', ('ishl', ('extract_i8', a, b), '#c(uint)'), c), ('extract_i8', a, b), when('c <= (a->bit_size - 8)')),
+    (('ishr', ('ishl', ('extract_u16', a, b), '#c(uint)'), c), ('extract_u16', a, b), when('c < (a->bit_size - 16)')),
+    (('ishr', ('ishl', ('extract_i16', a, b), '#c(uint)'), c), ('extract_i16', a, b), when('c <= (a->bit_size - 16)')),
 ])
 
 optimizations.extend([
@@ -2772,6 +2777,8 @@ optimizations.extend([
    (('ine', ('iand(is_used_once)', ('ishl', a, '#b'), '#c'), 0), ('ine', ('iand', a, ('ushr', c, b)), 0)),
    (('ieq', ('iand(is_used_once)', ('ushr', a, '#b'), '#c'), 0), ('ieq', ('iand', a, ('ishl', c, b)), 0)),
    (('ieq', ('iand(is_used_once)', ('ishl', a, '#b'), '#c'), 0), ('ieq', ('iand', a, ('ushr', c, b)), 0)),
+
+   (('ibfe', ('iadd', -128, ('extract_u8', a, b)), 0, 9), ('iadd', -128, ('extract_u8', a, b))),
 
    (('ifind_msb', 'value'),
     ('ufind_msb', ('bcsel', ('ilt', 'value', 0), ('inot', 'value'), 'value')),
