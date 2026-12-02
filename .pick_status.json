@@ -2274,7 +2274,7 @@
         "description": "vulkan: fix rasterization order access tracking",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7c6b32a023b728f1e60d9b1a58121dd27706b9bf",
         "notes": null
