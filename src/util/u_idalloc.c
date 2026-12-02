@@ -202,15 +202,22 @@ util_idalloc_free(struct util_idalloc *buf, unsigned id)
    }
 }
 
-void
-util_idalloc_reserve(struct util_idalloc *buf, unsigned id)
+/* Reserve an ID below max_elements * 32. */
+static void
+idalloc_reserve(struct util_idalloc *buf, unsigned id, unsigned max_elements)
 {
    unsigned idx = id / 32;
 
    if (idx >= buf->num_elements)
-      util_idalloc_resize(buf, (idx + 1) * 2);
+      util_idalloc_resize(buf, MIN2((idx + 1) * 2, max_elements));
    buf->data[idx] |= 1u << (id % 32);
    buf->num_set_elements = MAX2(buf->num_set_elements, idx + 1);
+}
+
+void
+util_idalloc_reserve(struct util_idalloc *buf, unsigned id)
+{
+   idalloc_reserve(buf, id, UINT_MAX);
 }
 
 /*********************************************
@@ -333,5 +340,6 @@ void
 util_idalloc_sparse_reserve(struct util_idalloc_sparse *buf, unsigned id)
 {
    unsigned max_ids = UTIL_IDALLOC_MAX_IDS_PER_SEGMENT(buf);
-   util_idalloc_reserve(&buf->segment[id / max_ids], id % max_ids);
+   idalloc_reserve(&buf->segment[id / max_ids], id % max_ids,
+                   UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf));
 }
