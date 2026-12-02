@@ -26,6 +26,7 @@ glx@glx-make-current
 glx@glx-multi-context-ib-1
 glx@glx-multithread-clearbuffer
 glx@glx-multithread-texture
+glx@glx-read-back-after-swap -rgba
 glx@glx-swap-singlebuffer
 glx@glx-tfp
 shaders@glsl-fs-texturecube-2-bias

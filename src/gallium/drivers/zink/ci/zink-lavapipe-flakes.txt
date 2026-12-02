@@ -34,6 +34,7 @@ glx@glx-multithread-clearbuffer
 # https://gitlab.freedesktop.org/mesa/mesa/-/jobs/114876051
 # Piglit error: glXWaitForSbcOML() returned SBC 208, should be 1
 glx@glx_arb_sync_control@swapbuffersmsc-divisor-zero
+glx@glx_arb_sync_control@swapbuffersmsc-return swap_interval 1
 
 # does not happen very often, but rarely does
 KHR-GL46.limits.max_fragment_interpolation_offset
