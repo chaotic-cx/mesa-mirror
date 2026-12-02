@@ -52,6 +52,7 @@
     CI_TRON_KERNEL_CMDLINE__LOAD_MODULES: 'modules_load=nouveau'
     # GSP is not loaded by default
     CI_TRON_KERNEL_CMDLINE__NOUVEAU_LOAD_GSP: 'nouveau.config=NvGspRm=1'
+    CI_TRON_KERNEL_CMDLINE__NOUVEAU_RUNPM: 'nouveau.runpm=0'
 
 .nvk-vkcts:
   variables:
