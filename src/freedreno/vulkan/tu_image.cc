@@ -795,6 +795,9 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
          if (image->vk.mip_levels != 1 || image->vk.extent.depth != 1)
             return vk_error(device, VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT);
 
+         if (plane_layouts[i].rowPitch > UINT32_MAX)
+            return vk_error(device, VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT);
+
          plane_layout.offset = plane_layouts[i].offset;
          plane_layout.pitch = plane_layouts[i].rowPitch;
          /* arrayPitch is intentionally not consumed here. fdl6_layout_image
@@ -839,10 +842,10 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
        * add offset manually for extra layouts for planes
        */
       if (!plane_layouts && i > 0) {
-         uint32_t offset = ALIGN_POT(image->total_size, 4096);
-         for (int i = 0; i < image->vk.mip_levels; i++) {
-            layout->slices[i].offset += offset;
-            layout->ubwc_slices[i].offset += offset;
+         uint64_t offset = align64(image->total_size, 4096);
+         for (int level = 0; level < image->vk.mip_levels; level++) {
+            layout->slices[level].offset += offset;
+            layout->ubwc_slices[level].offset += offset;
          }
          layout->size += offset;
       }
@@ -896,6 +899,9 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
       image->total_size = image->subsampled_metadata_offset +
          image->vk.array_layers * sizeof(struct tu_subsampled_metadata);
    }
+
+   if (image->total_size > UINT32_MAX)
+      return vk_error(device, VK_ERROR_OUT_OF_DEVICE_MEMORY);
 
    return VK_SUCCESS;
 }

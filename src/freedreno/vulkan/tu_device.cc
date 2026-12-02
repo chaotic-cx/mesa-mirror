@@ -4165,8 +4165,11 @@ tu_init_msrtss_attachments(struct tu_device *device,
        */
       vk_image_init(&device->vk, &images[i].vk, &image_info);
 
-      TU_CALLX(device, tu_image_init)(device, &images[i], &image_info, DRM_FORMAT_MOD_INVALID, NULL,
-                                      TU_IMAGE_ID_INTERNAL);
+      VkResult res = TU_CALLX(device, tu_image_init)(device, &images[i], &image_info,
+                                                     DRM_FORMAT_MOD_INVALID, NULL,
+                                                     TU_IMAGE_ID_INTERNAL);
+      if (res != VK_SUCCESS)
+         return res;
 
       if (is_ds) {
          depth_size = align64(depth_size, images[i].layout[0].base_align);
