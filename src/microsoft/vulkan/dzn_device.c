@@ -1229,13 +1229,35 @@ fail_clean:
 }
 
 static DXGI_FORMAT
-dzn_get_most_capable_format_for_casting(VkFormat format, VkImageCreateFlags create_flags)
+dzn_get_most_capable_format_for_casting(const struct dzn_physical_device *pdev,
+                                        VkFormat format,
+                                        VkImageCreateFlags create_flags,
+                                        DXGI_FORMAT base_format)
 {
    enum pipe_format pfmt = vk_format_to_pipe_format(format);
    bool block_compressed = util_format_is_compressed(pfmt);
    if (block_compressed &&
        !(create_flags & VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT))
-      return dzn_image_get_dxgi_format(NULL, format, 0, 0);
+      return base_format;
+
+   if (!dzn_physical_device_supports_relaxed_format_casting(pdev)) {
+      switch (dzn_get_typeless_dxgi_format(base_format)) {
+      case DXGI_FORMAT_R32G32B32A32_TYPELESS: return DXGI_FORMAT_R32G32B32A32_FLOAT;
+      case DXGI_FORMAT_R32G32B32_TYPELESS: return DXGI_FORMAT_R32G32B32_FLOAT;
+      case DXGI_FORMAT_R16G16B16A16_TYPELESS: return DXGI_FORMAT_R16G16B16A16_FLOAT;
+      case DXGI_FORMAT_R32G32_TYPELESS: return DXGI_FORMAT_R32G32_FLOAT;
+      case DXGI_FORMAT_R10G10B10A2_TYPELESS: return DXGI_FORMAT_R10G10B10A2_UNORM;
+      case DXGI_FORMAT_R8G8B8A8_TYPELESS: return DXGI_FORMAT_R8G8B8A8_UNORM;
+      case DXGI_FORMAT_R16G16_TYPELESS: return DXGI_FORMAT_R16G16_FLOAT;
+      case DXGI_FORMAT_R32_TYPELESS: return DXGI_FORMAT_R32_FLOAT;
+      case DXGI_FORMAT_R8G8_TYPELESS: return DXGI_FORMAT_R8G8_UNORM;
+      case DXGI_FORMAT_R16_TYPELESS: return DXGI_FORMAT_R16_FLOAT;
+      case DXGI_FORMAT_R8_TYPELESS: return DXGI_FORMAT_R8_UNORM;
+      case DXGI_FORMAT_B8G8R8A8_TYPELESS: return DXGI_FORMAT_B8G8R8A8_UNORM;
+      default: return base_format;
+      }
+   }
+
    unsigned blksz = util_format_get_blocksize(pfmt);
    switch (blksz) {
    case 1: return DXGI_FORMAT_R8_UNORM;
@@ -1244,7 +1266,7 @@ dzn_get_most_capable_format_for_casting(VkFormat format, VkImageCreateFlags crea
    case 8: return DXGI_FORMAT_R32G32_FLOAT;
    case 12: return DXGI_FORMAT_R32G32B32_FLOAT;
    case 16: return DXGI_FORMAT_R32G32B32A32_FLOAT;
-   default: UNREACHABLE("Unsupported format bit size");;
+   default: UNREACHABLE("Unsupported format bit size");
    }
 }
 
@@ -1274,8 +1296,12 @@ dzn_physical_device_get_format_support(struct dzn_physical_device *pdev,
     * we can do this by just picking a single most-capable format to query
     * the support for, instead of the originally requested format. */
    if (aspects == 0 && dfmt_info.Format != DXGI_FORMAT_UNKNOWN &&
-       (create_flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT)) {
-      dfmt_info.Format = dzn_get_most_capable_format_for_casting(format, create_flags);
+       (create_flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT) &&
+       (create_flags & (VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT |
+                        VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT))) {
+      dfmt_info.Format =
+         dzn_get_most_capable_format_for_casting(pdev, format, create_flags,
+                                                 dfmt_info.Format);
    }
 
    ASSERTED HRESULT hres =
@@ -1538,13 +1564,21 @@ dzn_physical_device_get_image_format_properties(struct dzn_physical_device *pdev
        vk_format_is_depth_or_stencil(info->format))
       return VK_ERROR_FORMAT_NOT_SUPPORTED;
 
+   bool relaxed_casting =
+      dzn_physical_device_supports_relaxed_format_casting(pdev);
+   if ((info->flags & VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT) &&
+       !relaxed_casting)
+      return VK_ERROR_FORMAT_NOT_SUPPORTED;
+
    D3D12_FEATURE_DATA_FORMAT_SUPPORT dfmt_info =
       dzn_physical_device_get_format_support(pdev, info->format, info->flags);
    if (dfmt_info.Format == DXGI_FORMAT_UNKNOWN)
       return VK_ERROR_FORMAT_NOT_SUPPORTED;
 
    bool is_bgra4 = info->format == VK_FORMAT_B4G4R4A4_UNORM_PACK16 &&
-      !(info->flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT);
+      !((info->flags & VK_IMAGE_CREATE_EXTENDED_USAGE_BIT) &&
+        (info->flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) &&
+        relaxed_casting);
 
    if ((info->type == VK_IMAGE_TYPE_1D && !(dfmt_info.Support1 & D3D12_FORMAT_SUPPORT1_TEXTURE1D)) ||
        (info->type == VK_IMAGE_TYPE_2D && !(dfmt_info.Support1 & D3D12_FORMAT_SUPPORT1_TEXTURE2D)) ||
@@ -1635,19 +1669,12 @@ dzn_physical_device_get_image_format_properties(struct dzn_physical_device *pdev
    if (info->tiling != VK_IMAGE_TILING_LINEAR &&
        info->type == VK_IMAGE_TYPE_2D &&
        !(info->flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT) &&
+       !vk_format_is_block_compressed(info->format) &&
        (dfmt_info.Support1 & D3D12_FORMAT_SUPPORT1_MULTISAMPLE_LOAD) &&
        !is_bgra4 &&
        !(usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
       for (uint32_t s = VK_SAMPLE_COUNT_2_BIT; s < VK_SAMPLE_COUNT_64_BIT; s <<= 1) {
-         D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS ms_info = {
-            .Format = dfmt_info.Format,
-            .SampleCount = s,
-         };
-
-         HRESULT hres =
-            ID3D12Device1_CheckFeatureSupport(pdev->dev, D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS,
-                                     &ms_info, sizeof(ms_info));
-         if (!FAILED(hres) && ms_info.NumQualityLevels > 0)
+         if (dzn_dxgi_format_supports_msaa(pdev, dfmt_info.Format, s))
             properties->imageFormatProperties.sampleCounts |= s;
       }
    }

@@ -252,6 +252,27 @@ struct dzn_physical_device {
    bool support_a4b4g4r4;
 };
 
+static inline bool
+dzn_physical_device_supports_relaxed_format_casting(const struct dzn_physical_device *pdev)
+{
+   return pdev->options12.RelaxedFormatCastingSupported && pdev->dev10 != NULL;
+}
+
+static inline bool
+dzn_dxgi_format_supports_msaa(const struct dzn_physical_device *pdev,
+                              DXGI_FORMAT format,
+                              uint32_t sample_count)
+{
+   D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS ms_info = {
+      .Format = format,
+      .SampleCount = sample_count,
+   };
+   return SUCCEEDED(ID3D12Device1_CheckFeatureSupport(pdev->dev,
+                                                      D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS,
+                                                      &ms_info, sizeof(ms_info))) &&
+          ms_info.NumQualityLevels > 0;
+}
+
 D3D12_FEATURE_DATA_FORMAT_SUPPORT
 dzn_physical_device_get_format_support(struct dzn_physical_device *pdev,
                                        VkFormat format,
