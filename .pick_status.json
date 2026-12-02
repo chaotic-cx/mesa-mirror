@@ -9864,7 +9864,7 @@
         "description": "tu: Don't load dynamic descriptor offsets for the empty FS",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0f022c3076ee03eff309f98aefcae125140a4825",
         "notes": null
