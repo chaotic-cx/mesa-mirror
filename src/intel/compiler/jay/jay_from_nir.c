@@ -5347,23 +5347,60 @@ jay_compile(const struct intel_device_info *devinfo,
       }
    }
 
-   /* Discard variants with poor VRT occupancy */
+   /* Discard variants with poor estimated throughput, which on xe3+
+    * is the combined effect of the (VRT) thread parallelism and the
+    * instruction-level parallelism achieved by each variant.  It is
+    * only meaningful to compare the product of these variables
+    * together while trying to predict which variant has better
+    * performance, since e.g. a SIMD32 variant of the program can
+    * easily outperform its SIMD16 variant even if it has close to
+    * half the thread parallelism, since the scheduler is typically
+    * able to do around twice the work for a stall of the same number
+    * of cycles, so instruction-level parallelism is improved by a
+    * similar factor, so we must consider the net balance of both
+    * variables in order to tell which variant 'best_simd' can provide
+    * the better trade-off 'best_throughput'.
+    */
    if (devinfo->ver >= 30) {
-      bool selected = false;
+      float best_throughput = -1;
+      unsigned best_latency = ~0u;
+      unsigned best_simd = 0;
+
       for (unsigned simd = largest; simd >= smallest; simd >>= 1) {
-         struct jay_simd_variant *jv = &variants[simd_to_index(simd)];
-         if (!jv->bin)
+         const unsigned i = simd_to_index(simd);
+         if (!variants[i].bin)
             continue;
 
-         /* Also discard extra variants for non-fragment shaders. */
-         if ((jv->bin->stats[0].vrt_size > best_vrt_size &&
-              jv->bin->stats[0].vrt_size > vrt_threshold) ||
-             (orig_nir->info.stage != MESA_SHADER_FRAGMENT && selected)) {
+         const unsigned latency = variants[i].bin->stats[0].cycles;
+         const float throughput = (float)simd / latency *
+            (devinfo->ver < 30 ? 1 :
+             variants[i].bin->stats[0].vrt_threads);
+
+         if (throughput > best_throughput) {
+            best_simd = simd;
+            best_throughput = throughput;
+            best_latency = latency;
+         }
+      }
+
+      /* Drop all variants except for best_simd or perhaps a
+       * fragment-shader variant narrower than best_simd as long as it
+       * has less latency than best_simd, since the PSD is able to spawn
+       * a lower SIMD variant of the PS in cases where there isn't enough
+       * work to fill a SIMD32 thread, in which case SIMD16 has better
+       * ILP than SIMD32 iff it has lower latency (which is most of the
+       * time).
+       */
+      for (unsigned simd = largest; simd >= smallest; simd >>= 1) {
+         const unsigned i = simd_to_index(simd);
+         struct jay_simd_variant *jv = &variants[i];
+         if (jv->bin && !(simd == best_simd ||
+                          (simd < best_simd &&
+                           jv->bin->stats[0].cycles <= best_latency &&
+                           orig_nir->info.stage == MESA_SHADER_FRAGMENT))) {
             ralloc_free(jv->bin);
             jv->bin = NULL;
             modes &= ~simd;
-         } else {
-            selected = true;
          }
       }
    }
