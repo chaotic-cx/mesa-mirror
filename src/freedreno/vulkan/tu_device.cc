@@ -2928,6 +2928,7 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
    device->instance = physical_device->instance;
    device->physical_device = physical_device;
    device->device_idx = device->physical_device->device_count++;
+   device->vm_bind_fence_fd = -1;
 
    result = tu_drm_device_init(device);
    if (result != VK_SUCCESS) {
@@ -2960,8 +2961,7 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
 
    u_rwlock_init(&device->dma_bo_lock);
    u_rwlock_init(&device->vm_bind_fence_lock);
-   pthread_mutex_init(&device->submit_mutex, NULL);
-   device->vm_bind_fence_fd = -1;
+   mtx_init(&device->submit_mutex, mtx_plain);
 
    if (physical_device->has_set_iova) {
       mtx_init(&device->vma_mutex, mtx_plain);
@@ -3433,9 +3433,6 @@ tu_DestroyDevice(VkDevice _device, const VkAllocationCallbacks *pAllocator)
    tu_bo_suballocator_finish(&device->vis_stream_suballocator);
 
    tu_bo_finish(device, device->global_bo);
-
-   if (device->vm_bind_fence_fd != -1)
-      close(device->vm_bind_fence_fd);
 
    if (device->vis_stream_bo)
       tu_bo_finish(device, device->vis_stream_bo);
