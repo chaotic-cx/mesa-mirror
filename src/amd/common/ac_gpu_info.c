@@ -23,6 +23,10 @@
 #include <ctype.h>
 #include <inttypes.h>
 
+#if AMD_LLVM_AVAILABLE
+#include <llvm/Config/llvm-config.h>
+#endif
+
 #define AMDGPU_MI100_RANGE       0x32, 0x3C
 #define AMDGPU_MI200_RANGE       0x3C, 0x46
 #define AMDGPU_GFX940_RANGE      0x46, 0xFF
@@ -1076,11 +1080,12 @@ void ac_fill_bug_info(struct radeon_info *info)
 
    info->has_export_conflict_bug = info->gfx_level == GFX11;
 
-   /* When LLVM is fixed to handle multiparts shaders, this value will depend
-    * on the known good versions of LLVM. Until then, enable the equivalent WA
-    * in the nir -> llvm backend.
-    */
-   info->needs_llvm_wait_wa = info->gfx_level == GFX11;
+   /* LLVM 24+ waits for VALU writes at the end of each shader part itself. */
+#if AMD_LLVM_AVAILABLE
+   info->needs_llvm_wait_wa = info->gfx_level == GFX11 && LLVM_VERSION_MAJOR < 24;
+#else
+   info->needs_llvm_wait_wa = false;
+#endif
 
    info->never_stop_sq_perf_counters = info->gfx_level == GFX10 ||
                                        info->gfx_level == GFX10_3;
