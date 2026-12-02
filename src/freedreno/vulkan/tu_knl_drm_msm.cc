@@ -115,6 +115,11 @@ msm_device_init(struct tu_device *dev)
 static void
 msm_device_finish(struct tu_device *dev)
 {
+   if (dev->vm_bind_fence_fd != -1) {
+      close(dev->vm_bind_fence_fd);
+      dev->vm_bind_fence_fd = -1;
+   }
+
    close(dev->fd);
 }
 
