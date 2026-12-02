@@ -31,6 +31,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "common/etna_cs.h"
+
 struct etna_bo;
 struct etna_pipe;
 struct etna_gpu;
@@ -150,9 +152,7 @@ int etna_bo_is_idle(struct etna_bo *bo);
  */
 
 struct etna_cmd_stream {
-	uint32_t *buffer;
-	uint32_t offset;	/* in 32-bit words */
-	uint32_t size;		/* in 32-bit words */
+	struct etna_cs cs;
 };
 
 struct etna_cmd_stream *etna_cmd_stream_new(struct etna_pipe *pipe, uint32_t size,
@@ -168,7 +168,7 @@ static inline uint32_t etna_cmd_stream_avail(struct etna_cmd_stream *stream)
 {
 	static const uint32_t END_CLEARANCE = 2; /* LINK op code */
 
-	return stream->size - stream->offset - END_CLEARANCE;
+	return stream->cs.size - stream->cs.offset - END_CLEARANCE;
 }
 
 void etna_cmd_stream_realloc(struct etna_cmd_stream *stream, size_t n);
@@ -181,23 +181,23 @@ static inline void etna_cmd_stream_reserve(struct etna_cmd_stream *stream, size_
 
 static inline void etna_cmd_stream_emit(struct etna_cmd_stream *stream, uint32_t data)
 {
-	stream->buffer[stream->offset++] = data;
+	etna_cs_emit(&stream->cs, data);
 }
 
 static inline uint32_t etna_cmd_stream_get(struct etna_cmd_stream *stream, uint32_t offset)
 {
-	return stream->buffer[offset];
+	return stream->cs.buffer[offset];
 }
 
 static inline void etna_cmd_stream_set(struct etna_cmd_stream *stream, uint32_t offset,
 		uint32_t data)
 {
-	stream->buffer[offset] = data;
+	stream->cs.buffer[offset] = data;
 }
 
 static inline uint32_t etna_cmd_stream_offset(struct etna_cmd_stream *stream)
 {
-	return stream->offset;
+	return stream->cs.offset;
 }
 
 struct etna_reloc {

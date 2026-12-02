@@ -61,18 +61,18 @@ void etna_cmd_stream_realloc(struct etna_cmd_stream *stream, size_t n)
 	 * Increase the command buffer size by 4 kiB. Here we pick 4 kiB
 	 * increment to prevent it from growing too much too quickly.
 	 */
-	size = align_uintptr(stream->size + n, 1024);
+	size = align_uintptr(stream->cs.size + n, 1024);
 
 	/* Command buffer is too big for older kernel versions */
 	if (size > 0x4000)
 		goto error;
 
-	buffer = realloc(stream->buffer, size * 4);
+	buffer = realloc(stream->cs.buffer, size * 4);
 	if (!buffer)
 		goto error;
 
-	stream->buffer = buffer;
-	stream->size = size;
+	stream->cs.buffer = buffer;
+	stream->cs.size = size;
 
 	return;
 
@@ -108,13 +108,13 @@ struct etna_cmd_stream *etna_cmd_stream_new(struct etna_pipe *pipe,
 	/* allocate even number of 32-bit words */
 	size = align(size, 2);
 
-	stream->base.buffer = malloc(size * sizeof(uint32_t));
-	if (!stream->base.buffer) {
+	stream->base.cs.buffer = malloc(size * sizeof(uint32_t));
+	if (!stream->base.cs.buffer) {
 		ERROR_MSG("allocation failed");
 		goto fail;
 	}
 
-	stream->base.size = size;
+	stream->base.cs.size = size;
 	stream->pipe = pipe;
 	stream->force_flush = force_flush;
 	stream->force_flush_priv = priv;
@@ -136,7 +136,7 @@ void etna_cmd_stream_del(struct etna_cmd_stream *stream)
 
 	_mesa_hash_table_destroy(priv->bo_table, NULL);
 
-	free(stream->buffer);
+	free(stream->cs.buffer);
 	free(priv->bos);
 	free(priv->submit.bos);
 	free(priv->submit.relocs);
@@ -223,8 +223,8 @@ void etna_cmd_stream_flush(struct etna_cmd_stream *stream, int in_fence_fd,
 		.nr_relocs = priv->submit.nr_relocs,
 		.pmrs = VOID2U64(priv->submit.pmrs),
 		.nr_pmrs = priv->submit.nr_pmrs,
-		.stream = VOID2U64(stream->buffer),
-		.stream_size = stream->offset * 4, /* in bytes */
+		.stream = VOID2U64(stream->cs.buffer),
+		.stream_size = stream->cs.offset * 4, /* in bytes */
 	};
 
 	if (in_fence_fd >= 0) {
@@ -238,7 +238,7 @@ void etna_cmd_stream_flush(struct etna_cmd_stream *stream, int in_fence_fd,
 	if (gpu->dev->use_softpin)
 		req.flags |= ETNA_SUBMIT_SOFTPIN;
 
-	if (stream->offset == priv->offset_end_of_context_init && !out_fence_fd &&
+	if (stream->cs.offset == priv->offset_end_of_context_init && !out_fence_fd &&
 	    in_fence_fd < 0 && !priv->submit.nr_pmrs)
 		is_noop = true;
 
@@ -264,7 +264,7 @@ void etna_cmd_stream_flush(struct etna_cmd_stream *stream, int in_fence_fd,
 	if (out_fence_fd)
 		*out_fence_fd = fence_fd;
 
-	stream->offset = 0;
+	stream->cs.offset = 0;
 	priv->submit.nr_bos = 0;
 	priv->submit.nr_relocs = 0;
 	priv->submit.nr_pmrs = 0;
@@ -287,7 +287,7 @@ void etna_cmd_stream_reloc(struct etna_cmd_stream *stream,
 
 		reloc->reloc_idx = bo_idx;
 		reloc->reloc_offset = r->offset;
-		reloc->submit_offset = stream->offset * 4; /* in bytes */
+		reloc->submit_offset = stream->cs.offset * 4; /* in bytes */
 		reloc->flags = 0;
 	}
 
@@ -309,7 +309,7 @@ void etna_cmd_stream_mark_end_of_context_init(struct etna_cmd_stream *stream)
     * state and have no externally visible side effects, so we can skip the submit if the
     * command buffer contains only context init commands.
     */
-   priv->offset_end_of_context_init = stream->offset;
+   priv->offset_end_of_context_init = stream->cs.offset;
 }
 
 void etna_cmd_stream_perf(struct etna_cmd_stream *stream, const struct etna_perf *p)

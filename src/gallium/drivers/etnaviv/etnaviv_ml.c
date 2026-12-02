@@ -1021,7 +1021,7 @@ etna_ml_subgraph_invoke(struct pipe_context *pctx, struct pipe_ml_subgraph *psub
          close_batch(pctx);
 
          if (DBG_ENABLED(ETNA_DBG_DUMP_SHADERS))
-            dump_buffer((uint8_t *)ctx->stream->buffer, "cmd", i, 0, 0, ctx->stream->offset * 4);
+            dump_buffer((uint8_t *)ctx->stream->cs.buffer, "cmd", i, 0, 0, ctx->stream->cs.offset * 4);
 
          pctx->flush(pctx, NULL, 0);
 
