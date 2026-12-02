@@ -1875,6 +1875,11 @@ ac_query_gpu_info(int fd, void *dev_p, struct radeon_info *info,
          fprintf(stderr, "amdgpu: amdgpu_query_sw_info(amdgpu_sw_info_address_prt_wa_control_bit) failed.\n");
          return false;
       }
+
+      if (info->address_prt_wa_control_bit == UINT32_MAX) {
+         fprintf(stderr, "amdgpu: failed to get a valid PRT control bit.\n");
+         return false;
+      }
    }
 
    const char *ib_filename = debug_get_option("AMD_PARSE_IB", NULL);
