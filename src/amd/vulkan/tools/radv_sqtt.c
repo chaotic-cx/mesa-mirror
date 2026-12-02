@@ -386,6 +386,10 @@ radv_register_queues(struct radv_device *device, struct ac_sqtt *sqtt)
    for (uint32_t i = 0; i < device->queue_count; i++) {
       struct radv_queue *queue = &device->queues[i];
 
+      /* An emulated queue shares the hardware queue of the real one. */
+      if (vk_queue_is_emulated(&queue->vk))
+         continue;
+
       if (queue->state.qf == RADV_QUEUE_GENERAL || queue->state.qf == RADV_QUEUE_COMPUTE)
          radv_register_queue(device, queue);
    }

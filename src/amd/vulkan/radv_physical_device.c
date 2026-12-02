@@ -168,6 +168,12 @@ radv_graphics_queue_enabled(const struct radv_physical_device *pdev)
    return pdev->info.ip[AMD_IP_GFX].num_queues > 0 && !(instance->queue_disable_flags & RADV_QUEUE_DISABLE_GENERAL);
 }
 
+bool
+radv_emulated_graphics_queue_enabled(const struct radv_physical_device *pdev)
+{
+   return radv_graphics_queue_enabled(pdev) && pdev->drirc.misc.emulate_second_gfx_queue;
+}
+
 static bool
 radv_vrs_attachment_enabled(const struct radv_physical_device *pdev)
 {
@@ -3063,7 +3069,7 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
          *pQueueFamilyProperties[idx] = (VkQueueFamilyProperties){
             .queueFlags = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT |
                           VK_QUEUE_SPARSE_BINDING_BIT | (radv_tmz_enabled(pdev) ? VK_QUEUE_PROTECTED_BIT : 0),
-            .queueCount = 1,
+            .queueCount = radv_emulated_graphics_queue_enabled(pdev) ? 2 : 1,
             .timestampValidBits = 64,
             .minImageTransferGranularity = (VkExtent3D){1, 1, 1},
          };

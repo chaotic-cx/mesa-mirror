@@ -108,9 +108,14 @@ radv_queue_device(const struct radv_queue *queue)
 
 void radv_queue_handle_fault_state(struct radv_queue *queue);
 
-int radv_queue_init(struct radv_device *device, struct radv_queue *queue, int idx,
-                    const VkDeviceQueueCreateInfo *create_info,
-                    const VkDeviceQueueGlobalPriorityCreateInfo *global_priority);
+VkResult radv_queue_init(struct radv_device *device, struct radv_queue *queue, int idx,
+                         const VkDeviceQueueCreateInfo *create_info,
+                         const VkDeviceQueueGlobalPriorityCreateInfo *global_priority);
+
+VkResult radv_queue_init_emulated(struct radv_device *device, struct radv_queue *queue, int idx,
+                                  const VkDeviceQueueCreateInfo *create_info,
+                                  const VkDeviceQueueGlobalPriorityCreateInfo *global_priority,
+                                  struct radv_queue *real_queue);
 
 void radv_queue_finish(struct radv_queue *queue);
 

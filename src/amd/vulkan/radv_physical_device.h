@@ -286,6 +286,8 @@ void radv_physical_device_destroy(struct vk_physical_device *vk_pdev);
 
 bool radv_graphics_queue_enabled(const struct radv_physical_device *pdev);
 
+bool radv_emulated_graphics_queue_enabled(const struct radv_physical_device *pdev);
+
 bool radv_transfer_queue_enabled(const struct radv_physical_device *pdev);
 
 bool radv_compute_queue_enabled(const struct radv_physical_device *pdev);
