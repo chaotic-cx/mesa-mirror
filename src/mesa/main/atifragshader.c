@@ -219,8 +219,11 @@ _mesa_GenFragmentShadersATI(GLuint range)
    _mesa_HashLockMutex(&ctx->Shared->ATIShaders);
 
    first = _mesa_HashFindFreeKeyBlock(&ctx->Shared->ATIShaders, range);
-   for (i = 0; i < range; i++) {
-      _mesa_HashInsertLocked(&ctx->Shared->ATIShaders, first + i, &DummyShader);
+   if (first) {
+      for (i = 0; i < range; i++) {
+         _mesa_HashInsertLocked(&ctx->Shared->ATIShaders, first + i,
+                                &DummyShader);
+      }
    }
 
    _mesa_HashUnlockMutex(&ctx->Shared->ATIShaders);
