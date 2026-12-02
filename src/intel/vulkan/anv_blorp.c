@@ -122,7 +122,8 @@ blorp_get_surface_address(struct blorp_batch *blorp_batch,
       .bo = address.buffer,
       .offset = address.offset,
    };
-   return anv_address_physical(anv_addr);
+   const struct anv_cmd_buffer *cmd_buffer = blorp_batch->driver_batch;
+   return anv_address_physical(cmd_buffer->device->info, anv_addr);
 }
 
 void
@@ -1477,7 +1478,8 @@ anv_cmd_fill_buffer_addr(VkCommandBuffer commandBuffer,
 {
    ANV_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
 
-   anv_cmd_buffer_fill_area(cmd_buffer, anv_address_from_u64(dstAddr),
+   anv_cmd_buffer_fill_area(cmd_buffer,
+                            anv_address_from_u64(cmd_buffer->device->info, dstAddr),
                             fillSize, data);
 
    anv_add_buffer_write_pending_bits(cmd_buffer, "after fill buffer");
@@ -1867,6 +1869,7 @@ binding_table_for_surface_state(struct anv_cmd_buffer *cmd_buffer,
 {
    if (cmd_buffer->device->physical->uses_efficient_64bit) {
       *bt_offset = anv_address_physical(
+         cmd_buffer->device->info,
          anv_state_pool_state_address(
             &cmd_buffer->device->internal_surface_state_pool,
             surface_state));

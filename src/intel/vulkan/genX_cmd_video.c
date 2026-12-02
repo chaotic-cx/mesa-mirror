@@ -553,13 +553,15 @@ anv_h265_decode_video(struct anv_cmd_buffer *cmd_buffer,
       anv_address_add(src_buffer->address, frame_info->srcBufferOffset);
 
    anv_batch_emit(&cmd_buffer->batch, GENX(HCP_IND_OBJ_BASE_ADDR_STATE), indirect) {
-      indirect.HCPIndirectBitstreamObjectBaseAddress = anv_address_align_down(src_addr, 4096);
+      indirect.HCPIndirectBitstreamObjectBaseAddress =
+         anv_address_align_down(cmd_buffer->device->info, src_addr, 4096);
 
       indirect.HCPIndirectBitstreamObjectAddressAttributes =
          ANV_VID_ATTR(cmd_buffer->device, src_buffer->address.bo);
 
       indirect.HCPIndirectBitstreamObjectAccessUpperBound =
-         anv_address_align(anv_address_add(src_addr, frame_info->srcBufferRange), 4096);
+         anv_address_align(cmd_buffer->device->info,
+                           anv_address_add(src_addr, frame_info->srcBufferRange), 4096);
 
       indirect.HCPIndirectCUObjectAddressAttributes =
          ANV_VID_ATTR(cmd_buffer->device, NULL);
@@ -914,7 +916,8 @@ anv_h264_decode_video(struct anv_cmd_buffer *cmd_buffer,
       anv_address_add(src_buffer->address, frame_info->srcBufferOffset);
 
    anv_batch_emit(&cmd_buffer->batch, GENX(MFX_IND_OBJ_BASE_ADDR_STATE), index_obj) {
-      index_obj.MFXIndirectBitstreamObjectAddress = anv_address_align_down(src_addr, 4096);
+      index_obj.MFXIndirectBitstreamObjectAddress =
+         anv_address_align_down(cmd_buffer->device->info, src_addr, 4096);
       index_obj.MFXIndirectBitstreamObjectAttributes =
          ANV_VID_ATTR(cmd_buffer->device, src_buffer->address.bo);
       index_obj.MFXIndirectMVObjectAttributes =
@@ -1083,7 +1086,7 @@ anv_h264_decode_video(struct anv_cmd_buffer *cmd_buffer,
       avc_directmode.POCList[33] = h264_pic_info->pStdPictureInfo->PicOrderCnt[1];
    }
 
-   uint32_t buffer_offset = anv_address_physical(src_addr) & 4095;
+   uint32_t buffer_offset = anv_address_physical(cmd_buffer->device->info, src_addr) & 4095;
 #define HEADER_OFFSET 3
    for (unsigned s = 0; s < h264_pic_info->sliceCount; s++) {
       bool last_slice = s == (h264_pic_info->sliceCount - 1);
@@ -2048,7 +2051,8 @@ anv_av1_decode_video_tile(struct anv_cmd_buffer *cmd_buffer,
       anv_address_add(src_buffer->address, frame_info->srcBufferOffset);
 
    anv_batch_emit(&cmd_buffer->batch, GENX(AVP_IND_OBJ_BASE_ADDR_STATE), ind) {
-      ind.AVPIndirectBitstreamObjectBaseAddress = anv_address_align_down(src_addr, 4096);
+      ind.AVPIndirectBitstreamObjectBaseAddress =
+         anv_address_align_down(cmd_buffer->device->info, src_addr, 4096);
       ind.AVPIndirectBitstreamObjectAddressAttributes =
          ANV_VID_ATTR(cmd_buffer->device, src_buffer->address.bo);
 #if GFX_VERx10 >= 125
@@ -2590,8 +2594,9 @@ anv_av1_decode_video_tile(struct anv_cmd_buffer *cmd_buffer,
 
    anv_batch_emit(&cmd_buffer->batch, GENX(AVP_BSD_OBJECT), bsd) {
       bsd.TileIndirectBSDDataLength = av1_pic_info->pTileSizes[tile_idx];
-      bsd.TileIndirectDataStartAddress = (anv_address_physical(src_addr) & 4095) +
-                                         av1_pic_info->pTileOffsets[tile_idx];
+      bsd.TileIndirectDataStartAddress =
+         (anv_address_physical(cmd_buffer->device->info, src_addr) & 4095) +
+         av1_pic_info->pTileOffsets[tile_idx];
    };
 
    if (last_tile) {
@@ -3128,7 +3133,9 @@ anv_vp9_decode_video(struct anv_cmd_buffer *cmd_buffer,
                                 segmentation);
 
    struct anv_batch *pic_batch = &cmd_buffer->batch;
-   struct anv_batch pic_bb = { 0 };
+   struct anv_batch pic_bb = {
+      .devinfo = cmd_buffer->device->info,
+   };
    struct anv_state pic_bb_state = ANV_STATE_NULL;
    struct anv_address pic_bb_addr = ANV_NULL_ADDRESS;
    uint32_t *lft_atomic = NULL;
@@ -3382,7 +3389,8 @@ anv_vp9_decode_video(struct anv_cmd_buffer *cmd_buffer,
       anv_address_add(src_buffer->address, frame_info->srcBufferOffset);
 
    anv_batch_emit(&cmd_buffer->batch, GENX(HCP_IND_OBJ_BASE_ADDR_STATE), indirect) {
-      indirect.HCPIndirectBitstreamObjectBaseAddress = anv_address_align_down(src_addr, 4096);
+      indirect.HCPIndirectBitstreamObjectBaseAddress =
+         anv_address_align_down(cmd_buffer->device->info, src_addr, 4096);
 
       indirect.HCPIndirectBitstreamObjectAddressAttributes =
          ANV_VID_ATTR(cmd_buffer->device, src_buffer->address.bo);
@@ -3611,7 +3619,9 @@ anv_vp9_decode_video(struct anv_cmd_buffer *cmd_buffer,
 
    anv_batch_emit(&cmd_buffer->batch, GENX(HCP_BSD_OBJECT), bsd) {
       bsd.IndirectBSDDataLength = frame_info->srcBufferRange - vp9_pic_info->compressedHeaderOffset;
-      bsd.IndirectBSDDataStartAddress = (anv_address_physical(src_addr) & 4095) + vp9_pic_info->compressedHeaderOffset;
+      bsd.IndirectBSDDataStartAddress =
+         (anv_address_physical(cmd_buffer->device->info, src_addr) & 4095) +
+         vp9_pic_info->compressedHeaderOffset;
    }
 
 #if GFX_VER >= 12

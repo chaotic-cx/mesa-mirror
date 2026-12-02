@@ -2908,7 +2908,7 @@ done:
    pthread_mutex_unlock(&device->vma_mutex);
 
    assert(addr == intel_48b_address(addr));
-   return intel_canonical_address(addr);
+   return intel_canonical_address(device->info, addr);
 }
 
 void
@@ -3723,12 +3723,13 @@ VkDeviceAddress anv_GetBufferDeviceAddress(
     VkDevice                                    device,
     const VkBufferDeviceAddressInfo*            pInfo)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_buffer, buffer, pInfo->buffer);
 
    assert(!anv_address_is_null(buffer->address));
    assert(anv_bo_is_pinned(buffer->address.bo));
 
-   return anv_address_physical(buffer->address);
+   return anv_address_physical(anv_device->info, buffer->address);
 }
 
 uint64_t anv_GetBufferOpaqueCaptureAddress(
@@ -3759,7 +3760,7 @@ anv_fill_buffer_surface_state(struct anv_device *device, struct anv_state state,
                               uint32_t range, uint32_t stride)
 {
    isl_buffer_fill_state(&device->isl_dev, state.map,
-                         .address = anv_address_physical(address),
+                         .address = anv_address_physical(device->info, address),
                          .mocs = isl_mocs(&device->isl_dev, usage,
                                           address.bo && address.bo->is_external),
                          .size_B = range,

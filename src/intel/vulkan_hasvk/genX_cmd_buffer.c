@@ -4912,7 +4912,8 @@ genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(struct anv_cmd_buffer *cmd_buffer
       dirty = &cmd_buffer->state.gfx.vb_dirty_ranges[vb_index];
    }
 
-   if (anv_gfx8_9_vb_cache_range_needs_workaround(bound, dirty,
+   if (anv_gfx8_9_vb_cache_range_needs_workaround(cmd_buffer->device->info,
+                                                  bound, dirty,
                                                   vb_address,
                                                   vb_size)) {
       anv_add_pending_pipe_bits(cmd_buffer,

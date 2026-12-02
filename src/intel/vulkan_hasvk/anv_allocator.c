@@ -378,7 +378,7 @@ anv_block_pool_init(struct anv_block_pool *pool,
    pool->nbos = 0;
    pool->size = 0;
    pool->center_bo_offset = 0;
-   pool->start_address = intel_canonical_address(start_address);
+   pool->start_address = intel_canonical_address(pool->device->info,start_address);
    pool->map = NULL;
 
    if (!pool->use_relocations) {

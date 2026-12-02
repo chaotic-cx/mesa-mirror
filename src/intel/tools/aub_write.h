@@ -116,7 +116,7 @@ static inline void
 aub_write_reloc(const struct intel_device_info *devinfo, void *p, uint64_t v)
 {
    if (devinfo->ver >= 8) {
-      *(uint64_t *)p = intel_canonical_address(v);
+      *(uint64_t *)p = intel_canonical_address(devinfo, v);
    } else {
       *(uint32_t *)p = v;
    }

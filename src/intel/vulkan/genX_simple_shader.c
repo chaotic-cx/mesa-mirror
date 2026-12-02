@@ -572,7 +572,8 @@ genX(emit_simple_shader_dispatch)(struct anv_simple_shader *state,
       genX(emit_breakpoint)(batch, device, false);
    } else {
       const intel_shader_bin *bin = state->kernel->bin;
-      UNUSED const uint64_t push_addr64 = anv_address_physical(push_addr);
+      UNUSED const uint64_t push_addr64 =
+         anv_address_physical(device->info, push_addr);
       const struct intel_cs_dispatch_info dispatch =
          brw_cs_get_dispatch_info(devinfo, &bin->info, NULL);
 

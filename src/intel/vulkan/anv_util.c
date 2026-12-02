@@ -757,8 +757,8 @@ anv_cmd_buffer_dump_commands(struct anv_cmd_buffer *cmd_buffer,
    *params = (struct anv_dgc_dump_params) {
       .cmd_addr = preprocess_cmd_addr,
       .n_dwords = n_dwords,
-      .call_addr = anv_address_physical(
-         anv_batch_current_address(&cmd_buffer->batch)),
+      .call_addr = anv_address_physical(device->info,
+                                        anv_batch_current_address(&cmd_buffer->batch)),
    };
 
    anv_genX(device->info, emit_simple_shader_dispatch)(

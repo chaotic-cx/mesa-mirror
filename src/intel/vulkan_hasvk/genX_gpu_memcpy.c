@@ -254,7 +254,8 @@ genX(emit_so_memcpy)(struct anv_memcpy_state *state,
                      uint32_t size)
 {
    if (GFX_VER >= 8 && !anv_use_relocations(state->device->physical) &&
-       anv_gfx8_9_vb_cache_range_needs_workaround(&state->vb_bound,
+       anv_gfx8_9_vb_cache_range_needs_workaround(state->device->info,
+                                                  &state->vb_bound,
                                                   &state->vb_dirty,
                                                   src, size)) {
       genX(emit_apply_pipe_flushes)(state->batch, state->device, _3D,

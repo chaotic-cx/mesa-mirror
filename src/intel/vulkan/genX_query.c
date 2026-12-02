@@ -369,6 +369,7 @@ VkResult genX(CreateQueryPool)(
       for (uint32_t p = 0; p < pool->n_passes; p++) {
          struct mi_builder b;
          struct anv_batch batch = {
+            .devinfo = device->info,
             .start = pool->bo->map + khr_perf_query_preamble_offset(pool, p),
             .end = pool->bo->map + khr_perf_query_preamble_offset(pool, p) + pool->khr_perf_preamble_stride,
          };
@@ -537,7 +538,8 @@ khr_perf_query_push_reloc(struct anv_cmd_buffer *cmd_buffer,
 {
    struct mi_value addr =
       mi_iadd(b,
-              mi_imm(intel_canonical_address(pool->bo->offset + offset)),
+              mi_imm(intel_canonical_address(cmd_buffer->device->info,
+                                             pool->bo->offset + offset)),
               mi_reg64(ANV_PERF_QUERY_OFFSET_REG));
 
    cmd_buffer->self_mod_locations[(*reloc_idx)++] =
@@ -1689,7 +1691,8 @@ void genX(CmdBeginQueryIndexedEXT)(
    case VK_QUERY_TYPE_PERFORMANCE_QUERY_INTEL: {
       bool success = false;
       uint32_t cmds_size = 0;
-      const uint64_t query_pool_gpu_addr = anv_address_physical(anv_query_address(pool, 0));
+      const uint64_t query_pool_gpu_addr =
+         anv_address_physical(cmd_buffer->device->info, anv_query_address(pool, 0));
       void* query_pool_cpu_addr = query_slot(pool, 0);
       if (intel_perf_metrics_library_get_perf_query_cmds(cmd_buffer->device->physical->perf,
                                                          pool->metrics_library_query_pool,
@@ -1933,7 +1936,8 @@ void genX(CmdEndQueryIndexedEXT)(
    case VK_QUERY_TYPE_PERFORMANCE_QUERY_INTEL: {
       bool success = false;
       uint32_t cmds_size = 0;
-      const uint64_t query_pool_gpu_addr = anv_address_physical(anv_query_address(pool, 0));
+      const uint64_t query_pool_gpu_addr =
+         anv_address_physical(cmd_buffer->device->info, anv_query_address(pool, 0));
       void* query_pool_cpu_addr = query_slot(pool, 0);
       if (intel_perf_metrics_library_get_perf_query_cmds(cmd_buffer->device->physical->perf,
                                                          pool->metrics_library_query_pool,
@@ -2482,10 +2486,11 @@ copy_query_results_with_shader(struct anv_cmd_buffer *cmd_buffer,
       .query_data_offset  = data_offset,
       .destination_stride = dest_stride,
       .query_data_addr    = anv_address_physical(
+         cmd_buffer->device->info,
          (struct anv_address) {
             .bo = pool->bo,
          }),
-      .destination_addr   = anv_address_physical(dest_addr),
+      .destination_addr   = anv_address_physical(cmd_buffer->device->info, dest_addr),
    };
 
    genX(emit_simple_shader_dispatch)(&state, query_count, push_data_state);
@@ -2603,7 +2608,8 @@ genX(CmdWriteAccelerationStructuresPropertiesKHR)(
          UNREACHABLE("unhandled query type");
       }
 
-      mi_store(&b, mi_mem64(query_addr), mi_mem64(anv_address_from_u64(va)));
+      mi_store(&b, mi_mem64(query_addr),
+               mi_mem64(anv_address_from_u64(cmd_buffer->device->info, va)));
    }
 
    struct mi_builder b1;

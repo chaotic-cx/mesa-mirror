@@ -81,7 +81,8 @@ blorp_emit_reloc(struct blorp_batch *batch,
       .offset = address.offset,
    };
    anv_cmd_buffer_add_reloc_bo(cmd_buffer, anv_addr.bo);
-   return anv_address_physical(anv_address_add(anv_addr, delta));
+   return anv_address_physical(cmd_buffer->device->info,
+                               anv_address_add(anv_addr, delta));
 }
 
 static void

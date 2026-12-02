@@ -194,7 +194,7 @@ fill_state_base_addr(struct anv_cmd_buffer *cmd_buffer,
       const uint64_t surfaces_addr =
          ROUND_DOWN_TO(
             cmd_buffer->state.descriptor_heap.surfaces_address == 0 ?
-            anv_address_physical(device->workaround_address) :
+            anv_address_physical(device->info, device->workaround_address) :
             cmd_buffer->state.descriptor_heap.surfaces_address,
             4096);
       const uint64_t surfaces_size =
@@ -230,7 +230,7 @@ fill_state_base_addr(struct anv_cmd_buffer *cmd_buffer,
       const uint64_t surfaces_addr =
          ROUND_DOWN_TO(
             cmd_buffer->state.descriptor_buffers.surfaces_buffer == -1 ?
-            anv_address_physical(device->workaround_address) :
+            anv_address_physical(device->info, device->workaround_address) :
             cmd_buffer->state.descriptor_buffers.address[
                cmd_buffer->state.descriptor_buffers.surfaces_buffer],
             4096);
@@ -451,12 +451,12 @@ genX(cmd_buffer_emit_bt_pool_base_address)(struct anv_cmd_buffer *cmd_buffer)
 #if GFX_VERx10 >= 125
    struct anv_device *device = cmd_buffer->device;
    struct anv_address btp = anv_cmd_buffer_surface_base_address(cmd_buffer);
-   if (anv_address_equals(cmd_buffer->state.btp, btp))
+   if (anv_address_equals(cmd_buffer->device->info, cmd_buffer->state.btp, btp))
       return;
 
    /* Set the lowest bit to ensure we don't skip programming for 0 offset. */
    const uint32_t btp_offset =
-      (anv_address_physical(btp) -
+      (anv_address_physical(device->info, btp) -
        device->physical->va.binding_table_pool.addr) | 1;
    const uint32_t mocs = isl_mocs(&device->isl_dev, 0, false);
 
@@ -513,7 +513,8 @@ genX(cmd_buffer_emit_bt_pool_base_address)(struct anv_cmd_buffer *cmd_buffer)
    cmd_buffer->batch.trace = tmp_trace;
    cmd_buffer->state.btp = btp;
 
-   trace_intel_end_btp(cmd_buffer->batch.trace, anv_address_physical(btp));
+   trace_intel_end_btp(cmd_buffer->batch.trace,
+                       anv_address_physical(device->info, btp));
 
 #else /* GFX_VERx10 < 125 */
    genX(cmd_buffer_emit_state_base_address)(cmd_buffer);
@@ -1632,7 +1633,7 @@ genX(invalidate_aux_map)(struct anv_batch *batch,
        */
       genX(batch_emit_semaphore_wait)(batch, device, COMPARE_SAD_EQUAL_SDD,
                                       true, 0x0,
-                                      anv_address_from_u64(register_addr));
+                                      anv_address_from_u64(device->info, register_addr));
    }
 #else
    assert(!device->info->has_aux_map);
@@ -3354,7 +3355,8 @@ update_descriptor_set_surface_state(struct anv_cmd_buffer *cmd_buffer,
          cmd_buffer->device, surface_state.map,
          format, ISL_SWIZZLE_IDENTITY,
          ISL_SURF_USAGE_CONSTANT_BUFFER_BIT,
-         anv_address_from_u64(bind_state->descriptor_buffers[set_idx].address),
+         anv_address_from_u64(cmd_buffer->device->info,
+                              bind_state->descriptor_buffers[set_idx].address),
          set_size, 1);
 
       bind_state->descriptor_buffers[set_idx].state = surface_state;
@@ -3582,14 +3584,14 @@ genX(flush_binding_mode)(struct anv_cmd_buffer *cmd_buffer,
             continue;
 
          uint64_t offset =
-            anv_address_physical(set->desc_surface_addr) -
+            anv_address_physical(cmd_buffer->device->info, set->desc_surface_addr) -
             anv_physical_device_get_internal_surface_state_pool_va(cmd_buffer->device->physical)->addr;
          assert((offset & ~ANV_DESCRIPTOR_SET_OFFSET_MASK) == 0);
          assert((dyn_set_offset & ANV_DESCRIPTOR_SET_OFFSET_MASK) == 0);
 
          UPDATE_PUSH(push->legacy.sets[i].surfaces_offset, offset | dyn_set_offset);
          UPDATE_PUSH(push->legacy.sets[i].samplers_offset,
-                     anv_address_physical(set->desc_sampler_addr) -
+                     anv_address_physical(cmd_buffer->device->info, set->desc_sampler_addr) -
                      anv_physical_device_get_dynamic_state_pool_va(cmd_buffer->device->physical)->addr);
          for (uint32_t j = 0; j < set->layout->vk.dynamic_descriptor_count; j++) {
             UPDATE_PUSH(push->legacy.dynamic_offsets[dyn_set_offset + j],
@@ -6091,7 +6093,8 @@ genX(cmd_buffer_set_binding_for_gfx8_vb_flush)(struct anv_cmd_buffer *cmd_buffer
       dirty = &cmd_buffer->state.gfx.vb_dirty_ranges[vb_index];
    }
 
-   if (anv_gfx8_9_vb_cache_range_needs_workaround(bound, dirty,
+   if (anv_gfx8_9_vb_cache_range_needs_workaround(cmd_buffer->device->info,
+                                                  bound, dirty,
                                                   vb_address,
                                                   vb_size)) {
       anv_add_pending_pipe_bits(cmd_buffer,
@@ -6290,7 +6293,7 @@ genX(cmd_buffer_emit_depth_stencil)(struct anv_cmd_buffer *cmd_buffer,
       anv_cmd_buffer_add_reloc_bo(cmd_buffer, depth_address.bo);
 
       info.depth_surf = &depth_surface->isl;
-      info.depth_address = anv_address_physical(depth_address);
+      info.depth_address = anv_address_physical(device->info, depth_address);
       info.depth_clear_value = anv_image_hiz_clear_value(image).f32[0];
 
       isl_surf_usage_flags_t isl_usage = ISL_SURF_USAGE_DEPTH_BIT;
@@ -6309,7 +6312,7 @@ genX(cmd_buffer_emit_depth_stencil)(struct anv_cmd_buffer *cmd_buffer,
          anv_cmd_buffer_add_reloc_bo(cmd_buffer, hiz_address.bo);
 
          info.hiz_surf = &hiz_surface->isl;
-         info.hiz_address = anv_address_physical(hiz_address);
+         info.hiz_address = anv_address_physical(device->info, hiz_address);
       }
    }
 
@@ -6329,7 +6332,7 @@ genX(cmd_buffer_emit_depth_stencil)(struct anv_cmd_buffer *cmd_buffer,
       info.stencil_surf = &stencil_surface->isl;
 
       info.stencil_aux_usage = image->planes[stencil_plane].aux_usage;
-      info.stencil_address = anv_address_physical(stencil_address);
+      info.stencil_address = anv_address_physical(device->info, stencil_address);
 
       isl_surf_usage_flags_t isl_usage = ISL_SURF_USAGE_STENCIL_BIT;
       if (anv_image_is_protected(image))
@@ -6401,7 +6404,7 @@ cmd_buffer_emit_cps_control_buffer(struct anv_cmd_buffer *cmd_buffer,
       info.view = &fsr_iview->planes[0].isl;
       info.surf = &fsr_iview->image->planes[0].primary_surface.isl;
       info.aux_usage = fsr_iview->image->planes[0].aux_usage;
-      info.address = anv_address_physical(addr);
+      info.address = anv_address_physical(device->info, addr);
       info.mocs =
          anv_mocs(device, fsr_iview->image->bindings[0].address.bo,
                   ISL_SURF_USAGE_CPB_BIT);
@@ -7239,7 +7242,8 @@ void genX(CmdBeginConditionalRendering2EXT)(
    ANV_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
    struct anv_cmd_state *cmd_state = &cmd_buffer->state;
    struct anv_address value_address =
-      anv_address_from_u64(pConditionalRenderingBegin->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info,
+                           pConditionalRenderingBegin->addressRange.address);
 
    const bool isInverted = pConditionalRenderingBegin->flags &
                            VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT;
@@ -7741,8 +7745,8 @@ void genX(batch_emit_secondary_call)(struct anv_batch *batch,
     * the primary's current batch address (immediately after the jump).
     */
    mi_relocate_store_imm(reloc,
-                         anv_address_physical(
-                            anv_batch_current_address(batch)));
+                         anv_address_physical(batch->devinfo,
+                                              anv_batch_current_address(batch)));
 }
 
 void *
@@ -7936,7 +7940,7 @@ genX(write_trtt_entries)(struct anv_async_submit *submit,
       dw = anv_batch_emitn(batch, total_len, GENX(MI_STORE_DATA_IMM),
          .ForceWriteCompletionCheck = is_last_write,
          .StoreQword = true,
-         .Address = anv_address_from_u64(l3l2_binds[i].pte_addr),
+         .Address = anv_address_from_u64(batch->devinfo, l3l2_binds[i].pte_addr),
       );
       dw += 3;
       for (uint32_t j = 0; j < extra_writes + 1; j++) {
@@ -7971,7 +7975,7 @@ genX(write_trtt_entries)(struct anv_async_submit *submit,
       uint32_t *dw;
       dw = anv_batch_emitn(batch, total_len, GENX(MI_STORE_DATA_IMM),
          .ForceWriteCompletionCheck = is_last_write,
-         .Address = anv_address_from_u64(l1_binds[i].pte_addr),
+         .Address = anv_address_from_u64(batch->devinfo, l1_binds[i].pte_addr),
       );
       dw += 3;
       for (uint32_t j = 0; j < extra_writes + 1; j++) {
@@ -8038,7 +8042,8 @@ void genX(CmdWriteMarkerToMemoryAMD)(
     * 32-bit value.  MI_STORE_DATA_IMM is the only good way to do that,
     * and unfortunately it requires stalling.
     */
-   mi_store(&b, mi_mem32(anv_address_from_u64(pInfo->dstRange.address)),
+   mi_store(&b, mi_mem32(anv_address_from_u64(cmd_buffer->device->info,
+                                              pInfo->dstRange.address)),
                 mi_imm(pInfo->marker));
 
    trace_intel_end_write_buffer_marker(&cmd_buffer->trace);

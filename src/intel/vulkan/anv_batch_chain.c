@@ -371,7 +371,8 @@ anv_batch_bo_link(struct anv_cmd_buffer *cmd_buffer,
    assert(((*bb_start >> 23) & 0x3f) == 49);
 
    uint64_t *map = prev_bbo->bo->map + bb_start_offset + 4;
-   *map = intel_canonical_address(next_bbo->bo->offset + next_bbo_offset);
+   *map = intel_canonical_address(cmd_buffer->device->info,
+                                  next_bbo->bo->offset + next_bbo_offset);
 
 #ifdef SUPPORT_INTEL_INTEGRATED_GPUS
    if (cmd_buffer->device->physical->memory.need_flush &&
@@ -538,6 +539,7 @@ anv_cmd_buffer_record_chain_submit(struct anv_cmd_buffer *cmd_buffer_from,
       .BatchBufferStartAddress   = (struct anv_address) { first_bbo->bo, 0 },
    };
    struct anv_batch local_batch = {
+      .devinfo = cmd_buffer_from->device->info,
       .start  = last_bbo->bo->map,
       .end    = last_bbo->bo->map + last_bbo->bo->size,
       .relocs = &last_bbo->relocs,
@@ -877,6 +879,7 @@ anv_cmd_buffer_init_batch_bo_chain(struct anv_cmd_buffer *cmd_buffer)
    cmd_buffer->total_batch_size = 0;
 
    anv_batch_set_storage(&cmd_buffer->batch, ANV_NULL_ADDRESS, NULL, 0);
+   cmd_buffer->batch.devinfo = cmd_buffer->device->info;
    cmd_buffer->batch.alloc = &cmd_buffer->vk.pool->alloc;
    cmd_buffer->batch.user_data = cmd_buffer;
    cmd_buffer->batch.allocated_batch_size = 0;
@@ -892,6 +895,7 @@ anv_cmd_buffer_init_batch_bo_chain(struct anv_cmd_buffer *cmd_buffer)
    list_inithead(&cmd_buffer->generation.batch_bos);
 
    cmd_buffer->generation.batch.alloc = &cmd_buffer->vk.pool->alloc;
+   cmd_buffer->generation.batch.devinfo = cmd_buffer->device->info;
    cmd_buffer->generation.batch.user_data = cmd_buffer;
    cmd_buffer->generation.batch.allocated_batch_size = 0;
    cmd_buffer->generation.batch.extend_cb = anv_cmd_buffer_chain_generation_batch;
@@ -1757,6 +1761,7 @@ anv_async_submit_init(struct anv_async_submit *submit,
       return result;
 
    submit->batch = (struct anv_batch) {
+      .devinfo = device->info,
       .alloc = &device->vk.alloc,
       .relocs = &submit->relocs,
       .user_data = submit,

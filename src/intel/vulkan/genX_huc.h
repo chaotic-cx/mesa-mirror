@@ -340,7 +340,7 @@ anv_h265_huc_s2l_fill_dmem(struct anv_cmd_buffer *cmd_buffer,
    ANV_FROM_HANDLE(anv_buffer, src_buffer, frame_info->srcBuffer);
    struct anv_address src_addr =
       anv_address_add(src_buffer->address, frame_info->srcBufferOffset);
-   uint32_t buffer_offset = anv_address_physical(src_addr) & 4095;
+   uint32_t buffer_offset = anv_address_physical(cmd_buffer->device->info, src_addr) & 4095;
 
    for (unsigned s = 0; s < h265_pic_info->sliceSegmentCount; s++) {
       slices[s].BSNALunitDataLocation =
@@ -372,7 +372,7 @@ genX(h265_huc_s2l)(struct anv_cmd_buffer *cmd_buffer,
    struct anv_device *device = cmd_buffer->device;
    struct anv_address src_addr =
       anv_address_add(src_buffer->address, frame_info->srcBufferOffset);
-   uint32_t buffer_offset = anv_address_physical(src_addr) & 4095;
+   uint32_t buffer_offset = anv_address_physical(cmd_buffer->device->info, src_addr) & 4095;
 
    const uint32_t slice_bss_offset =
       offsetof(struct anv_huc_hevc_s2l_bss, SliceBss);
@@ -420,11 +420,13 @@ genX(h265_huc_s2l)(struct anv_cmd_buffer *cmd_buffer,
    }
 
    anv_batch_emit(&cmd_buffer->batch, GENX(HUC_IND_OBJ_BASE_ADDR_STATE), ind) {
-      ind.HUCIndirectStreamInObjectAddress = anv_address_align_down(src_addr, 4096);
+      ind.HUCIndirectStreamInObjectAddress =
+         anv_address_align_down(cmd_buffer->device->info, src_addr, 4096);
 
       ind.HUCIndirectStreamInObjectAddressAttributes = ANV_VID_ATTR(device, src_buffer->address.bo);
       ind.HUCIndirectStreamInObjectAccessUpperBound =
-         anv_address_align(anv_address_add(src_addr, frame_info->srcBufferRange), 4096);
+         anv_address_align(cmd_buffer->device->info,
+                           anv_address_add(src_addr, frame_info->srcBufferRange), 4096);
       ind.HUCIndirectStreamOutObjectAddressAttributes = ANV_VID_ATTR(device, NULL);
    }
 
@@ -543,23 +545,29 @@ anv_huc_emit_copy(struct anv_cmd_buffer *cmd_buffer,
    }
 
    anv_batch_emit(&cmd_buffer->batch, GENX(HUC_IND_OBJ_BASE_ADDR_STATE), ind) {
-      ind.HUCIndirectStreamInObjectAddress = anv_address_align_down(src_addr, 4096);
+      ind.HUCIndirectStreamInObjectAddress =
+         anv_address_align_down(cmd_buffer->device->info, src_addr, 4096);
       ind.HUCIndirectStreamInObjectAddressAttributes = ANV_VID_ATTR(device, src_addr.bo);
 
       ind.HUCIndirectStreamInObjectAccessUpperBound =
-         anv_address_align(anv_address_add(src_addr, size), 4096);
+         anv_address_align(cmd_buffer->device->info,
+                           anv_address_add(src_addr, size), 4096);
 
-      ind.HUCIndirectStreamOutObjectAddress = anv_address_align_down(dst_addr, 4096);
+      ind.HUCIndirectStreamOutObjectAddress =
+         anv_address_align_down(cmd_buffer->device->info, dst_addr, 4096);
       ind.HUCIndirectStreamOutObjectAddressAttributes = ANV_VID_ATTR(device, dst_addr.bo);
       ind.HUCIndirectStreamOutObjectAccessUpperBound =
-         anv_address_align(anv_address_add(dst_addr, size), 4096);
+         anv_address_align(cmd_buffer->device->info,
+                           anv_address_add(dst_addr, size), 4096);
    }
 
    anv_batch_emit(&cmd_buffer->batch, GENX(HUC_STREAM_OBJECT), so) {
       so.IndirectStreamInDataLength = size;
-      so.IndirectStreamInAddress = anv_address_physical(src_addr) & 4095;
+      so.IndirectStreamInAddress =
+         anv_address_physical(cmd_buffer->device->info, src_addr) & 4095;
       so.HUCProcessing = true;
-      so.IndirectStreamOutAddress = anv_address_physical(dst_addr) & 4095;
+      so.IndirectStreamOutAddress =
+         anv_address_physical(cmd_buffer->device->info, dst_addr) & 4095;
       so.StreamOut = true;
       so.HUCBitstreamEnable = true;
    }

@@ -633,11 +633,11 @@ anv_shader_set_relocs(struct anv_device *device,
    };
    reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
       .id = BRW_SHADER_RELOC_NULL_CACHELINE_ADDR_HIGH,
-      .value = anv_address_physical(device->null_cacheline_addr) >> 32,
+      .value = anv_address_physical(device->info, device->null_cacheline_addr) >> 32,
    };
    reloc_values[rv_count++] = (struct intel_shader_reloc_value) {
       .id = BRW_SHADER_RELOC_NULL_CACHELINE_ADDR_LOW,
-      .value = anv_address_physical(device->null_cacheline_addr) & 0xffffffff,
+      .value = anv_address_physical(device->info, device->null_cacheline_addr) & 0xffffffff,
    };
    if (brw_shader_stage_is_bindless(shader->vk.stage)) {
       uint64_t resume_sbt_addr =
@@ -972,7 +972,9 @@ anv_shader_create(struct anv_device *device,
       break;
    }
 
-   struct anv_batch batch = {};
+   struct anv_batch batch = {
+      .devinfo = device->info,
+   };
    anv_batch_set_storage(&batch, ANV_NULL_ADDRESS,
                          cmd_data, 4 * cmd_data_dwords);
    batch.relocs = &shader->relocs;

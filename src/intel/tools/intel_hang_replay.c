@@ -279,8 +279,10 @@ execbuffer(int drm_fd,
    return ret;
 }
 
-static int process_i915_dmp_file(int file_fd, int drm_fd, struct util_dynarray *buffers,
-                                 void *mem_ctx, struct intel_hang_dump_block_exec *init,
+static int process_i915_dmp_file(int file_fd, int drm_fd,
+                                 const struct intel_device_info *devinfo,
+                                 struct util_dynarray *buffers, void *mem_ctx,
+                                 struct intel_hang_dump_block_exec *init,
                                  struct intel_hang_dump_block_exec *exec) {
    void *hw_img = NULL;
    uint32_t hw_img_size = 0;
@@ -344,7 +346,7 @@ static int process_i915_dmp_file(int file_fd, int drm_fd, struct util_dynarray *
          .flags            = EXEC_OBJECT_SUPPORTS_48B_ADDRESS |
                              EXEC_OBJECT_PINNED |
                              EXEC_OBJECT_CAPTURE,
-         .offset           = intel_canonical_address(bo->offset),
+         .offset           = intel_canonical_address(devinfo, bo->offset),
       };
    }
 
@@ -364,7 +366,7 @@ static int process_i915_dmp_file(int file_fd, int drm_fd, struct util_dynarray *
          .flags            = EXEC_OBJECT_SUPPORTS_48B_ADDRESS |
                              EXEC_OBJECT_PINNED |
                              EXEC_OBJECT_CAPTURE,
-         .offset           = intel_canonical_address(init_bo->offset),
+         .offset           = intel_canonical_address(devinfo, init_bo->offset),
       };
       ret = execbuffer(drm_fd, ctx_id, &execbuffer_bos, init_bo, init->offset);
       if (ret != 0) {
@@ -385,7 +387,7 @@ static int process_i915_dmp_file(int file_fd, int drm_fd, struct util_dynarray *
          .flags            = EXEC_OBJECT_SUPPORTS_48B_ADDRESS |
                              EXEC_OBJECT_PINNED |
                              EXEC_OBJECT_CAPTURE,
-         .offset           = intel_canonical_address(batch_bo->offset),
+         .offset           = intel_canonical_address(devinfo, batch_bo->offset),
       };
       ret = execbuffer(drm_fd, ctx_id, &execbuffer_bos, batch_bo, exec->offset);
       if (ret != 0) {
@@ -415,7 +417,7 @@ replay_dmp_file(int file_fd, int drm_fd, const struct intel_device_info *devinfo
          compare_bos);
 
    if (devinfo->kmd_type == INTEL_KMD_TYPE_I915)
-      return process_i915_dmp_file(file_fd, drm_fd, buffers, mem_ctx, init, exec);
+      return process_i915_dmp_file(file_fd, drm_fd, devinfo, buffers, mem_ctx, init, exec);
    else if (devinfo->kmd_type == INTEL_KMD_TYPE_XE)
       return process_xe_dmp_file(file_fd, drm_fd, devinfo, buffers, mem_ctx, init, exec,
                                  vm_flags, bo_dumpable, scratch);

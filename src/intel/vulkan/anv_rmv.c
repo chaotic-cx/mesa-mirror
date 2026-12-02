@@ -139,7 +139,7 @@ log_state_pool_bind_locked(struct anv_device *device, uint64_t resource_id,
       .resource_id      = resource_id,
       .is_system_memory = (pool->block_pool.bo_alloc_flags &
                            ANV_BO_ALLOC_NO_LOCAL_MEM) != 0,
-      .address          = anv_address_physical(
+      .address          = anv_address_physical(device->info,
          anv_state_pool_state_address(pool, *state)),
       .size             = state->alloc_size,
    };
@@ -476,14 +476,14 @@ anv_rmv_log_image_create(struct anv_device *device,
       for (uint32_t b = 0; b < ARRAY_SIZE(image->bindings); b++) {
          if (image->bindings[b].memory_range.size != 0) {
             anv_rmv_log_vma_locked(device,
-                                   anv_address_physical(image->bindings[b].address),
+                                   anv_address_physical(device->info, image->bindings[b].address),
                                    image->bindings[b].memory_range.size,
                                    false /* internal */, true /* TODO: vram */,
                                    true /* in_invisible_vram */);
             log_resource_bind_locked(device,
                                      resource_id_locked(device, image),
                                      NULL,
-                                     anv_address_physical(image->bindings[b].address),
+                                     anv_address_physical(device->info, image->bindings[b].address),
                                      image->bindings[b].memory_range.size);
          }
       }
@@ -500,7 +500,7 @@ anv_rmv_log_image_destroy(struct anv_device *device,
       for (uint32_t b = 0; b < ARRAY_SIZE(image->bindings); b++) {
          if (image->bindings[b].memory_range.size != 0) {
             struct vk_rmv_virtual_free_token token = {
-               .address = anv_address_physical(image->bindings[b].address),
+               .address = anv_address_physical(device->info, image->bindings[b].address),
             };
 
             vk_rmv_emit_token(&device->vk.memory_trace_data, VK_RMV_TOKEN_TYPE_VIRTUAL_FREE, &token);

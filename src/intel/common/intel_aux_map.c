@@ -199,6 +199,7 @@ struct intel_aux_level {
 };
 
 struct intel_aux_map_context {
+   const struct intel_device_info *devinfo;
    void *driver_ctx;
    simple_mtx_t mutex;
    struct intel_aux_level *l3_level;
@@ -377,6 +378,7 @@ intel_aux_map_init(void *driver_ctx,
 
    simple_mtx_init(&ctx->mutex, mtx_plain);
 
+   ctx->devinfo = devinfo;
    ctx->format = get_format(format);
    ctx->driver_ctx = driver_ctx;
    ctx->buffer_alloc = buffer_alloc;
@@ -564,7 +566,7 @@ get_aux_entry(struct intel_aux_map_context *ctx, uint64_t main_address,
    if (l1_index_out)
       *l1_index_out = l1_index;
    if (l1_entry_addr_out)
-      *l1_entry_addr_out = intel_canonical_address(l1_level->address + l1_index * sizeof(uint64_t));
+      *l1_entry_addr_out = intel_canonical_address(ctx->devinfo, l1_level->address + l1_index * sizeof(uint64_t));
    if (l1_entry_map_out)
       *l1_entry_map_out = &l1_level->entries[l1_index];
    if (l1_aux_level_out)

@@ -47,7 +47,7 @@
         ({                                                           \
            assert(sizeof(hw_state->packed.field) >=                  \
                   4 * __anv_cmd_length(cmd));                        \
-           __anv_cmd_pack(cmd)(NULL, _dst, &name);                   \
+           __anv_cmd_pack(cmd)(&cmd_buffer->batch, _dst, &name);       \
            _dst = NULL;                                              \
         }))
 
@@ -2839,7 +2839,7 @@ cmd_buffer_repack_gfx_state(struct anv_gfx_dynamic_state *hw_state,
            uint32_t _partial[__anv_cmd_length(cmd)];                    \
            assert(sizeof(hw_state->packed.field) >=                     \
                   4 * __anv_cmd_length(cmd));                           \
-           __anv_cmd_pack(cmd)(NULL, _partial, &name);                  \
+           __anv_cmd_pack(cmd)(&cmd_buffer->batch, _partial, &name);    \
            if (gfx->shaders[stage] != NULL) {                           \
               const struct anv_gfx_state_ptr *_cmd_state =              \
                  &gfx->shaders[stage]->source;                          \
@@ -2869,7 +2869,7 @@ cmd_buffer_repack_gfx_state(struct anv_gfx_dynamic_state *hw_state,
            uint32_t _partial[__anv_cmd_length(cmd)];                    \
            assert(sizeof(hw_state->packed.field) >=                     \
                   4 * __anv_cmd_length(cmd));                           \
-           __anv_cmd_pack(cmd)(NULL, _partial, &name);                  \
+           __anv_cmd_pack(cmd)(&cmd_buffer->batch, _partial, &name);    \
            const struct anv_gfx_state_ptr *_cmd_state =                 \
               gfx->shaders[stage] != NULL ?                             \
               ((cmd_buffer->vk.pool->flags &                            \
@@ -2966,7 +2966,7 @@ cmd_buffer_repack_gfx_state(struct anv_gfx_dynamic_state *hw_state,
 #if GFX_VER >= 12
          ib.L3BypassDisable       = true;
 #endif
-         ib.BufferStartingAddress = anv_address_from_u64(gfx->index_addr);
+         ib.BufferStartingAddress = anv_address_from_u64(device->info, gfx->index_addr);
          ib.BufferSize            = gfx->index_size;
       }
    }

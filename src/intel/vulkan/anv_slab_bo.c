@@ -297,7 +297,7 @@ anv_slab_alloc(void *priv,
       bo->name = "slab_child";
       bo->gem_handle = slab->bo->gem_handle;
       bo->refcount = 0;
-      bo->offset = intel_canonical_address(offset);
+      bo->offset = intel_canonical_address(device->info, offset);
       bo->size = entry_size;
       bo->actual_size = entry_size;
       bo->alloc_flags = alloc_flags;

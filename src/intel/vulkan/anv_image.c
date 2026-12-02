@@ -1845,7 +1845,7 @@ anv_image_init_sparse_bindings(struct anv_image *image,
             continue;
 
          b->address = anv_address_add(base_address, b->memory_range.offset);
-         b->address64 = anv_address_physical(b->address);
+         b->address64 = anv_address_physical(device->info, b->address);
       }
    } else {
       anv_image_finish_sparse_bindings(image);
@@ -2520,15 +2520,18 @@ anv_GetImageOpaqueCaptureDescriptorDataEXT(VkDevice device,
                                            const VkImageCaptureDescriptorDataInfoEXT *pInfo,
                                            void *pData)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_image, image, pInfo->image);
 
    struct anv_image_opaque_capture_data *bound_addresses = pData;
    memset(bound_addresses, 0, sizeof(*bound_addresses));
 
    bound_addresses->main_binding =
-      anv_address_physical(image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address);
+      anv_address_physical(anv_device->info,
+                           image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address);
    bound_addresses->private_binding =
-      anv_address_physical(image->bindings[ANV_IMAGE_MEMORY_BINDING_PRIVATE].address);
+      anv_address_physical(anv_device->info,
+                           image->bindings[ANV_IMAGE_MEMORY_BINDING_PRIVATE].address);
 
    return VK_SUCCESS;
 }
@@ -3090,11 +3093,11 @@ anv_image_map_aux_tt(struct anv_device *device,
          main_aux_alignment);
 
       if (intel_aux_map_add_mapping(device->aux_map_ctx,
-                                    anv_address_physical(start_addr),
-                                    anv_address_physical(aux_addr),
+                                    anv_address_physical(device->info, start_addr),
+                                    anv_address_physical(device->info, aux_addr),
                                     main_size, format_bits)) {
          image->planes[plane].aux_tt.mapped = true;
-         image->planes[plane].aux_tt.addr = anv_address_physical(start_addr);
+         image->planes[plane].aux_tt.addr = anv_address_physical(device->info, start_addr);
          image->planes[plane].aux_tt.size = main_size;
          return true;
       }
@@ -3108,11 +3111,11 @@ anv_image_map_aux_tt(struct anv_device *device,
          const uint64_t format_bits =
             intel_aux_map_format_bits_for_isl_surf(surf);
          if (intel_aux_map_add_mapping(device->aux_map_ctx,
-                                       anv_address_physical(main_addr),
-                                       anv_address_physical(aux_addr),
+                                       anv_address_physical(device->info, main_addr),
+                                       anv_address_physical(device->info, aux_addr),
                                        surf->size_B, format_bits)) {
             image->planes[plane].aux_tt.mapped = true;
-            image->planes[plane].aux_tt.addr = anv_address_physical(main_addr);
+            image->planes[plane].aux_tt.addr = anv_address_physical(device->info, main_addr);
             image->planes[plane].aux_tt.size = surf->size_B;
             return true;
          }
@@ -3129,11 +3132,11 @@ anv_image_bind_address(struct anv_device *device,
                         enum anv_image_memory_binding binding,
                         struct anv_address address)
 {
-   assert(anv_address_physical(address) %
+   assert(anv_address_physical(device->info, address) %
           image->bindings[binding].memory_range.alignment == 0);
 
    image->bindings[binding].address = address;
-   image->bindings[binding].address64 = anv_address_physical(address);
+   image->bindings[binding].address64 = anv_address_physical(device->info, address);
 
    /* Map bindings for images with host transfer usage, so that we don't have
     * to map/unmap things at every host operation. We map cached, that means
@@ -4508,6 +4511,8 @@ VkResult anv_GetImageOpaqueCaptureDataEXT(
     const VkImage*                              pImages,
     VkHostAddressRangeEXT*                      pDatas)
 {
+   ANV_FROM_HANDLE(anv_device, device, _device);
+
    for (uint32_t i = 0; i < imageCount; i++) {
       ANV_FROM_HANDLE(anv_image, image, pImages[i]);
 
@@ -4516,10 +4521,12 @@ VkResult anv_GetImageOpaqueCaptureDataEXT(
       /* Main binding is the sparse VA, we should return 0 consistently for non-sparse. */
       if (anv_image_is_sparse(image)) {
          bound_addresses.main_binding =
-            anv_address_physical(image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address);
+            anv_address_physical(device->info,
+                                 image->bindings[ANV_IMAGE_MEMORY_BINDING_MAIN].address);
       }
       bound_addresses.private_binding =
-         anv_address_physical(image->bindings[ANV_IMAGE_MEMORY_BINDING_PRIVATE].address);
+         anv_address_physical(device->info,
+                              image->bindings[ANV_IMAGE_MEMORY_BINDING_PRIVATE].address);
       memcpy(pDatas[i].address, &bound_addresses, sizeof(struct anv_image_opaque_capture_data));
    }
 

@@ -144,8 +144,8 @@ anv_device_utrace_emit_cs_copy_buffer(struct u_trace_context *utctx,
 
    *params = (struct anv_memcpy_params) {
       .num_dwords = size_B / 4,
-      .src_addr   = anv_address_physical(from_addr),
-      .dst_addr   = anv_address_physical(to_addr),
+      .src_addr   = anv_address_physical(device->info, from_addr),
+      .dst_addr   = anv_address_physical(device->info, to_addr),
    };
 
    anv_genX(device->info, emit_simple_shader_dispatch)(

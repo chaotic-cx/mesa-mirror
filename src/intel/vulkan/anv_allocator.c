@@ -361,7 +361,7 @@ anv_block_pool_init(struct anv_block_pool *pool,
    pool->device = device;
    pool->nbos = 0;
    pool->size = 0;
-   pool->start_address = intel_canonical_address(start_address);
+   pool->start_address = intel_canonical_address(device->info, start_address);
    pool->max_size = max_size;
 
    pool->bo = NULL;
@@ -1478,7 +1478,7 @@ anv_scratch_pool_get_surf(struct anv_device *device,
       ISL_SURF_USAGE_PROTECTED_BIT : 0;
 
    isl_buffer_fill_state(&device->isl_dev, state.map,
-                         .address = anv_address_physical(addr),
+                         .address = anv_address_physical(device->info, addr),
                          .size_B = bo->size,
                          .mocs = anv_mocs(device, bo, usage),
                          .format = ISL_FORMAT_RAW,
@@ -1623,7 +1623,7 @@ anv_bo_vma_alloc_or_close(struct anv_device *device,
       align = MAX2(2 * 1024 * 1024, align);
 
    if (alloc_flags & ANV_BO_ALLOC_FIXED_ADDRESS) {
-      bo->offset = intel_canonical_address(explicit_address);
+      bo->offset = intel_canonical_address(device->info, explicit_address);
    } else {
       bo->offset = anv_vma_alloc(device, bo->actual_size, align, alloc_flags,
                                  explicit_address, &bo->vma_heap);

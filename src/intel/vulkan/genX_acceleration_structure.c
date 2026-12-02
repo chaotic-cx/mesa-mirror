@@ -141,7 +141,7 @@ add_bvh_dump(struct anv_cmd_buffer *cmd_buffer,
    bvh_dump->dump_type = dump_type;
 
    struct anv_address dst_addr = { .bo = bvh_dump->bo, .offset = 0 };
-   struct anv_address src_addr = anv_address_from_u64(src);
+   struct anv_address src_addr = anv_address_from_u64(cmd_buffer->device->info, src);
 
    vk_bvh_build_barrier_compute_to_compute(vk_command_buffer_to_handle(&cmd_buffer->vk), false);
    anv_cmd_copy_addr(cmd_buffer, src_addr, dst_addr, bvh_dump->dump_size);
@@ -407,7 +407,8 @@ anv_clear_out_bvh(struct anv_cmd_buffer *cmd_buffer,
                   VkDeviceAddress output_bvh_addr, uint64_t bvh_size)
 {
    assert(bvh_size % 4 == 0);
-   struct anv_address anv_bvh_addr = anv_address_from_u64(output_bvh_addr);
+   struct anv_address anv_bvh_addr =
+      anv_address_from_u64(cmd_buffer->device->info, output_bvh_addr);
 
    anv_cmd_buffer_fill_area(cmd_buffer, anv_bvh_addr, bvh_size, 0 /* data */);
 
@@ -539,7 +540,7 @@ anv_encode_init_batch(struct anv_cmd_buffer *cmd_buffer,
    }
 
    memcpy(alloc.map, batch->args, arg_size);
-   batch->buffer_pa = anv_address_physical(alloc.address);
+   batch->buffer_pa = anv_address_physical(cmd_buffer->device->info, alloc.address);
 
    return batch;
 }
@@ -791,9 +792,11 @@ anv_update_as(VkCommandBuffer commandBuffer, struct vk_device *vk_device,
       if (src != dst) {
          assert(src->offset == 0 && dst->offset == 0);
          struct anv_address src_addr =
-            anv_address_from_u64(vk_acceleration_structure_get_va(src));
+            anv_address_from_u64(cmd_buffer->device->info,
+                                 vk_acceleration_structure_get_va(src));
          struct anv_address dst_addr =
-            anv_address_from_u64(vk_acceleration_structure_get_va(dst));
+            anv_address_from_u64(cmd_buffer->device->info,
+                                 vk_acceleration_structure_get_va(dst));
 
          assert(bvh_layout.size <= src->size);
          assert(bvh_layout.size <= dst->size);

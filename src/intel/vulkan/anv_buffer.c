@@ -29,7 +29,7 @@ anv_bind_buffer_memory(struct anv_device *device,
       buffer->address = ANV_NULL_ADDRESS;
    }
 
-   buffer->vk.device_address = anv_address_physical(buffer->address);
+   buffer->vk.device_address = anv_address_physical(device->info, buffer->address);
 
    ANV_RMV(buffer_bind, device, buffer);
 
@@ -266,7 +266,7 @@ VkResult anv_CreateBuffer(
          return result;
       }
 
-      buffer->vk.device_address = anv_address_physical(buffer->address);
+      buffer->vk.device_address = anv_address_physical(device->info, buffer->address);
 
       ANV_ADDR_BINDING_REPORT_ADDR_BIND(device, &buffer->vk.base,
                                         buffer->vk.device_address,
@@ -312,21 +312,23 @@ VkDeviceAddress anv_GetBufferDeviceAddress(
     VkDevice                                    device,
     const VkBufferDeviceAddressInfo*            pInfo)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_buffer, buffer, pInfo->buffer);
 
    assert(!anv_address_is_null(buffer->address));
 
-   return anv_address_physical(buffer->address);
+   return anv_address_physical(anv_device->info, buffer->address);
 }
 
 uint64_t anv_GetBufferOpaqueCaptureAddress(
     VkDevice                                    device,
     const VkBufferDeviceAddressInfo*            pInfo)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_buffer, buffer, pInfo->buffer);
 
    if (buffer->vk.create_flags & VK_BUFFER_CREATE_SPARSE_BINDING_BIT)
-      return anv_address_physical(buffer->address);
+      return anv_address_physical(anv_device->info, buffer->address);
    else
       return 0;
 }
@@ -336,9 +338,10 @@ VkResult anv_GetBufferOpaqueCaptureDescriptorDataEXT(
     const VkBufferCaptureDescriptorDataInfoEXT* pInfo,
     void*                                       pData)
 {
+   ANV_FROM_HANDLE(anv_device, anv_device, device);
    ANV_FROM_HANDLE(anv_buffer, buffer, pInfo->buffer);
 
-   uint64_t address = anv_address_physical(buffer->address);
+   uint64_t address = anv_address_physical(anv_device->info, buffer->address);
    if (buffer->vk.create_flags & VK_BUFFER_CREATE_SPARSE_BINDING_BIT)
       memcpy(pData, &address, sizeof(address));
    else
@@ -368,7 +371,7 @@ anv_fill_buffer_surface_state(struct anv_device *device,
    if (address.bo && address.bo->alloc_flags & ANV_BO_ALLOC_PROTECTED)
       usage |= ISL_SURF_USAGE_PROTECTED_BIT;
    isl_buffer_fill_state(&device->isl_dev, surface_state_ptr,
-                         .address = anv_address_physical(address),
+                         .address = anv_address_physical(device->info, address),
                          .mocs = isl_mocs(&device->isl_dev, usage,
                                           address.bo && anv_bo_is_external(address.bo)),
                          .size_B = range,

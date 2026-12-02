@@ -84,6 +84,7 @@ anv_device_init_trivial_batch(struct anv_device *device)
       return result;
 
    struct anv_batch batch = {
+      .devinfo = device->info,
       .start = device->trivial_batch_bo->map,
       .next = device->trivial_batch_bo->map,
       .end = device->trivial_batch_bo->map + 4096,
@@ -1736,7 +1737,7 @@ done:
    }
 
    assert(addr == intel_48b_address(addr));
-   return intel_canonical_address(addr);
+   return intel_canonical_address(device->info, addr);
 }
 
 void

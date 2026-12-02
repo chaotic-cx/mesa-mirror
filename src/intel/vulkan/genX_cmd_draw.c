@@ -187,6 +187,7 @@ get_push_range_address(struct anv_cmd_buffer *cmd_buffer,
    case ANV_DESCRIPTOR_SET_DESCRIPTORS:
       if (shader->bind_map.binding_mode == ANV_SHADER_BINDING_MODE_BUFFER) {
          return anv_address_from_u64(
+            cmd_buffer->device->info,
             anv_cmd_buffer_descriptor_buffer_address(
                cmd_buffer,
                bind_state->descriptor_buffers[range->index].buffer_index) +
@@ -216,7 +217,7 @@ get_push_range_address(struct anv_cmd_buffer *cmd_buffer,
    case ANV_DESCRIPTOR_SET_PUSH_POINTER: {
       uint64_t address =  *((uint64_t *)&bind_state->push_constants.client_data[range->index]);
       assert(address % ANV_UBO_ALIGNMENT == 0);
-      return anv_address_from_u64(address);
+      return anv_address_from_u64(cmd_buffer->device->info, address);
    }
 
    default: {
@@ -626,6 +627,7 @@ get_mesh_task_push_addr64(struct anv_cmd_buffer *cmd_buffer,
    }
 
    return anv_address_physical(
+      cmd_buffer->device->info,
       anv_address_add(
          anv_cmd_buffer_gfx_push_constants_state_address(
             cmd_buffer, bind_state->push_constants_state),
@@ -790,7 +792,8 @@ cmd_buffer_flush_vertex_buffers(struct anv_cmd_buffer *cmd_buffer,
             .MOCS = binding->mocs,
             .AddressModifyEnable = true,
             .BufferPitch = stride,
-            .BufferStartingAddress = anv_address_from_u64(binding->addr),
+            .BufferStartingAddress = anv_address_from_u64(cmd_buffer->device->info,
+                                                          binding->addr),
 #if GFX_VER >= 12
             .L3BypassDisable = true,
 #endif
@@ -869,7 +872,8 @@ cmd_buffer_emit_xfb_buffers(struct anv_cmd_buffer *cmd_buffer)
          if (cmd_buffer->state.gfx.xfb_enabled &&
              xfb->addr != 0 && xfb->size != 0) {
             sob.MOCS = xfb->mocs;
-            sob.SurfaceBaseAddress = anv_address_from_u64(xfb->addr);
+            sob.SurfaceBaseAddress = anv_address_from_u64(cmd_buffer->device->info,
+                                                           xfb->addr);
             sob.SOBufferEnable = true;
             sob.StreamOffsetWriteEnable = false;
             /* Size is in DWords - 1 */
@@ -1838,7 +1842,8 @@ void genX(CmdDrawIndirectByteCount2EXT)(
       genX(cmd_emit_conditional_render_predicate)(cmd_buffer);
 
    struct anv_address counter_addr =
-      anv_address_from_u64(pCounterInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info,
+                           pCounterInfo->addressRange.address);
 
    struct mi_builder b;
    mi_builder_init(&b, cmd_buffer->device->info, &cmd_buffer->batch);
@@ -2194,7 +2199,7 @@ void genX(CmdDrawIndirect2KHR)(
    trace_intel_begin_draw_indirect(&cmd_buffer->trace);
 
    struct anv_address indirect_data_addr =
-      anv_address_from_u64(pInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->addressRange.address);
    uint64_t stride =
       MAX2(pInfo->addressRange.stride, sizeof(VkDrawIndirectCommand));
 
@@ -2235,7 +2240,7 @@ void genX(CmdDrawIndexedIndirect2KHR)(
    trace_intel_begin_draw_indexed_indirect(&cmd_buffer->trace);
 
    struct anv_address indirect_data_addr =
-      anv_address_from_u64(pInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->addressRange.address);
    uint64_t stride =
       MAX2(pInfo->addressRange.stride, sizeof(VkDrawIndexedIndirectCommand));
 
@@ -2424,11 +2429,11 @@ void genX(CmdDrawIndirectCount2KHR)(
    trace_intel_begin_draw_indirect_count(&cmd_buffer->trace);
 
    struct anv_address indirect_data_address =
-      anv_address_from_u64(pInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->addressRange.address);
    uint64_t stride =
       MAX2(pInfo->addressRange.stride, sizeof(VkDrawIndirectCommand));
    struct anv_address count_address =
-      anv_address_from_u64(pInfo->countAddressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->countAddressRange.address);
 
    if (execute_indirect_draw_supported(cmd_buffer)) {
       genX(cmd_buffer_emit_execute_indirect_draws)(
@@ -2467,11 +2472,11 @@ void genX(CmdDrawIndexedIndirectCount2KHR)(
    trace_intel_begin_draw_indexed_indirect_count(&cmd_buffer->trace);
 
    struct anv_address indirect_data_address =
-      anv_address_from_u64(pInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->addressRange.address);
    uint64_t stride =
       MAX2(pInfo->addressRange.stride, sizeof(VkDrawIndexedIndirectCommand));
    struct anv_address count_address =
-      anv_address_from_u64(pInfo->countAddressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->countAddressRange.address);
 
    if (execute_indirect_draw_supported(cmd_buffer)) {
       genX(cmd_buffer_emit_execute_indirect_draws)(
@@ -2535,8 +2540,8 @@ void genX(CmdBeginTransformFeedback2EXT)(
           idx - firstCounterRange < counterRangeCount &&
           pCounterInfos[cb_idx].addressRange.size != 0) {
          mi_store(&b, mi_reg32(GENX(SO_WRITE_OFFSET0_num) + idx * 4),
-                  mi_mem32(anv_address_from_u64(
-                              pCounterInfos[cb_idx].addressRange.address)));
+                  mi_mem32(anv_address_from_u64(cmd_buffer->device->info,
+                                                pCounterInfos[cb_idx].addressRange.address)));
       } else {
          mi_store(&b, mi_reg32(GENX(SO_WRITE_OFFSET0_num) + idx * 4),
                   mi_imm(0));
@@ -2587,6 +2592,7 @@ void genX(CmdEndTransformFeedback2EXT)(
           pCounterInfos[cb_idx].addressRange.size != 0) {
          anv_batch_emit(&cmd_buffer->batch, GENX(MI_STORE_REGISTER_MEM), srm) {
             srm.MemoryAddress    = anv_address_from_u64(
+               cmd_buffer->device->info,
                pCounterInfos[cb_idx].addressRange.address);
             srm.RegisterAddress  = GENX(SO_WRITE_OFFSET0_num) + idx * 4;
          }
@@ -2694,7 +2700,7 @@ void genX(CmdDrawMeshTasksIndirect2EXT)(
                         "draw mesh indirect", pInfo->drawCount);
 
    struct anv_address indirect_data_addr =
-      anv_address_from_u64(pInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->addressRange.address);
    uint64_t stride =
       MAX2(pInfo->addressRange.stride, sizeof(VkDrawMeshTasksIndirectCommandEXT));
 
@@ -2753,11 +2759,11 @@ void genX(CmdDrawMeshTasksIndirectCount2EXT)(
    trace_intel_begin_draw_mesh_indirect_count(&cmd_buffer->trace);
 
    struct anv_address indirect_data_addr =
-      anv_address_from_u64(pInfo->addressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->addressRange.address);
    uint64_t stride =
       MAX2(pInfo->addressRange.stride, sizeof(VkDrawMeshTasksIndirectCommandEXT));
    struct anv_address count_addr =
-      anv_address_from_u64(pInfo->countAddressRange.address);
+      anv_address_from_u64(cmd_buffer->device->info, pInfo->countAddressRange.address);
 
 
    if (execute_indirect_draw_supported(cmd_buffer)) {

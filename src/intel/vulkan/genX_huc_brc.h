@@ -615,7 +615,7 @@ anv_h264_brc_build_input_slb(struct anv_cmd_buffer *cmd,
                              const uint8_t *dpb_idx,
                              struct anv_state slb_state)
 {
-   struct anv_batch slb = { 0 };
+   struct anv_batch slb = { .devinfo = cmd->device->info };
 
    anv_batch_set_storage(&slb,
                          anv_cmd_buffer_temporary_state_address(cmd, slb_state),
@@ -1561,7 +1561,7 @@ anv_h265_brc_build_input_slb(struct anv_cmd_buffer *cmd,
                              bool pak_only,
                              struct anv_state slb_state)
 {
-   struct anv_batch slb = { 0 };
+   struct anv_batch slb = { .devinfo = cmd->device->info };
 
    anv_batch_set_storage(&slb,
                          anv_cmd_buffer_temporary_state_address(cmd, slb_state),
@@ -2675,7 +2675,7 @@ anv_av1_brc_build_input_slb(struct anv_cmd_buffer *cmd,
                             uint32_t pass,
                             struct anv_state slb_state)
 {
-   struct anv_batch slb = { 0 };
+   struct anv_batch slb = { .devinfo = cmd->device->info };
 
    anv_batch_set_storage(&slb,
                          anv_cmd_buffer_temporary_state_address(cmd, slb_state),
@@ -2733,7 +2733,7 @@ anv_av1_brc_build_pak_insert(struct anv_cmd_buffer *cmd,
                              struct anv_state state,
                              struct vk_video_av1_frame_hdr_offsets *hdr)
 {
-   struct anv_batch batch = { 0 };
+   struct anv_batch batch = { .devinfo = cmd->device->info };
 
    anv_batch_set_storage(&batch,
                          anv_cmd_buffer_temporary_state_address(cmd, state),

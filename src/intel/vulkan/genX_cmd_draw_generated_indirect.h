@@ -119,9 +119,10 @@ genX(cmd_buffer_emit_generate_draws)(struct anv_cmd_buffer *cmd_buffer,
    struct anv_gen_indirect_params *push_data = push_data_state.map;
    *push_data = (struct anv_gen_indirect_params) {
       .wa_insts_addr          = anv_address_physical(
+         cmd_buffer->device->info,
          anv_cmd_buffer_temporary_state_address(cmd_buffer, wa_insts_state)),
-      .draw_id_addr           = anv_address_physical(draw_id_addr),
-      .indirect_data_addr     = anv_address_physical(indirect_data_addr),
+      .draw_id_addr           = anv_address_physical(cmd_buffer->device->info, draw_id_addr),
+      .indirect_data_addr     = anv_address_physical(cmd_buffer->device->info, indirect_data_addr),
       .indirect_data_stride   = indirect_data_stride,
       .flags                  = (use_tbimr ? ANV_GENERATED_FLAG_TBIMR : 0) |
                                 (indexed ? ANV_GENERATED_FLAG_INDEXED : 0) |
@@ -142,8 +143,8 @@ genX(cmd_buffer_emit_generate_draws)(struct anv_cmd_buffer *cmd_buffer,
       .ring_count             = ring_count,
       .instance_multiplier    = gfx->instance_multiplier,
       .draw_count             = anv_address_is_null(count_addr) ? max_count : 0,
-      .generated_cmds_addr    = anv_address_physical(generated_cmds_addr),
-      .draw_count_addr        = anv_address_physical(draw_count_addr),
+      .generated_cmds_addr    = anv_address_physical(cmd_buffer->device->info, generated_cmds_addr),
+      .draw_count_addr        = anv_address_physical(cmd_buffer->device->info, draw_count_addr),
    };
 
    genX(emit_simple_shader_dispatch)(simple_state, item_count, push_data_state);
@@ -261,7 +262,8 @@ genX(cmd_buffer_rewrite_forward_end_addr)(struct anv_cmd_buffer *cmd_buffer,
     * draws. Go and edit the address of all the push parameters.
     */
    uint64_t end_addr =
-      anv_address_physical(anv_batch_current_address(&cmd_buffer->batch));
+      anv_address_physical(cmd_buffer->device->info,
+                           anv_batch_current_address(&cmd_buffer->batch));
    while (params != NULL) {
       params->end_addr = end_addr;
       params = params->prev;
@@ -668,8 +670,8 @@ genX(cmd_buffer_emit_indirect_generated_draws_inring)(struct anv_cmd_buffer *cmd
                                 ANV_PIPE_CONSTANT_CACHE_INVALIDATE_BIT,
                                 "after generated draws end");
 
-      params->gen_addr = anv_address_physical(inc_addr);
-      params->end_addr = anv_address_physical(end_addr);
+      params->gen_addr = anv_address_physical(cmd_buffer->device->info, inc_addr);
+      params->end_addr = anv_address_physical(cmd_buffer->device->info, end_addr);
    }
 }
 

@@ -44,7 +44,7 @@ extern "C" {
 #define RCS_TIMESTAMP 0x2358
 
 static inline uint64_t
-intel_canonical_address(uint64_t v)
+intel_canonical_address(const struct intel_device_info *devinfo, uint64_t v)
 {
    /* From the Broadwell PRM Vol. 2a, MI_LOAD_REGISTER_MEM::MemoryAddress:
     *

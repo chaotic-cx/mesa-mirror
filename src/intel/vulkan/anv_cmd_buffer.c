@@ -508,7 +508,7 @@ anv_cmd_buffer_set_rt_query_buffer(struct anv_cmd_buffer *cmd_buffer,
    struct anv_address ray_query_globals_addr =
       anv_genX(device->info, cmd_buffer_ray_query_globals)(cmd_buffer);
    pipeline_state->push_constants.drv_data.ray_query_globals =
-      anv_address_physical(ray_query_globals_addr);
+      anv_address_physical(device->info, ray_query_globals_addr);
    cmd_buffer->state.push_constants_dirty |= stages;
    pipeline_state->push_constants_state = ANV_STATE_NULL;
 }
@@ -1449,7 +1449,9 @@ anv_cmd_write_buffer_cp(VkCommandBuffer commandBuffer,
 {
    ANV_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
 
-   anv_cmd_buffer_update_addr(cmd_buffer, anv_address_from_u64(dstAddr), size, data);
+   anv_cmd_buffer_update_addr(cmd_buffer,
+                              anv_address_from_u64(cmd_buffer->device->info, dstAddr),
+                              size, data);
 }
 
 void

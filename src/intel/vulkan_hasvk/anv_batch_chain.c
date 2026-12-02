@@ -1157,7 +1157,8 @@ anv_cmd_buffer_add_secondary(struct anv_cmd_buffer *primary,
       emit_batch_buffer_start(primary, first_bbo->bo, 0);
 
       *write_return_addr =
-         anv_address_physical(anv_batch_address(&primary->batch,
+         anv_address_physical(primary->device->info,
+                              anv_batch_address(&primary->batch,
                                                 primary->batch.next));
 
       anv_cmd_buffer_add_seen_bbos(primary, &secondary->batch_bos);

@@ -467,9 +467,9 @@ struct anv_address {
 #define ANV_NULL_ADDRESS ((struct anv_address) { NULL, 0 })
 
 static inline struct anv_address
-anv_address_from_u64(uint64_t addr_u64)
+anv_address_from_u64(const struct intel_device_info *devinfo, uint64_t addr_u64)
 {
-   assert(addr_u64 == intel_canonical_address(addr_u64));
+   assert(addr_u64 == intel_canonical_address(devinfo, addr_u64));
    return (struct anv_address) {
       .bo = NULL,
       .offset = addr_u64,
@@ -483,12 +483,13 @@ anv_address_is_null(struct anv_address addr)
 }
 
 static inline uint64_t
-anv_address_physical(struct anv_address addr)
+anv_address_physical(const struct intel_device_info *devinfo,
+                     struct anv_address addr)
 {
    if (addr.bo && anv_bo_is_pinned(addr.bo)) {
-      return intel_canonical_address(addr.bo->offset + addr.offset);
+      return intel_canonical_address(devinfo, addr.bo->offset + addr.offset);
    } else {
-      return intel_canonical_address(addr.offset);
+      return intel_canonical_address(devinfo, addr.offset);
    }
 }
 
@@ -1374,7 +1375,7 @@ write_reloc(const struct anv_device *device, void *p, uint64_t v, bool flush)
    UNUSED unsigned reloc_size = 0;
    if (device->info->ver >= 8) {
       reloc_size = sizeof(uint64_t);
-      *(uint64_t *)p = intel_canonical_address(v);
+      *(uint64_t *)p = intel_canonical_address(device->info, v);
    } else {
       reloc_size = sizeof(uint32_t);
       *(uint32_t *)p = v;
@@ -1390,17 +1391,15 @@ static inline uint64_t
 _anv_combine_address(struct anv_batch *batch, void *location,
                      const struct anv_address address, uint32_t delta)
 {
-   if (address.bo == NULL) {
+   assert(batch);
+
+   if (address.bo == NULL)
       return address.offset + delta;
-   } else if (batch == NULL) {
-      assert(anv_bo_is_pinned(address.bo));
-      return anv_address_physical(anv_address_add(address, delta));
-   } else {
-      assert(batch->start <= location && location < batch->end);
-      /* i915 relocations are signed. */
-      assert(INT32_MIN <= address.offset && address.offset <= INT32_MAX);
-      return anv_batch_emit_reloc(batch, location, address.bo, address.offset + delta);
-   }
+
+   assert(batch->start <= location && location < batch->end);
+   /* i915 relocations are signed. */
+   assert(INT32_MIN <= address.offset && address.offset <= INT32_MAX);
+   return anv_batch_emit_reloc(batch, location, address.bo, address.offset + delta);
 }
 
 #define __gen_address_type struct anv_address
@@ -2329,7 +2328,8 @@ anv_merge_vb_cache_range(struct anv_vb_cache_range *dirty,
 
 /* Check whether we need to apply the Gfx8-9 vertex buffer workaround*/
 static inline bool
-anv_gfx8_9_vb_cache_range_needs_workaround(struct anv_vb_cache_range *bound,
+anv_gfx8_9_vb_cache_range_needs_workaround(const struct intel_device_info *devinfo,
+                                           struct anv_vb_cache_range *bound,
                                            struct anv_vb_cache_range *dirty,
                                            struct anv_address vb_address,
                                            uint32_t vb_size)
@@ -2341,7 +2341,7 @@ anv_gfx8_9_vb_cache_range_needs_workaround(struct anv_vb_cache_range *bound,
    }
 
    assert(vb_address.bo && anv_bo_is_pinned(vb_address.bo));
-   bound->start = intel_48b_address(anv_address_physical(vb_address));
+   bound->start = intel_48b_address(anv_address_physical(devinfo, vb_address));
    bound->end = bound->start + vb_size;
    assert(bound->end > bound->start); /* No overflow */
 

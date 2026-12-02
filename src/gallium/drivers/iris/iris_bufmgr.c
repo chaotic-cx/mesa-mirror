@@ -375,7 +375,7 @@ vma_alloc(struct iris_bufmgr *bufmgr,
    assert((addr >> 48ull) == 0);
    assert((addr % alignment) == 0);
 
-   return intel_canonical_address(addr);
+   return intel_canonical_address(&bufmgr->devinfo, addr);
 }
 
 bool
@@ -399,7 +399,7 @@ bool
 iris_bufmgr_assign_vma(struct iris_bufmgr *bufmgr, struct iris_bo *bo, uint64_t address)
 {
    assert(bo->address == 0 || address == 0);
-   bo->address = intel_canonical_address(address);
+   bo->address = intel_canonical_address(&bo->bufmgr->devinfo, address);
 
    /* we disallow addresses to be assigned which need to be made canonical */
    assert(bo->address == address);
@@ -837,7 +837,7 @@ iris_slab_alloc(void *priv,
       bo->bufmgr = bufmgr;
       bo->hash = _mesa_hash_pointer(bo);
       bo->gem_handle = 0;
-      bo->address = intel_canonical_address(slab->bo->address + i * entry_size);
+      bo->address = intel_canonical_address(&bufmgr->devinfo, slab->bo->address + i * entry_size);
       bo->aux_map_address = 0;
       bo->index = -1;
       bo->refcount = 0;

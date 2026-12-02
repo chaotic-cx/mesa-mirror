@@ -309,7 +309,8 @@ anv_cmd_buffer_push_driver_values(struct anv_cmd_buffer *cmd_buffer,
          UPDATE_PUSH(push->drv_data.cs.num_workgroups[1], groupCountY);
          UPDATE_PUSH(push->drv_data.cs.num_workgroups[2], groupCountZ);
       } else {
-         uint64_t addr64 = anv_address_physical(indirect_group);
+         uint64_t addr64 =
+            anv_address_physical(cmd_buffer->device->info, indirect_group);
          uint32_t lower_addr32 = addr64 & 0xffffffff;
          uint32_t upper_addr32 = addr64 >> 32;
          UPDATE_PUSH(push->drv_data.cs.num_workgroups[0], lower_addr32);
@@ -573,10 +574,11 @@ emit_indirect_compute_walker(struct anv_cmd_buffer *cmd_buffer,
    const struct intel_cs_dispatch_info dispatch =
       brw_cs_get_dispatch_info(devinfo, &comp_state->shader->bin->info, NULL);
 
-   uint64_t indirect_addr64 = anv_address_physical(indirect_addr);
+   uint64_t indirect_addr64 = anv_address_physical(devinfo, indirect_addr);
 
    struct anv_bind_point_state *bind_state = comp_state->base;
    uint64_t push_addr64 = anv_address_physical(
+      devinfo,
       anv_state_pool_state_address(anv_device_get_dynamic_state_pool(device),
                                    bind_state->push_constants_state));
    struct compute_walker_inline_params_val inline_value = {
@@ -669,6 +671,7 @@ emit_compute_walker(struct anv_cmd_buffer *cmd_buffer,
                                       &dispatch);
 
    uint64_t push_addr64 = anv_address_physical(
+      device->info,
       anv_state_pool_state_address(anv_device_get_dynamic_state_pool(device),
                                    bind_state->push_constants_state));
    struct compute_walker_inline_params_val inline_value = {
@@ -683,7 +686,7 @@ emit_compute_walker(struct anv_cmd_buffer *cmd_buffer,
       .unaligned_x_offset = unaligned_invocations_x,
    };
    if (!anv_address_is_null(indirect_addr)) {
-      uint64_t indirect_addr64 = anv_address_physical(indirect_addr);
+      uint64_t indirect_addr64 = anv_address_physical(device->info, indirect_addr);
       inline_value.num_wg[0] = indirect_addr64 & 0xffffffff;
       inline_value.num_wg[1] = indirect_addr64 >> 32;
       inline_value.num_wg[2] = UINT32_MAX;
@@ -1017,7 +1020,8 @@ void genX(CmdDispatchIndirect2KHR)(
    ANV_FROM_HANDLE(anv_cmd_buffer, cmd_buffer, commandBuffer);
 
    genX(cmd_buffer_dispatch_indirect)(
-      cmd_buffer, anv_address_from_u64(pInfo->addressRange.address), false);
+      cmd_buffer, anv_address_from_u64(cmd_buffer->device->info,
+                                       pInfo->addressRange.address), false);
 }
 
 struct anv_address
@@ -1053,7 +1057,7 @@ genX(cmd_buffer_ray_query_globals)(struct anv_cmd_buffer *cmd_buffer)
          },
       };
       GENX(RT_DISPATCH_GLOBALS_pack)(
-         NULL,
+         &cmd_buffer->batch,
          state.map + i * align(4 * GENX(RT_DISPATCH_GLOBALS_length), 64),
          &rtdg);
    }
@@ -1086,10 +1090,11 @@ calc_local_trace_size(uint8_t local_shift[3], uint32_t global_y,
 }
 
 static struct GENX(RT_SHADER_TABLE)
-vk_sdar_to_shader_table(const VkStridedDeviceAddressRegionKHR *region)
+vk_sdar_to_shader_table(const struct intel_device_info *devinfo,
+                        const VkStridedDeviceAddressRegionKHR *region)
 {
    return (struct GENX(RT_SHADER_TABLE)) {
-      .BaseAddress = anv_address_from_u64(region->deviceAddress),
+      .BaseAddress = anv_address_from_u64(devinfo, region->deviceAddress),
       .Stride = region->stride,
    };
 }
@@ -1154,12 +1159,16 @@ cmd_buffer_emit_rt_dispatch_globals(struct anv_cmd_buffer *cmd_buffer,
       .HitGroupStride     = params->hit_sbt->stride,
       .MissGroupStride    = params->miss_sbt->stride,
       .HitGroupTable      =
-         anv_address_from_u64(params->hit_sbt->deviceAddress),
+         anv_address_from_u64(cmd_buffer->device->info,
+                              params->hit_sbt->deviceAddress),
       .MissGroupTable     =
-         anv_address_from_u64(params->miss_sbt->deviceAddress),
+         anv_address_from_u64(cmd_buffer->device->info,
+                              params->miss_sbt->deviceAddress),
 #else
-      .HitGroupTable      = vk_sdar_to_shader_table(params->hit_sbt),
-      .MissGroupTable     = vk_sdar_to_shader_table(params->miss_sbt),
+      .HitGroupTable      = vk_sdar_to_shader_table(cmd_buffer->device->info,
+                                                    params->hit_sbt),
+      .MissGroupTable     = vk_sdar_to_shader_table(cmd_buffer->device->info,
+                                                    params->miss_sbt),
 #endif
       .SWStackSize        = rt->scratch.layout.sw_stack_size / 64,
       .LaunchWidth        = params->launch_size[0],
@@ -1167,27 +1176,30 @@ cmd_buffer_emit_rt_dispatch_globals(struct anv_cmd_buffer *cmd_buffer,
       .LaunchDepth        = params->launch_size[2],
 #if GFX_VER >= 30
       .CallableGroupTable =
-         anv_address_from_u64(params->callable_sbt->deviceAddress),
+         anv_address_from_u64(cmd_buffer->device->info,
+                              params->callable_sbt->deviceAddress),
       .CallableGroupStride = params->callable_sbt->stride,
 #else
-      .CallableGroupTable = vk_sdar_to_shader_table(params->callable_sbt),
+      .CallableGroupTable = vk_sdar_to_shader_table(cmd_buffer->device->info,
+                                                    params->callable_sbt),
 #endif
    };
-   GENX(RT_DISPATCH_GLOBALS_pack)(NULL, rtdg_state.map, &rtdg);
+   GENX(RT_DISPATCH_GLOBALS_pack)(&cmd_buffer->batch, rtdg_state.map, &rtdg);
 
    return rtdg_state;
 }
 
 #if GFX_VER < 30
 static struct mi_value
-mi_build_sbt_entry(struct mi_builder *b,
+mi_build_sbt_entry(const struct intel_device_info *devinfo,
+                   struct mi_builder *b,
                    uint64_t addr_field_addr,
                    uint64_t stride_field_addr)
 {
    return mi_ior(b,
-                 mi_iand(b, mi_mem64(anv_address_from_u64(addr_field_addr)),
+                 mi_iand(b, mi_mem64(anv_address_from_u64(devinfo, addr_field_addr)),
                             mi_imm(BITFIELD64_MASK(48))),
-                 mi_ishl_imm(b, mi_mem32(anv_address_from_u64(stride_field_addr)),
+                 mi_ishl_imm(b, mi_mem32(anv_address_from_u64(devinfo, stride_field_addr)),
                                 48));
 }
 #endif
@@ -1224,7 +1236,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
       .Flags              = RT_DEPTH_TEST_LESS_EQUAL,
       .SWStackSize        = rt->scratch.layout.sw_stack_size / 64,
    };
-   GENX(RT_DISPATCH_GLOBALS_pack)(NULL, rtdg_state.map, &rtdg);
+   GENX(RT_DISPATCH_GLOBALS_pack)(&cmd_buffer->batch, rtdg_state.map, &rtdg);
 
    struct anv_address rtdg_addr =
       anv_cmd_buffer_temporary_state_address(cmd_buffer, rtdg_state);
@@ -1244,7 +1256,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                anv_address_add(
                   rtdg_addr,
                   GENX(RT_DISPATCH_GLOBALS_MissGroupTable_start) / 8)),
-            mi_build_sbt_entry(&b,
+            mi_build_sbt_entry(cmd_buffer->device->info, &b,
                                params->indirect_sbts_addr +
                                offsetof(VkTraceRaysIndirectCommand2KHR,
                                         missShaderBindingTableAddress),
@@ -1256,7 +1268,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                anv_address_add(
                   rtdg_addr,
                   GENX(RT_DISPATCH_GLOBALS_HitGroupTable_start) / 8)),
-            mi_build_sbt_entry(&b,
+            mi_build_sbt_entry(cmd_buffer->device->info, &b,
                                params->indirect_sbts_addr +
                                offsetof(VkTraceRaysIndirectCommand2KHR,
                                         hitShaderBindingTableAddress),
@@ -1268,7 +1280,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                anv_address_add(
                   rtdg_addr,
                   GENX(RT_DISPATCH_GLOBALS_CallableGroupTable_start) / 8)),
-            mi_build_sbt_entry(&b,
+            mi_build_sbt_entry(cmd_buffer->device->info, &b,
                                params->indirect_sbts_addr +
                                offsetof(VkTraceRaysIndirectCommand2KHR,
                                         callableShaderBindingTableAddress),
@@ -1283,6 +1295,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                   GENX(RT_DISPATCH_GLOBALS_MissGroupTable_start) / 8)),
             mi_mem64(
                anv_address_from_u64(
+                  cmd_buffer->device->info,
                   params->indirect_sbts_addr +
                   offsetof(VkTraceRaysIndirectCommand2KHR,
                            missShaderBindingTableAddress))));
@@ -1293,6 +1306,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                   GENX(RT_DISPATCH_GLOBALS_HitGroupTable_start) / 8)),
             mi_mem64(
                anv_address_from_u64(
+                  cmd_buffer->device->info,
                   params->indirect_sbts_addr +
                   offsetof(VkTraceRaysIndirectCommand2KHR,
                            hitShaderBindingTableAddress))));
@@ -1303,6 +1317,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                   GENX(RT_DISPATCH_GLOBALS_CallableGroupTable_start) / 8)),
             mi_mem64(
                anv_address_from_u64(
+                  cmd_buffer->device->info,
                   params->indirect_sbts_addr +
                   offsetof(VkTraceRaysIndirectCommand2KHR,
                            callableShaderBindingTableAddress))));
@@ -1315,6 +1330,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                   mi_iand(&b,
                           mi_mem32(
                              anv_address_from_u64(
+                                cmd_buffer->device->info,
                                 params->indirect_sbts_addr +
                                 offsetof(VkTraceRaysIndirectCommand2KHR,
                                          hitShaderBindingTableStride))),
@@ -1325,6 +1341,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
                   mi_iand(&b,
                           mi_mem32(
                              anv_address_from_u64(
+                                cmd_buffer->device->info,
                                 params->indirect_sbts_addr +
                                 offsetof(VkTraceRaysIndirectCommand2KHR,
                                          missShaderBindingTableStride))),
@@ -1346,6 +1363,7 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
             mi_iand(&b,
                     mi_mem32(
                        anv_address_from_u64(
+                          cmd_buffer->device->info,
                           params->indirect_sbts_addr +
                           offsetof(VkTraceRaysIndirectCommand2KHR,
                                    callableShaderBindingTableStride))),
@@ -1567,9 +1585,12 @@ cmd_buffer_trace_rays(struct anv_cmd_buffer *cmd_buffer,
       mi_builder_set_write_check(&b, true);
 
       struct mi_value launch_size[3] = {
-         mi_mem32(anv_address_from_u64(params->launch_size_addr + 0)),
-         mi_mem32(anv_address_from_u64(params->launch_size_addr + 4)),
-         mi_mem32(anv_address_from_u64(params->launch_size_addr + 8)),
+         mi_mem32(anv_address_from_u64(cmd_buffer->device->info,
+                                       params->launch_size_addr + 0)),
+         mi_mem32(anv_address_from_u64(cmd_buffer->device->info,
+                                       params->launch_size_addr + 4)),
+         mi_mem32(anv_address_from_u64(cmd_buffer->device->info,
+                                       params->launch_size_addr + 8)),
       };
 
       /* Store the original launch size into RT_DISPATCH_GLOBALS */
@@ -1621,7 +1642,8 @@ cmd_buffer_trace_rays(struct anv_cmd_buffer *cmd_buffer,
    }
 
    struct brw_rt_raygen_trampoline_params trampoline_params = {
-      .rt_disp_globals_addr = anv_address_physical(rtdg_addr),
+      .rt_disp_globals_addr = anv_address_physical(cmd_buffer->device->info,
+                                                   rtdg_addr),
       .raygen_bsr_addr =
          params->is_sbt_indirect ?
          (params->indirect_sbts_addr +

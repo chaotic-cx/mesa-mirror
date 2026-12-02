@@ -411,8 +411,8 @@ anv_dgc_fill_gfx_state(struct anv_dgc_gfx_state *state,
                      bind_state->descriptor_buffers[range->index].buffer_offset;
                } else {
                   struct anv_descriptor_set *set = bind_state->descriptors[range->index];
-                  state->push_constants.stages[gen_stage].addresses[i] = anv_address_physical(
-                     anv_descriptor_set_address(set));
+                  state->push_constants.stages[gen_stage].addresses[i] =
+                     anv_address_physical(device->info, anv_descriptor_set_address(set));
                }
                break;
 
@@ -424,7 +424,7 @@ anv_dgc_fill_gfx_state(struct anv_dgc_gfx_state *state,
             case ANV_DESCRIPTOR_SET_NULL:
             case ANV_DESCRIPTOR_SET_PER_PRIM_PADDING:
                state->push_constants.stages[gen_stage].addresses[i] =
-                  anv_address_physical(device->workaround_address);
+                  anv_address_physical(device->info, device->workaround_address);
                break;
 
             default: {
@@ -436,9 +436,8 @@ anv_dgc_fill_gfx_state(struct anv_dgc_gfx_state *state,
                if (desc->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
                   if (desc->buffer) {
                      state->push_constants.stages[gen_stage].addresses[i] =
-                        anv_address_physical(
-                           anv_address_add(desc->buffer->address,
-                                           desc->offset));
+                        anv_address_physical(device->info,
+                                             anv_address_add(desc->buffer->address, desc->offset));
                   }
                } else {
                   assert(desc->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC);
@@ -447,9 +446,9 @@ anv_dgc_fill_gfx_state(struct anv_dgc_gfx_state *state,
                         bind_state->dynamic_offsets[
                            range->set].offsets[range->dynamic_offset_index];
                      state->push_constants.stages[gen_stage].addresses[i] =
-                        anv_address_physical(
-                           anv_address_add(desc->buffer->address,
-                                           desc->offset + dynamic_offset));
+                        anv_address_physical(device->info,
+                                             anv_address_add(desc->buffer->address,
+                                                             desc->offset + dynamic_offset));
                   }
                }
 
@@ -461,7 +460,7 @@ anv_dgc_fill_gfx_state(struct anv_dgc_gfx_state *state,
                    */
                   assert(range->length * 32 <= 2048);
                   state->push_constants.stages[gen_stage].addresses[i] =
-                     anv_address_physical((struct anv_address) {
+                     anv_address_physical(device->info, (struct anv_address) {
                            .bo = device->workaround_bo,
                            .offset = 1024,
                         });
