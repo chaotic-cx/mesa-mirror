@@ -1161,6 +1161,8 @@ if (nir_is_rounding_mode_rtz(execution_mode, bit_size)) {
 } else {
    if (bit_size == 32)
       dst = fmaf(src0, src1, src2);
+   else if (bit_size == 16)
+      dst = _mesa_reduce_double_for_f16(fma(src0, src1, src2));
    else
       dst = fma(src0, src1, src2);
 }
@@ -1177,6 +1179,8 @@ if (nir_is_rounding_mode_rtz(execution_mode, bit_size)) {
 } else {
    if (bit_size == 32)
       dst = fmaf(src0, src1, src2);
+   else if (bit_size == 16)
+      dst = _mesa_reduce_double_for_f16(fma(src0, src1, src2));
    else
       dst = fma(src0, src1, src2);
 }
