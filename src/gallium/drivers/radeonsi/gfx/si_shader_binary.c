@@ -397,7 +397,7 @@ static void print_disassembly(const char *disasm, size_t nbytes,
 
    if (file) {
       fprintf(file, "Shader %s disassembly:\n", name);
-      fprintf(file, "%*s", (int)nbytes, disasm);
+      fwrite(disasm, 1, nbytes, file);
    }
 }
 
