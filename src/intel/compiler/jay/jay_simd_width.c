@@ -147,7 +147,8 @@ pass(jay_function *func)
 
             if (I->op == JAY_OPCODE_SEND) {
                if (jay_send_sfid(I) == GEN_SFID_RENDER_CACHE) {
-                  clone->src[0] = jay_imm(jay_as_uint(clone->src[0]) | 0x800);
+                  uint32_t desc_imm = jay_send_desc_imm(clone);
+                  jay_set_send_desc_imm(clone, desc_imm | 0x800);
                } else if (jay_send_sfid(I) == GEN_SFID_RAY_TRACE_ACCELERATOR) {
                   assert(clone->src[2].file == UGPR);
                   jay_def global_lo = jay_bare_reg(UGPR, 32, clone->src[2].reg);

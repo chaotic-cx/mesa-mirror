@@ -5115,8 +5115,6 @@ jay_compile_simd(const struct intel_device_info *devinfo,
       JAY_PASS(s, jay_lower_helpers);
    }
 
-   JAY_PASS(s, jay_lower_send);
-
    if (!(jay_debug & JAY_DBG_NOOPT)) {
       /* jay_assign_accumulators uses a conservative liveness analysis for
        * predication, so assign accumulators before predicating for better
@@ -5131,6 +5129,7 @@ jay_compile_simd(const struct intel_device_info *devinfo,
    }
 
    JAY_PASS(s, jay_lower_simd_width);
+   JAY_PASS(s, jay_lower_send);
    JAY_PASS(s, jay_schedule);
 
    JAY_PASS(s, jay_lower_post_sched, nir->info.float_controls_execution_mode,
