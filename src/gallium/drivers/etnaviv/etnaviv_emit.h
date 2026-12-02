@@ -81,11 +81,7 @@ etna_draw_primitives(struct etna_cmd_stream *stream, uint32_t primitive_type,
                      uint32_t start, uint32_t count)
 {
    etna_cmd_stream_reserve(stream, 4);
-
-   etna_cmd_stream_emit(stream, VIV_FE_DRAW_PRIMITIVES_HEADER_OP_DRAW_PRIMITIVES);
-   etna_cmd_stream_emit(stream, primitive_type);
-   etna_cmd_stream_emit(stream, start);
-   etna_cmd_stream_emit(stream, count);
+   etna_cs_draw_primitives(&stream->cs, primitive_type, start, count);
 }
 
 static inline void
@@ -94,13 +90,7 @@ etna_draw_indexed_primitives(struct etna_cmd_stream *stream,
                              uint32_t count, uint32_t offset)
 {
    etna_cmd_stream_reserve(stream, 5 + 1);
-
-   etna_cmd_stream_emit(stream, VIV_FE_DRAW_INDEXED_PRIMITIVES_HEADER_OP_DRAW_INDEXED_PRIMITIVES);
-   etna_cmd_stream_emit(stream, primitive_type);
-   etna_cmd_stream_emit(stream, start);
-   etna_cmd_stream_emit(stream, count);
-   etna_cmd_stream_emit(stream, offset);
-   etna_cmd_stream_emit(stream, 0);
+   etna_cs_draw_indexed_primitives(&stream->cs, primitive_type, start, count, offset);
 }
 
 /* important: this takes a vertex count, not a primitive count */
@@ -111,17 +101,8 @@ etna_draw_instanced(struct etna_cmd_stream *stream,
                     uint32_t vertex_count, uint32_t offset)
 {
    etna_cmd_stream_reserve(stream, 3 + 1);
-   etna_cmd_stream_emit(stream,
-      VIV_FE_DRAW_INSTANCED_HEADER_OP_DRAW_INSTANCED |
-      COND(indexed, VIV_FE_DRAW_INSTANCED_HEADER_INDEXED) |
-      VIV_FE_DRAW_INSTANCED_HEADER_TYPE(primitive_type) |
-      VIV_FE_DRAW_INSTANCED_HEADER_INSTANCE_COUNT_LO(instance_count & 0xffff));
-   etna_cmd_stream_emit(stream,
-      VIV_FE_DRAW_INSTANCED_COUNT_INSTANCE_COUNT_HI(instance_count >> 16) |
-      VIV_FE_DRAW_INSTANCED_COUNT_VERTEX_COUNT(vertex_count));
-   etna_cmd_stream_emit(stream,
-      VIV_FE_DRAW_INSTANCED_START_INDEX(offset));
-   etna_cmd_stream_emit(stream, 0);
+   etna_cs_draw_instanced(&stream->cs, indexed, primitive_type,
+                          instance_count, vertex_count, offset);
 }
 
 static inline void

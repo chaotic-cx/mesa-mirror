@@ -11,6 +11,9 @@
 
 #include "etna_cs.h"
 #include "hw/cmdstream.xml.h"
+#include "hw/common.xml.h"
+#include "hw/state.xml.h"
+#include "hw/state_blt.xml.h"
 #include "util/macros.h"
 
 #define ETNA_CS_LOAD_STATE_MAX_COUNT 1023
@@ -123,4 +126,75 @@ etna_cs_coalesce_emit_fixp(struct etna_cs *cs,
 {
    etna_cs_coalesce_reg(cs, coalesce, reg, true);
    etna_cs_emit(cs, value);
+}
+
+static inline void
+etna_cs_stall(struct etna_cs *cs, uint32_t from, uint32_t to)
+{
+   const bool blt = (from == SYNC_RECIPIENT_BLT) || (to == SYNC_RECIPIENT_BLT);
+
+   if (blt)
+      etna_cs_set_state(cs, VIVS_BLT_ENABLE, 1);
+
+   /* TODO: set bit 28/29 of token after BLT COPY_BUFFER */
+   etna_cs_set_state(cs, VIVS_GL_SEMAPHORE_TOKEN,
+                     VIVS_GL_SEMAPHORE_TOKEN_FROM(from) |
+                     VIVS_GL_SEMAPHORE_TOKEN_TO(to));
+
+   if (from == SYNC_RECIPIENT_FE) {
+      /* if the frontend is to be stalled, queue a STALL frontend command */
+      etna_cs_emit(cs, VIV_FE_STALL_HEADER_OP_STALL);
+      etna_cs_emit(cs, VIV_FE_STALL_TOKEN_FROM(from) |
+                       VIV_FE_STALL_TOKEN_TO(to));
+   } else {
+      /* otherwise, load the STALL token state */
+      etna_cs_set_state(cs, VIVS_GL_STALL_TOKEN,
+                        VIVS_GL_STALL_TOKEN_FROM(from) |
+                        VIVS_GL_STALL_TOKEN_TO(to));
+   }
+
+   if (blt)
+      etna_cs_set_state(cs, VIVS_BLT_ENABLE, 0);
+}
+
+static inline void
+etna_cs_draw_primitives(struct etna_cs *cs,
+                        uint32_t primitive_type, uint32_t start,
+                        uint32_t count)
+{
+   etna_cs_emit(cs, VIV_FE_DRAW_PRIMITIVES_HEADER_OP_DRAW_PRIMITIVES);
+   etna_cs_emit(cs, primitive_type);
+   etna_cs_emit(cs, start);
+   etna_cs_emit(cs, count);
+}
+
+static inline void
+etna_cs_draw_indexed_primitives(struct etna_cs *cs,
+                                uint32_t primitive_type, uint32_t start,
+                                uint32_t count, uint32_t offset)
+{
+   etna_cs_emit(cs, VIV_FE_DRAW_INDEXED_PRIMITIVES_HEADER_OP_DRAW_INDEXED_PRIMITIVES);
+   etna_cs_emit(cs, primitive_type);
+   etna_cs_emit(cs, start);
+   etna_cs_emit(cs, count);
+   etna_cs_emit(cs, offset);
+   etna_cs_emit(cs, 0);
+}
+
+/* important: this takes a vertex count, not a primitive count */
+static inline void
+etna_cs_draw_instanced(struct etna_cs *cs, bool indexed,
+                       uint32_t primitive_type, uint32_t instance_count,
+                       uint32_t vertex_count, uint32_t offset)
+{
+   etna_cs_emit(cs,
+      VIV_FE_DRAW_INSTANCED_HEADER_OP_DRAW_INSTANCED |
+      (indexed ? VIV_FE_DRAW_INSTANCED_HEADER_INDEXED : 0) |
+      VIV_FE_DRAW_INSTANCED_HEADER_TYPE(primitive_type) |
+      VIV_FE_DRAW_INSTANCED_HEADER_INSTANCE_COUNT_LO(instance_count & 0xffff));
+   etna_cs_emit(cs,
+      VIV_FE_DRAW_INSTANCED_COUNT_INSTANCE_COUNT_HI(instance_count >> 16) |
+      VIV_FE_DRAW_INSTANCED_COUNT_VERTEX_COUNT(vertex_count));
+   etna_cs_emit(cs, VIV_FE_DRAW_INSTANCED_START_INDEX(offset));
+   etna_cs_emit(cs, 0);
 }
