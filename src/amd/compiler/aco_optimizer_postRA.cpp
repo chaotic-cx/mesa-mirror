@@ -376,6 +376,13 @@ try_optimize_to_scc_zero_cmp(pr_opt_ctx& ctx, aco_ptr<Instruction>& instr)
    case aco_opcode::s_ashr_i64:
    case aco_opcode::s_abs_i32:
    case aco_opcode::s_absdiff_i32: break;
+   case aco_opcode::s_max_u32:
+      /* We can use s_or_b32 when the compare is the only use. */
+      if (ctx.uses[wr_instr->definitions[1].tempId()] ||
+          ctx.uses[wr_instr->definitions[0].tempId()] > 1)
+         return;
+      wr_instr->opcode = aco_opcode::s_or_b32;
+      break;
    default: return;
    }
 
