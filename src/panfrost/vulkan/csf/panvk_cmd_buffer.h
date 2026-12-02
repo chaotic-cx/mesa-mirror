@@ -570,7 +570,6 @@ struct panvk_cmd_buffer {
    struct panvk_pool cs_pool;
    struct panvk_pool desc_pool;
    struct panvk_pool tls_pool;
-   struct list_head push_sets;
 
    struct {
       struct u_trace uts[PANVK_SUBQUEUE_COUNT];

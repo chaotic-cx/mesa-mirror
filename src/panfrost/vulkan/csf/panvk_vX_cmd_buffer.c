@@ -889,8 +889,6 @@ panvk_reset_cmdbuf(struct vk_command_buffer *vk_cmdbuf,
 {
    struct panvk_cmd_buffer *cmdbuf =
       container_of(vk_cmdbuf, struct panvk_cmd_buffer, vk);
-   struct panvk_cmd_pool *pool =
-      container_of(vk_cmdbuf->pool, struct panvk_cmd_pool, vk);
    struct panvk_device *dev = to_panvk_device(cmdbuf->vk.base.device);
 
    vk_command_buffer_reset(&cmdbuf->vk);
@@ -898,8 +896,6 @@ panvk_reset_cmdbuf(struct vk_command_buffer *vk_cmdbuf,
    panvk_pool_reset(&cmdbuf->cs_pool);
    panvk_pool_reset(&cmdbuf->desc_pool);
    panvk_pool_reset(&cmdbuf->tls_pool);
-   list_splicetail(&cmdbuf->push_sets, &pool->push_sets);
-   list_inithead(&cmdbuf->push_sets);
 
    for (uint32_t i = 0; i < ARRAY_SIZE(cmdbuf->utrace.uts); i++) {
       struct u_trace *ut = &cmdbuf->utrace.uts[i];
@@ -919,8 +915,6 @@ panvk_destroy_cmdbuf(struct vk_command_buffer *vk_cmdbuf)
 {
    struct panvk_cmd_buffer *cmdbuf =
       container_of(vk_cmdbuf, struct panvk_cmd_buffer, vk);
-   struct panvk_cmd_pool *pool =
-      container_of(vk_cmdbuf->pool, struct panvk_cmd_pool, vk);
    struct panvk_device *dev = to_panvk_device(cmdbuf->vk.base.device);
 
    for (uint32_t i = 0; i < ARRAY_SIZE(cmdbuf->utrace.uts); i++)
@@ -932,7 +926,6 @@ panvk_destroy_cmdbuf(struct vk_command_buffer *vk_cmdbuf)
    panvk_pool_cleanup(&cmdbuf->cs_pool);
    panvk_pool_cleanup(&cmdbuf->desc_pool);
    panvk_pool_cleanup(&cmdbuf->tls_pool);
-   list_splicetail(&cmdbuf->push_sets, &pool->push_sets);
    vk_command_buffer_finish(&cmdbuf->vk);
    vk_free(&dev->vk.alloc, cmdbuf);
 }
@@ -959,7 +952,6 @@ panvk_create_cmdbuf(struct vk_command_pool *vk_pool, VkCommandBufferLevel level,
       return result;
    }
 
-   list_inithead(&cmdbuf->push_sets);
    cmdbuf->vk.dynamic_graphics_state.vi = &cmdbuf->state.gfx.dynamic.vi;
    cmdbuf->vk.dynamic_graphics_state.ms.sample_locations =
       &cmdbuf->state.gfx.dynamic.sl;

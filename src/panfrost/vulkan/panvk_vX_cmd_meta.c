@@ -78,23 +78,12 @@ static void
 meta_compute_start(struct panvk_cmd_buffer *cmdbuf,
                    struct panvk_cmd_meta_compute_save_ctx *save_ctx)
 {
-   const struct panvk_descriptor_set *set0 =
-      cmdbuf->state.compute.desc_state.sets[0];
-   struct panvk_descriptor_set *push_set0 =
-      cmdbuf->state.compute.desc_state.push_sets[0];
-
-   save_ctx->set0 = set0;
    save_ctx->table0 =
       cmdbuf->state.compute.desc_state.user_descriptor_tables[0];
    save_ctx->descriptor_model = cmdbuf->state.compute.desc_state.active_model;
-   if (push_set0 && push_set0 == set0) {
-      save_ctx->push_set0.desc_count = push_set0->desc_count;
-      save_ctx->push_set0.descs_dev_addr = push_set0->descs.dev;
-      save_ctx->push_set0.dirty =
-         BITSET_TEST(cmdbuf->state.compute.desc_state.dirty_push_sets, 0);
-      memcpy(save_ctx->push_set0.desc_storage, push_set0->descs.host,
-             push_set0->desc_count * PANVK_DESCRIPTOR_SIZE);
-   }
+   save_ctx->push_set = cmdbuf->state.compute.desc_state.push_set;
+   /* we invalidate the existing push set here to request a new alloc for meta */
+   cmdbuf->state.compute.desc_state.push_set = (struct panvk_push_set){0};
 
    save_ctx->push_constants = cmdbuf->state.push_constants;
    save_ctx->cs.shader = cmdbuf->state.compute.shader;
@@ -116,9 +105,6 @@ static void
 meta_compute_end(struct panvk_cmd_buffer *cmdbuf,
                  const struct panvk_cmd_meta_compute_save_ctx *save_ctx)
 {
-   struct panvk_descriptor_set *push_set0 =
-      cmdbuf->state.compute.desc_state.push_sets[0];
-
 #if PAN_ARCH >= 10
    struct panvk_device *dev = to_panvk_device(cmdbuf->vk.base.device);
    panvk_per_arch(panvk_instr_end_work_async)(
@@ -126,21 +112,10 @@ meta_compute_end(struct panvk_cmd_buffer *cmdbuf,
       cs_defer(dev->csf.sb.all_iters_mask, 0));
 #endif
 
-   cmdbuf->state.compute.desc_state.sets[0] = save_ctx->set0;
    cmdbuf->state.compute.desc_state.user_descriptor_tables[0] =
       save_ctx->table0;
    cmdbuf->state.compute.desc_state.active_model = save_ctx->descriptor_model;
-   if (save_ctx->push_set0.desc_count) {
-      memcpy(push_set0->descs.host, save_ctx->push_set0.desc_storage,
-             save_ctx->push_set0.desc_count * PANVK_DESCRIPTOR_SIZE);
-      push_set0->descs.dev = save_ctx->push_set0.descs_dev_addr;
-      push_set0->desc_count = save_ctx->push_set0.desc_count;
-
-      if (save_ctx->push_set0.dirty)
-         BITSET_SET(cmdbuf->state.compute.desc_state.dirty_push_sets, 0);
-      else
-         BITSET_CLEAR(cmdbuf->state.compute.desc_state.dirty_push_sets, 0);
-   }
+   cmdbuf->state.compute.desc_state.push_set = save_ctx->push_set;
 
    cmdbuf->state.push_constants = save_ctx->push_constants;
    compute_state_set_dirty(cmdbuf, PUSH_UNIFORMS);
@@ -159,22 +134,11 @@ static void
 meta_gfx_start(struct panvk_cmd_buffer *cmdbuf,
                struct panvk_cmd_meta_graphics_save_ctx *save_ctx)
 {
-   const struct panvk_descriptor_set *set0 =
-      cmdbuf->state.gfx.desc_state.sets[0];
-   struct panvk_descriptor_set *push_set0 =
-      cmdbuf->state.gfx.desc_state.push_sets[0];
-
-   save_ctx->set0 = set0;
    save_ctx->table0 = cmdbuf->state.gfx.desc_state.user_descriptor_tables[0];
    save_ctx->descriptor_model = cmdbuf->state.gfx.desc_state.active_model;
-   if (push_set0 && push_set0 == set0) {
-      save_ctx->push_set0.desc_count = push_set0->desc_count;
-      save_ctx->push_set0.descs_dev_addr = push_set0->descs.dev;
-      save_ctx->push_set0.dirty =
-         BITSET_TEST(cmdbuf->state.gfx.desc_state.dirty_push_sets, 0);
-      memcpy(save_ctx->push_set0.desc_storage, push_set0->descs.host,
-             push_set0->desc_count * PANVK_DESCRIPTOR_SIZE);
-   }
+   save_ctx->push_set = cmdbuf->state.gfx.desc_state.push_set;
+   /* we invalidate the existing push set here to request a new alloc for meta */
+   cmdbuf->state.gfx.desc_state.push_set = (struct panvk_push_set){0};
 
    save_ctx->push_constants = cmdbuf->state.push_constants;
    save_ctx->fs.shader = cmdbuf->state.gfx.fs.shader;
@@ -219,9 +183,6 @@ static void
 meta_gfx_end(struct panvk_cmd_buffer *cmdbuf,
              const struct panvk_cmd_meta_graphics_save_ctx *save_ctx)
 {
-   struct panvk_descriptor_set *push_set0 =
-      cmdbuf->state.gfx.desc_state.push_sets[0];
-
 #if PAN_ARCH >= 10
    struct panvk_device *dev = to_panvk_device(cmdbuf->vk.base.device);
    panvk_per_arch(panvk_instr_end_work_async)(
@@ -232,20 +193,9 @@ meta_gfx_end(struct panvk_cmd_buffer *cmdbuf,
       cs_defer(dev->csf.sb.all_iters_mask, 0));
 #endif
 
-   cmdbuf->state.gfx.desc_state.sets[0] = save_ctx->set0;
    cmdbuf->state.gfx.desc_state.user_descriptor_tables[0] = save_ctx->table0;
    cmdbuf->state.gfx.desc_state.active_model = save_ctx->descriptor_model;
-   if (save_ctx->push_set0.desc_count) {
-      memcpy(push_set0->descs.host, save_ctx->push_set0.desc_storage,
-             save_ctx->push_set0.desc_count * PANVK_DESCRIPTOR_SIZE);
-      push_set0->descs.dev = save_ctx->push_set0.descs_dev_addr;
-      push_set0->desc_count = save_ctx->push_set0.desc_count;
-
-      if (save_ctx->push_set0.dirty)
-         BITSET_SET(cmdbuf->state.gfx.desc_state.dirty_push_sets, 0);
-      else
-         BITSET_CLEAR(cmdbuf->state.gfx.desc_state.dirty_push_sets, 0);
-   }
+   cmdbuf->state.gfx.desc_state.push_set = save_ctx->push_set;
 
    cmdbuf->state.push_constants = save_ctx->push_constants;
    gfx_state_set_dirty(cmdbuf, VS_PUSH_UNIFORMS);

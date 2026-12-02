@@ -90,10 +90,7 @@ cmd_dispatch(struct panvk_cmd_buffer *cmdbuf, struct panvk_dispatch_info *info)
    uint64_t tsd = panvk_per_arch(cmd_dispatch_prepare_tls)(cmdbuf, cs,
                                                            &wg_count, indirect);
 
-   result = panvk_per_arch(cmd_prepare_push_descs)(
-      cmdbuf, desc_state, cs_desc_info->used_set_mask);
-   if (result != VK_SUCCESS)
-      return;
+   desc_state->push_set.consumed = true;
 
    struct pan_ptr copy_desc_job = {0};
 
