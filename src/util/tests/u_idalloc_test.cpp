@@ -102,3 +102,10 @@ TEST_F(u_idalloc_sparse_test, alloc_range_fills_whole_segment)
    EXPECT_EQ(util_idalloc_sparse_alloc_range(buf.get(), seg_ids), seg_ids);
    EXPECT_EQ(util_idalloc_sparse_alloc(buf.get()), 2 * seg_ids);
 }
+
+TEST_F(u_idalloc_sparse_test, reserve_stays_inside_segment)
+{
+   util_idalloc_sparse_reserve(buf.get(), seg_ids - 1);
+   EXPECT_EQ(buf->segment[0].num_elements,
+             UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf.get()));
+}
