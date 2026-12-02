@@ -10074,7 +10074,7 @@
         "description": "iris: make sure we set 4K alignment for external resources",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9826b6081da7c59493573a29e9c8700980fd145f",
         "notes": null
