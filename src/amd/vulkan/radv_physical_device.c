@@ -103,6 +103,10 @@ radv_sparse_enabled(const struct radv_physical_device *pdev)
    if (instance->queue_disable_flags & RADV_QUEUE_DISABLE_SPARSE)
       return false;
 
+   /* Vulkan requires at least 2 GiB of sparse address space. */
+   if (pdev->info.sparse_va_size < (1ull << 31))
+      return false;
+
    return pdev->info.has_sparse || (instance->experimental_flags & RADV_EXPERIMENTAL_SPARSE);
 }
 
