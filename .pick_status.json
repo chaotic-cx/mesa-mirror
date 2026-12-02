@@ -8824,7 +8824,7 @@
         "description": "freedreno: report YUV dmabuf formats as external-only",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "286fa7dc869dad58cb19aebd80b923b7dab847d2",
         "notes": null
