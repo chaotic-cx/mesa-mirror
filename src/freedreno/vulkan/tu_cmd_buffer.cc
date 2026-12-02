@@ -9491,6 +9491,18 @@ tu_indirect_draw_max_count(uint32_t stride)
    return MAX2(max_fetch_size / stride, 1);
 }
 
+/* Use sysmem for render passes with indirect draws, see indirect_multi_binning_quirk for the explanation. */
+template <chip CHIP>
+static void
+tu6_indirect_draw_quirk(struct tu_cmd_buffer *cmd)
+{
+   if (CHIP == A6XX && !cmd->state.rp.disable_gmem &&
+       cmd->device->physical_device->info->props.indirect_multi_binning_quirk) {
+      cmd->state.rp.disable_gmem = true;
+      cmd->state.rp.force_render_mode_reason = "Indirect draw on a630_sqe firmware (CP_DRAW_INDIRECT_MULTI hang)";
+   }
+}
+
 template <chip CHIP>
 VKAPI_ATTR void VKAPI_CALL
 tu_CmdDrawIndirect(VkCommandBuffer commandBuffer,
@@ -9503,6 +9515,7 @@ tu_CmdDrawIndirect(VkCommandBuffer commandBuffer,
    VK_FROM_HANDLE(tu_buffer, buf, _buffer);
    struct tu_cs *cs = &cmd->draw_cs;
 
+   tu6_indirect_draw_quirk<CHIP>(cmd);
    tu6_emit_empty_vs_params<CHIP>(cmd);
 
    if (cmd->device->physical_device->info->props.indirect_draw_wfm_quirk)
@@ -9550,6 +9563,7 @@ tu_CmdDrawIndexedIndirect(VkCommandBuffer commandBuffer,
    VK_FROM_HANDLE(tu_buffer, buf, _buffer);
    struct tu_cs *cs = &cmd->draw_cs;
 
+   tu6_indirect_draw_quirk<CHIP>(cmd);
    tu6_emit_empty_vs_params<CHIP>(cmd);
 
    if (cmd->device->physical_device->info->props.indirect_draw_wfm_quirk)
@@ -9702,6 +9716,7 @@ tu_CmdDrawIndirectCount(VkCommandBuffer commandBuffer,
    VK_FROM_HANDLE(tu_buffer, count_buf, countBuffer);
    struct tu_cs *cs = &cmd->draw_cs;
 
+   tu6_indirect_draw_quirk<CHIP>(cmd);
    tu6_emit_empty_vs_params<CHIP>(cmd);
 
    /* It turns out that the firmware we have for a650 only partially fixed the
@@ -9757,6 +9772,7 @@ tu_CmdDrawIndexedIndirectCount(VkCommandBuffer commandBuffer,
    VK_FROM_HANDLE(tu_buffer, count_buf, countBuffer);
    struct tu_cs *cs = &cmd->draw_cs;
 
+   tu6_indirect_draw_quirk<CHIP>(cmd);
    tu6_emit_empty_vs_params<CHIP>(cmd);
 
    draw_wfm(cmd);

@@ -143,6 +143,7 @@ a6xx_gen1_low = GPUProps(
         reg_size_vec4 = 48,
         instr_cache_size = 64,
         indirect_draw_wfm_quirk = True,
+        indirect_multi_binning_quirk = True,
         draw_auto_stale_stride_quirk = True,
         predicated_binning_quirk = True,
         depth_bounds_require_depth_test_quirk = True,
@@ -165,6 +166,7 @@ a6xx_gen1 = GPUProps(
         reg_size_vec4 = 96,
         instr_cache_size = 64,
         indirect_draw_wfm_quirk = True,
+        indirect_multi_binning_quirk = True,
         draw_auto_stale_stride_quirk = True,
         predicated_binning_quirk = True,
         depth_bounds_require_depth_test_quirk = True,
@@ -178,6 +180,7 @@ a6xx_gen2 = GPUProps(
         has_z24uint_s8uint = True,
         broken_msaa_z24s8_ubwc_quirk = True,
         indirect_draw_wfm_quirk = True,
+        indirect_multi_binning_quirk = True,
         draw_auto_stale_stride_quirk = True,
         predicated_binning_quirk = True,
         depth_bounds_require_depth_test_quirk = True, # TODO: check if true
@@ -362,7 +365,8 @@ add_gpus([
     ], A6xxGPUInfo(
         CHIP.A6XX,
         [a6xx_base, a6xx_gen1, GPUProps(draw_auto_stale_stride_quirk = False,
-                                         predicated_binning_quirk = False)],
+                                         predicated_binning_quirk = False,
+                                         indirect_multi_binning_quirk = False)],
         gmem_size = 512 * 1024,
         num_ccu = 1,
         tile_align_w = 32,
@@ -712,6 +716,7 @@ add_gpus([
             is_a702 = True,
             draw_auto_stale_stride_quirk = False,
             predicated_binning_quirk = False,
+            indirect_multi_binning_quirk = False,
             )
         ],
         gmem_size = 128 * 1024,

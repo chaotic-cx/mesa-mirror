@@ -165,6 +165,37 @@ struct fd_dev_info {
        */
       bool predicated_binning_quirk;
 
+      /* The a630_sqe firmware (all a6xx gen1 and gen2 GPUs except a620 and
+       * a702) can hang in a GMEM render pass when CP_DRAW_INDIRECT_MULTI has
+       * a draw with zero vertices (or indices) and one or more instances.
+       *
+       * Firmware logic for each draw of CP_DRAW_INDIRECT_MULTI:
+       *
+       *    if (instance_count == 0)
+       *       continue;
+       *    if (mode == BINNING || (mode == GMEM && !use_visibility)) {
+       *       if (vertex_count == 0)
+       *          continue;
+       *    }
+       *    if (mode == GMEM && use_visibility) {
+       *       draw_idx++;
+       *       if (!visible_in_bin(vis_stream, draw_idx))
+       *          continue;
+       *    }
+       *    execute draw;
+       *
+       * In the binning pass the empty draw is skipped, so it gets no entry in
+       * the visibility stream. In the rendering pass with visibility, the
+       * vertex count is not checked, so the empty draw increments draw_idx.
+       * After that, draw_idx and the visibility stream do not match, and the
+       * next visible draw hangs the GPU.
+       *
+       * The legacy CP_DRAW_INDIRECT and CP_DRAW_INDX_INDIRECT packets do not
+       * have this bug, but they cannot do multi-draw or indirect count, and
+       * copying the draw params for them is slow.
+       */
+      bool indirect_multi_binning_quirk;
+
       /* On some GPUs, the depth test needs to be enabled when the
        * depth bounds test is enabled and the depth attachment uses UBWC.
        */
