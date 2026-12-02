@@ -504,6 +504,8 @@ _mesa_CreatePerfQueryINTEL(GLuint queryId, GLuint *queryHandle)
    obj = (struct gl_perf_query_object *)ctx->pipe->new_intel_perf_query_obj(ctx->pipe,
                                                                             queryid_to_index(queryId));
    if (obj == NULL) {
+      /* Release the ID, or destroying the context would free a NULL query. */
+      _mesa_HashRemove(&ctx->PerfQuery.Objects, id);
       _mesa_error_no_memory(__func__);
       return;
    }
