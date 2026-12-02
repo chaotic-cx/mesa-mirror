@@ -9559,14 +9559,10 @@ radv_bind_ps_epilog(struct radv_cmd_buffer *cmd_buffer)
 
    cmd_buffer->state.dirty |= RADV_CMD_DIRTY(PS_EPILOG_STATE);
 
-   /* The PS epilog might eliminate these outputs depending on dynamic states. Even if mrtz is fully eliminated,
-    * we still need to update DB_SHADER_CONTROL to disable those outputs.
-    *
-    * These flags only indicate that the PS epilog is responsible for handling mrtz. The flags don't mean that
-    * mrtz is present.
+   /* The PS epilog might eliminate these outputs depending on dynamic states. Even if mrtz is fully
+    * eliminated, we still need to update DB_SHADER_CONTROL to disable those outputs.
     */
-   if (ps_epilog->key.ps.has_depth_output || ps_epilog->key.ps.has_stencil_output ||
-       ps_epilog->key.ps.has_sample_mask_output || ps_epilog->key.ps.alpha_to_coverage_via_mrtz)
+   if (previous_epilog_db_shader_control != ps_epilog->db_shader_control)
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY(DB_SHADER_CONTROL);
 
    /* For epilog PS, PBB gating ORs this epilog's DB_SHADER_CONTROL with the main PS.
