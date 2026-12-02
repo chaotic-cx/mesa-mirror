@@ -1367,7 +1367,7 @@ jay_flag_type(jay_function *func)
 }
 
 /* Represents an allocated register number with file in the top 3 bits. */
-typedef uint16_t jay_reg;
+typedef uint32_t jay_reg;
 
 /**
  * Represents a contiguous set of registers that may be clobbered for lowering
@@ -1379,7 +1379,7 @@ struct jay_temp {
    uint16_t n;
 } PACKED;
 
-static_assert(sizeof(struct jay_temp) == 4);
+static_assert(sizeof(struct jay_temp) == 6);
 
 /** Represents a set of registers that may be clobbered for lowering swaps */
 struct jay_temp_regs {
