@@ -800,6 +800,12 @@ fd_gmem_render_tiles(struct fd_batch *batch)
       sysmem = true;
    }
 
+   /* See indirect_multi_binning_quirk. */
+   if (batch->apply_indirect_multi_binning_quirk) {
+      assert(ctx->emit_sysmem_prep);
+      sysmem = true;
+   }
+
    fd_reset_wfi(batch);
 
    ctx->stats.batch_total++;

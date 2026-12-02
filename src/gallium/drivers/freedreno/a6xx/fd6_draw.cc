@@ -506,6 +506,10 @@ draw_vbos(struct fd_context *ctx, const struct pipe_draw_info *info,
             dst_offset_dp = 0;
 
          draw_emit_indirect<DRAW>(cs, &draw0, info, indirect, index_offset, dst_offset_dp);
+
+         /* See indirect_multi_binning_quirk for the explanation. */
+         if (CHIP == A6XX && ctx->screen->info->props.indirect_multi_binning_quirk)
+            ctx->batch->apply_indirect_multi_binning_quirk = true;
       }
    } else {
       draw_emit<DRAW>(cs, &draw0, info, &draws[0], index_offset);
