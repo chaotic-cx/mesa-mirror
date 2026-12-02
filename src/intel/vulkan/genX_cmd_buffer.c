@@ -2528,6 +2528,7 @@ genX(cmd_buffer_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer)
          }
       }
 #endif
+      cmd_buffer->state.rhwo_optimization_set = true;
       cmd_buffer->state.rhwo_optimization_enabled =
          cmd_buffer->state.pending_rhwo_optimization_enabled;
    }
@@ -4631,6 +4632,12 @@ genX(CmdExecuteCommands)(
       if (secondary->state.gfx.hiz_planes_disabled != U_TRISTATE_UNSET) {
          container->state.gfx.hiz_planes_disabled =
             secondary->state.gfx.hiz_planes_disabled;
+      }
+
+      if (secondary->state.rhwo_optimization_set) {
+         container->state.rhwo_optimization_enabled =
+            container->state.pending_rhwo_optimization_enabled =
+            secondary->state.rhwo_optimization_enabled;
       }
 
       container->state.gfx.viewport_set |= secondary->state.gfx.viewport_set;
