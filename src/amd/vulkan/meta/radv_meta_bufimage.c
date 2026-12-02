@@ -9,6 +9,7 @@
 #include "radv_entrypoints.h"
 #include "radv_formats.h"
 #include "radv_meta.h"
+#include "radv_sdma.h"
 #include "vk_shader_module.h"
 
 /*
@@ -270,7 +271,22 @@ fixup_gfx9_cs_copy(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_bl
        hw_mip_extent.height >= mip_offset.y + mip_extent.height)
       return;
 
-   if (!to_image) {
+   if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
+      ASSERTED const VkImageSubresourceLayers subresource = {
+         .aspectMask = img_bsurf->aspect_mask,
+         .mipLevel = img_bsurf->level,
+         .baseArrayLayer = img_bsurf->layer,
+         .layerCount = 1,
+      };
+
+      assert(
+         !radv_sdma_supports_image(cmd_buffer, img_bsurf->image, img_bsurf->current_layout, &subresource, to_image));
+
+      /* Wait on SDMA for the ACE copy to finish. */
+      cmd_buffer->gang.sem.follower_value++;
+      if (radv_flush_gang_follower_semaphore(cmd_buffer))
+         radv_wait_gang_follower(cmd_buffer);
+   } else if (!to_image) {
       /* If we are writing to a buffer, then we need to wait for the compute
        * shader to finish because it may write over the unaddressable texels
        * while we're fixing them. If we're writing to an image, we do not need
