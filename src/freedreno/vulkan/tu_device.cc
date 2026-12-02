@@ -3567,15 +3567,72 @@ vk_icdGetInstanceProcAddr(VkInstance instance, const char *pName)
 }
 
 static VkResult
-tu_add_to_heap(struct tu_device *dev, struct tu_bo *bo)
+tu_heap_try_add(struct tu_device *dev, uint64_t size)
 {
    struct tu_memory_heap *mem_heap = &dev->physical_device->heap;
-   if (!vk_memory_budget_try_add(dev->physical_device->memory_budget, 0,
-                                 bo->size, mem_heap->size)) {
-      tu_bo_finish(dev, bo);
+   if (size > mem_heap->size ||
+       !vk_memory_budget_try_add(dev->physical_device->memory_budget, 0,
+                                 size, mem_heap->size)) {
       return vk_errorf(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY,
                        "Out of heap memory");
    }
+   return VK_SUCCESS;
+}
+
+static VkResult
+tu_add_to_heap(struct tu_device *dev, struct tu_bo *bo)
+{
+   VkResult result = tu_heap_try_add(dev, bo->size);
+   if (result != VK_SUCCESS)
+      tu_bo_finish(dev, bo);
+   return result;
+}
+
+static VkResult
+tu_alloc_heap_bo(struct tu_device *dev,
+                 struct vk_object_base *base,
+                 struct tu_bo **out_bo,
+                 uint64_t size,
+                 uint64_t align,
+                 uint64_t client_iova,
+                 VkMemoryPropertyFlags mem_property,
+                 enum tu_bo_alloc_flags flags,
+                 struct tu_sparse_vma *lazy_vma,
+                 const char *name)
+{
+   uint64_t aligned_size = align64(size, os_page_size);
+   if (aligned_size < size)
+      return vk_errorf(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY,
+                       "Out of heap memory");
+
+   VkResult result = tu_heap_try_add(dev, aligned_size);
+   if (result != VK_SUCCESS)
+      return result;
+
+   result = tu_bo_init_new_explicit_iova(
+      dev, base, out_bo, aligned_size, align, client_iova, mem_property,
+      flags, lazy_vma, name);
+   if (result != VK_SUCCESS) {
+      vk_memory_budget_sub(dev->physical_device->memory_budget, 0,
+                           aligned_size);
+      return result;
+   }
+
+   /* KGSL may pad mmapsize beyond os_page_size. */
+   if ((*out_bo)->size > aligned_size) {
+      result = tu_heap_try_add(dev, (*out_bo)->size - aligned_size);
+      if (result != VK_SUCCESS) {
+         vk_memory_budget_sub(dev->physical_device->memory_budget, 0,
+                              aligned_size);
+         tu_bo_finish(dev, *out_bo);
+         *out_bo = NULL;
+         return result;
+      }
+   } else if ((*out_bo)->size < aligned_size) {
+      vk_memory_budget_sub(dev->physical_device->memory_budget, 0,
+                           aligned_size - (*out_bo)->size);
+   }
+
    return VK_SUCCESS;
 }
 
@@ -3603,7 +3660,7 @@ _tu_init_memory(struct tu_device *device,
                                   size, align,
                                   client_address);
    } else {
-      result = tu_bo_init_new_explicit_iova(
+      result = tu_alloc_heap_bo(
          device, &mem->vk.base, &mem->bo, size, align,
          client_address, mem_property, alloc_flags, NULL, name);
    }
@@ -3638,15 +3695,8 @@ tu_create_memory(struct tu_device *device,
       return result;
    }
 
-   if (!mem->lazy) {
-      result = tu_add_to_heap(device, mem->bo);
+   if (!mem->lazy)
       mem->iova = mem->bo->iova;
-
-      if (result != VK_SUCCESS) {
-         vk_object_free(&device->vk, NULL, mem);
-         return result;
-      }
-   }
 
    *mem_out = mem;
    return VK_SUCCESS;
@@ -3733,12 +3783,6 @@ tu_AllocateMemory(VkDevice _device,
 
    assert(pAllocateInfo->sType == VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO);
 
-   struct tu_memory_heap *mem_heap = &device->physical_device->heap;
-   uint64_t mem_heap_used =
-      vk_memory_budget_used(device->physical_device->memory_budget, 0);
-   if (mem_heap_used > mem_heap->size)
-      return vk_error(device, VK_ERROR_OUT_OF_DEVICE_MEMORY);
-
    mem = static_cast<struct tu_device_memory *>(vk_device_memory_create(
       &device->vk, pAllocateInfo, pAllocator, sizeof(*mem)));
    if (mem == NULL)
@@ -3786,6 +3830,8 @@ tu_AllocateMemory(VkDevice _device,
       result =
          tu_bo_init_dmabuf(device, &mem->bo, pAllocateInfo->allocationSize,
                            alignment, alloc_flags, fd_info->fd);
+      if (result == VK_SUCCESS)
+         result = tu_add_to_heap(device, mem->bo);
       if (result == VK_SUCCESS) {
          /* take ownership and close the fd */
          close(fd_info->fd);
@@ -3797,6 +3843,8 @@ tu_AllocateMemory(VkDevice _device,
       size_t size = lseek(handle->data[0], 0, SEEK_END);
       result = tu_bo_init_dmabuf(device, &mem->bo, size, alignment, alloc_flags,
                                  handle->data[0]);
+      if (result == VK_SUCCESS)
+         result = tu_add_to_heap(device, mem->bo);
 #else
       result = VK_ERROR_FEATURE_NOT_PRESENT;
 #endif
@@ -3836,10 +3884,8 @@ tu_AllocateMemory(VkDevice _device,
                                name);
    }
 
-   if (result == VK_SUCCESS && !mem->lazy) {
-      result = tu_add_to_heap(device, mem->bo);
+   if (result == VK_SUCCESS && !mem->lazy)
       mem->iova = mem->bo->iova;
-   }
 
    if (result != VK_SUCCESS) {
       vk_device_memory_destroy(&device->vk, pAllocator, &mem->vk);
@@ -3918,20 +3964,9 @@ tu_allocate_lazy_memory(struct tu_device *dev,
          snprintf(name, ARRAY_SIZE(name), "lazy vkAlloc(%ldkb)",
                   static_cast<long>(DIV_ROUND_UP(mem->size, 1024)));
       result =
-         tu_bo_init_new_explicit_iova(dev, &mem->vk.base,
-                                      &mem->bo, mem->size, 0, 0, 0,
-                                      TU_BO_ALLOC_NO_FLAGS,
-                                      &mem->lazy_vma, name);
+         tu_alloc_heap_bo(dev, &mem->vk.base, &mem->bo, mem->size, 0, 0, 0,
+                          TU_BO_ALLOC_NO_FLAGS, &mem->lazy_vma, name);
       mem->lazy_initialized = true;
-
-      if (result == VK_SUCCESS) {
-         result = tu_add_to_heap(dev, mem->bo);
-
-         if (result != VK_SUCCESS) {
-            tu_bo_finish(dev, mem->bo);
-            mem->bo = NULL;
-         }
-      }
    }
    mtx_unlock(&mem->lazy_mutex);
 
