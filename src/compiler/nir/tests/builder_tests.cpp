@@ -69,6 +69,7 @@ protected:
 
 /* Allow grouping the tests while still sharing the helpers. */
 class nir_extract_bits_test : public nir_builder_test {};
+class nir_constant_folding_test : public nir_builder_test {};
 
 } // namespace
 
@@ -123,4 +124,25 @@ TEST_F(nir_extract_bits_test, mixed_bit_sizes)
 
    ASSERT_EQ(nir_src_comp_as_uint(val, 0), 0x06050403);
    ASSERT_EQ(nir_src_comp_as_uint(val, 1), 0x0a090807);
+}
+
+TEST_F(nir_constant_folding_test, ffma_fp16_no_double_rounding)
+{
+   /* Exact 16-bit FMA lands just above an even-tie binary16 midpoint, where
+    * rounding double -> float -> half double-rounds down to the even value.
+    */
+   store_test_val(nir_ffma(b, nir_imm_intN_t(b, 0x3c20, 16),
+                           nir_imm_intN_t(b, 0x3c10, 16),
+                           nir_imm_intN_t(b, 0x0001, 16)));
+   store_test_val(nir_ffma_weak(b, nir_imm_intN_t(b, 0x5801, 16),
+                                nir_imm_intN_t(b, 0x3bff, 16),
+                                nir_imm_intN_t(b, 0x0401, 16)));
+
+   NIR_PASS(_, b->shader, nir_opt_constant_folding);
+
+   nir_src val0 = nir_src_for_ssa(test_val(0));
+   nir_src val1 = nir_src_for_ssa(test_val(1));
+
+   ASSERT_EQ(nir_src_as_uint(val0), 0x3c31u);
+   ASSERT_EQ(nir_src_as_uint(val1), 0x5801u);
 }
