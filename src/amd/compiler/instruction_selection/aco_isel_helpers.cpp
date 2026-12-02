@@ -32,6 +32,7 @@ _isel_err(isel_context* ctx, const char* file, unsigned line, const nir_instr* i
 
    _aco_err(ctx->program, file, line, out);
    free(out);
+   abort();
 }
 
 void

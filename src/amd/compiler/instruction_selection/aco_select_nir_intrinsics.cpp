@@ -1296,10 +1296,8 @@ visit_store_output(isel_context* ctx, nir_intrinsic_instr* instr)
 
    if (ls_need_output || ps_need_output) {
       bool stored_to_temps = store_output_to_temps(ctx, instr);
-      if (!stored_to_temps) {
+      if (!stored_to_temps)
          isel_err(nir_def_instr(instr->src[1].ssa), "Unimplemented output offset instruction");
-         abort();
-      }
    } else {
       UNREACHABLE("Shader stage not implemented");
    }
@@ -5211,8 +5209,6 @@ visit_intrinsic(isel_context* ctx, nir_intrinsic_instr* instr)
    }
    default:
       isel_err(&instr->instr, "Unimplemented intrinsic instr");
-      abort();
-
       break;
    }
 }
