@@ -12904,7 +12904,7 @@
         "description": "radv: fix RADV_GF12_HIZ_WA_FULL_REZ with PS epilogs",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "128a3e1b452d3c8a322be0f5aa00fc98fc829781",
         "notes": null
