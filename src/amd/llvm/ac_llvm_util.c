@@ -105,7 +105,9 @@ static LLVMTargetMachineRef ac_create_target_machine(enum radeon_family family,
       fprintf(stderr, "amd: LLVM doesn't support %s, bailing out...\n", subarch);
       return NULL;
    }
-   triple_len = snprintf(triple, sizeof(triple), "%s%s", subarch, vendor_os);
+   /* The mesa3d OS carries the Mesa version, e.g. amdgpu9.00-mesa-mesa3d27.0.0. */
+   const char *os_version = (tm_options & AC_TM_SUPPORTS_SPILL) ? PACKAGE_VERSION_NUMERIC : "";
+   triple_len = snprintf(triple, sizeof(triple), "%s%s%s", subarch, vendor_os, os_version);
    const char *name = "";
 #else
    triple_len = snprintf(triple, sizeof(triple), "amdgcn%s", vendor_os);

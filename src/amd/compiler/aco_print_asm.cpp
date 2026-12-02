@@ -348,7 +348,7 @@ print_asm_llvm(Program* program, enum radeon_family family, std::vector<uint32_t
 #endif
 
 #if LLVM_VERSION_MAJOR >= 24
-   std::string triple = std::string(ac_get_llvm_subarch_name(family)) + "-mesa-mesa3d";
+   std::string triple = std::string(ac_get_llvm_subarch_name(family)) + "-mesa-mesa3d" PACKAGE_VERSION_NUMERIC;
    const char* cpu = "";
 #else
    std::string triple = "amdgcn-mesa-mesa3d";

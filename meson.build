@@ -93,6 +93,8 @@ pre_args = [
   '-D__STDC_FORMAT_MACROS',
   '-D__STDC_LIMIT_MACROS',
   '-DPACKAGE_VERSION="@0@"'.format(project_version),
+  # Just the numeric major.minor.patch, without suffixes like -devel or -rc1.
+  '-DPACKAGE_VERSION_NUMERIC="@0@"'.format(meson.project_version().split('-')[0]),
 ]
 # Arguments for c or cpp compiler, can be compiler options
 c_cpp_args = []
