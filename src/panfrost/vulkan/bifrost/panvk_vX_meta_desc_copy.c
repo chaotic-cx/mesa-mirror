@@ -414,14 +414,12 @@ panvk_per_arch(meta_get_copy_desc_job)(
          desc_info->others.count[i] +
          (i > 0 ? copy_info.desc_copy.limits[i - 1] : 0);
 
-   for (uint32_t i = 0; i < ARRAY_SIZE(desc_state->sets); i++) {
-      const struct panvk_descriptor_set *set = desc_state->sets[i];
-
-      if (!set)
-         continue;
-
-      copy_info.sets[i] = set->descs.dev;
-      copy_info.set_desc_counts[i] = set->desc_count;
+   for (uint32_t i = 0; i < ARRAY_SIZE(desc_state->user_descriptor_tables);
+        i++) {
+      const struct panvk_descriptor_table *table =
+         &desc_state->user_descriptor_tables[i];
+      copy_info.sets[i] = table->dev_addr;
+      copy_info.set_desc_counts[i] = table->desc_count;
    }
 
    for (uint32_t i = 0; i < ARRAY_SIZE(desc_info->others.count); i++) {

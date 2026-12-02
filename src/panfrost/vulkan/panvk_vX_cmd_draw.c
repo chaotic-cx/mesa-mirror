@@ -1010,7 +1010,7 @@ panvk_per_arch(cmd_prepare_draw_sysvals)(struct panvk_cmd_buffer *cmdbuf,
    for (uint32_t i = 0; i < MAX_SETS; i++) {
       if (used_set_mask & BITFIELD_BIT(i)) {
          set_gfx_sysval(cmdbuf, dirty_sysvals, desc.sets[i],
-                        desc_state->sets[i]->descs.dev);
+                        desc_state->user_descriptor_tables[i].dev_addr);
       }
    }
 #endif

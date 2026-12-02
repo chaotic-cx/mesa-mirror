@@ -44,6 +44,10 @@ cmd_desc_state_bind_sets(struct panvk_descriptor_state *desc_state,
       desc_state->active_model = PANVK_DESCRIPTOR_MODEL_SETS;
 
       if (set) {
+         desc_state->user_descriptor_tables[set_idx].dev_addr = set->descs.dev;
+         desc_state->user_descriptor_tables[set_idx].desc_count =
+            set->desc_count;
+
          for (unsigned b = 0; b < set->layout->dyn_buf_count; b++) {
             desc_state->dyn_buf_offsets[set_idx][b] =
                info->pDynamicOffsets[dynoffset_idx++];
@@ -285,31 +289,14 @@ panvk_per_arch(cmd_prepare_shader_res_table)(
       }
 
       for (uint32_t i = 0; i < first_unused_set; i++) {
-         const struct panvk_descriptor_set *set = desc_state->sets[i];
-         const struct panvk_descriptor_buffer *buffer =
-            &desc_state->descriptor_buffers[i];
+         const struct panvk_descriptor_table *table =
+            &desc_state->user_descriptor_tables[i];
 
          pan_pack(&res_table[i + 1], RESOURCE, cfg) {
             if (desc_info->used_set_mask & BITFIELD_BIT(i)) {
+               cfg.address = table->dev_addr;
                cfg.contains_descriptors = true;
-
-               /* with sets we always pick the sets. with buffers, sets are
-                * invalid.. except for push sets, which we treat as descriptor
-                * sets. hence this weird dance here by only using buffers if the
-                * descriptor set in the given index is NULL.
-                * TODO: fix this alongside the heap changes in panfrost/mesa#268
-                */
-               if (set != NULL) {
-                  cfg.address = set->descs.dev;
-                  cfg.size = set->desc_count * PANVK_DESCRIPTOR_SIZE;
-               } else if (desc_state->active_model ==
-                          PANVK_DESCRIPTOR_MODEL_BUFFERS) {
-                  cfg.address = buffer->dev_addr;
-                  cfg.size = buffer->desc_count * PANVK_DESCRIPTOR_SIZE;
-               } else {
-                  /* this is UB, do nothing? `\(-_-)/` */
-                  assert(false && "neither a descriptor set nor a descriptor buffer is bound here!");
-               }
+               cfg.size = table->desc_count * PANVK_DESCRIPTOR_SIZE;
             } else {
                cfg.address = 0;
                cfg.contains_descriptors = false;
@@ -355,6 +342,9 @@ panvk_per_arch(cmd_prepare_push_descs)(struct panvk_cmd_buffer *cmdbuf,
       memcpy(ptr.cpu, push_set->descs.host,
              push_set->desc_count * PANVK_DESCRIPTOR_SIZE);
       push_set->descs.dev = ptr.gpu;
+
+      desc_state->user_descriptor_tables[i].dev_addr = push_set->descs.dev;
+      desc_state->user_descriptor_tables[i].desc_count = push_set->desc_count;
 
       BITSET_CLEAR(desc_state->dirty_push_sets, i);
    }
@@ -492,9 +482,10 @@ panvk_set_descriptor_buffer_offset(
       const uint32_t buffer_idx = info->pBufferIndices[i];
       const uint64_t offset = info->pOffsets[i];
 
-      desc_state->descriptor_buffers[set_idx].dev_addr =
+      desc_state->user_descriptor_tables[set_idx].dev_addr =
          cmdbuf->state.descriptor_buffers[buffer_idx] + offset;
-      desc_state->descriptor_buffers[set_idx].desc_count = layout->desc_count;
+      desc_state->user_descriptor_tables[set_idx].desc_count =
+         layout->desc_count;
 
       /* DB binding overrides previously bound sets. */
       if (desc_state->sets[set_idx] &&
@@ -580,8 +571,8 @@ write_embedded_samplers_as_db(struct panvk_cmd_buffer *cmdbuf,
          binding_layout->immutable_samplers[0]->descs[0];
    }
 
-   desc_state->descriptor_buffers[set].dev_addr = ptr.gpu;
-   desc_state->descriptor_buffers[set].desc_count = layout->desc_count;
+   desc_state->user_descriptor_tables[set].dev_addr = ptr.gpu;
+   desc_state->user_descriptor_tables[set].desc_count = layout->desc_count;
    desc_state->active_model = PANVK_DESCRIPTOR_MODEL_BUFFERS;
 
    if (desc_state->sets[set] &&

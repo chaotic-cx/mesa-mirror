@@ -61,7 +61,7 @@ panvk_per_arch(cmd_prepare_dispatch_sysvals)(
    for (uint32_t i = 0; i < MAX_SETS; i++) {
       if (cs_desc_info->used_set_mask & BITFIELD_BIT(i)) {
          set_compute_sysval(cmdbuf, dirty_sysvals, desc.sets[i],
-                            desc_state->sets[i]->descs.dev);
+                            desc_state->user_descriptor_tables[i].dev_addr);
       }
    }
 #endif
