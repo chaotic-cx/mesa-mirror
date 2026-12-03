@@ -31,12 +31,12 @@ lower_send_desc_mlen(jay_function *func,
 
       for (unsigned i = 0; i <= jay_num_isa_srcs(I) - 3; ++i) {
          jay_def x = i == 0 ? I->dst : I->src[2 + i];
-         unsigned len = jay_num_values(x);
+         unsigned len = jay_num_regs(x);
 
          if (x.file == UGPR) {
-            len = DIV_ROUND_UP(len, jay_ugpr_per_grf(func->shader));
+            len = DIV_ROUND_UP(len, jay_ugpr_per_grf(func->shader) * 2);
          } else {
-            len *= jay_grf_per_gpr_at_width(func->shader, simd);
+            len = (len * jay_grf_per_gpr_at_width(func->shader, simd)) / 2;
          }
 
          if (i != 0 && gather) {
