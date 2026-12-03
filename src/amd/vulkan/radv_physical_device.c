@@ -1302,7 +1302,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
       /* VK_EXT_map_memory_placed */
       .memoryMapPlaced = true,
       .memoryMapRangePlaced = false,
-      .memoryUnmapReserve = true,
+      .memoryUnmapReserve = !pdev->info.is_virtio,
 
       /* VK_EXT_multi_draw */
       .multiDraw = true,
