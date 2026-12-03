@@ -28,6 +28,7 @@
 #include "util/u_memory.h"
 
 static void radv_amdgpu_winsys_bo_destroy(struct radeon_winsys *_ws, struct radeon_winsys_bo *_bo);
+static void radv_amdgpu_winsys_bo_unmap(struct radeon_winsys *_ws, struct radeon_winsys_bo *_bo, bool replace);
 
 static int
 radv_amdgpu_bo_va_op(struct radv_amdgpu_winsys *ws, uint32_t bo_handle, uint64_t offset, uint64_t size, uint64_t addr,
@@ -376,8 +377,7 @@ radv_amdgpu_winsys_bo_destroy(struct radeon_winsys *_ws, struct radeon_winsys_bo
       return;
    }
 
-   if (bo->cpu_map)
-      munmap(bo->cpu_map, bo->base.size);
+   radv_amdgpu_winsys_bo_unmap(_ws, _bo, false);
 
    if (ws->debug_all_bos)
       radv_amdgpu_global_bo_list_del(ws, bo);
@@ -732,6 +732,8 @@ radv_amdgpu_winsys_bo_map(struct radeon_winsys *_ws, struct radeon_winsys_bo *_b
 
       if (ac_drm_bo_cpu_map(ws->dev, bo->bo, &data))
          return NULL;
+
+      bo->cpu_map = data;
       return data;
    }
 #endif
