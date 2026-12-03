@@ -7554,7 +7554,7 @@
         "description": "nir/opt_algebraic: fix bfe/bfm d3d cleanup patterns",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
