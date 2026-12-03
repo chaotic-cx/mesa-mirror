@@ -35,6 +35,22 @@ struct instruction_req {
    unsigned ugpr;
 };
 
+/*
+ * Associate a stride with an operand. If we must use 16-bit strides (for fp16),
+ * return 16-bit. But where we have a choice, prefer 32-bit to reduce shuffling.
+ */
+static enum jay_stride
+assumed_stride(jay_inst *I, signed i)
+{
+   enum jay_stride min_stride = i >= 0 ? jay_src_stride_minmax(I, i, false) :
+                                         jay_dst_stride_minmax(I, false);
+   enum jay_stride max_stride = i >= 0 ? jay_src_stride_minmax(I, i, true) :
+                                         jay_dst_stride_minmax(I, true);
+
+   bool allow_4 = (min_stride <= JAY_STRIDE_4 && JAY_STRIDE_4 <= max_stride);
+   return allow_4 ? JAY_STRIDE_4 : min_stride;
+}
+
 static struct instruction_req
 analyze_per_inst(jay_shader *shader, unsigned base_split)
 {
@@ -69,12 +85,8 @@ analyze_per_inst(jay_shader *shader, unsigned base_split)
                   assert(jay_dst_stride_minmax(I, true) == JAY_STRIDE_4);
                }
                local.gpr_split += size;
-            } else if (x.file == GPR && i >= 0) {
-               enum jay_stride min_stride = jay_src_stride_minmax(I, i, false);
-               local.gpr[min_stride] += size;
             } else if (x.file == GPR) {
-               enum jay_stride min_stride = jay_dst_stride_minmax(I, false);
-               local.gpr[min_stride] += size;
+               local.gpr[assumed_stride(I, i)] += size;
             }
          }
       }
@@ -477,19 +489,11 @@ jay_partition_grf(jay_shader *shader)
     * 32-bit to avoid divsion by zero. This reflects our intuition that shaders
     * heavy on 16-bit (or 64-bit) arithmetic should have more 16-bit (or 64-bit)
     * registers overall.
-    *
-    * fp16 needs actual 16-bit strides, but for u16 we may as well treat as
-    * 32-bit. This results in less shuffling in practice.
     */
    unsigned counts[3] = { [JAY_STRIDE_4] = 1 };
    jay_foreach_inst_in_shader(shader, block, I) {
       if (I->dst.file == GPR) {
-         if (jay_dst_stride_minmax(I, false) == JAY_STRIDE_2 &&
-             jay_dst_stride_minmax(I, true) >= JAY_STRIDE_4) {
-            counts[JAY_STRIDE_4] += jay_num_values(I->dst);
-         } else {
-            counts[jay_dst_stride_minmax(I, false)] += jay_num_values(I->dst);
-         }
+         counts[assumed_stride(I, -1)] += jay_num_values(I->dst);
       }
    }
 
