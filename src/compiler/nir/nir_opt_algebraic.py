@@ -1670,12 +1670,12 @@ optimizations.extend([
    (('sne', ('sge', a, b), 0.0), ('sge', a, b)),
    (('seq', ('seq', a, b), 0.0), ('sne', a, b)),
    (('seq', ('sne', a, b), 0.0), ('seq', a, b)),
-   (('seq', ('slt', a, b), 0.0), ('sge', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
-   (('seq', ('sge', a, b), 0.0), ('slt', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
+   (('seq', ('slt(nnan)', a, b), 0.0), ('sge', a, b)),
+   (('seq', ('sge(nnan)', a, b), 0.0), ('slt', a, b)),
    (('sne', ('seq', a, b), 1.0), ('sne', a, b)),
    (('sne', ('sne', a, b), 1.0), ('seq', a, b)),
-   (('sne', ('slt', a, b), 1.0), ('sge', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
-   (('sne', ('sge', a, b), 1.0), ('slt', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
+   (('sne', ('slt(nnan)', a, b), 1.0), ('sge', a, b)),
+   (('sne', ('sge(nnan)', a, b), 1.0), ('slt', a, b)),
 
    # Vulkan allows us to use any rounding mode, so choose rtz because it's simple.
    # Avoid some NaNs being converted to Inf if the lsb are cut off.
@@ -1771,12 +1771,12 @@ optimizations.extend([
    (('fneu', ('sge', a, b), 0.0), ('fge', a, b)),
    (('feq', ('seq', a, b), 0.0), ('fneu', a, b)),
    (('feq', ('sne', a, b), 0.0), ('feq', a, b)),
-   (('feq', ('slt', a, b), 0.0), ('fge', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
-   (('feq', ('sge', a, b), 0.0), ('flt', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
+   (('feq', ('slt(nnan)', a, b), 0.0), ('fge', a, b)),
+   (('feq', ('sge(nnan)', a, b), 0.0), ('flt', a, b)),
    (('fneu', ('seq', a, b), 1.0), ('fneu', a, b)),
    (('fneu', ('sne', a, b), 1.0), ('feq', a, b)),
-   (('fneu', ('slt', a, b), 1.0), ('fge', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
-   (('fneu', ('sge', a, b), 1.0), ('flt', a, b), 'true', TestStatus.XFAIL), # XFAIL is that a=NaN, b=0.0 produces the wrong answer
+   (('fneu', ('slt(nnan)', a, b), 1.0), ('fge', a, b)),
+   (('fneu', ('sge(nnan)', a, b), 1.0), ('flt', a, b)),
 
    (('fneu', ('fneg', a), a), ('fneu', a, 0.0)),
    (('feq', ('fneg', a), a), ('feq', a, 0.0)),
