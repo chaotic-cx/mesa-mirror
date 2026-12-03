@@ -1325,8 +1325,8 @@ tu_get_properties(struct tu_physical_device *pdevice,
       pdevice->info->props.line_width_max == 1.0 ? 0.0 : 0.5;
    props->strictLines = !pdevice->info->props.is_a702;
    props->standardSampleLocations = true;
-   props->optimalBufferCopyOffsetAlignment = 128;
-   props->optimalBufferCopyRowPitchAlignment = 128;
+   props->optimalBufferCopyOffsetAlignment = 64;
+   props->optimalBufferCopyRowPitchAlignment = 64;
    props->nonCoherentAtomSize = 64;
 
    props->apiVersion =
