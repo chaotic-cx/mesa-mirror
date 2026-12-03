@@ -2743,15 +2743,21 @@ optimizations.extend([
    (('bfm', 'bits', ('iand', 31, 'offset')), ('bfm', 'bits', 'offset')),
    (('bfm', ('iand', 31, 'bits'), 'offset'), ('bfm', 'bits', 'offset')),
 
-   # Optimizations for ubitfield_extract(value, offset, umin(bits, 32-(offset&0x1f))) and such
+   # Optimizations for ubitfield_extract(value, offset, umin(bits & 0x1f, 32-(offset&0x1f))) and such
    (('ult', a, ('umin', ('iand', a, b), c)), False),
    (('ult', 31, ('umin', '#bits(is_ult_32)', a)), False),
-   (('ubfe', 'value', 'offset', ('umin', 'width', ('iadd', 32, ('ineg', ('iand', 31, 'offset'))))),
-    ('ubfe', 'value', 'offset', 'width'), 'true', TestStatus.XFAIL),
-   (('ibfe', 'value', 'offset', ('umin', 'width', ('iadd', 32, ('ineg', ('iand', 31, 'offset'))))),
-    ('ibfe', 'value', 'offset', 'width'), 'true', TestStatus.XFAIL),
-   (('bfm', ('umin', 'width', ('iadd', 32, ('ineg', ('iand', 31, 'offset')))), 'offset'),
-    ('bfm', 'width', 'offset'), 'true', TestStatus.XFAIL),
+   (('ubfe', 'value', 'offset', ('umin', ('iand', 'width', 31), ('iadd', 32, ('ineg', ('iand', 31, 'offset'))))),
+    ('ubfe', 'value', 'offset', 'width')),
+   (('ubfe', 'value', 'offset', ('umin', '#width(is_ult_32)', ('iadd', 32, ('ineg', ('iand', 31, 'offset'))))),
+    ('ubfe', 'value', 'offset', 'width')),
+   (('ibfe', 'value', 'offset', ('umin', ('iand', 'width', 31), ('iadd', 32, ('ineg', ('iand', 31, 'offset'))))),
+    ('ibfe', 'value', 'offset', 'width')),
+   (('ibfe', 'value', 'offset', ('umin', '#width(is_ult_32)', ('iadd', 32, ('ineg', ('iand', 31, 'offset'))))),
+    ('ibfe', 'value', 'offset', 'width')),
+   (('bfm', ('umin', ('iand', 'width', 31), ('iadd', 32, ('ineg', ('iand', 31, 'offset')))), 'offset'),
+    ('bfm', 'width', 'offset')),
+   (('bfm', ('umin', '#width(is_ult_32)', ('iadd', 32, ('ineg', ('iand', 31, 'offset')))), 'offset'),
+    ('bfm', 'width', 'offset')),
 
    # open-coded BFM
    (('iadd@32', ('ishl', 1, a), -1), ('bfm', a, 0), 'options->has_bfm'),
