@@ -815,3 +815,27 @@ nir_build_frag_coord(nir_builder *b, unsigned num_components)
       return nir_trim_vector(b, nir_load_frag_coord(b), num_components);
    }
 }
+
+void
+nir_copy_deref_with_access_split(nir_builder *b,
+                                 nir_deref_instr *dst, nir_deref_instr *src,
+                                 enum gl_access_qualifier dst_access,
+                                 enum gl_access_qualifier src_access)
+{
+   assert(glsl_get_bare_type(dst->type) ==
+          glsl_get_bare_type(src->type));
+   if (glsl_type_is_vector_or_scalar(src->type)) {
+      nir_copy_deref_with_access(b, dst, src, dst_access, src_access);
+   } else if (glsl_type_is_struct_or_ifc(src->type)) {
+      for (unsigned i = 0; i < glsl_get_length(src->type); i++) {
+         nir_copy_deref_with_access_split(b, nir_build_deref_struct(b, dst, i),
+                                             nir_build_deref_struct(b, src, i),
+                                             dst_access, src_access);
+      }
+   } else {
+      assert(glsl_type_is_matrix(src->type) || glsl_type_is_array(src->type));
+      nir_copy_deref_with_access_split(b, nir_build_deref_array_wildcard(b, dst),
+                                          nir_build_deref_array_wildcard(b, src),
+                                          dst_access, src_access);
+   }
+}

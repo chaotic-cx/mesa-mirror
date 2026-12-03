@@ -58,30 +58,6 @@
  * possibly a few wildcard array dereferences.
  */
 
-static void
-split_deref_copy_instr(nir_builder *b,
-                       nir_deref_instr *dst, nir_deref_instr *src,
-                       enum gl_access_qualifier dst_access,
-                       enum gl_access_qualifier src_access)
-{
-   assert(glsl_get_bare_type(dst->type) ==
-          glsl_get_bare_type(src->type));
-   if (glsl_type_is_vector_or_scalar(src->type)) {
-      nir_copy_deref_with_access(b, dst, src, dst_access, src_access);
-   } else if (glsl_type_is_struct_or_ifc(src->type)) {
-      for (unsigned i = 0; i < glsl_get_length(src->type); i++) {
-         split_deref_copy_instr(b, nir_build_deref_struct(b, dst, i),
-                                nir_build_deref_struct(b, src, i),
-                                dst_access, src_access);
-      }
-   } else {
-      assert(glsl_type_is_matrix(src->type) || glsl_type_is_array(src->type));
-      split_deref_copy_instr(b, nir_build_deref_array_wildcard(b, dst),
-                             nir_build_deref_array_wildcard(b, src),
-                             dst_access, src_access);
-   }
-}
-
 static bool
 split_var_copies_instr(nir_builder *b, nir_intrinsic_instr *copy,
                        UNUSED void *cb_data)
@@ -93,9 +69,9 @@ split_var_copies_instr(nir_builder *b, nir_intrinsic_instr *copy,
 
    nir_deref_instr *dst = nir_def_as_deref(copy->src[0].ssa);
    nir_deref_instr *src = nir_def_as_deref(copy->src[1].ssa);
-   split_deref_copy_instr(b, dst, src,
-                          nir_intrinsic_dst_access(copy),
-                          nir_intrinsic_src_access(copy));
+   nir_copy_deref_with_access_split(b, dst, src,
+                                    nir_intrinsic_dst_access(copy),
+                                    nir_intrinsic_src_access(copy));
 
    return true;
 }
