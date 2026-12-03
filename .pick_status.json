@@ -8254,7 +8254,7 @@
         "description": "vulkan: Make vk_buffer_alignment inline",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "dd6840733c2e86883baa4e536cd7b21729e3948d",
         "notes": null

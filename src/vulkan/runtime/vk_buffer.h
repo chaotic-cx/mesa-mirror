@@ -140,7 +140,7 @@ vk_buffer_usage_flags(const VkBufferCreateInfo *info)
       return info->usage;
 }
 
-static uint32_t
+static inline uint32_t
 vk_buffer_alignment(const VkBufferCreateInfo *info)
 {
    const VkBufferDeviceAddressAlignmentAllocateInfoVALVE *align_info =
