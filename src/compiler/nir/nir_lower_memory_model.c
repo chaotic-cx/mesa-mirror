@@ -38,16 +38,31 @@ get_intrinsic_info(nir_intrinsic_instr *intrin, nir_variable_mode *modes,
    switch (intrin->intrinsic) {
    case nir_intrinsic_image_deref_load:
    case nir_intrinsic_image_deref_sparse_load:
-      *modes = nir_src_as_deref(intrin->src[0])->modes;
+   case nir_intrinsic_image_load:
+   case nir_intrinsic_image_sparse_load:
+   case nir_intrinsic_bindless_image_load:
+   case nir_intrinsic_bindless_image_sparse_load:
+   case nir_intrinsic_image_heap_load:
+   case nir_intrinsic_image_heap_sparse_load:
+      *modes = nir_var_image;
       *reads = true;
       break;
    case nir_intrinsic_image_deref_store:
-      *modes = nir_src_as_deref(intrin->src[0])->modes;
+   case nir_intrinsic_image_store:
+   case nir_intrinsic_bindless_image_store:
+   case nir_intrinsic_image_heap_store:
+      *modes = nir_var_image;
       *writes = true;
       break;
    case nir_intrinsic_image_deref_atomic:
    case nir_intrinsic_image_deref_atomic_swap:
-      *modes = nir_src_as_deref(intrin->src[0])->modes;
+   case nir_intrinsic_image_atomic:
+   case nir_intrinsic_image_atomic_swap:
+   case nir_intrinsic_bindless_image_atomic:
+   case nir_intrinsic_bindless_image_atomic_swap:
+   case nir_intrinsic_image_heap_atomic:
+   case nir_intrinsic_image_heap_atomic_swap:
+      *modes = nir_var_image;
       *reads = true;
       *writes = true;
       break;
