@@ -319,6 +319,11 @@ struct tu_autotune {
    /* Note: For preemption latency tracking to work, key_opt from emit_preempt_latency_tracking_rp_hash() must be used. */
    render_mode get_optimal_mode(struct tu_cmd_buffer *cmd_buffer, rp_ctx_t *rp_ctx, rp_key_opt key_opt);
 
+   /* Returns true if the autotuner picks SYSMEM for every render pass that it
+    * decides on, for example with TU_AUTOTUNE_ALGO=prefer_sysmem.
+    */
+   bool sysmem_by_default() const;
+
    /* Returns the optimal tile size divisor for the given CB state. */
    uint32_t get_tile_size_divisor(struct tu_cmd_buffer *cmd_buffer);
 

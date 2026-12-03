@@ -459,6 +459,8 @@ struct tu_device
 
    struct tu_autotune *autotune;
 
+   bool a6xx_use_legacy_indirect_draws;
+
    struct breadcrumbs_context *breadcrumbs_ctx;
 
    struct tu_cs *dbg_cmdbuf_stomp_cs;

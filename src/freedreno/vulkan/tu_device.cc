@@ -3253,6 +3253,10 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
    if (autotune_disable_preempt_optimize)
       device->autotune->disable_preempt_optimize();
 
+   device->a6xx_use_legacy_indirect_draws = physical_device->info->props.indirect_multi_binning_quirk &&
+                                            !TU_DEBUG(SYSMEM) &&
+                                            (TU_DEBUG(GMEM) || !device->autotune->sysmem_by_default());
+
    result = tu_init_bin_preamble(device);
    if (result != VK_SUCCESS)
       goto fail_bin_preamble;

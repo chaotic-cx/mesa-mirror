@@ -1984,6 +1984,15 @@ tu_autotune::get_tile_size_divisor(struct tu_cmd_buffer *cmd_buffer)
    return tile_size_divisor;
 }
 
+bool
+tu_autotune::sysmem_by_default() const
+{
+   /* Keep in sync with the early return in get_optimal_mode(). */
+   config_t config = active_config.load();
+   return config.is_enabled(algorithm::PREFER_SYSMEM) && !config.test(mod_flag::BIG_GMEM) &&
+          !config.test(mod_flag::PREEMPT_OPTIMIZE);
+}
+
 void
 tu_autotune::disable_preempt_optimize()
 {
