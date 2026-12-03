@@ -600,6 +600,11 @@ struct fd_dev_info {
       bool QCTDD10982019_double_pvtmem_size : 1;
       /* On a7xx alias.tex may hang when in between mova and (ul). */
       bool QCTDD11147232_alias_mova : 1;
+      /* When ldc.k writes in an early preamble reach c256 or beyond, the
+       * consts of a draw may be lost. A (sy)nop before shpe is needed,
+       * the (sy) on shpe itself isn't enough. Applies to all stages.
+       */
+      bool QCTDD11168486_ep_ldc_k_sync : 1;
       /* On some HW alias.tex may hang when predicated (i.e. between
        * predt/predf and prede).
        */

@@ -773,6 +773,11 @@ legalize_block(struct ir3_legalize_ctx *ctx, struct ir3_block *block)
           block->in_early_preamble &&
           regmask_get_any_shared(&state->needs_sy)) {
          last_n = insert_nop_flags(ctx, state, last_n, &build, IR3_INSTR_SY);
+      } else if ((n->opc == OPC_SHPE) && block->in_early_preamble &&
+                 IR3_QUIRK(ctx->compiler, QCTDD11168486_ep_ldc_k_sync) &&
+                 BITSET_TEST_RANGE(state->needs_sy_for_const, 255 * 4,
+                                   BITSET_SIZE(state->needs_sy_for_const) - 1)) {
+         last_n = insert_nop_flags(ctx, state, last_n, &build, IR3_INSTR_SY);
       }
 
       /* cat5+ does not have an (ss) bit, if needed we need to

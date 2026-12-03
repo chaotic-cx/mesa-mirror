@@ -852,6 +852,7 @@ a7xx_gen2 = GPUProps(
         QCTDD08049535 = True,
         QCTDD08901551 = True,
         QCTDD08517960 = True,
+        QCTDD11168486 = True,
         # TODO we might need to check if fw supports the w/a:
         # QCTDD10497382 = True,
     )
