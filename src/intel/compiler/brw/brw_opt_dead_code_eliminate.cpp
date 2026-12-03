@@ -104,12 +104,7 @@ brw_opt_dead_code_eliminate(brw_shader &s)
       foreach_inst_in_block_reverse_safe(brw_inst, inst, block) {
          if (inst->dst.file == VGRF) {
             const unsigned var = live_vars.var_from_reg(inst->dst);
-            bool result_live = false;
-
-            for (unsigned i = 0; i < regs_written(inst); i++)
-               result_live |= BITSET_TEST(live, var + i);
-
-            if (!result_live &&
+            if (!BITSET_TEST_COUNT(live, var, regs_written(inst)) &&
                 (can_omit_write(s.compiler, inst, late) ||
                  can_eliminate(devinfo, inst, flag_live))) {
                inst->dst = brw_reg(spread(retype(brw_null_reg(), inst->dst.type),
@@ -131,9 +126,7 @@ brw_opt_dead_code_eliminate(brw_shader &s)
          if (inst->dst.file == VGRF) {
             if (!inst->is_partial_write()) {
                const unsigned var = live_vars.var_from_reg(inst->dst);
-               for (unsigned i = 0; i < regs_written(inst); i++) {
-                  BITSET_CLEAR(live, var + i);
-               }
+               BITSET_CLEAR_COUNT(live, var, regs_written(inst));
             }
          }
 
@@ -147,11 +140,8 @@ brw_opt_dead_code_eliminate(brw_shader &s)
 
          for (int i = 0; i < inst->sources; i++) {
             if (inst->src[i].file == VGRF) {
-               int var = live_vars.var_from_reg(inst->src[i]);
-
-               for (unsigned j = 0; j < regs_read(devinfo, inst, i); j++) {
-                  BITSET_SET(live, var + j);
-               }
+               const unsigned var = live_vars.var_from_reg(inst->src[i]);
+               BITSET_SET_COUNT(live, var, regs_read(devinfo, inst, i));
             }
          }
 
