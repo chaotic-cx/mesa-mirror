@@ -1079,9 +1079,6 @@ are from the low five bits of src0 and src1, respectively.
 
 opcode("ldexp", 0, tfloat, [0, 0], [tfloat, tint32], False, "", """
 dst = (bit_size == 64) ? ldexp(src0, src1) : ldexpf(src0, src1);
-/* flush denormals to zero. */
-if (!isnormal(dst))
-   dst = copysignf(0.0f, src0);
 """)
 
 binop("fcopysign_pco", tfloat, "", "bit_size == 64 ? copysign(src0, src1) : copysignf(src0, src1)")
@@ -1753,9 +1750,6 @@ unop_convert("fisfinite32", tbool32, tfloat, "isfinite(src0)", preserve_inf + pr
 # 16-bit ldexp with 16-bit exponent for bifrost
 opcode("ldexp16_pan", 0, tfloat16, [0, 0], [tfloat16, tint16], False, "", """
 dst = ldexpf(src0, src1);
-/* flush denormals to zero. */
-if (!isnormal(dst))
-   dst = copysignf(0.0f, src0);
 """)
 
 # vc4-specific opcodes
