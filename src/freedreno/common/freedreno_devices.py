@@ -802,6 +802,7 @@ a7xx_base = GPUProps(
         has_pred_bit = True,
         has_pc_dgen_so_cntl = True,
         has_eolm_eogm = True,
+        has_generic_clear = True,
 
         round_robin_errata = True,
         max_texel_buffer_range_elements = 1 << 27,
@@ -867,7 +868,6 @@ a7xx_gen3 = GPUProps(
         gmem_vpc_attr_buf_size = 0xc000,
         ubwc_unorm_snorm_int_compatible = True,
         supports_uav_ubwc = True,
-        has_generic_clear = True,
         gs_vpc_adjacency_quirk = True,
         ubwc_all_formats_compatible = True,
         has_compliant_dp4acc = True,
