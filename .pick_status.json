@@ -8274,7 +8274,7 @@
         "description": "tu: Actually advertise VK_EXT_pipeline_robustness",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "e9bb906a32f905e1ba30472c047096dc6d8003da",
         "notes": null
