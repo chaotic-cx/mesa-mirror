@@ -469,7 +469,7 @@ vpipe_bo_map(struct vdrm_device *vdev, uint32_t handle, size_t size, void *place
    void *ret = mmap(placed_addr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
    close(fd);
 
-   return ret;
+   return ret == MAP_FAILED ? NULL : ret;
 }
 
 static int

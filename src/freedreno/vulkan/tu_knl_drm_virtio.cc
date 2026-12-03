@@ -901,7 +901,7 @@ virtio_bo_map(struct tu_device *dev, struct tu_bo *bo, void *placed_addr)
 {
    MESA_TRACE_FUNC();
    bo->map = vdrm_bo_map(dev->vdev->vdrm, bo->gem_handle, bo->size, placed_addr);
-   if (bo->map == MAP_FAILED)
+   if (!bo->map)
       return vk_error(dev, VK_ERROR_MEMORY_MAP_FAILED);
 
    return VK_SUCCESS;

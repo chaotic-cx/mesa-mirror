@@ -1380,7 +1380,11 @@ panfrost_vdrm_bo_mmap(struct pan_kmod_bo *bo, int prot, int flags,
 {
    struct panfrost_vdrm_device *pan_vdrm = pan_dev_to_vdrm_dev(bo->dev);
 
-   return vdrm_bo_map(pan_vdrm->vdrm, bo->handle, bo->size, host_addr);
+   void *map = vdrm_bo_map(pan_vdrm->vdrm, bo->handle, bo->size, host_addr);
+
+   /* vdrm returns NULL on failure, pan_kmod_bo_mmap() callers expect
+    * MAP_FAILED. */
+   return map ? map : MAP_FAILED;
 }
 
 static uint64_t
