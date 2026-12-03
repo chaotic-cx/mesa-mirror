@@ -171,6 +171,9 @@ static std::vector<const char*> filteredDeviceExtensionNames(
             } else {
                 retList.push_back(extName);
             }
+        } else if (!strncmp(extName, VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME,
+                            VK_MAX_EXTENSION_NAME_SIZE)) {
+            // Handled on the guest via VirtGpuDevice::getDrmInfo()
         } else if (!isGuestEmulatedDeviceExtension(extName)) {
             retList.push_back(extName);
         }
@@ -270,6 +273,13 @@ static VkResult gfxstream_vk_physical_device_init(
         physical_device->base.supported_extensions.EXT_image_drm_format_modifier = true;
     } else {
         physical_device->doImageDrmFormatModifierEmulation = false;
+    }
+
+    // VK_EXT_physical_device_drm is provided on the guest when local DRM node info is available
+    VirtGpuDevice* virtGpu = VirtGpuDevice::getInstance();
+    VirtGpuDrmInfo drmInfo = {};
+    if (virtGpu && virtGpu->getDrmInfo(&drmInfo)) {
+        physical_device->base.supported_extensions.EXT_physical_device_drm = true;
     }
 
     // Note: Must use dummy_sync for correct sync object path in WSI operations
