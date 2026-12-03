@@ -16,9 +16,9 @@
 static void X(emit_reloc_common)(struct fd_ringbuffer *ring, uint64_t iova)
 {
 #if PTRSZ == 64
-   uint64_t *p64 = (uint64_t *)ring->cur;
-   *p64 = iova;
-   ring->cur += 2;
+   uint32_t *cur = ring->cur;
+   memcpy(cur, &iova, sizeof(iova));
+   ring->cur = cur + 2;
 #else
    (*ring->cur++) = (uint32_t)iova;
 #endif
