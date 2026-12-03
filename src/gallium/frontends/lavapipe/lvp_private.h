@@ -852,22 +852,11 @@ static inline uint8_t
 lvp_image_aspects_to_plane(ASSERTED const struct lvp_image *image,
                            VkImageAspectFlags aspectMask)
 {
-   /* Memory planes are not part of image->vk.aspects. lavapipe only supports
-    * DRM_FORMAT_MOD_LINEAR, which has exactly one memory plane per format
-    * plane, so memory plane N maps directly to plane N.
-    */
-   switch (aspectMask) {
-   case VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT:
-      return 0;
-   case VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT:
-      assert(image->plane_count > 1);
-      return 1;
-   case VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT:
-      assert(image->plane_count > 2);
-      return 2;
-   default:
-      break;
-   }
+   /* Memory planes are only allowed for memory operations */
+   assert(!(aspectMask & (VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT |
+                          VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT |
+                          VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT |
+                          VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT)));
 
    /* Verify that the aspects are actually in the image */
    assert(!(aspectMask & ~image->vk.aspects));
@@ -881,6 +870,32 @@ lvp_image_aspects_to_plane(ASSERTED const struct lvp_image *image,
    case VK_IMAGE_ASPECT_PLANE_1_BIT: return 1;
    case VK_IMAGE_ASPECT_PLANE_2_BIT: return 2;
    default: return 0;
+   }
+}
+
+static inline uint8_t
+lvp_image_memory_aspects_to_plane(ASSERTED const struct lvp_image *image,
+                                  VkImageAspectFlags aspectMask)
+{
+   if (aspectMask & (VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT |
+                     VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT |
+                     VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT |
+                     VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT)) {
+      /* lavapipe only supports DRM_FORMAT_MOD_LINEAR, which has exactly one
+       * memory plane per image plane, so memory plane N is image plane N.
+       */
+      uint8_t plane;
+      switch (aspectMask) {
+      case VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT: plane = 0; break;
+      case VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT: plane = 1; break;
+      case VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT: plane = 2; break;
+      case VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT: plane = 3; break;
+      default: UNREACHABLE("invalid memory plane aspect mask");
+      }
+      assert(plane < image->plane_count);
+      return plane;
+   } else {
+      return lvp_image_aspects_to_plane(image, aspectMask);
    }
 }
 

@@ -562,7 +562,7 @@ VKAPI_ATTR void VKAPI_CALL lvp_GetImageSubresourceLayout(
    VK_FROM_HANDLE(lvp_image, image, _image);
    uint64_t value;
 
-   const uint8_t p = lvp_image_aspects_to_plane(image, pSubresource->aspectMask);
+   const uint8_t p = lvp_image_memory_aspects_to_plane(image, pSubresource->aspectMask);
    const struct lvp_image_plane *plane = &image->planes[p];
 
    device->pscreen->resource_get_param(device->pscreen,

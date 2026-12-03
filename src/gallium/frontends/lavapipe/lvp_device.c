@@ -2633,7 +2633,7 @@ lvp_image_bind(struct lvp_device *device,
       const VkBindImagePlaneMemoryInfo *plane_info =
          vk_find_struct_const(bind_info->pNext, BIND_IMAGE_PLANE_MEMORY_INFO);
       const uint8_t plane =
-         lvp_image_aspects_to_plane(image, plane_info->planeAspect);
+         lvp_image_memory_aspects_to_plane(image, plane_info->planeAspect);
       result = lvp_image_plane_bind(device, &image->planes[plane], mem,
                                     mem_offset);
       if (result != VK_SUCCESS)
