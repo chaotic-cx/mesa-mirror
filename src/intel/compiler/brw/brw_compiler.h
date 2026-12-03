@@ -772,6 +772,12 @@ struct brw_compile_params {
 
    uint64_t source_hash;
 
+   /**
+    * This shader's own SIMD modes, set by the driver, in the layout of
+    * intel_simd_stage_modes(), or 0 to use INTEL_SIMD_DEBUG.
+    */
+   uint8_t simd_override;
+
    struct {
       const struct intel_vue_map *input_vue_map;
    } tes;

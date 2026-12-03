@@ -36,18 +36,22 @@ test_bit(unsigned mask, unsigned bit) {
  * Return true if INTEL_SIMD_DEBUG allows the given SIMD mode.
  */
 static bool
-simd_debug_allowed(mesa_shader_stage stage, unsigned simd)
+simd_debug_allowed(const brw_simd_selection_state &state, unsigned simd)
 {
-   return intel_simd_debug_allowed_modes(stage) & (1 << simd);
+   return intel_simd_debug_allowed_modes_for_shader(state.stage,
+                                                    state.simd_override) &
+          (1 << simd);
 }
 
 /**
  * Return true if INTEL_SIMD_DEBUG force-enables the given SIMD mode.
  */
 static bool
-simd_debug_forced(mesa_shader_stage stage, unsigned simd)
+simd_debug_forced(const brw_simd_selection_state &state, unsigned simd)
 {
-   return intel_simd_debug_forced(stage) && simd_debug_allowed(stage, simd);
+   return intel_simd_debug_forced_for_shader(state.stage,
+                                             state.simd_override) &&
+          simd_debug_allowed(state, simd);
 }
 
 bool
@@ -94,7 +98,7 @@ brw_simd_should_compile(brw_simd_selection_state &state, unsigned simd)
       state.cs_local_size && state.cs_local_size[0] == 0;
 
    if (!workgroup_size_variable &&
-       likely(!simd_debug_forced(state.stage, simd))) {
+       likely(!simd_debug_forced(state, simd))) {
       if (state.spilled[simd]) {
          state.error[simd] = "Would spill";
          return false;
@@ -138,7 +142,7 @@ brw_simd_should_compile(brw_simd_selection_state &state, unsigned simd)
       }
    }
 
-   if (unlikely(!simd_debug_allowed(state.stage, simd))) {
+   if (unlikely(!simd_debug_allowed(state, simd))) {
       state.error[simd] = "Disabled by INTEL_SIMD_DEBUG environment variable";
       return false;
    }

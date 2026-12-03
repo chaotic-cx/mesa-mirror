@@ -2767,6 +2767,7 @@ brw_to_binary(const brw_to_binary_params *p)
    assert(first_shader != NULL);
    assert(first_shader->info.stage == stage);
    bin->info = first_shader->info;
+   bin->info.simd_override = p->params->simd_override;
    for (unsigned i = 0; i < BRW_TO_BINARY_MAX_SHADERS; i++) {
       brw_shader *shader = p->shaders[i];
       if (shader == NULL)

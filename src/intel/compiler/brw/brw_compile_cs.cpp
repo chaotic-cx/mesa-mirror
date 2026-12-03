@@ -156,6 +156,7 @@ brw_compile_cs(const struct brw_compiler *compiler,
       .cs_local_size = local_size,
       .required_width = brw_required_dispatch_width(&nir->info),
       .uses_btd_stack_ids = params->cs.uses_btd_stack_ids,
+      .simd_override = params->simd_override,
    };
 
    unsigned pressure[SIMD_COUNT];

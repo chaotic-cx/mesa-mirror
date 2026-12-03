@@ -680,10 +680,13 @@ struct intel_shader_info {
    /* Was this shader compiled with Jay? */
    bool is_jay;
 
+   /* SIMD override supplied for shader compilation. */
+   uint8_t simd_override;
+
    /** Does this shader pull from any UBO or other constant buffers? */
    bool has_ubo_pull;
 
-   uint8_t pad0[6];
+   uint8_t pad0[5];
 
    /* Fields common to subset of stages */
    union {

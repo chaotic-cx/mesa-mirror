@@ -294,6 +294,7 @@ brw_compile_task(const struct brw_compiler *compiler,
       .stage = nir->info.stage,
       .cs_local_size = local_size,
       .required_width = brw_required_dispatch_width(&nir->info),
+      .simd_override = params->simd_override,
    };
 
    BRW_NIR_SNAPSHOT("before_simd");
@@ -1030,6 +1031,7 @@ brw_compile_mesh(const struct brw_compiler *compiler,
       .stage = nir->info.stage,
       .cs_local_size = local_size,
       .required_width = brw_required_dispatch_width(&nir->info),
+      .simd_override = params->simd_override,
    };
 
    std::unique_ptr<brw_shader> v[3];

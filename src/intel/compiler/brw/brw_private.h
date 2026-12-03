@@ -146,6 +146,9 @@ struct brw_simd_selection_state {
 
    bool uses_btd_stack_ids;
 
+   /* The shader's own SIMD modes, as in brw_compile_params::simd_override. */
+   uint8_t simd_override;
+
    const char *error[SIMD_COUNT];
 
    bool compiled[SIMD_COUNT];
