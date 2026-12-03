@@ -163,13 +163,13 @@ if with_tools.contains('panfrost')
     native : true,
   )
 
-executable(
-  'pan-dis',
-  files('tools/disassembler.rs'),
-  link_with : [
-    libpanfrost_kraid_rs,
-  ],
-)
+  executable(
+    'pan-dis',
+    files('tools/disassembler.rs'),
+    link_with : [
+      libpanfrost_kraid_rs,
+    ],
+  )
 endif
 
 # TODO: Linking Rust executables (such as unit tests) doesn't play nicely
