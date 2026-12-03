@@ -159,8 +159,13 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
          flags |= RADEON_FLAG_REPLAYABLE;
 
       /* Only apply the workaround for BOs created by the application, not by the driver. */
-      if (pdev->drirc.debug.wait_for_vm_map_updates)
-         flags |= RADEON_FLAG_VM_UPDATE_WAIT;
+      if (pdev->drirc.debug.wait_for_vm_map_updates) {
+         if (pdev->info.is_virtio) {
+            fprintf(stderr, "radv: Waiting for VM MAP updates isn't supported on virtio.\n");
+         } else {
+            flags |= RADEON_FLAG_VM_UPDATE_WAIT;
+         }
+      }
 
       /* On GFX12, DCC is transparent to the userspace driver and PTE.DCC is
        * set per buffer allocation. Only VRAM can have DCC. When the kernel

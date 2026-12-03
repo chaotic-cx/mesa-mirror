@@ -56,7 +56,7 @@ radv_amdgpu_bo_va_op(struct radv_amdgpu_winsys *ws, uint32_t bo_handle, uint64_t
        * are actually done but this is deep UB territory. Also the BO VA will be only visible to the
        * application after VM updates are done, so it should be safe in most scenarios.
        */
-      assert(ops == AMDGPU_VA_OP_MAP);
+      assert(!ws->info.is_virtio && ops == AMDGPU_VA_OP_MAP);
 
       simple_mtx_lock(&ws->vm_ioctl_lock);
 

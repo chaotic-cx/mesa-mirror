@@ -275,6 +275,11 @@ int ac_drm_bo_va_op_raw2(ac_drm_device *dev, uint32_t bo_handle, uint64_t offset
        ops != AMDGPU_VA_OP_REPLACE && ops != AMDGPU_VA_OP_CLEAR)
       return -EINVAL;
 
+#ifdef HAVE_AMDGPU_VIRTIO
+   if (dev->is_virtio)
+      return -EOPNOTSUPP;
+#endif
+
    memset(&va, 0, sizeof(va));
    va.handle = bo_handle;
    va.operation = ops;
