@@ -133,7 +133,8 @@ impl V9Encoder<'_> {
         &self,
         isa_instr: impl TryEncode<Encoded = [u32; 2], Error: std::fmt::Debug>,
     ) -> [u32; 2] {
-        let flow = encode_flow(self.instr.flow, self.arch)
+        let flow = self
+            .encode_flow(self.instr.flow)
             .try_encode(self.arch)
             .expect("Failed to encode flow");
 
@@ -148,6 +149,260 @@ impl V9Encoder<'_> {
         b.set_field(59..63, flow);
 
         bits
+    }
+
+    fn encode_flow(&self, mut flow: FlowCtrl) -> FlowControlM {
+        // Encoded separately from the flow field.
+        flow.take_msg_slot_idx();
+
+        if flow.take_end_shader() {
+            assert!(flow == FlowCtrl::NONE);
+            return FlowControlM::End;
+        }
+
+        if flow.take_discard() {
+            assert!(flow == FlowCtrl::NONE);
+            return FlowControlM::Discard;
+        }
+
+        if flow.take_wait_bit(FlowWaitBit::Barrier) {
+            return FlowControlM::Wait;
+        }
+
+        if self.arch >= 10 && flow.take_wait_bit(FlowWaitBit::Resource) {
+            if flow == FlowCtrl::NONE {
+                return FlowControlM::WaitResource;
+            } else {
+                return FlowControlM::Wait;
+            }
+        }
+
+        if flow.take_reconverge() {
+            if flow == FlowCtrl::NONE {
+                return FlowControlM::Reconverge;
+            } else {
+                return FlowControlM::Wait;
+            }
+        }
+
+        if flow.take_wait_bit(FlowWaitBit::ZS) {
+            if (flow.wait & !0b111) == 0 {
+                return FlowControlM::Wait0126;
+            } else {
+                return FlowControlM::Wait;
+            }
+        }
+
+        assert!(flow.wait <= 0b111);
+        unsafe { std::mem::transmute(flow.wait) }
+    }
+
+    fn encode_op_dst(&self, op: &impl Opcode, dst: &Dst) -> v9::EncodedDst {
+        let DstRef::Reg(reg) = &dst.dst_ref else {
+            panic!("Destination must be a register");
+        };
+
+        let dst_type = op.dst_type(dst);
+        if dst_type.bits() == 64 {
+            assert_eq!(reg.idx & 0x01, 0);
+        }
+
+        let lanes = match dst.lanes {
+            ir::DstLanes::All => v9::DstLanes::None,
+            ir::DstLanes::B0 => v9::DstLanes::B0,
+            ir::DstLanes::B1 => v9::DstLanes::B1,
+            ir::DstLanes::B2 => v9::DstLanes::B2,
+            ir::DstLanes::B3 => v9::DstLanes::B3,
+            ir::DstLanes::H0 => v9::DstLanes::H0,
+            ir::DstLanes::H1 => v9::DstLanes::H1,
+            ir::DstLanes::HF0 => v9::DstLanes::Hf0,
+            ir::DstLanes::HF1 => v9::DstLanes::Hf1,
+            lanes => panic!("Invalid DstLanes: {lanes}"),
+        };
+
+        v9::EncodedDst {
+            reg: reg.idx,
+            lanes,
+        }
+    }
+
+    fn encode_op_sr_read_swizz(
+        &self,
+        op: &impl Opcode,
+        src: &Src,
+    ) -> v9::SrReadSwizzle {
+        let SrcRef::Reg(reg) = &src.src_ref else {
+            panic!("Staging registers be registers");
+        };
+
+        assert!(src.src_mod == SrcMod::None);
+        let data_type = op.src_type(src);
+        let swizzle = AsmSwizzleWiden::from_swizzle(data_type, src.swizzle)
+            .expect("Invalid swizzle")
+            .into();
+
+        let index = reg.idx;
+        let count = reg.bytes().div_ceil(4);
+
+        assert!(count == 1 || (index % 2) == 0);
+
+        v9::SrReadSwizzle {
+            index,
+            count,
+            swizzle,
+        }
+    }
+
+    fn encode_op_sr_read(&self, op: &impl Opcode, src: &Src) -> SrRead {
+        let SrcRef::Reg(reg) = &src.src_ref else {
+            panic!("Staging registers be registers");
+        };
+
+        assert!(src.src_mod == SrcMod::None);
+        let data_type = op.src_type(src);
+        let swizzle = AsmSwizzleWiden::from_swizzle(data_type, src.swizzle)
+            .expect("Invalid swizzle");
+        assert_eq!(swizzle, AsmSwizzleWiden::None);
+
+        let index = reg.idx;
+        let count = reg.bytes().div_ceil(4);
+
+        assert!(count == 1 || (index % 2) == 0);
+
+        SrRead {
+            index,
+            count,
+            data_type,
+        }
+    }
+
+    fn encode_op_sr_write_lanes(
+        &self,
+        _op: &impl Opcode,
+        dst: &Dst,
+    ) -> v9::SrWriteLanes {
+        let DstRef::Reg(reg) = &dst.dst_ref else {
+            panic!("Staging registers be registers");
+        };
+
+        let index = reg.idx;
+        let count = reg.bytes().div_ceil(4);
+
+        assert!(count == 1 || (index % 2) == 0);
+
+        let lanes = match dst.lanes {
+            ir::DstLanes::All => v9::DstLanes::None,
+            ir::DstLanes::B0 => v9::DstLanes::B0,
+            ir::DstLanes::B1 => v9::DstLanes::B1,
+            ir::DstLanes::B2 => v9::DstLanes::B2,
+            ir::DstLanes::B3 => v9::DstLanes::B3,
+            ir::DstLanes::H0 => v9::DstLanes::H0,
+            ir::DstLanes::H1 => v9::DstLanes::H1,
+            ir::DstLanes::HF0 => v9::DstLanes::Hf0,
+            ir::DstLanes::HF1 => v9::DstLanes::Hf1,
+            lanes => panic!("Invalid DstLanes: {lanes}"),
+        };
+
+        v9::SrWriteLanes {
+            index,
+            count,
+            lanes,
+        }
+    }
+
+    fn encode_op_sr_write(&self, op: &impl Opcode, dst: &Dst) -> SrWrite {
+        let DstRef::Reg(reg) = &dst.dst_ref else {
+            panic!("Staging registers be registers");
+        };
+
+        let data_type = op.dst_type(dst);
+        if data_type == DataType::SR {
+            assert_eq!(dst.lanes, ir::DstLanes::All);
+        } else if data_type.total_bits() == 16 {
+            assert_eq!(dst.lanes, ir::DstLanes::H0);
+        } else {
+            debug_assert!(data_type.total_bits() >= 32);
+            assert_eq!(dst.lanes, ir::DstLanes::All);
+        }
+
+        let index = reg.idx;
+        let count = reg.bytes().div_ceil(4);
+
+        assert!(count == 1 || (index % 2) == 0);
+
+        SrWrite {
+            index,
+            count,
+            data_type,
+        }
+    }
+
+    fn encode_op_src(&self, op: &impl Opcode, src: &Src) -> v9::EncodedSrc {
+        self.encode_typed_src(src, op.src_type(src))
+    }
+
+    fn encode_src_ref(&self, src: &SrcRef, last_use: bool) -> u8 {
+        match src {
+            SrcRef::Zero => 0b1100_0000,
+            SrcRef::FAU(fau) => match fau.page {
+                FAUPage::User => {
+                    // The top two bits are in the FAU page
+                    let idx = (fau.idx % 64) as u8;
+                    (0b10 << 6) | idx
+                }
+                FAUPage::Special0 | FAUPage::Special1 | FAUPage::Special3 => {
+                    assert!(fau.idx < 32);
+                    (0b111 << 5) | (fau.idx as u8)
+                }
+                FAUPage::SmallConst => {
+                    assert!(fau.idx < 32);
+                    (0b110 << 5) | (fau.idx as u8)
+                }
+            },
+            SrcRef::Reg(reg) => {
+                assert!(reg.idx < 64);
+                ((last_use as u8) << 6) | reg.idx
+            }
+            _ => panic!("SSAValues and Immediates need to be lowered"),
+        }
+    }
+
+    fn encode_typed_src(
+        &self,
+        src: &Src,
+        src_type: DataType,
+    ) -> v9::EncodedSrc {
+        let encoded = self.encode_src_ref(&src.src_ref, src.last_use);
+
+        if src_type.bits() == 64 && !src.src_ref.is_small_const() {
+            assert_eq!(encoded & 0x01, 0);
+        }
+
+        let swizzle_widen =
+            AsmSwizzleWiden::from_swizzle(src_type, src.swizzle)
+                .expect("Invalid swizzle");
+
+        // Sanity check our source modifiers first
+        match src.src_mod {
+            SrcMod::None => (),
+            SrcMod::FAbs | SrcMod::FNeg | SrcMod::FNegAbs => {
+                assert_eq!(src_type.num_type(), NumericType::Float);
+            }
+            SrcMod::BNot => {
+                assert!(matches!(
+                    src_type.num_type(),
+                    NumericType::Integer | NumericType::UnsignedInteger
+                ));
+            }
+        }
+
+        v9::EncodedSrc {
+            encoded,
+            swizzle: swizzle_widen.into(),
+            abs: matches!(src.src_mod, SrcMod::FAbs | SrcMod::FNegAbs),
+            neg: matches!(src.src_mod, SrcMod::FNeg | SrcMod::FNegAbs),
+            not: matches!(src.src_mod, SrcMod::BNot),
+        }
     }
 
     fn get_msg_slot_idx(&self) -> Option<MessageSlotIndexM> {
@@ -182,32 +437,6 @@ fn op_src_as_imm1w(op: &impl Opcode, src: &Src) -> Option<u32> {
     typed_src_as_imm1w(src, op.src_type(src))
 }
 
-fn encode_src_ref(src: &SrcRef, last_use: bool) -> u8 {
-    match src {
-        SrcRef::Zero => 0b1100_0000,
-        SrcRef::FAU(fau) => match fau.page {
-            FAUPage::User => {
-                // The top two bits are in the FAU page
-                let idx = (fau.idx % 64) as u8;
-                (0b10 << 6) | idx
-            }
-            FAUPage::Special0 | FAUPage::Special1 | FAUPage::Special3 => {
-                assert!(fau.idx < 32);
-                (0b111 << 5) | (fau.idx as u8)
-            }
-            FAUPage::SmallConst => {
-                assert!(fau.idx < 32);
-                (0b110 << 5) | (fau.idx as u8)
-            }
-        },
-        SrcRef::Reg(reg) => {
-            assert!(reg.idx < 64);
-            ((last_use as u8) << 6) | reg.idx
-        }
-        _ => panic!("SSAValues and Immediates need to be lowered"),
-    }
-}
-
 fn src_fau_page(src: &Src) -> Option<u8> {
     let SrcRef::FAU(fau) = &src.src_ref else {
         return None;
@@ -226,175 +455,6 @@ fn src_fau_page(src: &Src) -> Option<u8> {
     }
 }
 
-fn encode_typed_src(src: &Src, src_type: DataType) -> v9::EncodedSrc {
-    let encoded = encode_src_ref(&src.src_ref, src.last_use);
-
-    if src_type.bits() == 64 && !src.src_ref.is_small_const() {
-        assert_eq!(encoded & 0x01, 0);
-    }
-
-    let swizzle_widen = AsmSwizzleWiden::from_swizzle(src_type, src.swizzle)
-        .expect("Invalid swizzle");
-
-    // Sanity check our source modifiers first
-    match src.src_mod {
-        SrcMod::None => (),
-        SrcMod::FAbs | SrcMod::FNeg | SrcMod::FNegAbs => {
-            assert_eq!(src_type.num_type(), NumericType::Float);
-        }
-        SrcMod::BNot => {
-            assert!(matches!(
-                src_type.num_type(),
-                NumericType::Integer | NumericType::UnsignedInteger
-            ));
-        }
-    }
-
-    v9::EncodedSrc {
-        encoded,
-        swizzle: swizzle_widen.into(),
-        abs: matches!(src.src_mod, SrcMod::FAbs | SrcMod::FNegAbs),
-        neg: matches!(src.src_mod, SrcMod::FNeg | SrcMod::FNegAbs),
-        not: matches!(src.src_mod, SrcMod::BNot),
-    }
-}
-
-fn op_encode_src(op: &impl Opcode, src: &Src) -> v9::EncodedSrc {
-    encode_typed_src(src, op.src_type(src))
-}
-
-fn op_encode_dst(op: &impl Opcode, dst: &Dst) -> v9::EncodedDst {
-    let DstRef::Reg(reg) = &dst.dst_ref else {
-        panic!("Destination must be a register");
-    };
-
-    let dst_type = op.dst_type(dst);
-    if dst_type.bits() == 64 {
-        assert_eq!(reg.idx & 0x01, 0);
-    }
-
-    let lanes = match dst.lanes {
-        ir::DstLanes::All => v9::DstLanes::None,
-        ir::DstLanes::B0 => v9::DstLanes::B0,
-        ir::DstLanes::B1 => v9::DstLanes::B1,
-        ir::DstLanes::B2 => v9::DstLanes::B2,
-        ir::DstLanes::B3 => v9::DstLanes::B3,
-        ir::DstLanes::H0 => v9::DstLanes::H0,
-        ir::DstLanes::H1 => v9::DstLanes::H1,
-        ir::DstLanes::HF0 => v9::DstLanes::Hf0,
-        ir::DstLanes::HF1 => v9::DstLanes::Hf1,
-        lanes => panic!("Invalid DstLanes: {lanes}"),
-    };
-
-    v9::EncodedDst {
-        reg: reg.idx,
-        lanes,
-    }
-}
-
-fn op_encode_sr_read_swizz(op: &impl Opcode, src: &Src) -> v9::SrReadSwizzle {
-    let SrcRef::Reg(reg) = &src.src_ref else {
-        panic!("Staging registers be registers");
-    };
-
-    assert!(src.src_mod == SrcMod::None);
-    let data_type = op.src_type(src);
-    let swizzle = AsmSwizzleWiden::from_swizzle(data_type, src.swizzle)
-        .expect("Invalid swizzle")
-        .into();
-
-    let index = reg.idx;
-    let count = reg.bytes().div_ceil(4);
-
-    assert!(count == 1 || (index % 2) == 0);
-
-    v9::SrReadSwizzle {
-        index,
-        count,
-        swizzle,
-    }
-}
-
-fn op_encode_sr_read(op: &impl Opcode, src: &Src) -> SrRead {
-    let SrcRef::Reg(reg) = &src.src_ref else {
-        panic!("Staging registers be registers");
-    };
-
-    assert!(src.src_mod == SrcMod::None);
-    let data_type = op.src_type(src);
-    let swizzle = AsmSwizzleWiden::from_swizzle(data_type, src.swizzle)
-        .expect("Invalid swizzle");
-    assert_eq!(swizzle, AsmSwizzleWiden::None);
-
-    let index = reg.idx;
-    let count = reg.bytes().div_ceil(4);
-
-    assert!(count == 1 || (index % 2) == 0);
-
-    SrRead {
-        index,
-        count,
-        data_type,
-    }
-}
-
-fn op_encode_sr_write_lanes(_op: &impl Opcode, dst: &Dst) -> v9::SrWriteLanes {
-    let DstRef::Reg(reg) = &dst.dst_ref else {
-        panic!("Staging registers be registers");
-    };
-
-    let index = reg.idx;
-    let count = reg.bytes().div_ceil(4);
-
-    assert!(count == 1 || (index % 2) == 0);
-
-    let lanes = match dst.lanes {
-        ir::DstLanes::All => v9::DstLanes::None,
-        ir::DstLanes::B0 => v9::DstLanes::B0,
-        ir::DstLanes::B1 => v9::DstLanes::B1,
-        ir::DstLanes::B2 => v9::DstLanes::B2,
-        ir::DstLanes::B3 => v9::DstLanes::B3,
-        ir::DstLanes::H0 => v9::DstLanes::H0,
-        ir::DstLanes::H1 => v9::DstLanes::H1,
-        ir::DstLanes::HF0 => v9::DstLanes::Hf0,
-        ir::DstLanes::HF1 => v9::DstLanes::Hf1,
-        lanes => panic!("Invalid DstLanes: {lanes}"),
-    };
-
-    v9::SrWriteLanes {
-        index,
-        count,
-        lanes,
-    }
-}
-
-fn op_encode_sr_write(op: &impl Opcode, dst: &Dst) -> SrWrite {
-    let DstRef::Reg(reg) = &dst.dst_ref else {
-        panic!("Staging registers be registers");
-    };
-
-    let data_type = op.dst_type(dst);
-    if data_type == DataType::SR {
-        assert_eq!(dst.lanes, ir::DstLanes::All);
-    } else if data_type.total_bits() == 16 {
-        assert_eq!(dst.lanes, ir::DstLanes::H0);
-    } else {
-        debug_assert!(data_type.total_bits() >= 32);
-        assert_eq!(dst.lanes, ir::DstLanes::All);
-    }
-
-    let index = reg.idx;
-    let count = reg.bytes().div_ceil(4);
-
-    assert!(count == 1 || (index % 2) == 0);
-
-    SrWrite {
-        index,
-        count,
-        data_type,
-    }
-}
-
 fn instr_fau_page(instr: &Instr) -> Option<u8> {
     let mut page = None;
     for src in instr.srcs() {
@@ -406,52 +466,6 @@ fn instr_fau_page(instr: &Instr) -> Option<u8> {
         assert!(*page == p);
     }
     page
-}
-
-fn encode_flow(mut flow: FlowCtrl, arch: u8) -> FlowControlM {
-    // Encoded separately from the flow field.
-    flow.take_msg_slot_idx();
-
-    if flow.take_end_shader() {
-        assert!(flow == FlowCtrl::NONE);
-        return FlowControlM::End;
-    }
-
-    if flow.take_discard() {
-        assert!(flow == FlowCtrl::NONE);
-        return FlowControlM::Discard;
-    }
-
-    if flow.take_wait_bit(FlowWaitBit::Barrier) {
-        return FlowControlM::Wait;
-    }
-
-    if arch >= 10 && flow.take_wait_bit(FlowWaitBit::Resource) {
-        if flow == FlowCtrl::NONE {
-            return FlowControlM::WaitResource;
-        } else {
-            return FlowControlM::Wait;
-        }
-    }
-
-    if flow.take_reconverge() {
-        if flow == FlowCtrl::NONE {
-            return FlowControlM::Reconverge;
-        } else {
-            return FlowControlM::Wait;
-        }
-    }
-
-    if flow.take_wait_bit(FlowWaitBit::ZS) {
-        if (flow.wait & !0b111) == 0 {
-            return FlowControlM::Wait0126;
-        } else {
-            return FlowControlM::Wait;
-        }
-    }
-
-    assert!(flow.wait <= 0b111);
-    unsafe { std::mem::transmute(flow.wait) }
 }
 
 impl From<AsmSwizzleWiden> for SrcSwizzle {
@@ -572,9 +586,9 @@ impl V9Instr for OpACmpXchg {
             variant: self.data_type.try_into().unwrap(),
             message_slot_index: e.get_msg_slot_idx().unwrap(),
             offset: self.offset,
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.addr),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.addr),
         })
     }
 }
@@ -586,7 +600,7 @@ impl V9Instr for OpAdr {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Adr {
-            dst: op_encode_dst(self, &self.dst),
+            dst: e.encode_op_dst(self, &self.dst),
             imm1w: e.get_pc_rel_offset(&self.label),
         })
     }
@@ -609,10 +623,10 @@ impl V9Instr for OpATest {
         assert_eq!(self.coverage.src_ref.as_reg().unwrap().idx, 60);
         assert_eq!(self.dst.dst_ref.as_reg().unwrap().idx, 60);
         e.encode(Atest {
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.coverage),
-            src1: op_encode_src(self, &self.alpha),
-            src2: op_encode_src(self, &self.datum),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.coverage),
+            src1: e.encode_op_src(self, &self.alpha),
+            src2: e.encode_op_src(self, &self.datum),
         })
     }
 }
@@ -673,17 +687,17 @@ impl V9Instr for OpAtom {
                 atom_opc: self.atom_op.try_into().unwrap(),
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
                 offset: self.offset,
-                sr_src: op_encode_sr_read(self, &self.data),
-                src0: op_encode_src(self, &self.addr),
+                sr_src: e.encode_op_sr_read(self, &self.data),
+                src0: e.encode_op_src(self, &self.addr),
             })
         } else if self.atom_op == AtomOp::Xchg {
             e.encode(Axchg {
                 variant: self.data_type.try_into().unwrap(),
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
                 offset: self.offset,
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                sr_src: op_encode_sr_read(self, &self.data),
-                src0: op_encode_src(self, &self.addr),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                sr_src: e.encode_op_sr_read(self, &self.data),
+                src0: e.encode_op_src(self, &self.addr),
             })
         } else {
             e.encode(AtomReturn {
@@ -691,9 +705,9 @@ impl V9Instr for OpAtom {
                 atom_opc: self.atom_op.try_into().unwrap(),
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
                 offset: self.offset,
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                sr_src: op_encode_sr_read(self, &self.data),
-                src0: op_encode_src(self, &self.addr),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                sr_src: e.encode_op_sr_read(self, &self.data),
+                src0: e.encode_op_src(self, &self.addr),
             })
         }
     }
@@ -720,7 +734,7 @@ impl V9Instr for OpAtom1 {
                 atom1_opc: self.atom_op.try_into().unwrap(),
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
                 offset: self.offset,
-                src0: op_encode_src(self, &self.addr),
+                src0: e.encode_op_src(self, &self.addr),
             })
         } else {
             e.encode(Atom1Return {
@@ -728,8 +742,8 @@ impl V9Instr for OpAtom1 {
                 atom1_opc: self.atom_op.try_into().unwrap(),
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
                 offset: self.offset,
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.addr),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.addr),
             })
         }
     }
@@ -761,10 +775,10 @@ impl V9Instr for OpBlend {
         assert_eq!(self.coverage.src_ref.as_reg().unwrap().idx, 60);
         e.encode(Blend {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_src: op_encode_sr_read(self, &self.color),
-            src0: op_encode_src(self, &self.descr),
+            sr_src: e.encode_op_sr_read(self, &self.color),
+            src0: e.encode_op_src(self, &self.descr),
             offset: self.offset.into(),
-            src2: op_encode_src(self, &self.coverage),
+            src2: e.encode_op_src(self, &self.coverage),
         })
     }
 }
@@ -777,7 +791,7 @@ impl V9Instr for OpBranch {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Branch {
             not: self.not.into(),
-            src0: op_encode_src(self, &self.cond),
+            src0: e.encode_op_src(self, &self.cond),
             combine: match self.combine_op {
                 BranchCombineOp::None => BranchCombineM::None,
                 BranchCombineOp::H0 => BranchCombineM::H0,
@@ -821,8 +835,8 @@ impl V9Instr for OpBitRev {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Bitrev {
             variant: BitrevVariant::I32,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -889,11 +903,11 @@ impl V9Instr for OpClper {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Clper {
-            dst: op_encode_dst(self, &self.dst),
+            dst: e.encode_op_dst(self, &self.dst),
             inactive_result: self.inactive.try_into().unwrap(),
             lane_op: self.lane_op.try_into().unwrap(),
-            src0: op_encode_src(self, &self.data),
-            src1: op_encode_src(self, &self.lane),
+            src0: e.encode_op_src(self, &self.data),
+            src1: e.encode_op_src(self, &self.lane),
             subgroup: self.subgroup.try_into().unwrap(),
         })
     }
@@ -912,8 +926,8 @@ impl V9Instr for OpClz {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Clz {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             mask: self.mask.into(),
         })
     }
@@ -965,27 +979,27 @@ impl V9Instr for OpCmp {
             match self.accum_op {
                 CmpAccumOp::None => e.encode(Fcmp {
                     variant: self.src_type.try_into().unwrap(),
-                    dst: op_encode_dst(self, &self.dst),
-                    src0: op_encode_src(self, &self.srcs[0]),
-                    src1: op_encode_src(self, &self.srcs[1]),
+                    dst: e.encode_op_dst(self, &self.dst),
+                    src0: e.encode_op_src(self, &self.srcs[0]),
+                    src1: e.encode_op_src(self, &self.srcs[1]),
                     cmpf: self.cmp_op.try_into().unwrap(),
                     result_type: self.res_type.into(),
                 }),
                 CmpAccumOp::And => e.encode(FcmpAnd {
                     variant: self.src_type.try_into().unwrap(),
-                    dst: op_encode_dst(self, &self.dst),
-                    src0: op_encode_src(self, &self.srcs[0]),
-                    src1: op_encode_src(self, &self.srcs[1]),
-                    src2: op_encode_src(self, &self.accum),
+                    dst: e.encode_op_dst(self, &self.dst),
+                    src0: e.encode_op_src(self, &self.srcs[0]),
+                    src1: e.encode_op_src(self, &self.srcs[1]),
+                    src2: e.encode_op_src(self, &self.accum),
                     cmpf: self.cmp_op.try_into().unwrap(),
                     result_type: self.res_type.into(),
                 }),
                 CmpAccumOp::Or => e.encode(FcmpOr {
                     variant: self.src_type.try_into().unwrap(),
-                    dst: op_encode_dst(self, &self.dst),
-                    src0: op_encode_src(self, &self.srcs[0]),
-                    src1: op_encode_src(self, &self.srcs[1]),
-                    src2: op_encode_src(self, &self.accum),
+                    dst: e.encode_op_dst(self, &self.dst),
+                    src0: e.encode_op_src(self, &self.srcs[0]),
+                    src1: e.encode_op_src(self, &self.srcs[1]),
+                    src2: e.encode_op_src(self, &self.accum),
                     cmpf: self.cmp_op.try_into().unwrap(),
                     result_type: self.res_type.into(),
                 }),
@@ -994,27 +1008,27 @@ impl V9Instr for OpCmp {
             match self.accum_op {
                 CmpAccumOp::None => e.encode(Icmp {
                     variant: self.src_type.try_into().unwrap(),
-                    dst: op_encode_dst(self, &self.dst),
-                    src0: op_encode_src(self, &self.srcs[0]),
-                    src1: op_encode_src(self, &self.srcs[1]),
+                    dst: e.encode_op_dst(self, &self.dst),
+                    src0: e.encode_op_src(self, &self.srcs[0]),
+                    src1: e.encode_op_src(self, &self.srcs[1]),
                     cmpf: self.cmp_op.try_into().unwrap(),
                     result_type: self.res_type.into(),
                 }),
                 CmpAccumOp::And => e.encode(IcmpAnd {
                     variant: self.src_type.try_into().unwrap(),
-                    dst: op_encode_dst(self, &self.dst),
-                    src0: op_encode_src(self, &self.srcs[0]),
-                    src1: op_encode_src(self, &self.srcs[1]),
-                    src2: op_encode_src(self, &self.accum),
+                    dst: e.encode_op_dst(self, &self.dst),
+                    src0: e.encode_op_src(self, &self.srcs[0]),
+                    src1: e.encode_op_src(self, &self.srcs[1]),
+                    src2: e.encode_op_src(self, &self.accum),
                     cmpf: self.cmp_op.try_into().unwrap(),
                     result_type: self.res_type.into(),
                 }),
                 CmpAccumOp::Or => e.encode(IcmpOr {
                     variant: self.src_type.try_into().unwrap(),
-                    dst: op_encode_dst(self, &self.dst),
-                    src0: op_encode_src(self, &self.srcs[0]),
-                    src1: op_encode_src(self, &self.srcs[1]),
-                    src2: op_encode_src(self, &self.accum),
+                    dst: e.encode_op_dst(self, &self.dst),
+                    src0: e.encode_op_src(self, &self.srcs[0]),
+                    src1: e.encode_op_src(self, &self.srcs[1]),
+                    src2: e.encode_op_src(self, &self.accum),
                     cmpf: self.cmp_op.try_into().unwrap(),
                     result_type: self.res_type.into(),
                 }),
@@ -1040,11 +1054,11 @@ impl V9Instr for OpCSel {
         e.encode(Csel {
             variant: self.cmp_type.try_into().unwrap(),
             cmpf: self.cmp_op.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.cmp_srcs[0]),
-            src1: op_encode_src(self, &self.cmp_srcs[1]),
-            src2: op_encode_src(self, &self.sel_srcs[0]),
-            src3: op_encode_src(self, &self.sel_srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.cmp_srcs[0]),
+            src1: e.encode_op_src(self, &self.cmp_srcs[1]),
+            src2: e.encode_op_src(self, &self.sel_srcs[0]),
+            src3: e.encode_op_src(self, &self.sel_srcs[1]),
         })
     }
 }
@@ -1063,10 +1077,10 @@ impl V9Instr for OpCubeFaceIdx {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Cubeface2 {
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.coords[0]),
-            src1: op_encode_src(self, &self.coords[1]),
-            src2: op_encode_src(self, &self.coords[2]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.coords[0]),
+            src1: e.encode_op_src(self, &self.coords[1]),
+            src2: e.encode_op_src(self, &self.coords[2]),
         })
     }
 }
@@ -1085,10 +1099,10 @@ impl V9Instr for OpCubeFaceMax {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Cubeface1 {
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.coords[0]),
-            src1: op_encode_src(self, &self.coords[1]),
-            src2: op_encode_src(self, &self.coords[2]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.coords[0]),
+            src1: e.encode_op_src(self, &self.coords[1]),
+            src2: e.encode_op_src(self, &self.coords[2]),
         })
     }
 }
@@ -1111,16 +1125,16 @@ impl V9Instr for OpCubeSel {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         match self.coord {
             CubeSelCoord::S => e.encode(CubeSsel {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.coords[0]),
-                src1: op_encode_src(self, &self.coords[1]),
-                src2: op_encode_src(self, &self.idx),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.coords[0]),
+                src1: e.encode_op_src(self, &self.coords[1]),
+                src2: e.encode_op_src(self, &self.idx),
             }),
             CubeSelCoord::T => e.encode(CubeTsel {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.coords[0]),
-                src1: op_encode_src(self, &self.coords[1]),
-                src2: op_encode_src(self, &self.idx),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.coords[0]),
+                src1: e.encode_op_src(self, &self.coords[1]),
+                src2: e.encode_op_src(self, &self.idx),
             }),
         }
     }
@@ -1141,8 +1155,8 @@ impl V9Instr for OpDiscard {
         e.encode(Discard {
             variant: DiscardVariant::F32,
             cmpf: self.cmp_op.try_into().unwrap(),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
         })
     }
 }
@@ -1159,8 +1173,8 @@ impl V9Instr for OpF16ToF32 {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(F16ToF32 {
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -1183,13 +1197,13 @@ impl V9Instr for OpF16ToI32 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         match self.dst_type {
             DataType::U32 => e.encode(F16ToU32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             DataType::S32 => e.encode(F16ToS32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             _ => panic!("Invalid dst_type"),
@@ -1231,13 +1245,13 @@ impl V9Instr for OpF32ToI32 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         match self.dst_type {
             DataType::U32 => e.encode(F32ToU32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             DataType::S32 => e.encode(F32ToS32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             _ => panic!("Invalid dst_type"),
@@ -1296,16 +1310,16 @@ impl V9Instr for OpFAdd {
 
             e.encode(FaddImm {
                 variant: self.dst_type.try_into().unwrap(),
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.srcs[0]),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.srcs[0]),
                 imm1w,
             })
         } else {
             e.encode(Fadd {
                 variant: self.dst_type.try_into().unwrap(),
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.srcs[0]),
-                src1: op_encode_src(self, &self.srcs[1]),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.srcs[0]),
+                src1: e.encode_op_src(self, &self.srcs[1]),
                 round: self.round.into(),
                 clamp: self.clamp.into(),
                 sticky: false.into(),
@@ -1328,9 +1342,9 @@ impl V9Instr for OpFAddLScale {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(FaddLscale {
             variant: FaddLscaleVariant::F32,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             round: self.round.into(),
             clamp: self.clamp.into(),
             sticky: false.into(),
@@ -1351,8 +1365,8 @@ impl V9Instr for OpFCosTable {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(FcosTable {
             variant: FcosTableVariant::U6,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             offset: self.offset.into(),
         })
     }
@@ -1371,9 +1385,9 @@ impl V9Instr for OpFExp16 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Fexp {
             variant: FexpVariant::F16,
-            dst: op_encode_dst(self, &self.dst),
+            dst: e.encode_op_dst(self, &self.dst),
             src0: None,
-            src1: op_encode_src(self, &self.expf),
+            src1: e.encode_op_src(self, &self.expf),
         })
     }
 }
@@ -1392,9 +1406,9 @@ impl V9Instr for OpFExp32 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Fexp {
             variant: FexpVariant::F32,
-            dst: op_encode_dst(self, &self.dst),
-            src0: Some(op_encode_src(self, &self.expx)),
-            src1: op_encode_src(self, &self.expf),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: Some(e.encode_op_src(self, &self.expx)),
+            src1: e.encode_op_src(self, &self.expf),
         })
     }
 }
@@ -1412,8 +1426,8 @@ impl V9Instr for OpFLog16 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Flog {
             variant: FlogVariant::F16,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -1431,8 +1445,8 @@ impl V9Instr for OpFLogD {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Flogd {
             variant: FlogdVariant::F32,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -1460,8 +1474,8 @@ impl V9Instr for OpFlush {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Flush {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             flush_to_zero_mode: self.ftz.into(),
             inf_mode: self.flush_inf.into(),
             nan_mode: self.flush_nan.into(),
@@ -1484,10 +1498,10 @@ impl V9Instr for OpFma {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Fma {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
-            src2: op_encode_src(self, &self.srcs[2]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
+            src2: e.encode_op_src(self, &self.srcs[2]),
             clamp: self.clamp.into(),
             round: self.round.into(),
         })
@@ -1510,11 +1524,11 @@ impl V9Instr for OpFmaRScale {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(FmaRscale {
             variant: FmaRscaleVariant::F32,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
-            src2: op_encode_src(self, &self.srcs[2]),
-            src3: op_encode_src(self, &self.scale),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
+            src2: e.encode_op_src(self, &self.srcs[2]),
+            src3: e.encode_op_src(self, &self.scale),
             special: FmaRscaleSpecial32M::None,
             clamp: self.clamp.into(),
             round: self.round.into(),
@@ -1541,9 +1555,9 @@ impl V9Instr for OpFMax {
         };
         e.encode(Fmax {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             clamp: self.clamp.into(),
             sem,
         })
@@ -1569,9 +1583,9 @@ impl V9Instr for OpFMin {
         };
         e.encode(Fmin {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             clamp: self.clamp.into(),
             sem,
         })
@@ -1591,8 +1605,8 @@ impl V9Instr for OpFRcp {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Frcp {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -1620,8 +1634,8 @@ impl V9Instr for OpFrexpE {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Frexpe {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             neg_result: self.neg_result.into(),
             special: self.mode.into(),
         })
@@ -1641,8 +1655,8 @@ impl V9Instr for OpFrexpM {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Frexpm {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             special: self.mode.into(),
         })
     }
@@ -1661,8 +1675,8 @@ impl V9Instr for OpFRound {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Fround {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             round: self.round.into(),
         })
     }
@@ -1681,8 +1695,8 @@ impl V9Instr for OpFRsq {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Frsq {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -1700,8 +1714,8 @@ impl V9Instr for OpFSinTable {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(FsinTable {
             variant: FsinTableVariant::U6,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             offset: self.offset.into(),
         })
     }
@@ -1721,9 +1735,9 @@ impl V9Instr for OpHAdd {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Hadd {
             variant: self.dst_type.i_as_u().try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             round: if self.round_up {
                 Round::RoundUp
             } else {
@@ -1746,8 +1760,8 @@ impl V9Instr for OpIAbs {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Iabs {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -1776,16 +1790,16 @@ impl V9Instr for OpIAdd {
             assert!(!self.saturate);
             e.encode(IaddImm {
                 variant: self.dst_type.try_into().unwrap(),
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.srcs[0]),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.srcs[0]),
                 imm1w,
             })
         } else {
             e.encode(Iadd {
                 variant: self.dst_type.i_as_u().try_into().unwrap(),
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.srcs[0]),
-                src1: op_encode_src(self, &self.srcs[1]),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.srcs[0]),
+                src1: e.encode_op_src(self, &self.srcs[1]),
                 saturate: self.saturate.into(),
             })
         }
@@ -1807,10 +1821,10 @@ impl V9Instr for OpICmpMulti {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(IcmpMulti {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
-            src2: op_encode_src(self, &self.accum),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
+            src2: e.encode_op_src(self, &self.accum),
             cmpf: self.cmp_op.try_into().unwrap(),
             result_type: self.res_type.into(),
         })
@@ -1853,10 +1867,10 @@ impl V9Instr for OpIDpAdd {
         };
         e.encode(Idpadd {
             variant,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
-            src2: op_encode_src(self, &self.accum),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
+            src2: e.encode_op_src(self, &self.accum),
             saturate: self.saturate.into(),
             unsigned0,
             unsigned1,
@@ -1887,9 +1901,9 @@ impl V9Instr for OpIMul {
         assert_ne!(self.dst_type, DataType::I64);
         e.encode(Imul {
             variant: self.dst_type.i_as_u().try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             saturate: self.saturate.into(),
         })
     }
@@ -1909,9 +1923,9 @@ impl V9Instr for OpISub {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Isub {
             variant: self.dst_type.i_as_u().try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             saturate: self.saturate.into(),
         })
     }
@@ -1935,21 +1949,21 @@ impl V9Instr for OpIToF16 {
         }
         match self.src_type {
             DataType::V2S8 => e.encode(V2s8ToV2f16 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             }),
             DataType::V2U8 => e.encode(V2u8ToV2f16 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             }),
             DataType::V2S16 => e.encode(V2s16ToV2f16 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             DataType::V2U16 => e.encode(V2u16ToV2f16 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             _ => unreachable!(),
@@ -1982,29 +1996,29 @@ impl V9Instr for OpIToF32 {
         }
         match self.src_type {
             DataType::S8 => e.encode(S8ToF32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             }),
             DataType::U8 => e.encode(U8ToF32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             }),
             DataType::S16 => e.encode(S16ToF32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             }),
             DataType::U16 => e.encode(U16ToF32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             }),
             DataType::S32 => e.encode(S32ToF32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             DataType::U32 => e.encode(U32ToF32 {
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
                 round: self.round.into(),
             }),
             _ => unreachable!(),
@@ -2031,8 +2045,8 @@ impl V9Instr for OpJump {
         };
         e.encode(Jump {
             not: self.not.into(),
-            src0: op_encode_src(self, &self.cond),
-            src1: op_encode_src(self, &self.address),
+            src0: e.encode_op_src(self, &self.cond),
+            src1: e.encode_op_src(self, &self.address),
             address_mode,
             combine: match self.combine_op {
                 BranchCombineOp::None => BranchCombineM::None,
@@ -2067,19 +2081,19 @@ impl V9Instr for OpLdAttr {
             assert!(attr.fits_imm_op(4));
             e.encode(LdAttrImm {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.vertex_index),
-                src1: op_encode_src(self, &self.instance_index),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.vertex_index),
+                src1: e.encode_op_src(self, &self.instance_index),
                 attribute_index: attr.index as u8,
                 attribute_table_index: attr.table,
             })
         } else {
             e.encode(LdAttr {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.vertex_index),
-                src1: op_encode_src(self, &self.instance_index),
-                src2: op_encode_src(self, &self.handle),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.vertex_index),
+                src1: e.encode_op_src(self, &self.instance_index),
+                src2: e.encode_op_src(self, &self.handle),
             })
         }
     }
@@ -2100,10 +2114,10 @@ impl V9Instr for OpLdCvt {
         e.encode(LdCvt {
             access: self.access.into(),
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.addr),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.addr),
             offset: self.offset,
-            src2: op_encode_src(self, &self.cvt),
+            src2: e.encode_op_src(self, &self.cvt),
         })
     }
 }
@@ -2122,11 +2136,11 @@ impl V9Instr for OpLdExp {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Ldexp {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
+            dst: e.encode_op_dst(self, &self.dst),
             round: self.round.into(),
             inf: LdexpInfM::None,
-            src0: op_encode_src(self, &self.src),
-            src1: op_encode_src(self, &self.scale),
+            src0: e.encode_op_src(self, &self.src),
+            src1: e.encode_op_src(self, &self.scale),
         })
     }
 }
@@ -2139,7 +2153,7 @@ impl V9Instr for OpLdGClk {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(LdGclk {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
             source: match self.source {
                 GClkSource::CycleCounter => LdGclkSourceM::CycleCounter,
                 GClkSource::SystemTimestamp => LdGclkSourceM::SystemTimestamp,
@@ -2165,9 +2179,9 @@ impl V9Instr for OpLdPka {
             access: self.access.into(),
             extend: SignExtendOrNoneM::None,
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write_lanes(self, &self.dst),
-            src0: op_encode_src(self, &self.offset),
-            src1: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write_lanes(self, &self.dst),
+            src0: e.encode_op_src(self, &self.offset),
+            src1: e.encode_op_src(self, &self.handle),
         })
     }
 }
@@ -2193,19 +2207,19 @@ impl V9Instr for OpLdTex {
             assert!(texture.fits_imm_op(4));
             e.encode(LdTexImm {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.coords[0]),
-                src1: op_encode_src(self, &self.coords[1]),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.coords[0]),
+                src1: e.encode_op_src(self, &self.coords[1]),
                 texture_index: texture.index as u8,
                 texture_table_index: texture.table,
             })
         } else {
             e.encode(LdTex {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.coords[0]),
-                src1: op_encode_src(self, &self.coords[1]),
-                src2: op_encode_src(self, &self.handle),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.coords[0]),
+                src1: e.encode_op_src(self, &self.coords[1]),
+                src2: e.encode_op_src(self, &self.handle),
             })
         }
     }
@@ -2226,10 +2240,10 @@ impl V9Instr for OpLdTile {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(LdTile {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.pixel),
-            src1: op_encode_src(self, &self.coverage),
-            src2: op_encode_src(self, &self.conversion),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.pixel),
+            src1: e.encode_op_src(self, &self.coverage),
+            src2: e.encode_op_src(self, &self.conversion),
             z_stencil: self.z_stencil.into(),
             z_last_read: self.z_last_read.into(),
         })
@@ -2286,21 +2300,21 @@ impl V9Instr for OpLdVar {
             assert!(varying.fits_imm_op(6));
             e.encode(LdVarImm {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
                 sample_position: self.sample_position.into(),
                 update: self.update.into(),
-                src0: op_encode_src(self, &self.src),
+                src0: e.encode_op_src(self, &self.src),
                 varying_index: varying.index as u8,
                 varying_table_index: varying.table,
             })
         } else {
             e.encode(LdVar {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
                 sample_position: self.sample_position.into(),
                 update: self.update.into(),
-                src0: op_encode_src(self, &self.src),
-                src1: op_encode_src(self, &self.handle),
+                src0: e.encode_op_src(self, &self.src),
+                src1: e.encode_op_src(self, &self.handle),
             })
         }
     }
@@ -2341,10 +2355,10 @@ impl V9Instr for OpLdVarBuf {
                 variant: self.dst_type.scalar_type().try_into().unwrap(),
                 source_format,
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
                 sample_position: self.sample_position.into(),
                 update: self.update.into(),
-                src0: op_encode_src(self, &self.src),
+                src0: e.encode_op_src(self, &self.src),
                 offset: offset.try_into().unwrap(),
             })
         } else {
@@ -2352,11 +2366,11 @@ impl V9Instr for OpLdVarBuf {
                 variant: self.dst_type.scalar_type().try_into().unwrap(),
                 source_format,
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
                 sample_position: self.sample_position.into(),
                 update: self.update.into(),
-                src0: op_encode_src(self, &self.src),
-                src1: op_encode_src(self, &self.offset),
+                src0: e.encode_op_src(self, &self.src),
+                src1: e.encode_op_src(self, &self.offset),
             })
         }
     }
@@ -2405,7 +2419,7 @@ impl V9Instr for OpLdVarBufFlat {
                 e.encode(LdVarBufFlatImm {
                     register_format: self.dst_type.try_into().unwrap(),
                     message_slot_index: e.get_msg_slot_idx().unwrap(),
-                    sr_dst: op_encode_sr_write(self, &self.dst),
+                    sr_dst: e.encode_op_sr_write(self, &self.dst),
                     vertex: VertexM::None,
                     offset: offset.try_into().unwrap(),
                 })
@@ -2413,9 +2427,9 @@ impl V9Instr for OpLdVarBufFlat {
                 e.encode(LdVarBufFlat {
                     register_format: self.dst_type.try_into().unwrap(),
                     message_slot_index: e.get_msg_slot_idx().unwrap(),
-                    sr_dst: op_encode_sr_write(self, &self.dst),
+                    sr_dst: e.encode_op_sr_write(self, &self.dst),
                     vertex_type: VertexTypeM::None,
-                    src0: op_encode_src(self, &self.offset),
+                    src0: e.encode_op_src(self, &self.offset),
                 })
             }
         } else {
@@ -2430,10 +2444,10 @@ impl V9Instr for OpLdVarBufFlat {
                     variant: variant.try_into().unwrap(),
                     source_format,
                     message_slot_index: e.get_msg_slot_idx().unwrap(),
-                    sr_dst: op_encode_sr_write(self, &self.dst),
+                    sr_dst: e.encode_op_sr_write(self, &self.dst),
                     sample_position: v9::SamplePosition::None,
                     update: UpdateMode::None,
-                    src0: encode_typed_src(&Src::from(0u32), DataType::I32),
+                    src0: e.encode_typed_src(&Src::from(0u32), DataType::I32),
                     offset: offset.try_into().unwrap(),
                 })
             } else {
@@ -2441,11 +2455,11 @@ impl V9Instr for OpLdVarBufFlat {
                     variant: variant.try_into().unwrap(),
                     source_format,
                     message_slot_index: e.get_msg_slot_idx().unwrap(),
-                    sr_dst: op_encode_sr_write(self, &self.dst),
+                    sr_dst: e.encode_op_sr_write(self, &self.dst),
                     sample_position: v9::SamplePosition::None,
                     update: UpdateMode::None,
-                    src0: encode_typed_src(&Src::from(0u32), DataType::I32),
-                    src1: op_encode_src(self, &self.offset),
+                    src0: e.encode_typed_src(&Src::from(0u32), DataType::I32),
+                    src1: e.encode_op_src(self, &self.offset),
                 })
             }
         }
@@ -2471,7 +2485,7 @@ impl V9Instr for OpLdVarFlat {
             assert!(handle.fits_imm_op(8));
             e.encode(LdVarFlatImm {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
                 vertex: VertexM::None,
                 varying_index: handle.index as u8,
                 varying_table_index: handle.table,
@@ -2479,9 +2493,9 @@ impl V9Instr for OpLdVarFlat {
         } else {
             e.encode(LdVarFlat {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
                 vertex_type: VertexTypeM::None,
-                src0: op_encode_src(self, &self.handle),
+                src0: e.encode_op_src(self, &self.handle),
             })
         }
     }
@@ -2534,11 +2548,11 @@ impl V9Instr for OpLdVarSpecial {
         }
         e.encode(LdVarSpecial {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
             varying_name: self.name.into(),
             sample_position: self.sample_position.into(),
             update: self.update.into(),
-            src0: op_encode_src(self, &self.src),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -2563,17 +2577,17 @@ impl V9Instr for OpLeaBuf {
             assert!(buffer.fits_imm_op(8));
             e.encode(LeaBufImm {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.index),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.index),
                 buffer_index: buffer.index as u8,
                 buffer_table_index: buffer.table,
             })
         } else {
             e.encode(LeaBuf {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.index),
-                src1: op_encode_src(self, &self.handle),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.index),
+                src1: e.encode_op_src(self, &self.handle),
             })
         }
     }
@@ -2593,9 +2607,9 @@ impl V9Instr for OpLeaPka {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(LeaPka {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.offset),
-            src1: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.offset),
+            src1: e.encode_op_src(self, &self.handle),
         })
     }
 }
@@ -2621,19 +2635,19 @@ impl V9Instr for OpLeaTex {
             assert!(texture.fits_imm_op(4));
             e.encode(LeaTexImm {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.coords[0]),
-                src1: op_encode_src(self, &self.coords[1]),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.coords[0]),
+                src1: e.encode_op_src(self, &self.coords[1]),
                 texture_index: texture.index as u8,
                 texture_table_index: texture.table,
             })
         } else {
             e.encode(LeaTex {
                 message_slot_index: e.get_msg_slot_idx().unwrap(),
-                sr_dst: op_encode_sr_write(self, &self.dst),
-                src0: op_encode_src(self, &self.coords[0]),
-                src1: op_encode_src(self, &self.coords[1]),
-                src2: op_encode_src(self, &self.handle),
+                sr_dst: e.encode_op_sr_write(self, &self.dst),
+                src0: e.encode_op_src(self, &self.coords[0]),
+                src1: e.encode_op_src(self, &self.coords[1]),
+                src2: e.encode_op_src(self, &self.handle),
             })
         }
     }
@@ -2655,8 +2669,8 @@ impl V9Instr for OpLoad {
             access: self.access.into(),
             extend: SignExtendOrNoneM::None,
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_dst: op_encode_sr_write_lanes(self, &self.dst),
-            src0: op_encode_src(self, &self.addr),
+            sr_dst: e.encode_op_sr_write_lanes(self, &self.dst),
+            src0: e.encode_op_src(self, &self.addr),
             offset: self.offset,
         })
     }
@@ -2677,13 +2691,13 @@ impl V9Instr for OpMkVecV2I8I16 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Mkvec {
             variant: MkvecVariant::V2I8,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             // This one is weird.  It's labled i16 in ops.rs because that's
             // really what it is but we need to use v2i8 to get it to encode
             // correctly.
-            src2: Some(encode_typed_src(&self.accum, DataType::V2I8)),
+            src2: Some(e.encode_typed_src(&self.accum, DataType::V2I8)),
         })
     }
 }
@@ -2702,9 +2716,9 @@ impl V9Instr for OpMkVecV2I16 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Mkvec {
             variant: MkvecVariant::V2I16,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             src2: None,
         })
     }
@@ -2735,10 +2749,10 @@ impl V9Instr for OpMMulF16 {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Mmul {
             variant: MmulVariant::F16,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.a),
-            src1: op_encode_src(self, &self.b),
-            src2: op_encode_src(self, &self.c),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.a),
+            src1: e.encode_op_src(self, &self.b),
+            src2: e.encode_op_src(self, &self.c),
             saturate: SaturateM::None,
             unsigned0: V4u8M::None,
             unsigned1: V4u8M::None,
@@ -2770,10 +2784,10 @@ impl V9Instr for OpMMulF32 {
         }
         e.encode(Mmul {
             variant: self.src_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.a),
-            src1: op_encode_src(self, &self.b),
-            src2: op_encode_src(self, &self.c),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.a),
+            src1: e.encode_op_src(self, &self.b),
+            src2: e.encode_op_src(self, &self.c),
             saturate: SaturateM::None,
             unsigned0: V4u8M::None,
             unsigned1: V4u8M::None,
@@ -2805,10 +2819,10 @@ impl V9Instr for OpMMulI32 {
 
         e.encode(Mmul {
             variant: self.mul_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.a),
-            src1: op_encode_src(self, &self.b),
-            src2: op_encode_src(self, &self.c),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.a),
+            src1: e.encode_op_src(self, &self.b),
+            src2: e.encode_op_src(self, &self.c),
             saturate: self.saturate.into(),
             unsigned0: unsigned(self.a_type),
             unsigned1: unsigned(self.b_type),
@@ -2842,14 +2856,14 @@ impl V9Instr for OpMov {
         if let Some(imm1w) = op_src_as_imm1w(self, &self.src) {
             e.encode(MovImm {
                 variant: self.dst_type.try_into().unwrap(),
-                dst: op_encode_dst(self, &self.dst),
+                dst: e.encode_op_dst(self, &self.dst),
                 imm1w,
             })
         } else {
             e.encode(Mov {
                 variant: MovVariant::I32,
-                dst: op_encode_dst(self, &self.dst),
-                src0: op_encode_src(self, &self.src),
+                dst: e.encode_op_dst(self, &self.dst),
+                src0: e.encode_op_src(self, &self.src),
             })
         }
     }
@@ -2870,16 +2884,16 @@ impl V9Instr for OpMux {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Mux {
             variant: self.dst_type.try_into().unwrap(),
-            dst: op_encode_dst(self, &self.dst),
+            dst: e.encode_op_dst(self, &self.dst),
             muxf: match self.mux_op {
                 MuxOp::Neg => MuxCmpfM::Neg,
                 MuxOp::IntZero => MuxCmpfM::IntZero,
                 MuxOp::FpZero => MuxCmpfM::FpZero,
                 MuxOp::Bit => MuxCmpfM::Bit,
             },
-            src0: op_encode_src(self, &self.src0),
-            src1: op_encode_src(self, &self.src1),
-            src2: op_encode_src(self, &self.sel),
+            src0: e.encode_op_src(self, &self.src0),
+            src1: e.encode_op_src(self, &self.src1),
+            src2: e.encode_op_src(self, &self.sel),
         })
     }
 }
@@ -2907,8 +2921,8 @@ impl V9Instr for OpPopCount {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Popcount {
             variant: PopcountVariant::I32,
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
         })
     }
 }
@@ -2920,17 +2934,17 @@ macro_rules! encode_lop {
                 assert!(!$op.not_result);
                 $e.encode(v9::[<$Instr Imm>] {
                     variant: $op.dst_type.u_as_i().try_into().unwrap(),
-                    dst: op_encode_dst($op, &$op.dst),
-                    src0: op_encode_src($op, &$op.src0),
+                    dst: $e.encode_op_dst($op, &$op.dst),
+                    src0: $e.encode_op_src($op, &$op.src0),
                     imm1w,
                 })
             } else {
                 $e.encode(v9::$Instr {
                     variant: $op.dst_type.u_as_i().try_into().unwrap(),
-                    dst: op_encode_dst($op, &$op.dst),
+                    dst: $e.encode_op_dst($op, &$op.dst),
                     not_result: $op.not_result.into(),
-                    src0: op_encode_src($op, &$op.src0),
-                    src2: op_encode_src($op, &$op.src2),
+                    src0: $e.encode_op_src($op, &$op.src0),
+                    src2: $e.encode_op_src($op, &$op.src2),
                 })
             }
         }
@@ -2942,10 +2956,10 @@ macro_rules! encode_shift {
         paste! {
             $e.encode(v9::$Instr {
                 variant: $op.dst_type.u_as_i().try_into().unwrap(),
-                dst: op_encode_dst($op, &$op.dst),
+                dst: $e.encode_op_dst($op, &$op.dst),
                 not_result: $op.not_result.into(),
-                src0: op_encode_src($op, &$op.src0),
-                src1: op_encode_src($op, &$op.shift),
+                src0: $e.encode_op_src($op, &$op.src0),
+                src1: $e.encode_op_src($op, &$op.shift),
             })
         }
     };
@@ -2956,11 +2970,11 @@ macro_rules! encode_shift_lop {
         paste! {
             $e.encode(v9::$Instr {
                 variant: $op.dst_type.u_as_i().try_into().unwrap(),
-                dst: op_encode_dst($op, &$op.dst),
+                dst: $e.encode_op_dst($op, &$op.dst),
                 not_result: $op.not_result.into(),
-                src0: op_encode_src($op, &$op.src0),
-                src1: op_encode_src($op, &$op.shift),
-                src2: op_encode_src($op, &$op.src2),
+                src0: $e.encode_op_src($op, &$op.src0),
+                src1: $e.encode_op_src($op, &$op.shift),
+                src2: $e.encode_op_src($op, &$op.src2),
             })
         }
     };
@@ -3110,10 +3124,10 @@ impl V9Instr for OpStChecked {
             variant: self.src_type.try_into().unwrap(),
             access: self.access.into(),
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_src: op_encode_sr_read_swizz(self, &self.data),
-            src0: op_encode_src(self, &self.addr),
-            src1: op_encode_src(self, &self.offset),
-            src2: op_encode_src(self, &self.bound),
+            sr_src: e.encode_op_sr_read_swizz(self, &self.data),
+            src0: e.encode_op_src(self, &self.addr),
+            src1: e.encode_op_src(self, &self.offset),
+            src2: e.encode_op_src(self, &self.bound),
         })
     }
 }
@@ -3134,10 +3148,10 @@ impl V9Instr for OpStCvt {
         e.encode(StCvt {
             access: self.access.into(),
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.addr),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.addr),
             offset: self.offset,
-            src2: op_encode_src(self, &self.cvt),
+            src2: e.encode_op_src(self, &self.cvt),
         })
     }
 }
@@ -3158,8 +3172,8 @@ impl V9Instr for OpStore {
             variant: self.src_type.try_into().unwrap(),
             access: self.access.into(),
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_src: op_encode_sr_read_swizz(self, &self.data),
-            src0: op_encode_src(self, &self.addr),
+            sr_src: e.encode_op_sr_read_swizz(self, &self.data),
+            src0: e.encode_op_src(self, &self.addr),
             offset: self.offset,
         })
     }
@@ -3181,10 +3195,10 @@ impl V9Instr for OpStTile {
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(StTile {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.pixel),
-            src1: op_encode_src(self, &self.coverage),
-            src2: op_encode_src(self, &self.conversion),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.pixel),
+            src1: e.encode_op_src(self, &self.coverage),
+            src2: e.encode_op_src(self, &self.conversion),
         })
     }
 }
@@ -3325,9 +3339,9 @@ impl V9Instr for OpTexDual {
             secondary_write_mask: self.write_masks[1].into(),
             projection_enable: self.projection_enable.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.handle),
             texel_offset: self.texel_offset.into(),
         })
     }
@@ -3351,9 +3365,9 @@ impl V9Instr for OpTexFetch {
             dimensionality: self.dim.into(),
             message_slot_index: e.get_msg_slot_idx().unwrap(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.handle),
             texel_offset: self.texel_offset.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3383,9 +3397,9 @@ impl V9Instr for OpTexGather {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
             projection_enable: self.projection_enable.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.handle),
             texel_offset: self.texel_offset.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3445,9 +3459,9 @@ impl V9Instr for OpTexGradient {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
             projection_enable: self.projection_enable.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.handle),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
         })
@@ -3475,9 +3489,9 @@ impl V9Instr for OpTexSingle {
             message_slot_index: e.get_msg_slot_idx().unwrap(),
             projection_enable: self.projection_enable.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            sr_src: op_encode_sr_read(self, &self.data),
-            src0: op_encode_src(self, &self.handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            sr_src: e.encode_op_sr_read(self, &self.data),
+            src0: e.encode_op_src(self, &self.handle),
             texel_offset: self.texel_offset.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3498,9 +3512,9 @@ impl V9Instr for OpV2F32ToV2F16 {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(V2f32ToV2f16 {
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.srcs[0]),
-            src1: op_encode_src(self, &self.srcs[1]),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.srcs[0]),
+            src1: e.encode_op_src(self, &self.srcs[1]),
             round: self.round.into(),
             clamp: self.clamp.into(),
         })
@@ -3602,9 +3616,9 @@ impl V9Instr for OpVarTexBufDual {
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
             source_format: var_tex_buf_src_format(self.var_mem_type, e.arch),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_buf_offset),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_buf_offset),
             update: self.update.into(),
         })
     }
@@ -3633,9 +3647,9 @@ impl V9Instr for OpVarTexBufGather {
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
             source_format: var_tex_buf_src_format(self.var_mem_type, e.arch),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_buf_offset),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_buf_offset),
             update: self.update.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3665,9 +3679,9 @@ impl V9Instr for OpVarTexBufGradient {
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
             source_format: var_tex_buf_src_format(self.var_mem_type, e.arch),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_buf_offset),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_buf_offset),
             update: self.update.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3698,9 +3712,9 @@ impl V9Instr for OpVarTexBufSingle {
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
             source_format: var_tex_buf_src_format(self.var_mem_type, e.arch),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_buf_offset),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_buf_offset),
             update: self.update.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3751,9 +3765,9 @@ impl V9Instr for OpVarTexDual {
             projection_enable: self.projection_enable.into(),
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_handle),
             update: self.update.into(),
         })
     }
@@ -3781,9 +3795,9 @@ impl V9Instr for OpVarTexGather {
             projection_enable: self.projection_enable.into(),
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_handle),
             update: self.update.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3812,9 +3826,9 @@ impl V9Instr for OpVarTexGradient {
             projection_enable: self.projection_enable.into(),
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_handle),
             update: self.update.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3844,9 +3858,9 @@ impl V9Instr for OpVarTexSingle {
             projection_enable: self.projection_enable.into(),
             sample_position: self.sample_position.into(),
             skip: self.skip.into(),
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.tex_handle),
-            src2: op_encode_src(self, &self.var_handle),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.tex_handle),
+            src2: e.encode_op_src(self, &self.var_handle),
             update: self.update.into(),
             wide_indices: self.wide_indices.into(),
             write_mask: self.write_mask.into(),
@@ -3866,8 +3880,8 @@ impl V9Instr for OpWMask {
 
     fn encode(&self, e: V9Encoder) -> EncodedInstr {
         e.encode(Wmask {
-            dst: op_encode_dst(self, &self.dst),
-            src0: op_encode_src(self, &self.src),
+            dst: e.encode_op_dst(self, &self.dst),
+            src0: e.encode_op_src(self, &self.src),
             subgroup: self.subgroup.try_into().unwrap(),
         })
     }
@@ -3890,10 +3904,10 @@ impl V9Instr for OpZSEmit {
         assert_eq!(self.coverage.src_ref.as_reg().unwrap().idx, 60);
         assert_eq!(self.dst.dst_ref.as_reg().unwrap().idx, 60);
         e.encode(ZsEmit {
-            sr_dst: op_encode_sr_write(self, &self.dst),
-            src0: op_encode_src(self, &self.depth),
-            src1: op_encode_src(self, &self.stencil),
-            src2: op_encode_src(self, &self.coverage),
+            sr_dst: e.encode_op_sr_write(self, &self.dst),
+            src0: e.encode_op_src(self, &self.depth),
+            src1: e.encode_op_src(self, &self.stencil),
+            src2: e.encode_op_src(self, &self.coverage),
             z: self.use_depth.into(),
             stencil: self.use_stencil.into(),
         })
