@@ -333,7 +333,6 @@ _mesa_spirv_to_nir(struct gl_context *ctx,
    /* Split member structs.  We do this before lower_io_to_temporaries so that
     * it doesn't lower system values to temporaries by accident.
     */
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_split_per_member_structs);
 
    NIR_PASS(_, nir, nir_lower_frexp);

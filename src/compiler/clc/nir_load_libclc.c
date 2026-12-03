@@ -402,8 +402,6 @@ nir_load_libclc_shader(unsigned ptr_bit_size,
     * for all use cases and drivers.
     */
    if (optimize) {
-      NIR_PASS(_, nir, nir_split_var_copies);
-
       bool progress;
       do {
          progress = false;

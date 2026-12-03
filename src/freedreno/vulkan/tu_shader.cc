@@ -99,7 +99,6 @@ tu_spirv_to_nir_library(struct tu_device *dev,
    NIR_PASS(_, nir, nir_opt_copy_prop_vars);
    NIR_PASS(_, nir, nir_opt_dce);
 
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_lower_var_copies);
 
    NIR_PASS(_, nir, nir_lower_mediump_vars, nir_var_function_temp);
@@ -269,7 +268,6 @@ tu_spirv_to_nir(struct tu_device *dev,
       NIR_PASS(_, nir, tu_nir_lower_ray_queries);
    }
 
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_lower_var_copies);
 
    NIR_PASS(_, nir, nir_lower_mediump_vars,

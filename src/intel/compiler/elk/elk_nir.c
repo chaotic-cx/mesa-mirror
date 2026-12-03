@@ -1017,7 +1017,6 @@ elk_preprocess_nir(const struct elk_compiler *compiler, nir_shader *nir,
 
    OPT(nir_lower_global_vars_to_local);
 
-   OPT(nir_split_var_copies);
    OPT(nir_split_struct_vars, nir_var_function_temp);
 
    elk_nir_optimize(nir, is_scalar, devinfo);
@@ -1216,7 +1215,6 @@ elk_nir_link_shaders(const struct elk_compiler *compiler,
       NIR_PASS(_, producer, nir_lower_io_vars_to_temporaries,
                  nir_shader_get_entrypoint(producer), nir_var_shader_out);
       NIR_PASS(_, producer, nir_lower_global_vars_to_local);
-      NIR_PASS(_, producer, nir_split_var_copies);
       NIR_PASS(_, producer, nir_lower_var_copies);
    }
 }

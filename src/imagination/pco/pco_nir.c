@@ -658,7 +658,6 @@ void pco_preprocess_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
             nir_var_shader_out | nir_var_shader_in);
 
    NIR_PASS(_, nir, nir_lower_global_vars_to_local);
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_lower_var_copies);
    NIR_PASS(_, nir, nir_split_per_member_structs);
    NIR_PASS(_,

@@ -848,7 +848,6 @@ radv_nir_lower_rt_io_functions(nir_shader *nir)
     * later get lowered to function call parameters by `lower_rt_storage`.
     */
    NIR_PASS(_, nir, lower_rt_derefs_functions);
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_lower_var_copies);
    NIR_PASS(_, nir, radv_nir_lower_ray_payload_derefs, 0);
 }

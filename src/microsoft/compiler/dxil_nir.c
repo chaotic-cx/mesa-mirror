@@ -893,9 +893,9 @@ dxil_nir_split_clip_cull_distance_instr(nir_builder *b,
    /* The deref chain to the clip/cull variables should be simple, just the
     * var and an array with a constant index, otherwise more lowering/optimization
     * might be needed before this pass, e.g. copy prop, lower_io_to_temporaries,
-    * split_var_copies, and/or lower_var_copies. In the case of arrayed I/O like
-    * inputs to the tessellation or geometry stages, there might be a second level
-    * of array index.
+    * and/or lower_var_copies. In the case of arrayed I/O like inputs to the
+    * tessellation or geometry stages, there might be a second level of array
+    * index.
     */
    assert(deref->deref_type == nir_deref_type_var ||
           deref->deref_type == nir_deref_type_array);

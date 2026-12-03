@@ -676,7 +676,6 @@ radv_shader_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct 
       /* Split member structs.  We do this before lower_io_to_temporaries so that
        * it doesn't lower system values to temporaries by accident.
        */
-      NIR_PASS(_, nir, nir_split_var_copies);
       NIR_PASS(_, nir, nir_split_per_member_structs);
 
       if (nir->info.stage == MESA_SHADER_FRAGMENT)
@@ -803,8 +802,6 @@ radv_shader_spirv_to_nir(const struct radv_compiler_info *compiler_info, struct 
               nir->info.stage == MESA_SHADER_FRAGMENT) {
       NIR_PASS(_, nir, nir_lower_io_vars_to_temporaries, nir_shader_get_entrypoint(nir), nir_var_shader_out);
    }
-
-   NIR_PASS(_, nir, nir_split_var_copies);
 
    NIR_PASS(_, nir, nir_lower_global_vars_to_local);
    NIR_PASS(_, nir, nir_remove_dead_variables, nir_var_function_temp, NULL);

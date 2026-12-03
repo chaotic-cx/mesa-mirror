@@ -645,7 +645,6 @@ fn opt_nir(nir: &mut NirShader, dev: &Device, has_explicit_types: bool) {
         progress |= nir_pass!(nir, nir_opt_undef);
         progress |= nir_pass!(nir, nir_opt_constant_folding);
         progress |= nir_pass!(nir, nir_opt_cse);
-        nir_pass!(nir, nir_split_var_copies);
         progress |= nir_pass!(nir, nir_lower_var_copies);
         progress |= nir_pass!(nir, nir_lower_vars_to_ssa);
         nir_pass!(nir, nir_lower_alu);
@@ -712,7 +711,6 @@ fn compile_nir_to_args(
 
     while {
         let mut progress = false;
-        nir_pass!(nir, nir_split_var_copies);
         progress |= nir_pass!(nir, nir_opt_copy_prop);
         progress |= nir_pass!(nir, nir_opt_copy_prop_vars);
         progress |= nir_pass!(nir, nir_opt_dead_write_vars);

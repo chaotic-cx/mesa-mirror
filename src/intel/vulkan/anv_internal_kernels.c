@@ -324,7 +324,6 @@ compile_shader(struct anv_device *device,
 
    NIR_PASS(_, nir, nir_lower_variable_initializers, ~0);
 
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_split_per_member_structs);
 
    if (stage == MESA_SHADER_COMPUTE) {

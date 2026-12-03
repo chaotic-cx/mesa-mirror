@@ -178,7 +178,6 @@ compile(void *memctx, const uint32_t *spirv, size_t spirv_size)
                nir_var_mem_global | nir_var_mem_constant);
 
    /* Bit more lowering... this doesn't seem to be load-bearing though.. */
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_split_struct_vars, nir_var_function_temp);
 
    /* We assign explicit types early so that the optimizer can take advantage

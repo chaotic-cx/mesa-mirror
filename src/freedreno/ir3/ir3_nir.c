@@ -474,7 +474,6 @@ ir3_nir_lower_io_vars_to_temporaries(nir_shader *s)
       /* nir_lower_io_vars_to_temporaries() creates global variables and copy
        * instructions which need to be cleaned up.
        */
-      NIR_PASS(_, s, nir_split_var_copies);
       NIR_PASS(_, s, nir_lower_var_copies);
       NIR_PASS(_, s, nir_lower_global_vars_to_local);
    }

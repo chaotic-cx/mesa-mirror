@@ -1155,7 +1155,6 @@ ir3_nir_lower_gs(nir_shader *shader)
    nir_progress(true, impl, nir_metadata_none);
 
    nir_lower_global_vars_to_local(shader);
-   nir_split_var_copies(shader);
    nir_lower_var_copies(shader);
 
    nir_fixup_deref_modes(shader);

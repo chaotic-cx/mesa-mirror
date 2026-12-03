@@ -369,10 +369,8 @@ void
 gl_nir_lower_named_interface_blocks(struct gl_shader_program *prog)
 {
    for (unsigned int i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
-      if (prog->_LinkedShaders[i] != NULL) {
-         NIR_PASS(_, prog->_LinkedShaders[i]->Program->nir, nir_split_var_copies);
+      if (prog->_LinkedShaders[i] != NULL)
          lower_named_interface_blocks(prog->_LinkedShaders[i]);
-      }
    }
 }
 

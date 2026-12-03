@@ -527,7 +527,6 @@ panvk_preprocess_nir(struct vk_physical_device *vk_pdev,
             nir_shader_get_entrypoint(nir), nir_var_shader_out);
 
    NIR_PASS(_, nir, nir_lower_global_vars_to_local);
-   NIR_PASS(_, nir, nir_split_var_copies);
 
    NIR_PASS(_, nir, nir_opt_copy_prop_vars);
    NIR_PASS(_, nir, nir_opt_combine_stores, nir_var_all);
@@ -979,7 +978,6 @@ panvk_lower_nir(struct panvk_device *dev, nir_shader *nir,
    panvk_per_arch(nir_lower_descriptors)(nir, dev, rs, set_layout_count,
                                          set_layouts, state, desc_info);
 
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_lower_var_copies);
    NIR_PASS(_, nir, nir_lower_memcpy);
 
@@ -1640,7 +1638,6 @@ panvk_compile_shader(struct panvk_device *dev,
             NIR_PASS(_, nir, nir_lower_io_vars_to_temporaries,
                      nir_shader_get_entrypoint(nir), nir_var_shader_out);
             NIR_PASS(_, nir, nir_lower_global_vars_to_local);
-            NIR_PASS(_, nir, nir_split_var_copies);
          }
 #endif
 

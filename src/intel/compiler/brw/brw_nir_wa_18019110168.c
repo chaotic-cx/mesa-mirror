@@ -456,7 +456,6 @@ brw_nir_mesh_convert_attrs_prim_to_vert(struct nir_shader *nir,
    nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
 
    /* deal with copy_derefs */
-   NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_lower_var_copies);
 }
 
