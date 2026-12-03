@@ -179,7 +179,6 @@ compile(void *memctx, const uint32_t *spirv, size_t spirv_size)
    /* Bit more lowering... this doesn't seem to be load-bearing though.. */
    NIR_PASS(_, nir, nir_split_var_copies);
    NIR_PASS(_, nir, nir_split_struct_vars, nir_var_function_temp);
-   NIR_PASS(_, nir, nir_lower_var_copies);
 
    /* We assign explicit types early so that the optimizer can take advantage
     * of that information and hopefully get rid of some of our memcpys.
@@ -232,6 +231,7 @@ compile(void *memctx, const uint32_t *spirv, size_t spirv_size)
             glsl_get_cl_type_size_align);
 
    NIR_PASS(_, nir, nir_lower_memcpy);
+   NIR_PASS(_, nir, nir_lower_var_copies);
 
    NIR_PASS(_, nir, nir_lower_explicit_io, nir_var_mem_constant,
             nir_address_format_64bit_global);
