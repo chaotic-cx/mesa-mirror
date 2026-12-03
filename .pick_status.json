@@ -7654,7 +7654,7 @@
         "description": "nir/memory_model: handle all image intrinsics",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f117b81435b07831186507851f55eba33f111a7f",
         "notes": null
