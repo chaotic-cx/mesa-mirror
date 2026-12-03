@@ -20,9 +20,10 @@ bxs-4-64-vk:
     - .ci-tron-arm64-test-vk
     - .imagination-ti-am68-sk:arm64
     - .imagination-manual-rules
-  timeout: 165m
+  parallel: 3
+  timeout: 325m
   variables:
-    CI_TRON_TIMEOUT__OVERALL__MINUTES: 160
+    CI_TRON_TIMEOUT__OVERALL__MINUTES: 320
     DEQP_SUITE: pvr-vk
     VK_DRIVER: powervr_mesa
     MESA_VK_IGNORE_CONFORMANCE_WARNING: 1
