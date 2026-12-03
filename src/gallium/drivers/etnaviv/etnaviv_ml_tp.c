@@ -306,12 +306,12 @@ create_detranspose_config(struct etna_ml_subgraph *subgraph, const struct etna_o
    set_default_tp_config(map);
 
    map->in_image_x_size = input_width;
-   map->in_image_y_size = input_height * input_channels;
-   map->in_image_z_size = 0x1;
+   map->in_image_y_size = input_height;
+   map->in_image_z_size = input_channels;
    map->in_image_stride = input_width;
-   map->in_image_slice = input_width * input_height * input_channels;
+   map->in_image_slice = input_width * input_height;
    map->in_window_x_end = input_width - 1;
-   map->in_window_y_end = input_height * input_channels - 1;
+   map->in_window_y_end = input_height - 1;
    map->in_tile_y_size = 0x1;
    map->in_tile_y_inc = 0x1;
 

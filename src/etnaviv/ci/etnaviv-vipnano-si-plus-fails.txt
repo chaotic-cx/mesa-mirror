@@ -9,7 +9,6 @@ teflon/yolox_nano.0124,Fail
 teflon/yolox_nano.0127,Fail
 teflon/yolox_nano.0130,Fail
 teflon/yolox_nano.0133,Fail
-teflon/yolox_nano.0152,Fail
 teflon/yolox_nano.whole,Fail
 
 teflon/deeplabv3.0004,Fail
