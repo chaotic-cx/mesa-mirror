@@ -1049,7 +1049,18 @@ binop("umin", tuint, _2src_commutative + associative, "MIN2(src0, src1)")
 binop("imax", tint, _2src_commutative + associative, "MAX2(src0, src1)")
 binop("umax", tuint, _2src_commutative + associative, "MAX2(src0, src1)")
 
-binop("fpow", tfloat, "", "bit_size == 64 ? pow(src0, src1) : powf(src0, src1)")
+# This is closer to IEEE powr than pow,
+# with poison restrictions from GLSL.std.450 pow.
+binop("fpow", tfloat, "", """
+if (isnan(src0)) {
+   dst = src0;
+} else if (isnan(src1)) {
+   dst = src1;
+} else {
+   dst = bit_size == 64 ? pow(src0, src1) : powf(src0, src1);
+}
+poison = src0 < 0 || (src0 == 0 && src1 <= 0);
+""")
 
 binop_horiz("pack_half_2x16_split", 1, tuint32, 1, tfloat32, 1, tfloat32,
             "pack_half_1x16(src0.x) | ((uint32_t)pack_half_1x16(src1.x) << 16)")
