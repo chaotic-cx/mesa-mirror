@@ -263,7 +263,6 @@ msm_pipe_new(struct fd_device *dev, enum fd_pipe_id id, uint32_t prio)
 
    return pipe;
 fail:
-   if (pipe)
-      fd_pipe_del(pipe);
+   free(msm_pipe);
    return NULL;
 }

@@ -282,7 +282,10 @@ virtio_pipe_new(struct fd_device *dev, enum fd_pipe_id id, uint32_t prio)
 
    return pipe;
 fail:
-   if (pipe)
-      fd_pipe_del(pipe);
+   if (virtio_pipe) {
+      if (util_queue_is_initialized(&virtio_pipe->retire_queue))
+         util_queue_destroy(&virtio_pipe->retire_queue);
+      free(virtio_pipe);
+   }
    return NULL;
 }
