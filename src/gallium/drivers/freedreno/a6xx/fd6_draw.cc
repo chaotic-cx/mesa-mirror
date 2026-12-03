@@ -199,6 +199,39 @@ draw_emit_indirect(fd_cs &cs, struct CP_DRAW_INDX_OFFSET_0 *draw0,
    }
 }
 
+/* Emit the legacy CP_DRAW_INDIRECT or CP_DRAW_INDX_INDIRECT packets, one
+ * packet for each draw, see indirect_multi_binning_quirk.
+ */
+template <draw_type DRAW>
+static void
+draw_emit_indirect_legacy(fd_cs &cs, struct CP_DRAW_INDX_OFFSET_0 *draw0,
+                          const struct pipe_draw_info *info,
+                          const struct pipe_draw_indirect_info *indirect,
+                          unsigned index_offset)
+{
+   struct fd_resource *ind = fd_resource(indirect->buffer);
+
+   for (unsigned i = 0; i < indirect->draw_count; i++) {
+      unsigned offset = indirect->offset + i * indirect->stride;
+
+      if (DRAW == DRAW_INDIRECT_OP_INDEXED) {
+         struct pipe_resource *idx = info->index.resource;
+         unsigned max_count = max_indices(info, index_offset);
+
+         fd_pkt7(cs, CP_DRAW_INDX_INDIRECT, 6)
+            .add(pack_CP_DRAW_INDX_OFFSET_0(*draw0))
+            .add(A5XX_CP_DRAW_INDX_INDIRECT_INDX_BASE(fd_resource(idx)->bo,
+                                                      index_offset))
+            .add(A5XX_CP_DRAW_INDX_INDIRECT_3(.max_indices = max_count))
+            .add(A5XX_CP_DRAW_INDX_INDIRECT_INDIRECT(ind->bo, offset));
+      } else {
+         fd_pkt7(cs, CP_DRAW_INDIRECT, 3)
+            .add(pack_CP_DRAW_INDX_OFFSET_0(*draw0))
+            .add(A5XX_CP_DRAW_INDIRECT_INDIRECT(ind->bo, offset));
+      }
+   }
+}
+
 template <draw_type DRAW>
 static void
 draw_emit(fd_cs &cs, struct CP_DRAW_INDX_OFFSET_0 *draw0,
@@ -505,11 +538,25 @@ draw_vbos(struct fd_context *ctx, const struct pipe_draw_info *info,
                                    emit.vs->constlen))
             dst_offset_dp = 0;
 
-         draw_emit_indirect<DRAW>(cs, &draw0, info, indirect, index_offset, dst_offset_dp);
+         /* See indirect_multi_binning_quirk for the explanation. The legacy
+          * packets do not write the VS draw params and cannot read the draw
+          * count from memory. Otherwise use sysmem for the batch.
+          */
+         const bool indirect_multi_binning_quirk =
+            CHIP == A6XX &&
+            ctx->screen->info->props.indirect_multi_binning_quirk;
 
-         /* See indirect_multi_binning_quirk for the explanation. */
-         if (CHIP == A6XX && ctx->screen->info->props.indirect_multi_binning_quirk)
-            ctx->batch->apply_indirect_multi_binning_quirk = true;
+         if (indirect_multi_binning_quirk && !dst_offset_dp &&
+             (DRAW == DRAW_INDIRECT_OP_NORMAL ||
+              DRAW == DRAW_INDIRECT_OP_INDEXED)) {
+            draw_emit_indirect_legacy<DRAW>(cs, &draw0, info, indirect,
+                                            index_offset);
+         } else {
+            draw_emit_indirect<DRAW>(cs, &draw0, info, indirect, index_offset,
+                                     dst_offset_dp);
+            if (indirect_multi_binning_quirk)
+               ctx->batch->apply_indirect_multi_binning_quirk = true;
+         }
       }
    } else {
       draw_emit<DRAW>(cs, &draw0, info, &draws[0], index_offset);
