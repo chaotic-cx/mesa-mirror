@@ -3021,9 +3021,11 @@ radv_queue_family_protected_flag(const struct radv_physical_device *pdev, enum r
       return 0;
 
    switch (qf) {
-   /* Only GFX and SDMA support TMZ. */
+   /* Only GFX and SDMA support TMZ in hardware but SDMA has many issues and limitations that
+    * prevent exposing that in a useful way. Applications that want protected contents can just use
+    * the universal queue (ie. GFX) that supports everything.
+    */
    case RADV_QUEUE_GENERAL:
-   case RADV_QUEUE_TRANSFER:
       return VK_QUEUE_PROTECTED_BIT;
    default:
       return 0;
