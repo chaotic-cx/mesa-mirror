@@ -125,6 +125,14 @@ d3d12_subresource_id_uses_layer(enum pipe_texture_target target)
           target == PIPE_TEXTURE_2D_ARRAY;
 }
 
+static inline bool
+d3d12_buffer_maps_directly(const struct pipe_resource *pres)
+{
+   return pres->target == PIPE_BUFFER &&
+          pres->usage != PIPE_USAGE_DEFAULT &&
+          pres->usage != PIPE_USAGE_IMMUTABLE;
+}
+
 void
 d3d12_resource_release(struct d3d12_resource *res);
 
