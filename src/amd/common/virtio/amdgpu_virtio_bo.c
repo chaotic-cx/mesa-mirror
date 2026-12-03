@@ -308,15 +308,18 @@ int amdvgpu_bo_cpu_map(amdvgpu_device_handle dev, amdvgpu_bo_handle bo_handle,
       /* Use *cpu as a fixed address hint from the caller. */
       bo_handle->host_blob->cpu_addr = vdrm_bo_map(dev->vdev, bo_handle->host_blob->handle,
                                                    bo_handle->host_blob->alloc_size, *cpu);
+      if (!bo_handle->host_blob->cpu_addr) {
+         simple_mtx_unlock(&bo_handle->host_blob->cpu_access_mutex);
+         return -ENOMEM;
+      }
    }
 
-   assert(bo_handle->host_blob->cpu_addr != NULL);
    *cpu = bo_handle->host_blob->cpu_addr;
    p_atomic_inc(&bo_handle->host_blob->map_count);
 
    simple_mtx_unlock(&bo_handle->host_blob->cpu_access_mutex);
 
-   return *cpu == NULL;
+   return 0;
 }
 
 int amdvgpu_bo_cpu_unmap(amdvgpu_device_handle dev, amdvgpu_bo_handle bo) {
