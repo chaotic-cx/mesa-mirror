@@ -79,12 +79,13 @@ class DrmVirtGpuDevice : public VirtGpuDevice {
 
     int openDevice();
 
-    bool mHasPrimary;
-    int mPrimaryMajor;
-    int mPrimaryMinor;
-    int mRenderMajor;
-    int mRenderMinor;
+    bool mHasPrimary = false;
+    bool mHasRender = false;
+    int mPrimaryMajor = 0;
+    int mPrimaryMinor = 0;
+    int mRenderMajor = 0;
+    int mRenderMinor = 0;
 
-    int mBusType;
-    drmPciBusInfo mPciBusInfo;
+    int mBusType = -1;
+    drmPciBusInfo mPciBusInfo = {};
 };

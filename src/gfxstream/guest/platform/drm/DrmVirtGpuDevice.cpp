@@ -81,7 +81,9 @@ int32_t DrmVirtGpuDevice::openDevice() {
             continue;
         }
 
-        const char* primary_path = dev->nodes[DRM_NODE_PRIMARY];
+        const char* primary_path = (dev->available_nodes & (1 << DRM_NODE_PRIMARY))
+                                       ? dev->nodes[DRM_NODE_PRIMARY]
+                                       : nullptr;
         const char* node_path = dev->nodes[DRM_NODE_RENDER];
 
         int fd = open(node_path, O_RDWR | O_CLOEXEC);
@@ -110,7 +112,7 @@ int32_t DrmVirtGpuDevice::openDevice() {
         }
 
         struct stat st;
-        if (stat(primary_path, &st) == 0) {
+        if (primary_path && stat(primary_path, &st) == 0) {
             mHasPrimary = true;
             mPrimaryMajor = major(st.st_rdev);
             mPrimaryMinor = minor(st.st_rdev);
@@ -120,9 +122,15 @@ int32_t DrmVirtGpuDevice::openDevice() {
             mPrimaryMinor = 0;
         }
 
-        stat(node_path, &st);
-        mRenderMajor = major(st.st_rdev);
-        mRenderMinor = minor(st.st_rdev);
+        if (fstat(fd, &st) == 0) {
+            mHasRender = true;
+            mRenderMajor = major(st.st_rdev);
+            mRenderMinor = minor(st.st_rdev);
+        } else {
+            mHasRender = false;
+            mRenderMajor = 0;
+            mRenderMinor = 0;
+        }
 
         mBusType = dev->bustype;
         if (dev->bustype == DRM_BUS_PCI) {
@@ -396,8 +404,12 @@ VirtGpuDevice* osCreateVirtGpuDevice(enum VirtGpuCapset capset, int32_t descript
 }
 
 bool DrmVirtGpuDevice::getDrmInfo(VirtGpuDrmInfo* drmInfo) {
+    if (!mHasPrimary && !mHasRender) {
+        return false;
+    }
+
     drmInfo->hasPrimary = mHasPrimary;
-    drmInfo->hasRender = true;
+    drmInfo->hasRender = mHasRender;
     drmInfo->primaryMajor = mPrimaryMajor;
     drmInfo->primaryMinor = mPrimaryMinor;
     drmInfo->renderMajor = mRenderMajor;
