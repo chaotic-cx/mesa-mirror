@@ -159,7 +159,12 @@ fd_device_open(void)
    if (fd < 0)
       return NULL;
 
-   return fd_device_new(fd);
+   struct fd_device *dev = fd_device_new(fd);
+   if (dev)
+      dev->closefd = true;
+   else
+      close(fd);
+   return dev;
 }
 
 struct fd_device *
