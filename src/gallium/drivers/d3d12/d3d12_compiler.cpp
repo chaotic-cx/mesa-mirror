@@ -904,8 +904,10 @@ d3d12_fill_shader_key(struct d3d12_selection_context *sel_ctx,
       }
 
       /* Set the provoking vertex based on the previous shader output. Only set the
-       * key value if the driver actually supports changing the provoking vertex though */
+       * key value if the driver actually supports changing the provoking vertex and
+       * polygon fill mode wasn't lowered to points or lines. */
       if (stage == MESA_SHADER_FRAGMENT && sel_ctx->ctx->gfx_pipeline_state.rast &&
+          sel_ctx->fill_mode_lowered == PIPE_POLYGON_MODE_FILL &&
           !sel_ctx->needs_vertex_reordering &&
           d3d12_screen(sel_ctx->ctx->base.screen)->have_load_at_vertex)
          key->fs.provoking_vertex = sel_ctx->provoking_vertex;

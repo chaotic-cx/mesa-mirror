@@ -9,7 +9,6 @@ spec@arb_tessellation_shader@execution@variable-indexing@tcs-patch-vec4-swiz-ind
 spec@glsl-1.50@execution@geometry@primitive-id-out,Fail
 spec@glsl-1.50@execution@primitive-id-no-gs-quad-strip,Fail
 spec@glsl-1.50@execution@primitive-id-no-gs-quads,Fail
-spec@glsl-1.50@execution@primitive-id-no-gs-point,Fail
 spec@glsl-1.50@execution@variable-indexing@gs-output-array-vec4-index-wr,Crash
 
 # These tests use a TCS output variable only as temporary storage. Since the output
