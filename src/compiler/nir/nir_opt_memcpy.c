@@ -161,9 +161,9 @@ try_lower_memcpy(nir_builder *b, nir_intrinsic_instr *cpy,
        type_is_tightly_packed(dst->type, &type_size) &&
        type_size == size) {
       b->cursor = nir_instr_remove(&cpy->instr);
-      nir_copy_deref_with_access_split(b, dst, src,
-                                       nir_intrinsic_dst_access(cpy),
-                                       nir_intrinsic_src_access(cpy));
+      nir_copy_deref_with_access(b, dst, src,
+                                 nir_intrinsic_dst_access(cpy),
+                                 nir_intrinsic_src_access(cpy));
       return true;
    }
 
@@ -185,9 +185,9 @@ try_lower_memcpy(nir_builder *b, nir_intrinsic_instr *cpy,
       b->cursor = nir_instr_remove(&cpy->instr);
       src = nir_build_deref_cast(b, &src->def,
                                  src->modes, dst->type, 0);
-      nir_copy_deref_with_access_split(b, dst, src,
-                                       nir_intrinsic_dst_access(cpy),
-                                       nir_intrinsic_src_access(cpy));
+      nir_copy_deref_with_access(b, dst, src,
+                                 nir_intrinsic_dst_access(cpy),
+                                 nir_intrinsic_src_access(cpy));
       return true;
    }
 
@@ -205,9 +205,9 @@ try_lower_memcpy(nir_builder *b, nir_intrinsic_instr *cpy,
       b->cursor = nir_instr_remove(&cpy->instr);
       src = nir_build_deref_cast(b, &src->def,
                                  src->modes, dst->type, 0);
-      nir_copy_deref_with_access_split(b, dst, src,
-                                       nir_intrinsic_dst_access(cpy),
-                                       nir_intrinsic_src_access(cpy));
+      nir_copy_deref_with_access(b, dst, src,
+                                 nir_intrinsic_dst_access(cpy),
+                                 nir_intrinsic_src_access(cpy));
       return true;
    }
 
@@ -217,9 +217,9 @@ try_lower_memcpy(nir_builder *b, nir_intrinsic_instr *cpy,
       b->cursor = nir_instr_remove(&cpy->instr);
       dst = nir_build_deref_cast(b, &dst->def,
                                  dst->modes, src->type, 0);
-      nir_copy_deref_with_access_split(b, dst, src,
-                                       nir_intrinsic_dst_access(cpy),
-                                       nir_intrinsic_src_access(cpy));
+      nir_copy_deref_with_access(b, dst, src,
+                                 nir_intrinsic_dst_access(cpy),
+                                 nir_intrinsic_src_access(cpy));
       return true;
    }
 

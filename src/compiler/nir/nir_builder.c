@@ -816,26 +816,54 @@ nir_build_frag_coord(nir_builder *b, unsigned num_components)
    }
 }
 
+/** Emits a deref copy, splitting as needed
+ *
+ * This not only emits a copy_deref intrinsic but also applies "copy
+ * splitting" on the fly.  This is similar to structure splitting only
+ * it works on copy operations rather than the datatypes themselves.  The
+ * GLSL language allows you to copy one variable to another an entire
+ * structure (which may contain arrays or other structures) at a time.
+ * Normally, in a language such as C this would be handled by a "structure
+ * splitting" pass that breaks up the structures.  Unfortunately for us,
+ * structures used in inputs or outputs can't be split.  Therefore,
+ * regardless of what we do, we have to be able to copy to/from
+ * structures.
+ *
+ * The primary purpose of structure splitting is to allow you to better
+ * optimize variable access and lower things to registers where you can.
+ * The primary issue here is that, if you lower the copy to a bunch of
+ * loads and stores, you loose a lot of information about the copy
+ * operation that you would like to keep around.  To solve this problem, we
+ * have a "copy splitting" pass that, instead of splitting the structures
+ * or lowering the copy into loads and stores, splits the copy operation
+ * into a bunch of copy operations one for each leaf of the structure tree.
+ * If an intermediate array is encountered, it is referenced with a
+ * wildcard reference to indicate that the entire array is to be copied.
+ *
+ * As things become direct, array copies may be able to be losslessly
+ * lowered to having fewer and fewer wildcards.  However, until that
+ * happens we want to keep the information about the arrays intact.
+ */
 void
-nir_copy_deref_with_access_split(nir_builder *b,
-                                 nir_deref_instr *dst, nir_deref_instr *src,
-                                 enum gl_access_qualifier dst_access,
-                                 enum gl_access_qualifier src_access)
+nir_copy_deref_with_access(nir_builder *b,
+                           nir_deref_instr *dst, nir_deref_instr *src,
+                           enum gl_access_qualifier dst_access,
+                           enum gl_access_qualifier src_access)
 {
    assert(glsl_get_bare_type(dst->type) ==
           glsl_get_bare_type(src->type));
    if (glsl_type_is_vector_or_scalar(src->type)) {
-      nir_copy_deref_with_access(b, dst, src, dst_access, src_access);
+      nir_build_copy_deref(b, &dst->def, &src->def, dst_access, src_access);
    } else if (glsl_type_is_struct_or_ifc(src->type)) {
       for (unsigned i = 0; i < glsl_get_length(src->type); i++) {
-         nir_copy_deref_with_access_split(b, nir_build_deref_struct(b, dst, i),
-                                             nir_build_deref_struct(b, src, i),
-                                             dst_access, src_access);
+         nir_copy_deref_with_access(b, nir_build_deref_struct(b, dst, i),
+                                       nir_build_deref_struct(b, src, i),
+                                       dst_access, src_access);
       }
    } else {
       assert(glsl_type_is_matrix(src->type) || glsl_type_is_array(src->type));
-      nir_copy_deref_with_access_split(b, nir_build_deref_array_wildcard(b, dst),
-                                          nir_build_deref_array_wildcard(b, src),
-                                          dst_access, src_access);
+      nir_copy_deref_with_access(b, nir_build_deref_array_wildcard(b, dst),
+                                    nir_build_deref_array_wildcard(b, src),
+                                    dst_access, src_access);
    }
 }

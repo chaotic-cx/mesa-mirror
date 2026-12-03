@@ -69,9 +69,9 @@ split_var_copies_instr(nir_builder *b, nir_intrinsic_instr *copy,
 
    nir_deref_instr *dst = nir_def_as_deref(copy->src[0].ssa);
    nir_deref_instr *src = nir_def_as_deref(copy->src[1].ssa);
-   nir_copy_deref_with_access_split(b, dst, src,
-                                    nir_intrinsic_dst_access(copy),
-                                    nir_intrinsic_src_access(copy));
+   nir_copy_deref_with_access(b, dst, src,
+                              nir_intrinsic_dst_access(copy),
+                              nir_intrinsic_src_access(copy));
 
    return true;
 }
