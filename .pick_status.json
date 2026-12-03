@@ -8764,7 +8764,7 @@
         "description": "freedreno/drm: close the fd opened by fd_device_open()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9ea36968d3f62251bf6327ea4b4417f7dadcf7c9",
         "notes": null
