@@ -7140,7 +7140,7 @@ bool nir_opt_algebraic_before_ffma(nir_shader *shader);
 bool nir_opt_algebraic_before_lower_int64(nir_shader *shader);
 bool nir_opt_algebraic_late(nir_shader *shader);
 bool nir_opt_algebraic_distribute_src_mods(nir_shader *shader);
-bool nir_opt_algebraic_integer_promotion(nir_shader *shader);
+bool nir_opt_algebraic_integer_promotion(nir_shader *shader, unsigned min_bit_size);
 bool nir_opt_reassociate_matrix_mul(nir_shader *shader);
 bool nir_opt_reassociate_for_fma(nir_shader *shader);
 bool nir_opt_algebraic_sorts(nir_shader *shader);

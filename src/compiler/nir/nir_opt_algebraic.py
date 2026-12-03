@@ -4545,24 +4545,25 @@ reassoc_fma_optimizations = [
 # before any bit_size lowering is done.
 integer_promotion_optimizations = []
 for s in [8, 16]:
-    u2u = 'u2u{}'.format(s)
-    aN = 'a@{}'.format(s)
-    bN = 'b@{}'.format(s)
+    u2u = f'u2u{s}'
+    aN = f'a@{s}'
+    bN = f'b@{s}'
+    cond = f'{s} >= min_bit_size'
 
     for op in ['ineg', 'inot']:
         integer_promotion_optimizations.extend([
-            ((u2u, (op, 'a@32')), (op, (u2u, a))),
+            ((u2u, (op, 'a@32')), (op, (u2u, a)), cond),
         ])
 
     for op in ['iadd', 'imul', 'iand', 'ior', 'ixor']:
         integer_promotion_optimizations.extend([
-            ((u2u, (op, 'a@32', 'b@32')), (op, (u2u, a), (u2u, b))),
+            ((u2u, (op, 'a@32', 'b@32')), (op, (u2u, a), (u2u, b)), cond),
         ])
 
     # idiv and irem are more restrictive because we can't simply trim the inputs arbitrarily.
     for op in ['idiv', 'irem']:
         integer_promotion_optimizations.extend([
-            ((u2u, (op, ('i2i32', aN), ('i2i32', bN))), (op, a, b)),
+            ((u2u, (op, ('i2i32', aN), ('i2i32', bN))), (op, a, b), cond),
         ])
 
 # Bcsel where the condition is a boolean bcsel of the same comparison, but with swapped operands.
@@ -4628,6 +4629,7 @@ passes.append(nir_algebraic.AlgebraicPass(
 passes.append(nir_algebraic.AlgebraicPass(
     "nir_opt_algebraic_integer_promotion",
     integer_promotion_optimizations,
+    [("unsigned", "min_bit_size")],
     build_tests=build_tests
 ))
 
