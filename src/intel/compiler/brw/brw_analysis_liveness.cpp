@@ -121,6 +121,7 @@ brw_live_variables::setup_def_use()
 void
 brw_live_variables::compute_live_variables()
 {
+   const unsigned words = bitset_words;
    bool cont = true;
 
    /* Propagate defin and defout down the CFG to calculate the union of live
@@ -135,11 +136,11 @@ brw_live_variables::compute_live_variables()
          brw_foreach_list_typed(bblock_link, child_link, link, &block->children) {
             struct block_data *child_bd = &block_data[child_link->block->num];
 
-            for (int i = 0; i < bitset_words; i++) {
+            for (unsigned i = 0; i < words; i++) {
                const BITSET_WORD new_def = bd->defout[i] & ~child_bd->defin[i];
                child_bd->defin[i] |= new_def;
                child_bd->defout[i] |= new_def;
-               cont |= new_def;
+               cont |= new_def != 0;
             }
          }
       }
@@ -155,7 +156,7 @@ brw_live_variables::compute_live_variables()
          brw_foreach_list_typed(bblock_link, child_link, link, &block->children) {
             struct block_data *child_bd = &block_data[child_link->block->num];
 
-            for (int i = 0; i < bitset_words; i++) {
+            for (unsigned i = 0; i < words; i++) {
                BITSET_WORD new_liveout = (child_bd->livein[i] &
                                           ~bd->liveout[i]);
                new_liveout &= bd->defout[i]; /* Screen off uses with no reaching def */
@@ -169,7 +170,7 @@ brw_live_variables::compute_live_variables()
          }
 
          /* Update livein */
-         for (int i = 0; i < bitset_words; i++) {
+         for (unsigned i = 0; i < words; i++) {
             BITSET_WORD new_livein = (bd->use[i] |
                                       (bd->liveout[i] &
                                        ~bd->def[i]));
