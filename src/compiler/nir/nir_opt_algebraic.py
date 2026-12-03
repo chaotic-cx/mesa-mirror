@@ -1329,13 +1329,13 @@ for s in [16, 32, 64]:
        # copysign piece because we would require extra instructions to handle
        # the various floating point special cases. Specializing to the pow
        # sequence lets us collapse all the sign fixup code.
-       (('fmul', ('fexp2', ('fmul', ('flog2', ('fabs', a)), b)),
+       (('fmul(nnan)', ('fexp2', ('fmul', ('flog2', ('fabs', a)), b)),
          ('i2f', ('iadd',           ('b2i', ('flt', 0.0, a)),
                           ('ineg', ('b2i', ('flt', a, 0.0)))))),
 
         ('bcsel', ('flt', a, 0.0),
          ('fneg', ('fexp2', ('fmul', ('flog2', ('fabs', a)), b))),
-                  ('fexp2', ('fmul', ('flog2', ('fabs', a)), b))), 'true', TestStatus.XFAIL), # XFAIL is that a=0.0, b=-1.0 ends up producing inf instead of NaN (thanks to eliding an fmul(inf, 0.0))
+                  ('fexp2', ('fmul', ('flog2', ('fabs', a)), b)))),
 
        # The C spec says, "If the value of the integral part cannot be represented
        # by the integer type, the behavior is undefined."  "Undefined" can mean
