@@ -383,7 +383,7 @@ if with_virtio_vk
 endif
 
 with_dri = false
-if with_gallium and (system_has_kms_drm or (with_gallium_zink and (freedreno_kmds.contains('kgsl') or host_machine.system() == 'darwin')))
+if with_gallium and (system_has_kms_drm or freedreno_kmds.contains('kgsl') or host_machine.system() == 'darwin')
   _glx = get_option('glx')
   _egl = get_option('egl')
   if _glx == 'dri' or _egl.enabled() or (_glx == 'disabled' and _egl.allowed())
@@ -503,7 +503,7 @@ if _platforms.contains('auto')
   elif host_machine.system() == 'windows'
     _platforms = ['windows']
   elif host_machine.system() == 'darwin'
-    _platforms = ['x11', 'macos']
+    _platforms = ['x11', 'macos', 'wayland']
   else
     error('Unknown OS @0@. Please pass -Dplatforms to set platforms. Patches gladly accepted to fix this.'.format(
           host_machine.system()))
