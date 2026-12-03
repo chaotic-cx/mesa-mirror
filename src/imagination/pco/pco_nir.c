@@ -521,13 +521,7 @@ static void pco_nir_opt(pco_ctx *ctx, nir_shader *nir, pco_data *data, bool alge
 
       NIR_PASS(progress, nir, nir_shrink_vec_array_vars, nir_var_function_temp);
       NIR_PASS(progress, nir, nir_opt_deref);
-
-      bool progress_opt_memcpy = false;
-      NIR_PASS(progress_opt_memcpy, nir, nir_opt_memcpy);
-      progress |= progress_opt_memcpy;
-
-      if (progress_opt_memcpy)
-         NIR_PASS(progress, nir, nir_split_var_copies);
+      NIR_PASS(progress, nir, nir_opt_memcpy);
 
       NIR_PASS(progress, nir, nir_lower_vars_to_ssa);
 

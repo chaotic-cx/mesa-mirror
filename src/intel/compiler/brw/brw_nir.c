@@ -2706,8 +2706,7 @@ brw_preprocess_nir(const struct brw_compiler *compiler, nir_shader *nir,
    OPT(nir_split_var_copies);
    OPT(nir_split_struct_vars, nir_var_function_temp);
 
-   if (OPT(nir_opt_memcpy))
-      OPT(nir_split_var_copies);
+   OPT(nir_opt_memcpy);
 
    const struct nir_lower_var_copies_options early_var_copies_options = {
       .loop_array_copy_modes =
