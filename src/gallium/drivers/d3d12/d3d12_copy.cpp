@@ -236,6 +236,10 @@ d3d12_direct_copy(struct d3d12_context *ctx,
    if (src->base.b.target == PIPE_BUFFER) {
       copy_buffer_region_no_barriers(ctx, dst, pdst_box->x,
                                      src, psrc_box->x, psrc_box->width);
+      if (d3d12_buffer_maps_directly(&dst->base.b))
+         util_range_add(&dst->base.b, &dst->valid_buffer_range,
+                        (unsigned)pdst_box->x,
+                        (unsigned)pdst_box->x + (unsigned)pdst_box->width);
    } else if (psrc_box->height == pdst_box->height) {
       /* No flipping, we can forward this directly to resource_copy_region */
       copy_subregion_no_barriers(ctx, dst, dst_level,
