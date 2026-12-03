@@ -324,7 +324,7 @@ try_setup_line(struct lp_setup_context *setup,
    float dx = v1[0][0] - v2[0][0];
    float dy = v1[0][1] - v2[0][1];
    const float area = dx * dx + dy * dy;
-   if (area == 0) {
+   if (area == 0 || util_is_inf_or_nan(area)) {
       LP_COUNT(nr_culled_tris);
       return true;
    }
