@@ -4513,17 +4513,17 @@ before_lower_int64_optimizations = [
        # Shifting less than 32 bits, so both 32-bit halves will have
        # some data. These (and the else case) shift counts are of 32-bit
        # values, so the shift counts are implicitly moduolo 32.
-       ('pack_64_2x32_split', ('ishl', ('i2i32', a), b), ('ishr', ('i2i32', a),          ('iadd', ('ineg', b), 32) )),
+       ('pack_64_2x32_split', ('ishl', ('i2i32', a), b), ('ishr', ('i2i32', a),          ('iadd', ('ineg', ('iand', b, 63)), 32) )),
        # Shifting 32 bits or more, so lower 32 bits must be zero.
-       ('pack_64_2x32_split', 0                        , ('ishl', ('i2i32', a), ('iabs', ('iadd', ('ineg', b), 32)))))),
-     '(options->lower_int64_options & nir_lower_shift64) != 0', TestStatus.XFAIL),
+       ('pack_64_2x32_split', 0                        , ('ishl', ('i2i32', a), ('iabs', ('iadd', ('ineg', ('iand', b, 63)), 32)))))),
+     '(options->lower_int64_options & nir_lower_shift64) != 0'),
 
     (('ishl', ('u2u64', a), b),
      ('bcsel', ('ieq', ('iand', b, 63), 0), ('u2u64', a),
       ('bcsel', ('ilt', ('iand', b, 63), 32),
-       ('pack_64_2x32_split', ('ishl', ('u2u32', a), b), ('ushr', ('u2u32', a),          ('iadd', ('ineg', b), 32) )),
-       ('pack_64_2x32_split', 0                        , ('ishl', ('u2u32', a), ('iabs', ('iadd', ('ineg', b), 32)))))),
-     '(options->lower_int64_options & nir_lower_shift64) != 0', TestStatus.XFAIL),
+       ('pack_64_2x32_split', ('ishl', ('u2u32', a), b), ('ushr', ('u2u32', a),          ('iadd', ('ineg', ('iand', b, 63)), 32) )),
+       ('pack_64_2x32_split', 0                        , ('ishl', ('u2u32', a), ('iabs', ('iadd', ('ineg', ('iand', b, 63)), 32)))))),
+     '(options->lower_int64_options & nir_lower_shift64) != 0'),
 
     # If ineg64 is lowered, then the negation is not free. Try to eliminate
     # some of the negations.
