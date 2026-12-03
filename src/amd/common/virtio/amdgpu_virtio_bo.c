@@ -116,9 +116,13 @@ int amdvgpu_bo_export(amdvgpu_device_handle dev, amdvgpu_bo_handle bo,
       *shared_handle = amdvgpu_get_resource_id(bo);
       return 0;
 
-   case amdgpu_bo_handle_type_dma_buf_fd:
-      *shared_handle = vdrm_bo_export_dmabuf(dev->vdev, bo->host_blob->handle);
+   case amdgpu_bo_handle_type_dma_buf_fd: {
+      int fd = vdrm_bo_export_dmabuf(dev->vdev, bo->host_blob->handle);
+      if (fd < 0)
+         return -EINVAL;
+      *shared_handle = fd;
       return 0;
+   }
 
    case amdgpu_bo_handle_type_kms_noimport:
       /* Treat this deprecated type as _type_kms and return the GEM handle. */
