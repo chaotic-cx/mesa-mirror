@@ -673,6 +673,14 @@ validate_intrinsic_instr(nir_intrinsic_instr *instr, validate_state *state)
       validate_assert(state, glsl_get_bare_type(dst->type) ==
                                 glsl_get_bare_type(src->type));
       validate_assert(state, !nir_deref_mode_may_be(dst, nir_var_read_only_modes));
+
+      /* Copies get split in nir_builder when the deref is added so we should
+       * never see anything other than a vector or scalar type.  There may,
+       * however, be array wildcard derefs.
+       */
+      validate_assert(state, glsl_type_is_vector_or_scalar(dst->type));
+      validate_assert(state, glsl_type_is_vector_or_scalar(src->type));
+
       /* FIXME: now that we track if the var copies were lowered, it would be
        * good to validate here that no new copy derefs were added. Right now
        * we can't as there are some specific cases where copies are added even
