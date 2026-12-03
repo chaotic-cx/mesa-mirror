@@ -208,8 +208,7 @@ radv_utrace_copy_buffer(struct u_trace_context *utctx, void *cmdstream, void *_s
    const uint64_t dst_va = radv_buffer_get_va(dst->bo) + dst_offset;
 
    if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
-      radv_sdma_copy_memory(device, cmd_buffer->cs, src_va, dst_va, size_B,
-                            cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT);
+      radv_sdma_copy_memory(device, cmd_buffer->cs, src_va, dst_va, size_B);
    } else {
       radv_copy_memory(cmd_buffer, src_va, dst_va, size_B, radv_get_copy_flags_from_bo(src->bo),
                        radv_get_copy_flags_from_bo(dst->bo));

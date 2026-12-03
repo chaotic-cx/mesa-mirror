@@ -318,7 +318,7 @@ fixup_gfx9_cs_copy(struct radv_cmd_buffer *cmd_buffer, const struct radv_meta_bl
 
          if (cmd_buffer->qf == RADV_QUEUE_TRANSFER) {
             radv_sdma_copy_memory(device, cmd_buffer->cs, to_image ? mem_va : img_va, to_image ? img_va : mem_va,
-                                  surf->bpe, cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT);
+                                  surf->bpe);
          } else {
             if (to_image) {
                radv_copy_memory(cmd_buffer, mem_va, img_va, surf->bpe, mem_copy_flags, img_copy_flags);

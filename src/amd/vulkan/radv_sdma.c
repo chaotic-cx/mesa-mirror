@@ -90,7 +90,6 @@ radv_sdma_get_buf_surf(const struct radv_image *const image, const VkDeviceMemor
       .pitch = pitch,
       .slice_pitch = slice_pitch,
       .bpp = bpe,
-      .is_secure = image->vk.create_flags & VK_IMAGE_CREATE_2_PROTECTED_BIT_KHR,
    };
 
    return info;
@@ -134,7 +133,6 @@ radv_sdma_get_surf(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *
       .first_level = first_level,
       .num_levels = image->vk.mip_levels,
       .is_stencil = is_stencil,
-      .is_secure = image->vk.create_flags & VK_IMAGE_CREATE_2_PROTECTED_BIT_KHR,
    };
 
    info.offset.x = offset.x * texel_scale;
@@ -215,13 +213,13 @@ radv_sdma_emit_nop(const struct radv_device *device, struct radv_cmd_stream *cs)
 
 void
 radv_sdma_copy_memory(const struct radv_device *device, struct radv_cmd_stream *cs, uint64_t src_va, uint64_t dst_va,
-                      uint64_t size, bool tmz)
+                      uint64_t size)
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
 
    while (size > 0) {
       radeon_check_space(device->ws, cs->b, 8);
-      uint64_t bytes_written = ac_emit_sdma_copy_linear(cs->b, pdev->info.sdma_ip_version, src_va, dst_va, size, tmz);
+      uint64_t bytes_written = ac_emit_sdma_copy_linear(cs->b, pdev->info.sdma_ip_version, src_va, dst_va, size, false);
 
       size -= bytes_written;
       src_va += bytes_written;
@@ -262,12 +260,10 @@ radv_sdma_emit_copy_tiled_sub_window(const struct radv_device *device, struct ra
                                      const VkExtent3D extent, const bool detile)
 {
    const struct radv_physical_device *pdev = radv_device_physical(device);
-   bool tmz = tiled->is_secure;
-   assert(!tmz || linear->is_secure);
 
    radeon_check_space(device->ws, cs->b, 17);
    ac_emit_sdma_copy_tiled_sub_window(cs->b, &pdev->info, linear, tiled, detile, extent.width, extent.height,
-                                      extent.depth, tmz);
+                                      extent.depth, false);
 }
 
 static void
@@ -394,9 +390,6 @@ radv_sdma_single_copy_buffer_image_unaligned(const struct radv_device *device, s
       .slice_pitch = info.aligned_row_pitch * info.extent_vertical_blocks,
    };
 
-   bool tmz = buf->is_secure;
-   assert(!tmz || img_in->is_secure);
-
    for (unsigned slice = 0; slice < base_extent.depth; ++slice) {
       for (unsigned row = 0; row < info.extent_vertical_blocks; row += info.num_rows_per_copy) {
          const unsigned rows = MIN2(info.extent_vertical_blocks - row, info.num_rows_per_copy);
@@ -460,7 +453,7 @@ radv_sdma_single_copy_buffer_image_unaligned(const struct radv_device *device, s
             const uint64_t buf_va = buf->va + slice * buf->slice_pitch * img.bpp + (row + r) * buf->pitch * img.bpp;
             const uint64_t tmp_va = tmp.va + (r * info.aligned_row_pitch + x_diff) * img.bpp;
             radv_sdma_copy_memory(device, cs, to_image ? buf_va : tmp_va, to_image ? tmp_va : buf_va,
-                                  base_extent.width * img.bpp, tmz);
+                                  base_extent.width * img.bpp);
          }
 
          /* Wait for the copy to finish. */
