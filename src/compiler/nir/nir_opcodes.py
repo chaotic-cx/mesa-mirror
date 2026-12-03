@@ -1378,15 +1378,15 @@ def quadop_horiz(name, output_size, src1_size, src2_size, src3_size,
 
 opcode("bitfield_insert", 0, tuint, [0, 0, 0, 0],
        [tuint, tuint, tint32, tint32], False, "", """
-unsigned base = src0, insert = src1;
+uint64_t base = src0, insert = src1;
 int offset = src2, bits = src3;
 if (bits == 0) {
    dst = base;
-} else if (offset < 0 || bits < 0 || bits + offset > 32) {
+} else if (offset < 0 || bits < 0 || bits + offset > bit_size) {
    dst = 0;
    poison = true;
 } else {
-   unsigned mask = ((1ull << bits) - 1) << offset;
+   uint64_t mask = BITFIELD64_MASK(bits) << offset;
    dst = (base & ~mask) | ((insert << offset) & mask);
 }
 """)
