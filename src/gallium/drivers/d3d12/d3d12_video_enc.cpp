@@ -3113,14 +3113,6 @@ d3d12_video_encoder_calculate_max_slices_count_in_output(
    return maxSlices;
 }
 
-static inline bool
-d3d12_buffer_maps_directly(pipe_resource *buffer)
-{
-   return buffer->target == PIPE_BUFFER &&
-          buffer->usage != PIPE_USAGE_DEFAULT &&
-          buffer->usage != PIPE_USAGE_IMMUTABLE;
-}
-
 void
 d3d12_video_encoder_get_slice_bitstream_data(struct pipe_video_codec *codec,
                                              void *feedback,

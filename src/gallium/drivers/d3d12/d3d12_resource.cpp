@@ -51,18 +51,10 @@ using Microsoft::WRL::ComPtr;
 #define GENERIC_ALL 0x10000000L
 #endif
 
-static bool
-can_map_directly(struct pipe_resource *pres)
-{
-   return pres->target == PIPE_BUFFER &&
-          pres->usage != PIPE_USAGE_DEFAULT &&
-          pres->usage != PIPE_USAGE_IMMUTABLE;
-}
-
 static void
 init_valid_range(struct d3d12_resource *res)
 {
-   if (can_map_directly(&res->base.b))
+   if (d3d12_buffer_maps_directly(&res->base.b))
       util_range_init(&res->valid_buffer_range);
 }
 
@@ -89,7 +81,7 @@ d3d12_resource_destroy(struct pipe_screen *pscreen,
    if (resource->dt_proxy)
       pipe_resource_reference(&resource->dt_proxy, NULL);
    threaded_resource_deinit(presource);
-   if (can_map_directly(presource))
+   if (d3d12_buffer_maps_directly(presource))
       util_range_destroy(&resource->valid_buffer_range);
    if (resource->bo)
       d3d12_bo_unreference(resource->bo);
@@ -1522,10 +1514,10 @@ synchronize(struct d3d12_context *ctx,
             unsigned usage,
             D3D12_RANGE *range)
 {
-   assert(can_map_directly(&res->base.b));
+   assert(d3d12_buffer_maps_directly(&res->base.b));
 
    /* Check whether that range contains valid data; if not, we might not need to sync */
-   if (!(usage & PIPE_MAP_UNSYNCHRONIZED) &&
+   if (!(usage & (PIPE_MAP_UNSYNCHRONIZED | TC_TRANSFER_MAP_NO_INFER_UNSYNCHRONIZED)) &&
        usage & PIPE_MAP_WRITE &&
        !util_ranges_intersect(&res->valid_buffer_range, static_cast<unsigned int>(range->Begin), static_cast<unsigned int>(range->End))) {
       usage |= PIPE_MAP_UNSYNCHRONIZED;
@@ -1848,7 +1840,7 @@ d3d12_transfer_map(struct pipe_context *pctx,
    range.Begin = 0;
 
    void *ptr;
-   if (can_map_directly(&res->base.b)) {
+   if (d3d12_buffer_maps_directly(&res->base.b)) {
       if (pres->target == PIPE_BUFFER) {
          ptrans->stride = 0;
          ptrans->layer_stride = 0;

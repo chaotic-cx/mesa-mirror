@@ -254,6 +254,12 @@ d3d12_replace_buffer_storage(struct pipe_context *pctx,
    struct d3d12_resource *dst = d3d12_resource(pdst);
    struct d3d12_resource *src = d3d12_resource(psrc);
 
+   if (d3d12_buffer_maps_directly(pdst)) {
+      /* TC maps src concurrently on the app thread (including after this runs),
+       * so copying its range races/misses writes; full range is free under TC. */
+      util_range_add(pdst, &dst->valid_buffer_range, 0, pdst->width0);
+   }
+
    struct d3d12_bo *old_bo = dst->bo;
    d3d12_bo_reference(src->bo);
    dst->bo = src->bo;
