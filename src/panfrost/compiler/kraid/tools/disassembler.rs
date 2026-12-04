@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Arm Ltd.
 // SPDX-License-Identifier: MIT
 
-use kraid_rs::decode::{Args as DisasmArgs, disassemble};
+use kraid_decode_rs::decode::{Args as DisasmArgs, disassemble};
 use std::io::BufRead;
 
 #[derive(Debug)]

@@ -76,6 +76,8 @@ pub trait TryDecode<T>: Sized {
     fn try_decode(value: T, arch: u8) -> Result<Self, Self::Error>;
 }
 
+// Referenced when generating the decode lib, but not actually called.
+#[allow(unused)]
 pub trait SmallConstantTable: TryDecode<u8> {
     const TABLE_LEN: u8;
     fn name(&self) -> &'static str;

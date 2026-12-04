@@ -260,7 +260,7 @@ fn encode_no_psiz_variant(
 }
 
 fn print_disassembly(bin: &[u32], arch: u8) {
-    use crate::decode::{Args, disassemble};
+    use kraid_decode_rs::decode::{Args, disassemble};
 
     let mut lock = std::io::stderr().lock();
     let args = Args {

@@ -6,7 +6,6 @@ pub extern crate mesa_util;
 mod builder;
 mod compile;
 mod data_type;
-pub mod decode;
 mod dst_mod_prop;
 mod encode_v9;
 mod flow;
