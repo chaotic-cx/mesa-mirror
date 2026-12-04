@@ -7074,7 +7074,7 @@
         "description": "nir/sweep: pass rubbish to impl to make sure things are swept",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "4102501171efeae01c87b6ff211207c63a980f6b",
         "notes": null
