@@ -157,11 +157,8 @@ brw_live_variables::compute_live_variables()
             struct block_data *child_bd = &block_data[child_link->block->num];
 
             for (unsigned i = 0; i < words; i++) {
-               BITSET_WORD new_liveout = (child_bd->livein[i] &
-                                          ~bd->liveout[i]);
-               new_liveout &= bd->defout[i]; /* Screen off uses with no reaching def */
-               if (new_liveout)
-                  bd->liveout[i] |= new_liveout;
+               /* Screen off uses with no reaching def */
+               bd->liveout[i] |= child_bd->livein[i] & bd->defout[i];
             }
             uint32_t new_liveout = (child_bd->flag_livein &
                                     ~bd->flag_liveout);
@@ -175,10 +172,9 @@ brw_live_variables::compute_live_variables()
                                       (bd->liveout[i] &
                                        ~bd->def[i]));
             new_livein &= bd->defin[i]; /* Screen off uses with no reaching def */
-            if (new_livein & ~bd->livein[i]) {
-               bd->livein[i] |= new_livein;
-               cont = true;
-            }
+            const BITSET_WORD diff = new_livein & ~bd->livein[i];
+            bd->livein[i] |= diff;
+            cont |= diff != 0;
          }
          uint32_t new_livein = (bd->flag_use |
                                 (bd->flag_liveout &
