@@ -150,8 +150,15 @@ sweep_cf_node(nir_shader *nir, nir_cf_node *cf_node)
 }
 
 static void
-sweep_impl(nir_shader *nir, nir_function_impl *impl)
+sweep_impl(nir_shader *nir, void *rubbish, nir_function_impl *impl)
 {
+   /*
+    * Move ownership of impl to the temporary context
+    * old block/if/loops are still in the impl context,
+    * transfer and let liveness move them back.
+    */
+   ralloc_adopt(rubbish, impl);
+
    ralloc_steal(nir, impl);
 
    sweep_var_list(nir, &impl->locals);
@@ -173,7 +180,7 @@ sweep_impl(nir_shader *nir, nir_function_impl *impl)
 }
 
 static void
-sweep_function(nir_shader *nir, nir_function *f)
+sweep_function(nir_shader *nir, void *rubbish, nir_function *f)
 {
    ralloc_steal(nir, f);
    ralloc_steal(nir, f->params);
@@ -182,7 +189,7 @@ sweep_function(nir_shader *nir, nir_function *f)
       ralloc_steal(nir, (char *)f->params[i].name);
 
    if (f->impl)
-      sweep_impl(nir, f->impl);
+      sweep_impl(nir, rubbish, f->impl);
 }
 
 void
@@ -210,7 +217,7 @@ nir_sweep(nir_shader *nir)
 
    /* Recurse into functions, stealing their contents back. */
    foreach_list_typed(nir_function, func, node, &nir->functions) {
-      sweep_function(nir, func);
+      sweep_function(nir, rubbish, func);
    }
 
    ralloc_steal(nir, nir->constant_data);
