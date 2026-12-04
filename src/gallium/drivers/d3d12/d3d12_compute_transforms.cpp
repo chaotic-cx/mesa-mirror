@@ -355,9 +355,12 @@ get_query_resolve(const nir_shader_compiler_options *options, const d3d12_comput
       /* When resolving in-place, write back to each resolved field, otherwise just write the one result */
       uint32_t field_offset = key->query_resolve.is_resolve_in_place ? base_offset + i : 0;
 
-      /* When resolving time elapsed in-place, write [0, time], as the only special case */
+      /* When resolving time elapsed or SO overflow in-place, write [0, result]
+       * so subsequent end - start / val_a != val_b checks preserve the result. */
       if (key->query_resolve.is_resolve_in_place &&
-          key->query_resolve.pipe_query_type == PIPE_QUERY_TIME_ELAPSED) {
+          (key->query_resolve.pipe_query_type == PIPE_QUERY_TIME_ELAPSED ||
+           key->query_resolve.pipe_query_type == PIPE_QUERY_SO_OVERFLOW_PREDICATE ||
+           key->query_resolve.pipe_query_type == PIPE_QUERY_SO_OVERFLOW_ANY_PREDICATE)) {
          nir_store_ssbo(&b, nir_imm_int64(&b, 0), nir_imm_int(&b, output->data.binding),
                         nir_imul_imm(&b, output_base_index, bit_size / 8), 1, (gl_access_qualifier)0, bit_size / 8, 0);
          field_offset++;

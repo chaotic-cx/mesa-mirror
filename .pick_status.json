@@ -10054,7 +10054,7 @@
         "description": "d3d12: fix SO overflow multi-slot and rollover accumulation",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cb019ff9266b5985dd8d467f724d3310acd03ab6",
         "notes": null
