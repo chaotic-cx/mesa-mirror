@@ -264,12 +264,13 @@ get_query_resolve(const nir_shader_compiler_options *options, const d3d12_comput
    }
 
    /* For each subquery... */
+   uint32_t base_offset = 0;
    for (uint32_t i = 0; i < key->query_resolve.num_subqueries; ++i) {
       nir_def *num_results = nir_channel(&b, state_var_data, i);
 
       uint32_t subquery_index = key->query_resolve.num_subqueries == 1 ?
          key->query_resolve.single_subquery_index : i;
-      uint32_t base_offset = 0;
+      base_offset = 0;
       uint32_t stride = 0;
       switch (key->query_resolve.pipe_query_type) {
       case PIPE_QUERY_OCCLUSION_COUNTER:
@@ -288,11 +289,11 @@ get_query_resolve(const nir_shader_compiler_options *options, const d3d12_comput
          stride = sizeof(D3D12_QUERY_DATA_SO_STATISTICS) / sizeof(UINT64);
          break;
       case PIPE_QUERY_PRIMITIVES_GENERATED:
-         if (subquery_index == 0)
+         if (subquery_index == 0) {
             stride = sizeof(D3D12_QUERY_DATA_SO_STATISTICS) / sizeof(UINT64);
-         else
+            base_offset = offsetof(D3D12_QUERY_DATA_SO_STATISTICS, PrimitivesStorageNeeded) / sizeof(UINT64);
+         } else {
             stride = sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS) / sizeof(UINT64);
-         if (!key->query_resolve.is_resolve_in_place) {
             if (subquery_index == 1)
                base_offset = offsetof(D3D12_QUERY_DATA_PIPELINE_STATISTICS, GSPrimitives) / sizeof(UINT64);
             else if (subquery_index == 2)
@@ -306,7 +307,9 @@ get_query_resolve(const nir_shader_compiler_options *options, const d3d12_comput
          UNREACHABLE("Unhandled query resolve");
       }
 
-      if (!key->query_resolve.is_resolve_in_place && key->query_resolve.num_subqueries == 1)
+      if (!key->query_resolve.is_resolve_in_place &&
+          key->query_resolve.num_subqueries == 1 &&
+          key->query_resolve.pipe_query_type != PIPE_QUERY_PRIMITIVES_GENERATED)
          base_offset = key->query_resolve.single_result_field_offset;
 
       nir_def *base_array_index = nir_imm_int(&b, base_offset);
@@ -349,8 +352,8 @@ get_query_resolve(const nir_shader_compiler_options *options, const d3d12_comput
    /* Results are accumulated, now store the final values */
    nir_def *output_base_index = nir_channel(&b, state_var_data1, 0);
    for (uint32_t i = 0; i < num_result_values; ++i) {
-      /* When resolving in-place, resolve each field, otherwise just write the one result */
-      uint32_t field_offset = key->query_resolve.is_resolve_in_place ? i : 0;
+      /* When resolving in-place, write back to each resolved field, otherwise just write the one result */
+      uint32_t field_offset = key->query_resolve.is_resolve_in_place ? base_offset + i : 0;
 
       /* When resolving time elapsed in-place, write [0, time], as the only special case */
       if (key->query_resolve.is_resolve_in_place &&
