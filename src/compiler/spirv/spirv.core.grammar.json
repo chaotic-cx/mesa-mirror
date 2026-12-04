@@ -11,7 +11,7 @@
   "magic_number" : "0x07230203",
   "major_version" : 1,
   "minor_version" : 6,
-  "revision" : 7,
+  "revision" : 8,
   "instruction_printing_class" : [
     {
       "tag"     : "@exclude"
@@ -111,6 +111,10 @@
     {
       "tag"     : "Non-Uniform",
       "heading" : "Non-Uniform Instructions"
+    },
+    {
+      "tag"     : "Cooperative Vector",
+      "heading" : "Cooperative Vector Instructions"
     },
     {
       "tag"     : "Tensor",
@@ -817,7 +821,7 @@
         { "kind" : "IdResult" },
         { "kind" : "IdRef",        "name" : "Pointer" }
       ],
-      "capabilities" : [ "Kernel" ],
+      "capabilities" : [ "GenericPointer" ],
       "version": "1.0"
     },
     {
@@ -1425,7 +1429,7 @@
         { "kind" : "IdResult" },
         { "kind" : "IdRef",        "name" : "Pointer" }
       ],
-      "capabilities" : [ "Kernel" ],
+      "capabilities" : [ "GenericPointer" ],
       "version": "1.0"
     },
     {
@@ -1437,7 +1441,7 @@
         { "kind" : "IdResult" },
         { "kind" : "IdRef",        "name" : "Pointer" }
       ],
-      "capabilities" : [ "Kernel" ],
+      "capabilities" : [ "GenericPointer" ],
       "version": "1.0"
     },
     {
@@ -1450,7 +1454,7 @@
         { "kind" : "IdRef",        "name" : "Pointer" },
         { "kind" : "StorageClass", "name" : "Storage" }
       ],
-      "capabilities" : [ "Kernel" ],
+      "capabilities" : [ "GenericPointer" ],
       "version": "1.0"
     },
     {
@@ -5385,6 +5389,50 @@
       "version" : "None"
     },
     {
+      "opname" : "OpBFloat16MulAddQCOM",
+      "class"  : "Arithmetic",
+      "opcode" : 4505,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Operand 1" },
+        { "kind" : "IdRef", "name" : "Operand 2" },
+        { "kind" : "IdRef", "name" : "Operand 3" }
+      ],
+      "capabilities" : [ "BFloat16MulAddQCOM" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpImageVectorReadQCOM",
+      "class"  : "Image",
+      "opcode" : 4537,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Texture Sampled Image" },
+        { "kind" : "IdRef", "name" : "Coordinate" },
+        { "kind" : "IdRef", "name" : "Component Id" },
+        { "kind" : "AccessShape", "name" : "Shape" }
+      ],
+      "capabilities" : [ "VectorImageOperationsQCOM" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpImageVectorWriteQCOM",
+      "class"  : "Image",
+      "opcode" : 4538,
+      "operands" : [
+        { "kind" : "IdRef", "name" : "Image" },
+        { "kind" : "IdRef", "name" : "Coordinate" },
+        { "kind" : "AccessShape", "name" : "Shape" },
+        { "kind" : "ImageFormat", "name" : "Format" },
+        { "kind" : "IdRef", "name" : "Value 0" },
+        { "kind" : "IdRef", "name" : "Value 1" }
+      ],
+      "capabilities" : [ "VectorImageOperationsQCOM" ],
+      "version" : "None"
+    },
+    {
       "opname" : "OpCompositeConstructCoopMatQCOM",
       "class"  : "Composite",
       "opcode" : 4540,
@@ -5847,6 +5895,132 @@
       "version" : "None"
     },
     {
+      "opname" : "OpGetInstanceCustomIndexAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5193,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayTracingMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpGetInstanceIdAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5194,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayTracingMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpGetObjectToWorldAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5195,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayTracingMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpGetWorldToObjectAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5196,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayTracingMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpRayQueryGetIntersectionInstanceLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5197,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Ray Query" },
+        { "kind" : "IdRef", "name" : "Intersection" }
+      ],
+      "capabilities" : [ "RayQueryMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpRayQueryGetIntersectionInstanceCustomIndexAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5198,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Ray Query" },
+        { "kind" : "IdRef", "name" : "Intersection" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayQueryMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpRayQueryGetIntersectionInstanceIdAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5199,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Ray Query" },
+        { "kind" : "IdRef", "name" : "Intersection" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayQueryMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpRayQueryGetIntersectionObjectToWorldAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5200,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Ray Query" },
+        { "kind" : "IdRef", "name" : "Intersection" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayQueryMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
+      "opname" : "OpRayQueryGetIntersectionWorldToObjectAtLevelAMDX",
+      "class"  : "Reserved",
+      "opcode" : 5201,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Ray Query" },
+        { "kind" : "IdRef", "name" : "Intersection" },
+        { "kind" : "IdRef", "name" : "Level" }
+      ],
+      "capabilities" : [ "RayQueryMultiLevelAccelerationStructureAMDX" ],
+      "provisional" : true,
+      "version" : "None"
+    },
+    {
       "opname" : "OpHitObjectRecordHitMotionNV",
       "class"  : "Reserved",
       "opcode" : 5249,
@@ -5866,7 +6040,7 @@
         { "kind" : "IdRef", "name" : "Current Time" },
         { "kind" : "IdRef", "name" : "HitObject Attributes" }
       ],
-      "capabilities" : [ "ShaderInvocationReorderNV", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderNV" ],
       "version" : "None"
     },
     {
@@ -5888,7 +6062,7 @@
         { "kind" : "IdRef", "name" : "Current Time" },
         { "kind" : "IdRef", "name" : "HitObject Attributes" }
       ],
-      "capabilities" : [ "ShaderInvocationReorderNV", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderNV" ],
       "version" : "None"
     },
     {
@@ -5904,7 +6078,7 @@
         { "kind" : "IdRef", "name" : "TMax" },
         { "kind" : "IdRef", "name" : "Current Time" }
       ],
-      "capabilities" : [ "ShaderInvocationReorderNV", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderNV" ],
       "version" : "None"
     },
     {
@@ -5974,7 +6148,7 @@
         { "kind" : "IdRef", "name" : "Time"},
         { "kind" : "IdRef", "name" : "Payload"}
       ],
-      "capabilities" : [ "ShaderInvocationReorderNV", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderNV" ],
       "version" : "None"
     },
     {
@@ -6571,7 +6745,7 @@
         { "kind" : "IdRef", "name" : "Ray Tmax" },
         { "kind" : "IdRef", "name" : "Current Time" }
       ],
-      "capabilities" : [ "ShaderInvocationReorderEXT", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderEXT" ],
       "version" : "None"
     },
     {
@@ -6666,7 +6840,7 @@
         { "kind" : "IdRef", "quantifier" : "?", "name" : "Hint" },
         { "kind" : "IdRef", "quantifier" : "?", "name" : "Bits" }
       ],
-      "capabilities" : [ "ShaderInvocationReorderEXT", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderEXT" ],
       "version" : "None"
     },
     {
@@ -6742,7 +6916,7 @@
         { "kind" : "IdRef", "name" : "Current Time"},
         { "kind" : "IdRef", "name" : "Payload"}
       ],
-      "capabilities" : [ "ShaderInvocationReorderEXT", "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderEXT" ],
       "version" : "None"
     },
     {
@@ -6775,7 +6949,7 @@
         { "kind" : "IdResult"},
         { "kind" : "IdRef", "name" : "Hit Object" }
       ],
-      "capabilities" : [ "ShaderInvocationReorderEXT" , "RayTracingMotionBlurNV" ],
+      "capabilities" : [ "ShaderInvocationReorderEXT" ],
       "version" : "None"
     },
     {
@@ -7525,6 +7699,20 @@
       "version" : "None"
     },
     {
+      "opname" : "OpTypeCooperativeVectorMatrixEXT",
+      "class"  : "Type-Declaration",
+      "opcode" : 5387,
+      "operands" : [
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Component Type" },
+        { "kind" : "IdRef", "name" : "Rows" },
+        { "kind" : "IdRef", "name" : "Columns" },
+        { "kind" : "IdRef", "name" : "Use" }
+      ],
+      "capabilities" : [ "CooperativeVectorEXT", "CooperativeVectorTrainingEXT" ],
+      "version" : "None"
+    },
+    {
       "opname" : "OpCooperativeMatrixTransposeNV",
       "class"  : "Conversion",
       "opcode" : 5390,
@@ -7840,6 +8028,78 @@
         ],
         "capabilities" : [ "RayTracingLinearSweptSpheresGeometryNV" ],
         "version" : "None"
+    },
+    {
+      "opname" : "OpCooperativeVectorMatrixLoadEXT",
+      "class"  : "Cooperative Vector",
+      "opcode" : 5450,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Pointer" },
+        { "kind" : "IdRef", "name" : "Memory Layout" },
+        { "kind" : "IdRef", "name" : "Transpose" },
+        { "kind" : "IdRef", "name" : "Matrix Stride" }
+      ],
+      "capabilities" : [ "CooperativeVectorEXT" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpCooperativeVectorMatrixMulEXT",
+      "class"  : "Cooperative Vector",
+      "opcode" : 5451,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Matrix" },
+        { "kind" : "IdRef", "name" : "Input" },
+        { "kind" : "IdRef", "name" : "Input Interpretation" },
+        { "kind" : "CooperativeMatrixOperands", "name" : "Cooperative Matrix Operands", "quantifier" : "?" }
+      ],
+      "capabilities" : [ "CooperativeVectorEXT" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpCooperativeVectorMatrixMulAddEXT",
+      "class"  : "Cooperative Vector",
+      "opcode" : 5452,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Matrix" },
+        { "kind" : "IdRef", "name" : "Input" },
+        { "kind" : "IdRef", "name" : "Input Interpretation" },
+        { "kind" : "IdRef", "name" : "Bias" },
+        { "kind" : "CooperativeMatrixOperands", "name" : "Cooperative Matrix Operands", "quantifier" : "?" }
+      ],
+      "capabilities" : [ "CooperativeVectorEXT" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpCooperativeVectorOuterProductEXT",
+      "class"  : "Cooperative Vector",
+      "opcode" : 5453,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "A" },
+        { "kind" : "IdRef", "name" : "B" }
+      ],
+      "capabilities" : [ "CooperativeVectorTrainingEXT" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpCooperativeVectorMatrixAccumulateEXT",
+      "class"  : "Cooperative Vector",
+      "opcode" : 5454,
+      "operands" : [
+        { "kind" : "IdRef", "name" : "Pointer" },
+        { "kind" : "IdRef", "name" : "Accumulator" },
+        { "kind" : "IdRef", "name" : "Memory Layout" },
+        { "kind" : "IdRef", "name" : "Matrix Stride", "quantifier" : "?" }
+      ],
+      "capabilities" : [ "CooperativeVectorTrainingEXT" ],
+      "version" : "None"
     },
     {
       "opname" : "OpSubgroupShuffleINTEL",
@@ -10583,39 +10843,34 @@
     },
     {
       "opname" : "OpAliasDomainDeclINTEL",
-      "class"  : "@exclude",
+      "class"  : "Annotation",
       "opcode" : 5911,
       "operands" : [
-        { "kind" : "IdResult"},
-        { "kind" : "IdRef", "quantifier" : "?", "name" : "Name" }
+        { "kind" : "IdResult" }
       ],
       "capabilities" : [ "MemoryAccessAliasingINTEL" ],
-      "extensions" : [ "SPV_INTEL_memory_access_aliasing" ],
       "version" : "None"
     },
     {
       "opname" : "OpAliasScopeDeclINTEL",
-      "class"  : "@exclude",
+      "class"  : "Annotation",
       "opcode" : 5912,
       "operands" : [
-        { "kind" : "IdResult"},
-        { "kind" : "IdRef", "name" : "Alias Domain"},
-        { "kind" : "IdRef", "quantifier" : "?", "name" : "Name" }
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef", "name" : "Alias Domain" }
       ],
       "capabilities" : [ "MemoryAccessAliasingINTEL" ],
-      "extensions" : [ "SPV_INTEL_memory_access_aliasing" ],
       "version" : "None"
     },
     {
       "opname" : "OpAliasScopeListDeclINTEL",
-      "class"  : "@exclude",
+      "class"  : "Annotation",
       "opcode" : 5913,
       "operands" : [
-        { "kind" : "IdResult"},
+        { "kind" : "IdResult" },
         { "kind" : "IdRef", "quantifier" : "*", "name" : "AliasScope 1, AliasScope 2, ..." }
       ],
       "capabilities" : [ "MemoryAccessAliasingINTEL" ],
-      "extensions" : [ "SPV_INTEL_memory_access_aliasing" ],
       "version" : "None"
     },
     {
@@ -11400,6 +11655,46 @@
       "version": "None"
     },
     {
+      "opname" : "OpSubgroupBitcastShuffleINTEL",
+      "class"  : "Group",
+      "opcode" : 6208,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef",          "name" : "Operand" }
+      ],
+      "capabilities" : [ "SubgroupBitcastShuffleINTEL" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpStochasticRoundFToFINTEL",
+      "class"  : "Conversion",
+      "opcode" : 6217,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef",                     "name" : "Value" },
+        { "kind" : "IdRef",                     "name" : "Seed" },
+        { "kind" : "IdRef", "quantifier" : "?", "name" : "Next Seed" }
+      ],
+      "capabilities" : [ "FloatConversionsFToFINTEL" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpClampStochasticRoundFToSINTEL",
+      "class"  : "Conversion",
+      "opcode" : 6219,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef",                     "name" : "Value" },
+        { "kind" : "IdRef",                     "name" : "Seed" },
+        { "kind" : "IdRef", "quantifier" : "?", "name" : "Next Seed" }
+      ],
+      "capabilities" : [ "FloatConversionsFToSINTEL" ],
+      "version" : "None"
+    },
+    {
       "opname" : "OpSubgroupBlockPrefetchINTEL",
       "class"  : "Group",
       "opcode" : 6221,
@@ -11673,6 +11968,16 @@
       "version" : "None"
     },
     {
+      "opname" : "OpPauseINTEL",
+      "class"  : "Miscellaneous",
+      "opcode" : 6267,
+      "operands" : [
+        { "kind" : "IdRef", "name" : "Clocks" }
+      ],
+      "capabilities" : [ "PauseINTEL" ],
+      "version" : "None"
+    },
+    {
       "opname" : "OpGroupIMulKHR",
       "class"  : "Group",
       "opcode" : 6401,
@@ -11782,6 +12087,18 @@
         { "kind" : "IdRef",          "name" : "X" }
       ],
       "capabilities" : [ "GroupUniformArithmeticKHR" ],
+      "version" : "None"
+    },
+    {
+      "opname" : "OpClampConvertFToSINTEL",
+      "class"  : "Conversion",
+      "opcode" : 6424,
+      "operands" : [
+        { "kind" : "IdResultType" },
+        { "kind" : "IdResult" },
+        { "kind" : "IdRef",        "name" : "Value" }
+      ],
+      "capabilities" : [ "FloatConversionsFToSINTEL" ],
       "version" : "None"
     },
     {
@@ -12500,7 +12817,6 @@
             { "kind" : "IdRef" }
           ],
           "capabilities" : [ "MemoryAccessAliasingINTEL" ],
-          "extensions" : [ "SPV_INTEL_memory_access_aliasing" ],
           "version" : "None"
         },
         {
@@ -12510,7 +12826,6 @@
           ],
           "value" : "0x20000",
           "capabilities" : [ "MemoryAccessAliasingINTEL" ],
-          "extensions" : [ "SPV_INTEL_memory_access_aliasing" ],
           "version" : "None"
         }
       ]
@@ -13295,6 +13610,18 @@
           "version": "None"
         },
         {
+          "enumerant" : "SubgroupSizeHalfQCOM",
+          "value" : 4507,
+          "capabilities" : [ "SubgroupSizeQCOM" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "SubgroupSizeFullQCOM",
+          "value" : 4508,
+          "capabilities" : [ "SubgroupSizeQCOM" ],
+          "version" : "None"
+        },
+        {
           "enumerant": "EarlyAndLateFragmentTestsAMD",
           "value": 5017,
           "capabilities": [ "Shader" ],
@@ -13530,6 +13857,12 @@
           "enumerant" : "Shader64BitIndexingEXT",
           "value" : 5427,
           "capabilities" : [ "Shader64BitIndexingEXT" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "EarlyAndLateFragmentTestsEXT",
+          "value" : 5452,
+          "capabilities" : [ "ShaderEarlyAndLateFragmentTestsEXT" ],
           "version" : "None"
         },
         {
@@ -13873,7 +14206,7 @@
           "value" : 5402,
           "extensions" : [ "SPV_EXT_mesh_shader" ],
           "capabilities" : [ "MeshShadingEXT" ],
-          "version" : "1.4"
+          "version" : "None"
         },
         {
           "enumerant" : "HitObjectAttributeEXT",
@@ -14256,6 +14589,168 @@
           "enumerant" : "R64i",
           "value" : 41,
           "capabilities" : [ "Int64ImageEXT" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "NV12QCOM",
+          "value" : 4510,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "NV12YQCOM",
+          "value" : 4511,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "NV12UVQCOM",
+          "value" : 4512,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "P010QCOM",
+          "value" : 4513,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "P010YQCOM",
+          "value" : 4514,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "P010UVQCOM",
+          "value" : 4515,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "TP10QCOM",
+          "value" : 4516,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "TP10YQCOM",
+          "value" : 4517,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "TP10UVQCOM",
+          "value" : 4518,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "UNORM_MIPI10QCOM",
+          "value" : 4519,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "UNORM_MIPI12QCOM",
+          "value" : 4520,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "UNSIGNED_MIPI10QCOM",
+          "value" : 4521,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "UNSIGNED_MIPI12QCOM",
+          "value" : 4522,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedRGBAQCOM",
+          "value" : 4523,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedRGBxQCOM",
+          "value" : 4524,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedNV12QCOM",
+          "value" : 4525,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedNV12YQCOM",
+          "value" : 4526,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedNV12UVQCOM",
+          "value" : 4527,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedP010QCOM",
+          "value" : 4528,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedP010YQCOM",
+          "value" : 4529,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedP010UVQCOM",
+          "value" : 4530,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedTP10QCOM",
+          "value" : 4531,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedTP10YQCOM",
+          "value" : 4532,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedTP10UVQCOM",
+          "value" : 4533,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedNV124RQCOM",
+          "value" : 4534,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedNV124RYQCOM",
+          "value" : 4535,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
+          "version": "1.0"
+        },
+        {
+          "enumerant" : "CompressedNV124RUVQCOM",
+          "value" : 4536,
+          "capabilities" : [ "VectorImageOperationsQCOM" ],
           "version": "1.0"
         }
       ]
@@ -16478,6 +16973,13 @@
           "version" : "None"
         },
         {
+          "enumerant" : "HitInstanceLevelAMDX",
+          "value" : 5190,
+          "capabilities" : [ "RayTracingMultiLevelAccelerationStructureAMDX" ],
+          "provisional" : true,
+          "version" : "None"
+        },
+        {
           "enumerant" : "ViewportMaskNV",
           "value" : 5253,
           "capabilities" : [ "ShaderViewportMaskNV", "MeshShadingNV" ],
@@ -16872,6 +17374,13 @@
           "value"  : 6021,
           "capabilities" : [ "RayCullMaskKHR" ],
           "extensions" : [ "SPV_KHR_ray_cull_mask" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "DeviceBarrierExecutionValidINTEL",
+          "aliases" : ["DeviceBarrierValidINTEL"],
+          "value"  : 6186,
+          "capabilities" : [ "DeviceBarrierINTEL" ],
           "version" : "None"
         }
       ]
@@ -17737,6 +18246,24 @@
           "version" : "None"
         },
         {
+          "enumerant" : "BFloat16MulAddQCOM",
+          "value" : 4504,
+          "extensions" : [ "SPV_QCOM_bfloat16_muladd" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "SubgroupSizeQCOM",
+          "value" : 4506,
+          "extensions" : [ "SPV_QCOM_subgroup_size" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "VectorImageOperationsQCOM",
+          "value" : 4509,
+          "extensions" : [ "SPV_QCOM_image_vector_read_write" ],
+          "version" : "None"
+        },
+        {
           "enumerant" : "MultipleWaitQueuesQCOM",
           "value" : 4539,
           "extensions" : [ "SPV_QCOM_multiple_wait_queues" ],
@@ -17880,6 +18407,22 @@
           "value" : 5181,
           "capabilities" : [ "Linkage" ],
           "extensions" : [ "SPV_AMD_weak_linkage" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "RayTracingMultiLevelAccelerationStructureAMDX",
+          "value" : 5191,
+          "capabilities" : [ "RayTracingKHR" ],
+          "extensions" : [ "SPV_AMDX_multi_level_acceleration_structure" ],
+          "provisional" : true,
+          "version" : "None"
+        },
+        {
+          "enumerant" : "RayQueryMultiLevelAccelerationStructureAMDX",
+          "value" : 5192,
+          "capabilities" : [ "RayQueryKHR" ],
+          "extensions" : [ "SPV_AMDX_multi_level_acceleration_structure" ],
+          "provisional" : true,
           "version" : "None"
         },
         {
@@ -18348,6 +18891,26 @@
           "version" : "None"
         },
         {
+          "enumerant" : "ShaderEarlyAndLateFragmentTestsEXT",
+          "value" : 5453,
+          "capabilities" : [ "Shader" ],
+          "extensions" : [ "SPV_EXT_shader_early_and_late_fragment_tests" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "CooperativeVectorEXT",
+          "value" : 5454,
+          "extensions" : [ "SPV_EXT_cooperative_vector" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "CooperativeVectorTrainingEXT",
+          "value" : 5455,
+          "capabilities" : [ "CooperativeVectorEXT" ],
+          "extensions" : [ "SPV_EXT_cooperative_vector" ],
+          "version" : "None"
+        },
+        {
           "enumerant" : "SubgroupShuffleINTEL",
           "value" : 5568,
           "extensions" : [ "SPV_INTEL_subgroups" ],
@@ -18795,6 +19358,12 @@
           "version" : "None"
         },
         {
+          "enumerant" : "DeviceBarrierINTEL",
+          "value" : 6185,
+          "extensions": [ "SPV_INTEL_device_barrier" ],
+          "version" : "None"
+        },
+        {
           "enumerant" : "GlobalVariableHostAccessINTEL",
           "value" : 6187,
           "extensions": [ "SPV_INTEL_global_variable_host_access" ],
@@ -18808,9 +19377,46 @@
           "version" : "None"
         },
         {
+          "enumerant" : "SubgroupBitcastShuffleINTEL",
+          "value" : 6207,
+          "extensions": [ "SPV_INTEL_subgroup_bitcast_shuffle" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "Float8MatrixMultiplyAccumulateINTEL",
+          "value" : 6209,
+          "extensions": [ "SPV_INTEL_subgroup_matrix_multiply_accumulate_float8" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "Float4MatrixMultiplyAccumulateINTEL",
+          "value" : 6210,
+          "extensions": [ "SPV_INTEL_subgroup_matrix_multiply_accumulate_float4" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "FloatConversionsFToFINTEL",
+          "value" : 6215,
+          "extensions": [ "SPV_INTEL_fp_conversions" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "FloatConversionsFToSINTEL",
+          "value" : 6216,
+          "extensions": [ "SPV_INTEL_fp_conversions" ],
+          "version" : "None"
+        },
+        {
           "enumerant" : "SubgroupBufferPrefetchINTEL",
           "value" : 6220,
           "extensions": [ "SPV_INTEL_subgroup_buffer_prefetch" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "BFloat16ArithmeticEXT",
+          "value" : 6226,
+          "capabilities" : [ "BFloat16TypeKHR" ],
+          "extensions" : [ "SPV_EXT_bfloat16_arithmetic" ],
           "version" : "None"
         },
         {
@@ -18868,9 +19474,44 @@
           "version": "None"
         },
         {
+          "enumerant" : "AtomicBFloat16AddINTEL",
+          "value" : 6255,
+          "capabilities" : [ "BFloat16TypeKHR" ],
+          "extensions" : [ "SPV_INTEL_16bit_atomics" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "AtomicBFloat16MinMaxINTEL",
+          "value" : 6256,
+          "capabilities" : [ "BFloat16TypeKHR" ],
+          "extensions" : [ "SPV_INTEL_16bit_atomics" ],
+          "version" : "None"
+        },
+        {
           "enumerant" : "PredicatedIOINTEL",
           "value" : 6257,
           "extensions" : [ "SPV_INTEL_predicated_io" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "AtomicInt16CompareExchangeINTEL",
+          "value" : 6260,
+          "capabilities" : [ "Int16" ],
+          "extensions" : [ "SPV_INTEL_16bit_atomics" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "Int16AtomicsINTEL",
+          "value" : 6261,
+          "capabilities" : [ "AtomicInt16CompareExchangeINTEL" ],
+          "extensions" : [ "SPV_INTEL_16bit_atomics" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "AtomicBFloat16LoadStoreINTEL",
+          "value" : 6262,
+          "capabilities" : [ "BFloat16TypeKHR" ],
+          "extensions" : [ "SPV_INTEL_16bit_atomics" ],
           "version" : "None"
         },
         {
@@ -18878,6 +19519,12 @@
           "value" : 6265,
           "extensions" : [ "SPV_INTEL_rounded_divide_sqrt" ],
           "version": "None"
+        },
+        {
+          "enumerant" : "PauseINTEL",
+          "value" : 6266,
+          "extensions" : [ "SPV_INTEL_pause" ],
+          "version" : "None"
         },
         {
           "enumerant" : "GroupUniformArithmeticKHR",
@@ -19376,6 +20023,42 @@
           "enumerant" : "MatrixBPackedBFloat16INTEL",
           "value" : "0x2000",
           "version" : "None"
+        },
+        {
+          "enumerant" : "MatrixAPackedFloat8E4M3INTEL",
+          "value" : "0x4000",
+          "capabilities" : [ "Float8MatrixMultiplyAccumulateINTEL" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "MatrixBPackedFloat8E4M3INTEL",
+          "value" : "0x8000",
+          "capabilities" : [ "Float8MatrixMultiplyAccumulateINTEL" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "MatrixAPackedFloat8E5M2INTEL",
+          "value" : "0x10000",
+          "capabilities" : [ "Float8MatrixMultiplyAccumulateINTEL" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "MatrixBPackedFloat8E5M2INTEL",
+          "value" : "0x20000",
+          "capabilities" : [ "Float8MatrixMultiplyAccumulateINTEL" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "MatrixAPackedFloat4E2M1INTEL",
+          "value" : "0x40000",
+          "capabilities" : [ "Float4MatrixMultiplyAccumulateINTEL" ],
+          "version" : "None"
+        },
+        {
+          "enumerant" : "MatrixBPackedFloat4E2M1INTEL",
+          "value" : "0x80000",
+          "capabilities" : [ "Float4MatrixMultiplyAccumulateINTEL" ],
+          "version" : "None"
         }
       ]
     },
@@ -19438,22 +20121,26 @@
       "kind" : "CooperativeVectorMatrixLayout",
       "enumerants" : [
         {
-          "enumerant" : "RowMajorNV",
+          "enumerant" : "RowMajorEXT",
+          "aliases" : [ "RowMajorNV" ],
           "value" : 0,
           "version" : "None"
         },
         {
-          "enumerant" : "ColumnMajorNV",
+          "enumerant" : "ColumnMajorEXT",
+          "aliases" : [ "ColumnMajorNV" ],
           "value" : 1,
           "version" : "None"
         },
         {
-          "enumerant" : "InferencingOptimalNV",
+          "enumerant" : "InferencingOptimalEXT",
+          "aliases" : [ "InferencingOptimalNV" ],
           "value" : 2,
           "version" : "None"
         },
         {
-          "enumerant" : "TrainingOptimalNV",
+          "enumerant" : "TrainingOptimalEXT",
+          "aliases" : [ "TrainingOptimalNV" ],
           "value" : 3,
           "version" : "None"
         }
@@ -19464,77 +20151,92 @@
       "kind" : "ComponentType",
       "enumerants" : [
         {
-          "enumerant" : "Float16NV",
+          "enumerant" : "Float16EXT",
+          "aliases" : [ "Float16NV" ],
           "value" : 0,
           "version" : "None"
         },
         {
-          "enumerant" : "Float32NV",
+          "enumerant" : "Float32EXT",
+          "aliases" : [ "Float32NV" ],
           "value" : 1,
           "version" : "None"
         },
         {
-          "enumerant" : "Float64NV",
+          "enumerant" : "Float64EXT",
+          "aliases" : [ "Float64NV" ],
           "value" : 2,
           "version" : "None"
         },
         {
-          "enumerant" : "SignedInt8NV",
+          "enumerant" : "SignedInt8EXT",
+          "aliases" : [ "SignedInt8NV" ],
           "value" : 3,
           "version" : "None"
         },
         {
-          "enumerant" : "SignedInt16NV",
+          "enumerant" : "SignedInt16EXT",
+          "aliases" : [ "SignedInt16NV" ],
           "value" : 4,
           "version" : "None"
         },
         {
-          "enumerant" : "SignedInt32NV",
+          "enumerant" : "SignedInt32EXT",
+          "aliases" : [ "SignedInt32NV" ],
           "value" : 5,
           "version" : "None"
         },
         {
-          "enumerant" : "SignedInt64NV",
+          "enumerant" : "SignedInt64EXT",
+          "aliases" : [ "SignedInt64NV" ],
           "value" : 6,
           "version" : "None"
         },
         {
-          "enumerant" : "UnsignedInt8NV",
+          "enumerant" : "UnsignedInt8EXT",
+          "aliases" : [ "UnsignedInt8NV" ],
           "value" : 7,
           "version" : "None"
         },
         {
-          "enumerant" : "UnsignedInt16NV",
+          "enumerant" : "UnsignedInt16EXT",
+          "aliases" : [ "UnsignedInt16NV" ],
           "value" : 8,
           "version" : "None"
         },
         {
-          "enumerant" : "UnsignedInt32NV",
+          "enumerant" : "UnsignedInt32EXT",
+          "aliases" : [ "UnsignedInt32NV" ],
           "value" : 9,
           "version" : "None"
         },
         {
-          "enumerant" : "UnsignedInt64NV",
+          "enumerant" : "UnsignedInt64EXT",
+          "aliases" : [ "UnsignedInt64NV" ],
           "value" : 10,
           "version" : "None"
         },
         {
-          "enumerant" : "SignedInt8PackedNV",
+          "enumerant" : "SignedInt8PackedEXT",
+          "aliases" : [ "SignedInt8PackedNV" ],
           "value" : 1000491000,
           "version" : "None"
         },
         {
-          "enumerant" : "UnsignedInt8PackedNV",
+          "enumerant" : "UnsignedInt8PackedEXT",
+          "aliases" : [ "UnsignedInt8PackedNV" ],
           "value" : 1000491001,
           "version" : "None"
         },
         {
-          "enumerant" : "FloatE4M3NV",
+          "enumerant" : "FloatE4M3EXT",
+          "aliases" : [ "FloatE4M3NV" ],
           "value" : 1000491002,
           "version" : "None"
         },
         {
-          "enumerant" : "FloatE5M2NV",
+          "enumerant" : "FloatE5M2EXT",
+          "aliases" : [ "FloatE5M2NV" ],
           "value" : 1000491003,
           "version" : "None"
         }
@@ -19561,6 +20263,32 @@
         },
         {
           "enumerant" : "GatherV2QCOM",
+          "value" : 3,
+          "version" : "None"
+        }
+      ]
+    },
+    {
+      "category" : "ValueEnum",
+      "kind" : "AccessShape",
+      "enumerants" : [
+        {
+          "enumerant" : "AccessShape2x1QCOM",
+          "value" : 0,
+          "version" : "None"
+        },
+        {
+          "enumerant" : "AccessShape3x1QCOM",
+          "value" : 1,
+          "version" : "None"
+        },
+        {
+          "enumerant" : "AccessShape4x1QCOM",
+          "value" : 2,
+          "version" : "None"
+        },
+        {
+          "enumerant" : "AccessShape2x2QCOM",
           "value" : 3,
           "version" : "None"
         }

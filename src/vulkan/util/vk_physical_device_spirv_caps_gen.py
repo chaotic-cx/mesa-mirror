@@ -60,6 +60,10 @@ NON_EXISTANT_CAPS = [
 
     # Exclude the one beta cap.
     'ShaderEnqueueAMDX',
+
+    # Beta (VK_AMDX_multi_level_acceleration_structure)
+    'RayTracingMultiLevelAccelerationStructureAMDX',
+    'RayQueryMultiLevelAccelerationStructureAMDX',
 ]
 
 def process_enable(enab):

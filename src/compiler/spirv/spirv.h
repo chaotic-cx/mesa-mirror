@@ -166,6 +166,8 @@ typedef enum SpvExecutionMode_ {
     SpvExecutionModeRoundingModeRTZ = 4463,
     SpvExecutionModeNonCoherentTileAttachmentReadQCOM = 4489,
     SpvExecutionModeTileShadingRateQCOM = 4490,
+    SpvExecutionModeSubgroupSizeHalfQCOM = 4507,
+    SpvExecutionModeSubgroupSizeFullQCOM = 4508,
     SpvExecutionModeEarlyAndLateFragmentTestsAMD = 5017,
     SpvExecutionModeStencilRefReplacingEXT = 5027,
     SpvExecutionModeCoalescingAMDX = 5069,
@@ -201,6 +203,7 @@ typedef enum SpvExecutionMode_ {
     SpvExecutionModeShadingRateInterlockOrderedEXT = 5370,
     SpvExecutionModeShadingRateInterlockUnorderedEXT = 5371,
     SpvExecutionModeShader64BitIndexingEXT = 5427,
+    SpvExecutionModeEarlyAndLateFragmentTestsEXT = 5452,
     SpvExecutionModeSharedLocalMemorySizeINTEL = 5618,
     SpvExecutionModeRoundingModeRTPINTEL = 5620,
     SpvExecutionModeRoundingModeRTNINTEL = 5621,
@@ -335,6 +338,33 @@ typedef enum SpvImageFormat_ {
     SpvImageFormatR8ui = 39,
     SpvImageFormatR64ui = 40,
     SpvImageFormatR64i = 41,
+    SpvImageFormatNV12QCOM = 4510,
+    SpvImageFormatNV12YQCOM = 4511,
+    SpvImageFormatNV12UVQCOM = 4512,
+    SpvImageFormatP010QCOM = 4513,
+    SpvImageFormatP010YQCOM = 4514,
+    SpvImageFormatP010UVQCOM = 4515,
+    SpvImageFormatTP10QCOM = 4516,
+    SpvImageFormatTP10YQCOM = 4517,
+    SpvImageFormatTP10UVQCOM = 4518,
+    SpvImageFormatUNORM_MIPI10QCOM = 4519,
+    SpvImageFormatUNORM_MIPI12QCOM = 4520,
+    SpvImageFormatUNSIGNED_MIPI10QCOM = 4521,
+    SpvImageFormatUNSIGNED_MIPI12QCOM = 4522,
+    SpvImageFormatCompressedRGBAQCOM = 4523,
+    SpvImageFormatCompressedRGBxQCOM = 4524,
+    SpvImageFormatCompressedNV12QCOM = 4525,
+    SpvImageFormatCompressedNV12YQCOM = 4526,
+    SpvImageFormatCompressedNV12UVQCOM = 4527,
+    SpvImageFormatCompressedP010QCOM = 4528,
+    SpvImageFormatCompressedP010YQCOM = 4529,
+    SpvImageFormatCompressedP010UVQCOM = 4530,
+    SpvImageFormatCompressedTP10QCOM = 4531,
+    SpvImageFormatCompressedTP10YQCOM = 4532,
+    SpvImageFormatCompressedTP10UVQCOM = 4533,
+    SpvImageFormatCompressedNV124RQCOM = 4534,
+    SpvImageFormatCompressedNV124RYQCOM = 4535,
+    SpvImageFormatCompressedNV124RUVQCOM = 4536,
     SpvImageFormatMax = 0x7fffffff,
 } SpvImageFormat;
 
@@ -788,6 +818,7 @@ typedef enum SpvBuiltIn_ {
     SpvBuiltInShaderIndexAMDX = 5073,
     SpvBuiltInSamplerHeapEXT = 5122,
     SpvBuiltInResourceHeapEXT = 5123,
+    SpvBuiltInHitInstanceLevelAMDX = 5190,
     SpvBuiltInViewportMaskNV = 5253,
     SpvBuiltInSecondaryPositionNV = 5257,
     SpvBuiltInSecondaryViewportMaskNV = 5258,
@@ -860,6 +891,8 @@ typedef enum SpvBuiltIn_ {
     SpvBuiltInHitLSSRadiiNV = 5421,
     SpvBuiltInClusterIDNV = 5436,
     SpvBuiltInCullMaskKHR = 6021,
+    SpvBuiltInDeviceBarrierExecutionValidINTEL = 6186,
+    SpvBuiltInDeviceBarrierValidINTEL = 6186,
     SpvBuiltInMax = 0x7fffffff,
 } SpvBuiltIn;
 
@@ -1203,6 +1236,9 @@ typedef enum SpvCapability_ {
     SpvCapabilityTileShadingQCOM = 4495,
     SpvCapabilityCooperativeMatrixConversionQCOM = 4496,
     SpvCapabilityTextureBlockMatch2QCOM = 4498,
+    SpvCapabilityBFloat16MulAddQCOM = 4504,
+    SpvCapabilitySubgroupSizeQCOM = 4506,
+    SpvCapabilityVectorImageOperationsQCOM = 4509,
     SpvCapabilityMultipleWaitQueuesQCOM = 4539,
     SpvCapabilityImageGatherLinearQCOM = 4543,
     SpvCapabilityImageGatherExtendedModesQCOM = 4544,
@@ -1225,6 +1261,8 @@ typedef enum SpvCapability_ {
     SpvCapabilityConstantDataKHR = 5146,
     SpvCapabilityPoisonFreezeKHR = 5156,
     SpvCapabilityWeakLinkageAMD = 5181,
+    SpvCapabilityRayTracingMultiLevelAccelerationStructureAMDX = 5191,
+    SpvCapabilityRayQueryMultiLevelAccelerationStructureAMDX = 5192,
     SpvCapabilitySampleMaskOverrideCoverageNV = 5249,
     SpvCapabilityGeometryShaderPassthroughNV = 5251,
     SpvCapabilityShaderViewportIndexLayerEXT = 5254,
@@ -1316,6 +1354,9 @@ typedef enum SpvCapability_ {
     SpvCapabilityCooperativeMatrixGetCoordinateEXT = 5438,
     SpvCapabilityTensorAddressingNV = 5439,
     SpvCapabilityCooperativeMatrixDecodeVectorNV = 5447,
+    SpvCapabilityShaderEarlyAndLateFragmentTestsEXT = 5453,
+    SpvCapabilityCooperativeVectorEXT = 5454,
+    SpvCapabilityCooperativeVectorTrainingEXT = 5455,
     SpvCapabilitySubgroupShuffleINTEL = 5568,
     SpvCapabilitySubgroupBufferBlockIOINTEL = 5569,
     SpvCapabilitySubgroupImageBlockIOINTEL = 5570,
@@ -1411,10 +1452,17 @@ typedef enum SpvCapability_ {
     SpvCapabilityFPGALatencyControlINTEL = 6171,
     SpvCapabilityFPGAArgumentInterfacesALTERA = 6174,
     SpvCapabilityFPGAArgumentInterfacesINTEL = 6174,
+    SpvCapabilityDeviceBarrierINTEL = 6185,
     SpvCapabilityGlobalVariableHostAccessINTEL = 6187,
     SpvCapabilityGlobalVariableFPGADecorationsALTERA = 6189,
     SpvCapabilityGlobalVariableFPGADecorationsINTEL = 6189,
+    SpvCapabilitySubgroupBitcastShuffleINTEL = 6207,
+    SpvCapabilityFloat8MatrixMultiplyAccumulateINTEL = 6209,
+    SpvCapabilityFloat4MatrixMultiplyAccumulateINTEL = 6210,
+    SpvCapabilityFloatConversionsFToFINTEL = 6215,
+    SpvCapabilityFloatConversionsFToSINTEL = 6216,
     SpvCapabilitySubgroupBufferPrefetchINTEL = 6220,
+    SpvCapabilityBFloat16ArithmeticEXT = 6226,
     SpvCapabilitySubgroup2DBlockIOINTEL = 6228,
     SpvCapabilitySubgroup2DBlockTransformINTEL = 6229,
     SpvCapabilitySubgroup2DBlockTransposeINTEL = 6230,
@@ -1423,8 +1471,14 @@ typedef enum SpvCapability_ {
     SpvCapabilityUntypedVariableLengthArrayINTEL = 6243,
     SpvCapabilitySpecConditionalINTEL = 6245,
     SpvCapabilityFunctionVariantsINTEL = 6246,
+    SpvCapabilityAtomicBFloat16AddINTEL = 6255,
+    SpvCapabilityAtomicBFloat16MinMaxINTEL = 6256,
     SpvCapabilityPredicatedIOINTEL = 6257,
+    SpvCapabilityAtomicInt16CompareExchangeINTEL = 6260,
+    SpvCapabilityInt16AtomicsINTEL = 6261,
+    SpvCapabilityAtomicBFloat16LoadStoreINTEL = 6262,
     SpvCapabilityRoundedDivideSqrtINTEL = 6265,
+    SpvCapabilityPauseINTEL = 6266,
     SpvCapabilityGroupUniformArithmeticKHR = 6400,
     SpvCapabilityTensorFloat32RoundingINTEL = 6425,
     SpvCapabilityMaskedGatherScatterINTEL = 6427,
@@ -1687,6 +1741,12 @@ typedef enum SpvMatrixMultiplyAccumulateOperandsShift_ {
     SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat16INTELShift = 11,
     SpvMatrixMultiplyAccumulateOperandsMatrixAPackedBFloat16INTELShift = 12,
     SpvMatrixMultiplyAccumulateOperandsMatrixBPackedBFloat16INTELShift = 13,
+    SpvMatrixMultiplyAccumulateOperandsMatrixAPackedFloat8E4M3INTELShift = 14,
+    SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat8E4M3INTELShift = 15,
+    SpvMatrixMultiplyAccumulateOperandsMatrixAPackedFloat8E5M2INTELShift = 16,
+    SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat8E5M2INTELShift = 17,
+    SpvMatrixMultiplyAccumulateOperandsMatrixAPackedFloat4E2M1INTELShift = 18,
+    SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat4E2M1INTELShift = 19,
     SpvMatrixMultiplyAccumulateOperandsMax = 0x7fffffff,
 } SpvMatrixMultiplyAccumulateOperandsShift;
 
@@ -1706,6 +1766,12 @@ typedef enum SpvMatrixMultiplyAccumulateOperandsMask_ {
     SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat16INTELMask = 0x00000800,
     SpvMatrixMultiplyAccumulateOperandsMatrixAPackedBFloat16INTELMask = 0x00001000,
     SpvMatrixMultiplyAccumulateOperandsMatrixBPackedBFloat16INTELMask = 0x00002000,
+    SpvMatrixMultiplyAccumulateOperandsMatrixAPackedFloat8E4M3INTELMask = 0x00004000,
+    SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat8E4M3INTELMask = 0x00008000,
+    SpvMatrixMultiplyAccumulateOperandsMatrixAPackedFloat8E5M2INTELMask = 0x00010000,
+    SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat8E5M2INTELMask = 0x00020000,
+    SpvMatrixMultiplyAccumulateOperandsMatrixAPackedFloat4E2M1INTELMask = 0x00040000,
+    SpvMatrixMultiplyAccumulateOperandsMatrixBPackedFloat4E2M1INTELMask = 0x00080000,
 } SpvMatrixMultiplyAccumulateOperandsMask;
 
 typedef enum SpvRawAccessChainOperandsShift_ {
@@ -1733,28 +1799,47 @@ typedef enum SpvFPEncoding_ {
 } SpvFPEncoding;
 
 typedef enum SpvCooperativeVectorMatrixLayout_ {
+    SpvCooperativeVectorMatrixLayoutRowMajorEXT = 0,
     SpvCooperativeVectorMatrixLayoutRowMajorNV = 0,
+    SpvCooperativeVectorMatrixLayoutColumnMajorEXT = 1,
     SpvCooperativeVectorMatrixLayoutColumnMajorNV = 1,
+    SpvCooperativeVectorMatrixLayoutInferencingOptimalEXT = 2,
     SpvCooperativeVectorMatrixLayoutInferencingOptimalNV = 2,
+    SpvCooperativeVectorMatrixLayoutTrainingOptimalEXT = 3,
     SpvCooperativeVectorMatrixLayoutTrainingOptimalNV = 3,
     SpvCooperativeVectorMatrixLayoutMax = 0x7fffffff,
 } SpvCooperativeVectorMatrixLayout;
 
 typedef enum SpvComponentType_ {
+    SpvComponentTypeFloat16EXT = 0,
     SpvComponentTypeFloat16NV = 0,
+    SpvComponentTypeFloat32EXT = 1,
     SpvComponentTypeFloat32NV = 1,
+    SpvComponentTypeFloat64EXT = 2,
     SpvComponentTypeFloat64NV = 2,
+    SpvComponentTypeSignedInt8EXT = 3,
     SpvComponentTypeSignedInt8NV = 3,
+    SpvComponentTypeSignedInt16EXT = 4,
     SpvComponentTypeSignedInt16NV = 4,
+    SpvComponentTypeSignedInt32EXT = 5,
     SpvComponentTypeSignedInt32NV = 5,
+    SpvComponentTypeSignedInt64EXT = 6,
     SpvComponentTypeSignedInt64NV = 6,
+    SpvComponentTypeUnsignedInt8EXT = 7,
     SpvComponentTypeUnsignedInt8NV = 7,
+    SpvComponentTypeUnsignedInt16EXT = 8,
     SpvComponentTypeUnsignedInt16NV = 8,
+    SpvComponentTypeUnsignedInt32EXT = 9,
     SpvComponentTypeUnsignedInt32NV = 9,
+    SpvComponentTypeUnsignedInt64EXT = 10,
     SpvComponentTypeUnsignedInt64NV = 10,
+    SpvComponentTypeSignedInt8PackedEXT = 1000491000,
     SpvComponentTypeSignedInt8PackedNV = 1000491000,
+    SpvComponentTypeUnsignedInt8PackedEXT = 1000491001,
     SpvComponentTypeUnsignedInt8PackedNV = 1000491001,
+    SpvComponentTypeFloatE4M3EXT = 1000491002,
     SpvComponentTypeFloatE4M3NV = 1000491002,
+    SpvComponentTypeFloatE5M2EXT = 1000491003,
     SpvComponentTypeFloatE5M2NV = 1000491003,
     SpvComponentTypeMax = 0x7fffffff,
 } SpvComponentType;
@@ -1766,6 +1851,14 @@ typedef enum SpvGatherModes_ {
     SpvGatherModesGatherV2QCOM = 3,
     SpvGatherModesMax = 0x7fffffff,
 } SpvGatherModes;
+
+typedef enum SpvAccessShape_ {
+    SpvAccessShapeAccessShape2x1QCOM = 0,
+    SpvAccessShapeAccessShape3x1QCOM = 1,
+    SpvAccessShapeAccessShape4x1QCOM = 2,
+    SpvAccessShapeAccessShape2x2QCOM = 3,
+    SpvAccessShapeMax = 0x7fffffff,
+} SpvAccessShape;
 
 typedef enum SpvOp_ {
     SpvOpNop = 0,
@@ -2187,6 +2280,9 @@ typedef enum SpvOp_ {
     SpvOpImageBlockMatchWindowSADQCOM = 4501,
     SpvOpImageBlockMatchGatherSSDQCOM = 4502,
     SpvOpImageBlockMatchGatherSADQCOM = 4503,
+    SpvOpBFloat16MulAddQCOM = 4505,
+    SpvOpImageVectorReadQCOM = 4537,
+    SpvOpImageVectorWriteQCOM = 4538,
     SpvOpCompositeConstructCoopMatQCOM = 4540,
     SpvOpCompositeExtractCoopMatQCOM = 4541,
     SpvOpExtractSubArrayQCOM = 4542,
@@ -2222,6 +2318,15 @@ typedef enum SpvOp_ {
     SpvOpSpecConstantDataKHR = 5148,
     SpvOpPoisonKHR = 5158,
     SpvOpFreezeKHR = 5159,
+    SpvOpGetInstanceCustomIndexAtLevelAMDX = 5193,
+    SpvOpGetInstanceIdAtLevelAMDX = 5194,
+    SpvOpGetObjectToWorldAtLevelAMDX = 5195,
+    SpvOpGetWorldToObjectAtLevelAMDX = 5196,
+    SpvOpRayQueryGetIntersectionInstanceLevelAMDX = 5197,
+    SpvOpRayQueryGetIntersectionInstanceCustomIndexAtLevelAMDX = 5198,
+    SpvOpRayQueryGetIntersectionInstanceIdAtLevelAMDX = 5199,
+    SpvOpRayQueryGetIntersectionObjectToWorldAtLevelAMDX = 5200,
+    SpvOpRayQueryGetIntersectionWorldToObjectAtLevelAMDX = 5201,
     SpvOpHitObjectRecordHitMotionNV = 5249,
     SpvOpHitObjectRecordHitWithIndexMotionNV = 5250,
     SpvOpHitObjectRecordMissMotionNV = 5251,
@@ -2352,6 +2457,7 @@ typedef enum SpvOp_ {
     SpvOpIsHelperInvocationEXT = 5381,
     SpvOpTensorViewSetClipNV = 5382,
     SpvOpTensorLayoutSetBlockSizeNV = 5384,
+    SpvOpTypeCooperativeVectorMatrixEXT = 5387,
     SpvOpCooperativeMatrixTransposeNV = 5390,
     SpvOpConvertUToImageNV = 5391,
     SpvOpConvertUToSamplerNV = 5392,
@@ -2374,6 +2480,11 @@ typedef enum SpvOp_ {
     SpvOpHitObjectIsLSSHitNV = 5437,
     SpvOpRayQueryIsSphereHitNV = 5438,
     SpvOpRayQueryIsLSSHitNV = 5439,
+    SpvOpCooperativeVectorMatrixLoadEXT = 5450,
+    SpvOpCooperativeVectorMatrixMulEXT = 5451,
+    SpvOpCooperativeVectorMatrixMulAddEXT = 5452,
+    SpvOpCooperativeVectorOuterProductEXT = 5453,
+    SpvOpCooperativeVectorMatrixAccumulateEXT = 5454,
     SpvOpSubgroupShuffleINTEL = 5571,
     SpvOpSubgroupShuffleDownINTEL = 5572,
     SpvOpSubgroupShuffleUpINTEL = 5573,
@@ -2667,6 +2778,9 @@ typedef enum SpvOp_ {
     SpvOpTaskSequenceReleaseINTEL = 6166,
     SpvOpTypeTaskSequenceALTERA = 6199,
     SpvOpTypeTaskSequenceINTEL = 6199,
+    SpvOpSubgroupBitcastShuffleINTEL = 6208,
+    SpvOpStochasticRoundFToFINTEL = 6217,
+    SpvOpClampStochasticRoundFToSINTEL = 6219,
     SpvOpSubgroupBlockPrefetchINTEL = 6221,
     SpvOpSubgroup2DBlockLoadINTEL = 6231,
     SpvOpSubgroup2DBlockLoadTransformINTEL = 6232,
@@ -2685,6 +2799,7 @@ typedef enum SpvOp_ {
     SpvOpConditionalCopyObjectINTEL = 6254,
     SpvOpPredicatedLoadINTEL = 6258,
     SpvOpPredicatedStoreINTEL = 6259,
+    SpvOpPauseINTEL = 6267,
     SpvOpGroupIMulKHR = 6401,
     SpvOpGroupFMulKHR = 6402,
     SpvOpGroupBitwiseAndKHR = 6403,
@@ -2693,6 +2808,7 @@ typedef enum SpvOp_ {
     SpvOpGroupLogicalAndKHR = 6406,
     SpvOpGroupLogicalOrKHR = 6407,
     SpvOpGroupLogicalXorKHR = 6408,
+    SpvOpClampConvertFToSINTEL = 6424,
     SpvOpRoundFToTF32INTEL = 6426,
     SpvOpMaskedGatherINTEL = 6428,
     SpvOpMaskedScatterINTEL = 6429,
@@ -3126,6 +3242,9 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpImageBlockMatchWindowSADQCOM: *hasResult = true; *hasResultType = true; break;
     case SpvOpImageBlockMatchGatherSSDQCOM: *hasResult = true; *hasResultType = true; break;
     case SpvOpImageBlockMatchGatherSADQCOM: *hasResult = true; *hasResultType = true; break;
+    case SpvOpBFloat16MulAddQCOM: *hasResult = true; *hasResultType = true; break;
+    case SpvOpImageVectorReadQCOM: *hasResult = true; *hasResultType = true; break;
+    case SpvOpImageVectorWriteQCOM: *hasResult = false; *hasResultType = false; break;
     case SpvOpCompositeConstructCoopMatQCOM: *hasResult = true; *hasResultType = true; break;
     case SpvOpCompositeExtractCoopMatQCOM: *hasResult = true; *hasResultType = true; break;
     case SpvOpExtractSubArrayQCOM: *hasResult = true; *hasResultType = true; break;
@@ -3161,6 +3280,15 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpSpecConstantDataKHR: *hasResult = true; *hasResultType = true; break;
     case SpvOpPoisonKHR: *hasResult = true; *hasResultType = true; break;
     case SpvOpFreezeKHR: *hasResult = true; *hasResultType = true; break;
+    case SpvOpGetInstanceCustomIndexAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpGetInstanceIdAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpGetObjectToWorldAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpGetWorldToObjectAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpRayQueryGetIntersectionInstanceLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpRayQueryGetIntersectionInstanceCustomIndexAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpRayQueryGetIntersectionInstanceIdAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpRayQueryGetIntersectionObjectToWorldAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
+    case SpvOpRayQueryGetIntersectionWorldToObjectAtLevelAMDX: *hasResult = true; *hasResultType = true; break;
     case SpvOpHitObjectRecordHitMotionNV: *hasResult = false; *hasResultType = false; break;
     case SpvOpHitObjectRecordHitWithIndexMotionNV: *hasResult = false; *hasResultType = false; break;
     case SpvOpHitObjectRecordMissMotionNV: *hasResult = false; *hasResultType = false; break;
@@ -3282,6 +3410,7 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpIsHelperInvocationEXT: *hasResult = true; *hasResultType = true; break;
     case SpvOpTensorViewSetClipNV: *hasResult = true; *hasResultType = true; break;
     case SpvOpTensorLayoutSetBlockSizeNV: *hasResult = true; *hasResultType = true; break;
+    case SpvOpTypeCooperativeVectorMatrixEXT: *hasResult = true; *hasResultType = false; break;
     case SpvOpCooperativeMatrixTransposeNV: *hasResult = true; *hasResultType = true; break;
     case SpvOpConvertUToImageNV: *hasResult = true; *hasResultType = true; break;
     case SpvOpConvertUToSamplerNV: *hasResult = true; *hasResultType = true; break;
@@ -3304,6 +3433,11 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpHitObjectIsLSSHitNV: *hasResult = true; *hasResultType = true; break;
     case SpvOpRayQueryIsSphereHitNV: *hasResult = true; *hasResultType = true; break;
     case SpvOpRayQueryIsLSSHitNV: *hasResult = true; *hasResultType = true; break;
+    case SpvOpCooperativeVectorMatrixLoadEXT: *hasResult = true; *hasResultType = true; break;
+    case SpvOpCooperativeVectorMatrixMulEXT: *hasResult = true; *hasResultType = true; break;
+    case SpvOpCooperativeVectorMatrixMulAddEXT: *hasResult = true; *hasResultType = true; break;
+    case SpvOpCooperativeVectorOuterProductEXT: *hasResult = true; *hasResultType = true; break;
+    case SpvOpCooperativeVectorMatrixAccumulateEXT: *hasResult = false; *hasResultType = false; break;
     case SpvOpSubgroupShuffleINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpSubgroupShuffleDownINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpSubgroupShuffleUpINTEL: *hasResult = true; *hasResultType = true; break;
@@ -3554,6 +3688,9 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpTaskSequenceGetALTERA: *hasResult = true; *hasResultType = true; break;
     case SpvOpTaskSequenceReleaseALTERA: *hasResult = false; *hasResultType = false; break;
     case SpvOpTypeTaskSequenceALTERA: *hasResult = true; *hasResultType = false; break;
+    case SpvOpSubgroupBitcastShuffleINTEL: *hasResult = true; *hasResultType = true; break;
+    case SpvOpStochasticRoundFToFINTEL: *hasResult = true; *hasResultType = true; break;
+    case SpvOpClampStochasticRoundFToSINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpSubgroupBlockPrefetchINTEL: *hasResult = false; *hasResultType = false; break;
     case SpvOpSubgroup2DBlockLoadINTEL: *hasResult = false; *hasResultType = false; break;
     case SpvOpSubgroup2DBlockLoadTransformINTEL: *hasResult = false; *hasResultType = false; break;
@@ -3572,6 +3709,7 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpConditionalCopyObjectINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpPredicatedLoadINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpPredicatedStoreINTEL: *hasResult = false; *hasResultType = false; break;
+    case SpvOpPauseINTEL: *hasResult = false; *hasResultType = false; break;
     case SpvOpGroupIMulKHR: *hasResult = true; *hasResultType = true; break;
     case SpvOpGroupFMulKHR: *hasResult = true; *hasResultType = true; break;
     case SpvOpGroupBitwiseAndKHR: *hasResult = true; *hasResultType = true; break;
@@ -3580,6 +3718,7 @@ inline void SpvHasResultAndType(SpvOp opcode, bool *hasResult, bool *hasResultTy
     case SpvOpGroupLogicalAndKHR: *hasResult = true; *hasResultType = true; break;
     case SpvOpGroupLogicalOrKHR: *hasResult = true; *hasResultType = true; break;
     case SpvOpGroupLogicalXorKHR: *hasResult = true; *hasResultType = true; break;
+    case SpvOpClampConvertFToSINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpRoundFToTF32INTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpMaskedGatherINTEL: *hasResult = true; *hasResultType = true; break;
     case SpvOpMaskedScatterINTEL: *hasResult = false; *hasResultType = false; break;
@@ -3708,6 +3847,8 @@ inline const char* SpvExecutionModeToString(SpvExecutionMode value) {
     case SpvExecutionModeRoundingModeRTZ: return "RoundingModeRTZ";
     case SpvExecutionModeNonCoherentTileAttachmentReadQCOM: return "NonCoherentTileAttachmentReadQCOM";
     case SpvExecutionModeTileShadingRateQCOM: return "TileShadingRateQCOM";
+    case SpvExecutionModeSubgroupSizeHalfQCOM: return "SubgroupSizeHalfQCOM";
+    case SpvExecutionModeSubgroupSizeFullQCOM: return "SubgroupSizeFullQCOM";
     case SpvExecutionModeEarlyAndLateFragmentTestsAMD: return "EarlyAndLateFragmentTestsAMD";
     case SpvExecutionModeStencilRefReplacingEXT: return "StencilRefReplacingEXT";
     case SpvExecutionModeCoalescingAMDX: return "CoalescingAMDX";
@@ -3738,6 +3879,7 @@ inline const char* SpvExecutionModeToString(SpvExecutionMode value) {
     case SpvExecutionModeShadingRateInterlockOrderedEXT: return "ShadingRateInterlockOrderedEXT";
     case SpvExecutionModeShadingRateInterlockUnorderedEXT: return "ShadingRateInterlockUnorderedEXT";
     case SpvExecutionModeShader64BitIndexingEXT: return "Shader64BitIndexingEXT";
+    case SpvExecutionModeEarlyAndLateFragmentTestsEXT: return "EarlyAndLateFragmentTestsEXT";
     case SpvExecutionModeSharedLocalMemorySizeINTEL: return "SharedLocalMemorySizeINTEL";
     case SpvExecutionModeRoundingModeRTPINTEL: return "RoundingModeRTPINTEL";
     case SpvExecutionModeRoundingModeRTNINTEL: return "RoundingModeRTNINTEL";
@@ -3873,6 +4015,33 @@ inline const char* SpvImageFormatToString(SpvImageFormat value) {
     case SpvImageFormatR8ui: return "R8ui";
     case SpvImageFormatR64ui: return "R64ui";
     case SpvImageFormatR64i: return "R64i";
+    case SpvImageFormatNV12QCOM: return "NV12QCOM";
+    case SpvImageFormatNV12YQCOM: return "NV12YQCOM";
+    case SpvImageFormatNV12UVQCOM: return "NV12UVQCOM";
+    case SpvImageFormatP010QCOM: return "P010QCOM";
+    case SpvImageFormatP010YQCOM: return "P010YQCOM";
+    case SpvImageFormatP010UVQCOM: return "P010UVQCOM";
+    case SpvImageFormatTP10QCOM: return "TP10QCOM";
+    case SpvImageFormatTP10YQCOM: return "TP10YQCOM";
+    case SpvImageFormatTP10UVQCOM: return "TP10UVQCOM";
+    case SpvImageFormatUNORM_MIPI10QCOM: return "UNORM_MIPI10QCOM";
+    case SpvImageFormatUNORM_MIPI12QCOM: return "UNORM_MIPI12QCOM";
+    case SpvImageFormatUNSIGNED_MIPI10QCOM: return "UNSIGNED_MIPI10QCOM";
+    case SpvImageFormatUNSIGNED_MIPI12QCOM: return "UNSIGNED_MIPI12QCOM";
+    case SpvImageFormatCompressedRGBAQCOM: return "CompressedRGBAQCOM";
+    case SpvImageFormatCompressedRGBxQCOM: return "CompressedRGBxQCOM";
+    case SpvImageFormatCompressedNV12QCOM: return "CompressedNV12QCOM";
+    case SpvImageFormatCompressedNV12YQCOM: return "CompressedNV12YQCOM";
+    case SpvImageFormatCompressedNV12UVQCOM: return "CompressedNV12UVQCOM";
+    case SpvImageFormatCompressedP010QCOM: return "CompressedP010QCOM";
+    case SpvImageFormatCompressedP010YQCOM: return "CompressedP010YQCOM";
+    case SpvImageFormatCompressedP010UVQCOM: return "CompressedP010UVQCOM";
+    case SpvImageFormatCompressedTP10QCOM: return "CompressedTP10QCOM";
+    case SpvImageFormatCompressedTP10YQCOM: return "CompressedTP10YQCOM";
+    case SpvImageFormatCompressedTP10UVQCOM: return "CompressedTP10UVQCOM";
+    case SpvImageFormatCompressedNV124RQCOM: return "CompressedNV124RQCOM";
+    case SpvImageFormatCompressedNV124RYQCOM: return "CompressedNV124RYQCOM";
+    case SpvImageFormatCompressedNV124RUVQCOM: return "CompressedNV124RUVQCOM";
     default: return "Unknown";
     }
 }
@@ -4076,7 +4245,7 @@ inline const char* SpvDecorationToString(SpvDecoration value) {
     case SpvDecorationStackCallINTEL: return "StackCallINTEL";
     case SpvDecorationGlobalVariableOffsetINTEL: return "GlobalVariableOffsetINTEL";
     case SpvDecorationCounterBuffer: return "CounterBuffer";
-    case SpvDecorationHlslSemanticGOOGLE: return "HlslSemanticGOOGLE";
+    case SpvDecorationUserSemantic: return "UserSemantic";
     case SpvDecorationUserTypeGOOGLE: return "UserTypeGOOGLE";
     case SpvDecorationFunctionRoundingModeINTEL: return "FunctionRoundingModeINTEL";
     case SpvDecorationFunctionDenormModeINTEL: return "FunctionDenormModeINTEL";
@@ -4212,6 +4381,7 @@ inline const char* SpvBuiltInToString(SpvBuiltIn value) {
     case SpvBuiltInShaderIndexAMDX: return "ShaderIndexAMDX";
     case SpvBuiltInSamplerHeapEXT: return "SamplerHeapEXT";
     case SpvBuiltInResourceHeapEXT: return "ResourceHeapEXT";
+    case SpvBuiltInHitInstanceLevelAMDX: return "HitInstanceLevelAMDX";
     case SpvBuiltInViewportMaskNV: return "ViewportMaskNV";
     case SpvBuiltInSecondaryPositionNV: return "SecondaryPositionNV";
     case SpvBuiltInSecondaryViewportMaskNV: return "SecondaryViewportMaskNV";
@@ -4267,6 +4437,7 @@ inline const char* SpvBuiltInToString(SpvBuiltIn value) {
     case SpvBuiltInHitLSSRadiiNV: return "HitLSSRadiiNV";
     case SpvBuiltInClusterIDNV: return "ClusterIDNV";
     case SpvBuiltInCullMaskKHR: return "CullMaskKHR";
+    case SpvBuiltInDeviceBarrierExecutionValidINTEL: return "DeviceBarrierExecutionValidINTEL";
     default: return "Unknown";
     }
 }
@@ -4402,7 +4573,7 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityWorkgroupMemoryExplicitLayout16BitAccessKHR: return "WorkgroupMemoryExplicitLayout16BitAccessKHR";
     case SpvCapabilitySubgroupVoteKHR: return "SubgroupVoteKHR";
     case SpvCapabilityStorageBuffer16BitAccess: return "StorageBuffer16BitAccess";
-    case SpvCapabilityStorageUniform16: return "StorageUniform16";
+    case SpvCapabilityUniformAndStorageBuffer16BitAccess: return "UniformAndStorageBuffer16BitAccess";
     case SpvCapabilityStoragePushConstant16: return "StoragePushConstant16";
     case SpvCapabilityStorageInputOutput16: return "StorageInputOutput16";
     case SpvCapabilityDeviceGroup: return "DeviceGroup";
@@ -4430,6 +4601,9 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityTileShadingQCOM: return "TileShadingQCOM";
     case SpvCapabilityCooperativeMatrixConversionQCOM: return "CooperativeMatrixConversionQCOM";
     case SpvCapabilityTextureBlockMatch2QCOM: return "TextureBlockMatch2QCOM";
+    case SpvCapabilityBFloat16MulAddQCOM: return "BFloat16MulAddQCOM";
+    case SpvCapabilitySubgroupSizeQCOM: return "SubgroupSizeQCOM";
+    case SpvCapabilityVectorImageOperationsQCOM: return "VectorImageOperationsQCOM";
     case SpvCapabilityMultipleWaitQueuesQCOM: return "MultipleWaitQueuesQCOM";
     case SpvCapabilityImageGatherLinearQCOM: return "ImageGatherLinearQCOM";
     case SpvCapabilityImageGatherExtendedModesQCOM: return "ImageGatherExtendedModesQCOM";
@@ -4452,6 +4626,8 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityConstantDataKHR: return "ConstantDataKHR";
     case SpvCapabilityPoisonFreezeKHR: return "PoisonFreezeKHR";
     case SpvCapabilityWeakLinkageAMD: return "WeakLinkageAMD";
+    case SpvCapabilityRayTracingMultiLevelAccelerationStructureAMDX: return "RayTracingMultiLevelAccelerationStructureAMDX";
+    case SpvCapabilityRayQueryMultiLevelAccelerationStructureAMDX: return "RayQueryMultiLevelAccelerationStructureAMDX";
     case SpvCapabilitySampleMaskOverrideCoverageNV: return "SampleMaskOverrideCoverageNV";
     case SpvCapabilityGeometryShaderPassthroughNV: return "GeometryShaderPassthroughNV";
     case SpvCapabilityShaderViewportIndexLayerEXT: return "ShaderViewportIndexLayerEXT";
@@ -4493,7 +4669,7 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityFragmentShaderPixelInterlockEXT: return "FragmentShaderPixelInterlockEXT";
     case SpvCapabilityDemoteToHelperInvocation: return "DemoteToHelperInvocation";
     case SpvCapabilityDisplacementMicromapNV: return "DisplacementMicromapNV";
-    case SpvCapabilityRayTracingOpacityMicromapEXT: return "RayTracingOpacityMicromapEXT";
+    case SpvCapabilityRayTracingOpacityMicromapKHR: return "RayTracingOpacityMicromapKHR";
     case SpvCapabilityShaderInvocationReorderNV: return "ShaderInvocationReorderNV";
     case SpvCapabilityShaderInvocationReorderEXT: return "ShaderInvocationReorderEXT";
     case SpvCapabilityBindlessTextureNV: return "BindlessTextureNV";
@@ -4518,6 +4694,9 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityCooperativeMatrixGetCoordinateEXT: return "CooperativeMatrixGetCoordinateEXT";
     case SpvCapabilityTensorAddressingNV: return "TensorAddressingNV";
     case SpvCapabilityCooperativeMatrixDecodeVectorNV: return "CooperativeMatrixDecodeVectorNV";
+    case SpvCapabilityShaderEarlyAndLateFragmentTestsEXT: return "ShaderEarlyAndLateFragmentTestsEXT";
+    case SpvCapabilityCooperativeVectorEXT: return "CooperativeVectorEXT";
+    case SpvCapabilityCooperativeVectorTrainingEXT: return "CooperativeVectorTrainingEXT";
     case SpvCapabilitySubgroupShuffleINTEL: return "SubgroupShuffleINTEL";
     case SpvCapabilitySubgroupBufferBlockIOINTEL: return "SubgroupBufferBlockIOINTEL";
     case SpvCapabilitySubgroupImageBlockIOINTEL: return "SubgroupImageBlockIOINTEL";
@@ -4587,9 +4766,16 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityFPMaxErrorINTEL: return "FPMaxErrorINTEL";
     case SpvCapabilityFPGALatencyControlALTERA: return "FPGALatencyControlALTERA";
     case SpvCapabilityFPGAArgumentInterfacesALTERA: return "FPGAArgumentInterfacesALTERA";
+    case SpvCapabilityDeviceBarrierINTEL: return "DeviceBarrierINTEL";
     case SpvCapabilityGlobalVariableHostAccessINTEL: return "GlobalVariableHostAccessINTEL";
     case SpvCapabilityGlobalVariableFPGADecorationsALTERA: return "GlobalVariableFPGADecorationsALTERA";
+    case SpvCapabilitySubgroupBitcastShuffleINTEL: return "SubgroupBitcastShuffleINTEL";
+    case SpvCapabilityFloat8MatrixMultiplyAccumulateINTEL: return "Float8MatrixMultiplyAccumulateINTEL";
+    case SpvCapabilityFloat4MatrixMultiplyAccumulateINTEL: return "Float4MatrixMultiplyAccumulateINTEL";
+    case SpvCapabilityFloatConversionsFToFINTEL: return "FloatConversionsFToFINTEL";
+    case SpvCapabilityFloatConversionsFToSINTEL: return "FloatConversionsFToSINTEL";
     case SpvCapabilitySubgroupBufferPrefetchINTEL: return "SubgroupBufferPrefetchINTEL";
+    case SpvCapabilityBFloat16ArithmeticEXT: return "BFloat16ArithmeticEXT";
     case SpvCapabilitySubgroup2DBlockIOINTEL: return "Subgroup2DBlockIOINTEL";
     case SpvCapabilitySubgroup2DBlockTransformINTEL: return "Subgroup2DBlockTransformINTEL";
     case SpvCapabilitySubgroup2DBlockTransposeINTEL: return "Subgroup2DBlockTransposeINTEL";
@@ -4598,8 +4784,14 @@ inline const char* SpvCapabilityToString(SpvCapability value) {
     case SpvCapabilityUntypedVariableLengthArrayINTEL: return "UntypedVariableLengthArrayINTEL";
     case SpvCapabilitySpecConditionalINTEL: return "SpecConditionalINTEL";
     case SpvCapabilityFunctionVariantsINTEL: return "FunctionVariantsINTEL";
+    case SpvCapabilityAtomicBFloat16AddINTEL: return "AtomicBFloat16AddINTEL";
+    case SpvCapabilityAtomicBFloat16MinMaxINTEL: return "AtomicBFloat16MinMaxINTEL";
     case SpvCapabilityPredicatedIOINTEL: return "PredicatedIOINTEL";
+    case SpvCapabilityAtomicInt16CompareExchangeINTEL: return "AtomicInt16CompareExchangeINTEL";
+    case SpvCapabilityInt16AtomicsINTEL: return "Int16AtomicsINTEL";
+    case SpvCapabilityAtomicBFloat16LoadStoreINTEL: return "AtomicBFloat16LoadStoreINTEL";
     case SpvCapabilityRoundedDivideSqrtINTEL: return "RoundedDivideSqrtINTEL";
+    case SpvCapabilityPauseINTEL: return "PauseINTEL";
     case SpvCapabilityGroupUniformArithmeticKHR: return "GroupUniformArithmeticKHR";
     case SpvCapabilityTensorFloat32RoundingINTEL: return "TensorFloat32RoundingINTEL";
     case SpvCapabilityMaskedGatherScatterINTEL: return "MaskedGatherScatterINTEL";
@@ -4773,37 +4965,38 @@ inline const char* SpvFPEncodingToString(SpvFPEncoding value) {
     case SpvFPEncodingFloat4E2M1EXT: return "Float4E2M1EXT";
     case SpvFPEncodingFloat8UnsignedE8M0EXT: return "Float8UnsignedE8M0EXT";
     case SpvFPEncodingMXInt8EXT: return "MXInt8EXT";
-    default: return "Unknown";
+    // Absent encoding (OpTypeFloat without the optional operand) means IEEE 754
+    default: return "IEEE-754";
     }
 }
 
 inline const char* SpvCooperativeVectorMatrixLayoutToString(SpvCooperativeVectorMatrixLayout value) {
     switch (value) {
-    case SpvCooperativeVectorMatrixLayoutRowMajorNV: return "RowMajorNV";
-    case SpvCooperativeVectorMatrixLayoutColumnMajorNV: return "ColumnMajorNV";
-    case SpvCooperativeVectorMatrixLayoutInferencingOptimalNV: return "InferencingOptimalNV";
-    case SpvCooperativeVectorMatrixLayoutTrainingOptimalNV: return "TrainingOptimalNV";
+    case SpvCooperativeVectorMatrixLayoutRowMajorEXT: return "RowMajorEXT";
+    case SpvCooperativeVectorMatrixLayoutColumnMajorEXT: return "ColumnMajorEXT";
+    case SpvCooperativeVectorMatrixLayoutInferencingOptimalEXT: return "InferencingOptimalEXT";
+    case SpvCooperativeVectorMatrixLayoutTrainingOptimalEXT: return "TrainingOptimalEXT";
     default: return "Unknown";
     }
 }
 
 inline const char* SpvComponentTypeToString(SpvComponentType value) {
     switch (value) {
-    case SpvComponentTypeFloat16NV: return "Float16NV";
-    case SpvComponentTypeFloat32NV: return "Float32NV";
-    case SpvComponentTypeFloat64NV: return "Float64NV";
-    case SpvComponentTypeSignedInt8NV: return "SignedInt8NV";
-    case SpvComponentTypeSignedInt16NV: return "SignedInt16NV";
-    case SpvComponentTypeSignedInt32NV: return "SignedInt32NV";
-    case SpvComponentTypeSignedInt64NV: return "SignedInt64NV";
-    case SpvComponentTypeUnsignedInt8NV: return "UnsignedInt8NV";
-    case SpvComponentTypeUnsignedInt16NV: return "UnsignedInt16NV";
-    case SpvComponentTypeUnsignedInt32NV: return "UnsignedInt32NV";
-    case SpvComponentTypeUnsignedInt64NV: return "UnsignedInt64NV";
-    case SpvComponentTypeSignedInt8PackedNV: return "SignedInt8PackedNV";
-    case SpvComponentTypeUnsignedInt8PackedNV: return "UnsignedInt8PackedNV";
-    case SpvComponentTypeFloatE4M3NV: return "FloatE4M3NV";
-    case SpvComponentTypeFloatE5M2NV: return "FloatE5M2NV";
+    case SpvComponentTypeFloat16EXT: return "Float16EXT";
+    case SpvComponentTypeFloat32EXT: return "Float32EXT";
+    case SpvComponentTypeFloat64EXT: return "Float64EXT";
+    case SpvComponentTypeSignedInt8EXT: return "SignedInt8EXT";
+    case SpvComponentTypeSignedInt16EXT: return "SignedInt16EXT";
+    case SpvComponentTypeSignedInt32EXT: return "SignedInt32EXT";
+    case SpvComponentTypeSignedInt64EXT: return "SignedInt64EXT";
+    case SpvComponentTypeUnsignedInt8EXT: return "UnsignedInt8EXT";
+    case SpvComponentTypeUnsignedInt16EXT: return "UnsignedInt16EXT";
+    case SpvComponentTypeUnsignedInt32EXT: return "UnsignedInt32EXT";
+    case SpvComponentTypeUnsignedInt64EXT: return "UnsignedInt64EXT";
+    case SpvComponentTypeSignedInt8PackedEXT: return "SignedInt8PackedEXT";
+    case SpvComponentTypeUnsignedInt8PackedEXT: return "UnsignedInt8PackedEXT";
+    case SpvComponentTypeFloatE4M3EXT: return "FloatE4M3EXT";
+    case SpvComponentTypeFloatE5M2EXT: return "FloatE5M2EXT";
     default: return "Unknown";
     }
 }
@@ -4814,6 +5007,16 @@ inline const char* SpvGatherModesToString(SpvGatherModes value) {
     case SpvGatherModesGatherDQCOM: return "GatherDQCOM";
     case SpvGatherModesGatherH2QCOM: return "GatherH2QCOM";
     case SpvGatherModesGatherV2QCOM: return "GatherV2QCOM";
+    default: return "Unknown";
+    }
+}
+
+inline const char* SpvAccessShapeToString(SpvAccessShape value) {
+    switch (value) {
+    case SpvAccessShapeAccessShape2x1QCOM: return "AccessShape2x1QCOM";
+    case SpvAccessShapeAccessShape3x1QCOM: return "AccessShape3x1QCOM";
+    case SpvAccessShapeAccessShape4x1QCOM: return "AccessShape4x1QCOM";
+    case SpvAccessShapeAccessShape2x2QCOM: return "AccessShape2x2QCOM";
     default: return "Unknown";
     }
 }
@@ -5233,6 +5436,9 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpImageBlockMatchWindowSADQCOM: return "OpImageBlockMatchWindowSADQCOM";
     case SpvOpImageBlockMatchGatherSSDQCOM: return "OpImageBlockMatchGatherSSDQCOM";
     case SpvOpImageBlockMatchGatherSADQCOM: return "OpImageBlockMatchGatherSADQCOM";
+    case SpvOpBFloat16MulAddQCOM: return "OpBFloat16MulAddQCOM";
+    case SpvOpImageVectorReadQCOM: return "OpImageVectorReadQCOM";
+    case SpvOpImageVectorWriteQCOM: return "OpImageVectorWriteQCOM";
     case SpvOpCompositeConstructCoopMatQCOM: return "OpCompositeConstructCoopMatQCOM";
     case SpvOpCompositeExtractCoopMatQCOM: return "OpCompositeExtractCoopMatQCOM";
     case SpvOpExtractSubArrayQCOM: return "OpExtractSubArrayQCOM";
@@ -5268,6 +5474,15 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpSpecConstantDataKHR: return "OpSpecConstantDataKHR";
     case SpvOpPoisonKHR: return "OpPoisonKHR";
     case SpvOpFreezeKHR: return "OpFreezeKHR";
+    case SpvOpGetInstanceCustomIndexAtLevelAMDX: return "OpGetInstanceCustomIndexAtLevelAMDX";
+    case SpvOpGetInstanceIdAtLevelAMDX: return "OpGetInstanceIdAtLevelAMDX";
+    case SpvOpGetObjectToWorldAtLevelAMDX: return "OpGetObjectToWorldAtLevelAMDX";
+    case SpvOpGetWorldToObjectAtLevelAMDX: return "OpGetWorldToObjectAtLevelAMDX";
+    case SpvOpRayQueryGetIntersectionInstanceLevelAMDX: return "OpRayQueryGetIntersectionInstanceLevelAMDX";
+    case SpvOpRayQueryGetIntersectionInstanceCustomIndexAtLevelAMDX: return "OpRayQueryGetIntersectionInstanceCustomIndexAtLevelAMDX";
+    case SpvOpRayQueryGetIntersectionInstanceIdAtLevelAMDX: return "OpRayQueryGetIntersectionInstanceIdAtLevelAMDX";
+    case SpvOpRayQueryGetIntersectionObjectToWorldAtLevelAMDX: return "OpRayQueryGetIntersectionObjectToWorldAtLevelAMDX";
+    case SpvOpRayQueryGetIntersectionWorldToObjectAtLevelAMDX: return "OpRayQueryGetIntersectionWorldToObjectAtLevelAMDX";
     case SpvOpHitObjectRecordHitMotionNV: return "OpHitObjectRecordHitMotionNV";
     case SpvOpHitObjectRecordHitWithIndexMotionNV: return "OpHitObjectRecordHitWithIndexMotionNV";
     case SpvOpHitObjectRecordMissMotionNV: return "OpHitObjectRecordMissMotionNV";
@@ -5302,12 +5517,12 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpReorderThreadWithHintNV: return "OpReorderThreadWithHintNV";
     case SpvOpTypeHitObjectNV: return "OpTypeHitObjectNV";
     case SpvOpImageSampleFootprintNV: return "OpImageSampleFootprintNV";
-    case SpvOpTypeCooperativeVectorNV: return "OpTypeCooperativeVectorNV";
+    case SpvOpTypeVectorIdEXT: return "OpTypeVectorIdEXT";
     case SpvOpCooperativeVectorMatrixMulNV: return "OpCooperativeVectorMatrixMulNV";
     case SpvOpCooperativeVectorOuterProductAccumulateNV: return "OpCooperativeVectorOuterProductAccumulateNV";
     case SpvOpCooperativeVectorReduceSumAccumulateNV: return "OpCooperativeVectorReduceSumAccumulateNV";
     case SpvOpCooperativeVectorMatrixMulAddNV: return "OpCooperativeVectorMatrixMulAddNV";
-    case SpvOpCooperativeMatrixConvertNV: return "OpCooperativeMatrixConvertNV";
+    case SpvOpCooperativeMatrixConvertUseEXT: return "OpCooperativeMatrixConvertUseEXT";
     case SpvOpEmitMeshTasksEXT: return "OpEmitMeshTasksEXT";
     case SpvOpSetMeshOutputsEXT: return "OpSetMeshOutputsEXT";
     case SpvOpGroupNonUniformPartitionEXT: return "OpGroupNonUniformPartitionEXT";
@@ -5355,7 +5570,7 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpRayQueryGetIntersectionTriangleVertexPositionsKHR: return "OpRayQueryGetIntersectionTriangleVertexPositionsKHR";
     case SpvOpTypeAccelerationStructureKHR: return "OpTypeAccelerationStructureKHR";
     case SpvOpExecuteCallableNV: return "OpExecuteCallableNV";
-    case SpvOpRayQueryGetClusterIdNV: return "OpRayQueryGetClusterIdNV";
+    case SpvOpRayQueryGetIntersectionClusterIdNV: return "OpRayQueryGetIntersectionClusterIdNV";
     case SpvOpHitObjectGetClusterIdNV: return "OpHitObjectGetClusterIdNV";
     case SpvOpHitObjectGetRayTMinEXT: return "OpHitObjectGetRayTMinEXT";
     case SpvOpHitObjectGetShaderBindingTableRecordIndexEXT: return "OpHitObjectGetShaderBindingTableRecordIndexEXT";
@@ -5389,6 +5604,7 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpIsHelperInvocationEXT: return "OpIsHelperInvocationEXT";
     case SpvOpTensorViewSetClipNV: return "OpTensorViewSetClipNV";
     case SpvOpTensorLayoutSetBlockSizeNV: return "OpTensorLayoutSetBlockSizeNV";
+    case SpvOpTypeCooperativeVectorMatrixEXT: return "OpTypeCooperativeVectorMatrixEXT";
     case SpvOpCooperativeMatrixTransposeNV: return "OpCooperativeMatrixTransposeNV";
     case SpvOpConvertUToImageNV: return "OpConvertUToImageNV";
     case SpvOpConvertUToSamplerNV: return "OpConvertUToSamplerNV";
@@ -5411,6 +5627,11 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpHitObjectIsLSSHitNV: return "OpHitObjectIsLSSHitNV";
     case SpvOpRayQueryIsSphereHitNV: return "OpRayQueryIsSphereHitNV";
     case SpvOpRayQueryIsLSSHitNV: return "OpRayQueryIsLSSHitNV";
+    case SpvOpCooperativeVectorMatrixLoadEXT: return "OpCooperativeVectorMatrixLoadEXT";
+    case SpvOpCooperativeVectorMatrixMulEXT: return "OpCooperativeVectorMatrixMulEXT";
+    case SpvOpCooperativeVectorMatrixMulAddEXT: return "OpCooperativeVectorMatrixMulAddEXT";
+    case SpvOpCooperativeVectorOuterProductEXT: return "OpCooperativeVectorOuterProductEXT";
+    case SpvOpCooperativeVectorMatrixAccumulateEXT: return "OpCooperativeVectorMatrixAccumulateEXT";
     case SpvOpSubgroupShuffleINTEL: return "OpSubgroupShuffleINTEL";
     case SpvOpSubgroupShuffleDownINTEL: return "OpSubgroupShuffleDownINTEL";
     case SpvOpSubgroupShuffleUpINTEL: return "OpSubgroupShuffleUpINTEL";
@@ -5661,6 +5882,9 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpTaskSequenceGetALTERA: return "OpTaskSequenceGetALTERA";
     case SpvOpTaskSequenceReleaseALTERA: return "OpTaskSequenceReleaseALTERA";
     case SpvOpTypeTaskSequenceALTERA: return "OpTypeTaskSequenceALTERA";
+    case SpvOpSubgroupBitcastShuffleINTEL: return "OpSubgroupBitcastShuffleINTEL";
+    case SpvOpStochasticRoundFToFINTEL: return "OpStochasticRoundFToFINTEL";
+    case SpvOpClampStochasticRoundFToSINTEL: return "OpClampStochasticRoundFToSINTEL";
     case SpvOpSubgroupBlockPrefetchINTEL: return "OpSubgroupBlockPrefetchINTEL";
     case SpvOpSubgroup2DBlockLoadINTEL: return "OpSubgroup2DBlockLoadINTEL";
     case SpvOpSubgroup2DBlockLoadTransformINTEL: return "OpSubgroup2DBlockLoadTransformINTEL";
@@ -5679,6 +5903,7 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpConditionalCopyObjectINTEL: return "OpConditionalCopyObjectINTEL";
     case SpvOpPredicatedLoadINTEL: return "OpPredicatedLoadINTEL";
     case SpvOpPredicatedStoreINTEL: return "OpPredicatedStoreINTEL";
+    case SpvOpPauseINTEL: return "OpPauseINTEL";
     case SpvOpGroupIMulKHR: return "OpGroupIMulKHR";
     case SpvOpGroupFMulKHR: return "OpGroupFMulKHR";
     case SpvOpGroupBitwiseAndKHR: return "OpGroupBitwiseAndKHR";
@@ -5687,6 +5912,7 @@ inline const char* SpvOpToString(SpvOp value) {
     case SpvOpGroupLogicalAndKHR: return "OpGroupLogicalAndKHR";
     case SpvOpGroupLogicalOrKHR: return "OpGroupLogicalOrKHR";
     case SpvOpGroupLogicalXorKHR: return "OpGroupLogicalXorKHR";
+    case SpvOpClampConvertFToSINTEL: return "OpClampConvertFToSINTEL";
     case SpvOpRoundFToTF32INTEL: return "OpRoundFToTF32INTEL";
     case SpvOpMaskedGatherINTEL: return "OpMaskedGatherINTEL";
     case SpvOpMaskedScatterINTEL: return "OpMaskedScatterINTEL";
