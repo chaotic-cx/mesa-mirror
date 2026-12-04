@@ -1044,7 +1044,7 @@ jay_dst_alignment(jay_shader *shader, const jay_inst *I)
    /* Undocumented HW restriction: All operands to an operation involving
     * bfloats must be GRF-aligned.
     */
-   if (I->type == JAY_TYPE_BF16) {
+   if (I->type == JAY_TYPE_BF16 && I->dst.file == UGPR) {
       return jay_ugpr_per_grf(shader);
    }
 
@@ -1066,7 +1066,7 @@ jay_dst_alignment(jay_shader *shader, const jay_inst *I)
       }
    }
 
-   if (is_any_operand_bf16) {
+   if (is_any_operand_bf16 && I->dst.file == UGPR) {
       return jay_ugpr_per_grf(shader);
    }
 
@@ -1102,7 +1102,8 @@ jay_src_alignment(jay_shader *shader, const jay_inst *I, unsigned s)
    /* Undocumented HW restriction: All operands to an operation involving
     * bfloats must be GRF-aligned.
     */
-   if (jay_src_type(I, s) == JAY_TYPE_BF16 || I->type == JAY_TYPE_BF16) {
+   if ((jay_src_type(I, s) == JAY_TYPE_BF16 || I->type == JAY_TYPE_BF16) &&
+       I->src[s].file == UGPR) {
       return jay_ugpr_per_grf(shader);
    }
 

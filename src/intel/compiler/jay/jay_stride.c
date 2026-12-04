@@ -128,9 +128,16 @@ jay_src_stride_minmax(jay_shader *shader, jay_inst *I, unsigned s,
       max = JAY_STRIDE_4;
    }
 
-   /* BSpec 56640: bfloat sources must be packed */
+   /* BSpec 56640: bfloat sources must be packed.
+    *
+    * In case we have a f32 source with a bfloat destination, that is also
+    * packed, even though the bfloat destination is packed, in a weird twist on
+    * the "must match strides" rule that ostensibly applies to floating point.
+    */
    if (jay_src_type(I, s) == JAY_TYPE_BF16) {
       return JAY_STRIDE_2;
+   } else if (I->type == JAY_TYPE_BF16 && jay_src_type(I, s) == JAY_TYPE_F32) {
+      return JAY_STRIDE_4;
    }
 
    /* SLICE_REPACK assume its operands use 4-byte stride. */
