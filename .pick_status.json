@@ -334,7 +334,7 @@
         "description": "st/mesa: fix double-free of base_serialized_nir",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f2f640f3c7b6931ff27564b863c8e1d2d55fd8a1",
         "notes": null

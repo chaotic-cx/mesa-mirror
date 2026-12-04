@@ -618,6 +618,8 @@ st_translate_vertex_program(struct st_context *st,
       prog->serialized_nir = NULL;
    }
    free(prog->base_serialized_nir);
+   prog->base_serialized_nir = NULL;
+   prog->base_serialized_nir_size = 0;
 
    prog->state.type = PIPE_SHADER_IR_NIR;
    if (prog->arb.Instructions)
