@@ -2,7 +2,7 @@
 // Copyright © 2026 Arm Ltd.
 // SPDX-License-Identifier: MIT
 
-use crate::ir::{DataType, SmallConstant};
+use crate::data_type::{DataType, SmallConstant};
 use mesa_util::enum_as_u8::*;
 
 #[derive(Debug)]

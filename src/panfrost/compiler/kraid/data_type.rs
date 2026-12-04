@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use kraid_proc_macros::DataType;
+use std::fmt;
 use std::num::NonZeroU8;
 
 /// Numeric type
@@ -303,6 +304,18 @@ impl DataType {
 
     pub fn total_bytes(&self) -> u8 {
         self.total_bits() / 8
+    }
+}
+
+pub struct SmallConstant {
+    pub idx: u8,
+    pub imm32: u32,
+    pub name: &'static str,
+}
+
+impl fmt::Display for SmallConstant {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.name)
     }
 }
 

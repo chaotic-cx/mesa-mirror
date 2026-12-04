@@ -2,7 +2,7 @@
 // Copyright © 2026 Arm Ltd.
 // SPDX-License-Identifier: MIT
 
-pub use crate::data_type::DataType;
+pub use crate::data_type::{DataType, SmallConstant};
 use crate::data_type::{NumericType, PartialDataType};
 use crate::debug::{DEBUG, DebugFlags};
 pub use crate::flow::FlowCtrl;
@@ -26,18 +26,6 @@ use mesa_util_proc::EnumAsU8;
 use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::{Deref, DerefMut, Range};
-
-pub struct SmallConstant {
-    pub idx: u8,
-    pub imm32: u32,
-    pub name: &'static str,
-}
-
-impl fmt::Display for SmallConstant {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.name)
-    }
-}
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
