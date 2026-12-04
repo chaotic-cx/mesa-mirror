@@ -65,6 +65,8 @@ extern unsigned gallivm_perf;
 
 extern unsigned gallivm_debug;
 
+extern bool lp_elliptical_aniso;
+
 
 static inline void
 lp_build_name(LLVMValueRef val, const char *format, ...)

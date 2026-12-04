@@ -617,12 +617,87 @@ lp_build_rho_aniso(struct lp_build_sample_context *bld,
     */
    rho_min2 = lp_build_div(&quarter_length_bld, rho_max2, eta2);
 
+   /*
+    * LP_ELLIPTICAL_ANISO: major axis of the footprint ellipse and its length,
+    * in normalized texture coordinates. The axes of the ellipse of the
+    * Jacobian J = [[ds/dx, ds/dy], [dt/dx, dt/dy]] are the eigenvectors of
+    * J * J^T, and the semi-major length is sqrt(largest eigenvalue).
+    */
+   LLVMValueRef step_s = quarter_length_bld.zero;
+   LLVMValueRef step_t = quarter_length_bld.zero;
+   if (lp_elliptical_aniso) {
+      static const unsigned char sw_0[] = { 0 };
+      static const unsigned char sw_1[] = { 1 };
+      static const unsigned char sw_2[] = { 2 };
+      static const unsigned char sw_3[] = { 3 };
+      const unsigned ql = quarter_length_vec.length;
+      LLVMValueRef ja = lp_build_swizzle_aos_n(gallivm, dsdx_dsdy_dtdx_dtdy,
+                                               sw_0, 1, 4, ql);
+      LLVMValueRef jb = lp_build_swizzle_aos_n(gallivm, dsdx_dsdy_dtdx_dtdy,
+                                               sw_1, 1, 4, ql);
+      LLVMValueRef jc = lp_build_swizzle_aos_n(gallivm, dsdx_dsdy_dtdx_dtdy,
+                                               sw_2, 1, 4, ql);
+      LLVMValueRef jd = lp_build_swizzle_aos_n(gallivm, dsdx_dsdy_dtdx_dtdy,
+                                               sw_3, 1, 4, ql);
+      LLVMValueRef tex_w = lp_build_swizzle_aos_n(gallivm, w_w_h_h,
+                                                  sw_0, 1, 4, ql);
+      LLVMValueRef tex_h = lp_build_swizzle_aos_n(gallivm, w_w_h_h,
+                                                  sw_2, 1, 4, ql);
+      struct lp_build_context *qb = &quarter_length_bld;
+      LLVMValueRef half_c =
+         lp_build_const_vec(gallivm, quarter_length_vec, 0.5);
+      LLVMValueRef tiny =
+         lp_build_const_vec(gallivm, quarter_length_vec, 1e-20);
+
+      LLVMValueRef m11 = lp_build_add(qb, lp_build_mul(qb, ja, ja),
+                                      lp_build_mul(qb, jb, jb));
+      LLVMValueRef m22 = lp_build_add(qb, lp_build_mul(qb, jc, jc),
+                                      lp_build_mul(qb, jd, jd));
+      LLVMValueRef m12 = lp_build_add(qb, lp_build_mul(qb, ja, jc),
+                                      lp_build_mul(qb, jb, jd));
+      LLVMValueRef hd = lp_build_mul(qb, lp_build_sub(qb, m11, m22), half_c);
+      LLVMValueRef rr =
+         lp_build_sqrt(qb, lp_build_add(qb, lp_build_mul(qb, hd, hd),
+                                        lp_build_mul(qb, m12, m12)));
+      LLVMValueRef lam1 =
+         lp_build_add(qb,
+                      lp_build_mul(qb, lp_build_add(qb, m11, m22), half_c),
+                      rr);
+      LLVMValueRef sigma1 = lp_build_sqrt(qb, lam1);
+
+      /* Two algebraically equal eigenvector candidates; use the better
+       * conditioned one.
+       */
+      LLVMValueRef v1t = lp_build_sub(qb, lam1, m11);
+      LLVMValueRef v2s = lp_build_sub(qb, lam1, m22);
+      LLVMValueRef n1 = lp_build_add(qb, lp_build_mul(qb, m12, m12),
+                                     lp_build_mul(qb, v1t, v1t));
+      LLVMValueRef n2 = lp_build_add(qb, lp_build_mul(qb, v2s, v2s),
+                                     lp_build_mul(qb, m12, m12));
+      LLVMValueRef use1 = lp_build_cmp(qb, PIPE_FUNC_GREATER, n1, n2);
+      LLVMValueRef vs = lp_build_select(qb, use1, m12, v2s);
+      LLVMValueRef vt = lp_build_select(qb, use1, v1t, m12);
+      LLVMValueRef nn = lp_build_select(qb, use1, n1, n2);
+      LLVMValueRef valid = lp_build_cmp(qb, PIPE_FUNC_GREATER, nn, tiny);
+      LLVMValueRef inv =
+         lp_build_div(qb, qb->one,
+                      lp_build_sqrt(qb, lp_build_max(qb, nn, tiny)));
+      LLVMValueRef dir_s =
+         lp_build_select(qb, valid, lp_build_mul(qb, vs, inv), qb->one);
+      LLVMValueRef dir_t =
+         lp_build_select(qb, valid, lp_build_mul(qb, vt, inv), qb->zero);
+      step_s = lp_build_div(qb, lp_build_mul(qb, sigma1, dir_s), tex_w);
+      step_t = lp_build_div(qb, lp_build_mul(qb, sigma1, dir_t), tex_h);
+   }
+
    /* Even if we compute one rho per quad, we still might need to output 4 wide.
     * The other values are ignored.
     */
    if (quarter_length_vec.length != rho_bld->type.length) {
       assert(!rho_per_element);
       rho_min2 = lp_build_pad_vector(gallivm, rho_min2, rho_bld->type.length);
+      step_s = lp_build_pad_vector(gallivm, step_s, rho_bld->type.length);
+      step_t = lp_build_pad_vector(gallivm, step_t, rho_bld->type.length);
    }
    if (quarter_length_vec.length != rate_bld->type.length) {
       assert(!rho_per_element);
@@ -635,6 +710,8 @@ lp_build_rho_aniso(struct lp_build_sample_context *bld,
 
    aniso_values->rate = rate;
    aniso_values->direction = direction;
+   aniso_values->step_s = step_s;
+   aniso_values->step_t = step_t;
    return rho_min2;
 }
 
@@ -1126,6 +1203,8 @@ lp_build_lod_selector(struct lp_build_sample_context *bld,
    *out_lod_fpart = lodf_bld->zero;
    out_aniso_values->rate = bld->aniso_rate_bld.one;
    out_aniso_values->direction = bld->aniso_direction_bld.zero;
+   out_aniso_values->step_s = lodf_bld->zero;
+   out_aniso_values->step_t = lodf_bld->zero;
 
    /*
     * For determining min/mag, we follow GL 4.1 spec, 3.9.12 Texture

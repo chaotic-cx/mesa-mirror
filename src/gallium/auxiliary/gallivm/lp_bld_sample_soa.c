@@ -2252,6 +2252,21 @@ lp_build_sample_aniso(struct lp_build_sample_context *bld,
 
    LLVMValueRef dudk = lp_build_select(coord_bld, sample_along_x, dudx, dudy);
    LLVMValueRef dvdk = lp_build_select(coord_bld, sample_along_x, dvdx, dvdy);
+   if (lp_elliptical_aniso) {
+      /* Full tap vector along the true major axis of the footprint
+       * ellipse.
+       */
+      dudk = aniso_values->step_s;
+      dvdk = aniso_values->step_t;
+      if (bld->lodf_bld.type.length != coord_bld->type.length) {
+         dudk = lp_build_unpack_broadcast_aos_scalars(bld->gallivm,
+                                                      bld->lodf_bld.type,
+                                                      coord_bld->type, dudk);
+         dvdk = lp_build_unpack_broadcast_aos_scalars(bld->gallivm,
+                                                      bld->lodf_bld.type,
+                                                      coord_bld->type, dvdk);
+      }
+   }
 
    LLVMValueRef accumulator[4] = {
       lp_build_alloca(gallivm, bld->texel_bld.vec_type, "r"),
@@ -2290,8 +2305,20 @@ lp_build_sample_aniso(struct lp_build_sample_context *bld,
       k = lp_build_broadcast_scalar(int_coord_bld, k);
 
       LLVMValueRef float_k = lp_build_int_to_float(coord_bld, k);
-      float_k = lp_build_add(coord_bld, float_k, base_k);
-      float_k = lp_build_mul(coord_bld, float_k, rcp_N_plus_one);
+      if (lp_elliptical_aniso) {
+         /* N taps spread evenly over the whole footprint:
+          * (k + 0.5) / N - 0.5
+          */
+         LLVMValueRef half_c =
+            lp_build_const_vec(gallivm, coord_bld->type, 0.5);
+         float_k = lp_build_mul(coord_bld,
+                                lp_build_add(coord_bld, float_k, half_c),
+                                rcp_N);
+         float_k = lp_build_sub(coord_bld, float_k, half_c);
+      } else {
+         float_k = lp_build_add(coord_bld, float_k, base_k);
+         float_k = lp_build_mul(coord_bld, float_k, rcp_N_plus_one);
+      }
 
       LLVMValueRef u_offset = lp_build_mul(coord_bld, float_k, dudk);
       LLVMValueRef v_offset = lp_build_mul(coord_bld, float_k, dvdk);

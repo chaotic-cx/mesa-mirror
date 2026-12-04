@@ -1450,6 +1450,13 @@ LLVMpipe driver environment variables
 
    Currently not available on Windows.
 
+.. envvar:: LP_ELLIPTICAL_ANISO
+
+   if set to ``true``, place anisotropic filtering taps along the major
+   axis of the pixel footprint ellipse and spread them evenly over it,
+   instead of using the default pattern along the raw screen-space x or y
+   derivative. Defaults to false.
+
 VMware SVGA driver environment variables
 ----------------------------------------
 

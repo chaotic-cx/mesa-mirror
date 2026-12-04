@@ -570,6 +570,10 @@ struct lp_build_img_op_array_switch {
 struct lp_aniso_values {
    LLVMValueRef rate;
    LLVMValueRef direction; /* true: X, false: Y */
+   /* Full tap vector (normalized texture coordinates) along the footprint's
+    * major axis; only valid with LP_ELLIPTICAL_ANISO. */
+   LLVMValueRef step_s;
+   LLVMValueRef step_t;
 };
 
 

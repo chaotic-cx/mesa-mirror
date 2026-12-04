@@ -36,6 +36,7 @@
 #include "pipe/p_defines.h"
 #include "pipe/p_screen.h"
 #include "draw/draw_context.h"
+#include "gallivm/lp_bld_debug.h"
 #include "gallivm/lp_bld_type.h"
 #include "gallivm/lp_bld_nir.h"
 #include "gallivm/lp_bld_init.h"
@@ -914,6 +915,8 @@ lp_disk_cache_create(struct llvmpipe_screen *screen)
 #endif
 
    _mesa_blake3_update(&ctx, &gallivm_perf, sizeof(gallivm_perf));
+   _mesa_blake3_update(&ctx, &lp_elliptical_aniso,
+                       sizeof(lp_elliptical_aniso));
    update_cache_blake3_cpu(&ctx);
    _mesa_blake3_update(&ctx, &lp_native_vector_width, sizeof(lp_native_vector_width));
    _mesa_blake3_final(&ctx, blake3);

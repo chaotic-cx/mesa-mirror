@@ -37,6 +37,8 @@
 
 unsigned gallivm_perf = 0;
 
+bool lp_elliptical_aniso = false;
+
 static const struct debug_named_value lp_bld_perf_flags[] = {
    { "brilinear", GALLIVM_PERF_BRILINEAR, "enable brilinear optimization" },
    { "rho_approx", GALLIVM_PERF_RHO_APPROX, "enable rho_approx optimization" },
@@ -89,6 +91,8 @@ lp_init_env_options(void)
       gallivm_debug &= ~GALLIVM_DEBUG_SYMBOLS;
 
    gallivm_perf = debug_get_flags_option("GALLIVM_PERF", lp_bld_perf_flags, 0 );
+
+   lp_elliptical_aniso = debug_get_bool_option("LP_ELLIPTICAL_ANISO", false);
 }
 
 unsigned
