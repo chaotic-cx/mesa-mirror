@@ -4,6 +4,7 @@
  */
 
 #include <assert.h>
+#include "util/bitscan.h"
 #include "util/bitset.h"
 #include "util/macros.h"
 #include "util/ralloc.h"
@@ -42,27 +43,13 @@
       if (I->src[s].file < JAY_NUM_RA_FILES && !jay_is_null(I->src[s]))
 
 struct affinity {
-   /**
-    * Block weight of the read
-    */
-   float src_weight;
+   float stride_costs[JAY_NUM_STRIDES];
 
    /**
     * If there is a vector affinity defined for this SSA def, it is relative to
     * some representative SSA index. Else 0 if there is no affinity.
     */
    uint32_t repr:28;
-
-   /**
-    * Preferred stride according to users, or "don't care"
-    */
-   enum jay_stride stride:3;
-
-   /**
-    * Whether multiple instructions read the source with different strides. In
-    * this case, we avoid inserting shuffles at the definition.
-    */
-   bool mixed_stride:1;
 
    /** If the representative: offset in registers from the base.
     *
@@ -87,7 +74,19 @@ struct affinity {
    /** Preferred SIMD split for the block */
    unsigned split     :2;
 };
-static_assert(sizeof(struct affinity) == 12, "packed");
+static_assert(sizeof(struct affinity) == 20, "packed");
+
+static enum jay_stride
+best_stride(struct affinity affinity)
+{
+   float min = MIN3(affinity.stride_costs[JAY_STRIDE_2],
+                    affinity.stride_costs[JAY_STRIDE_4],
+                    affinity.stride_costs[JAY_STRIDE_8]);
+
+   return affinity.stride_costs[JAY_STRIDE_2] == min ? JAY_STRIDE_2 :
+          affinity.stride_costs[JAY_STRIDE_4] == min ? JAY_STRIDE_4 :
+                                                       JAY_STRIDE_8;
+}
 
 struct phi_web_node {
    /* Parent index, or circular for root */
@@ -102,7 +101,7 @@ struct phi_web_node {
    /* If root, affinity for the whole web */
    struct affinity affinity;
 };
-static_assert(sizeof(struct phi_web_node) == 20, "packed");
+static_assert(sizeof(struct phi_web_node) == 28, "packed");
 
 static unsigned
 phi_web_find(struct phi_web_node *web, unsigned x)
@@ -772,6 +771,8 @@ pick_regs(jay_ra_state *ra,
                       I->op != JAY_OPCODE_DPAS &&
                       I->op != JAY_OPCODE_SLICE_REPACK;
    unsigned split = I->simd_split;
+   struct affinity affinity =
+      ra->phi_web[phi_web_find(ra->phi_web, jay_channel(var, 0))].affinity;
 
    /* If possible, keep sources in place to avoid shuffles. */
    if (is_src && jay_channel(var, 0) != 0) {
@@ -783,6 +784,10 @@ pick_regs(jay_ra_state *ra,
           util_is_aligned(cur - block.start_gpr, alignment) &&
           is_block_compatible(block, file, min_stride, max_stride, split, eot,
                               allow_split) &&
+          !(file == GPR &&
+            min_stride <= best_stride(affinity) &&
+            max_stride >= best_stride(affinity) &&
+            block.stride != best_stride(affinity)) &&
           cur + size <= (block.start_gpr + block.len_gpr)) {
          return cur;
       }
@@ -790,8 +795,6 @@ pick_regs(jay_ra_state *ra,
 
    unsigned best_cost = UINT32_MAX;
    unsigned best_reg = 0;
-   struct affinity affinity =
-      ra->phi_web[phi_web_find(ra->phi_web, jay_channel(var, 0))].affinity;
 
    /* The shuffle code relies on size being a multiple of alignment */
    alignment = MAX2(alignment, size);
@@ -849,10 +852,9 @@ pick_regs(jay_ra_state *ra,
             block_cost += size;
          }
 
-         /* Likewise for stride, which tends to have a higher cost */
-         if (affinity.stride != block.stride &&
-             affinity.stride != JAY_NUM_STRIDES) {
-            block_cost += size;
+         /* Likewise for weird strides, which tends to have a higher cost */
+         if (file == GPR) {
+            block_cost += roundf(affinity.stride_costs[block.stride]);
          }
 
          /* Consider only blocks that could be picked */
@@ -1160,9 +1162,19 @@ local_ra(jay_ra_state *ra, jay_block *block)
       } else if (I->op == JAY_OPCODE_PHI_DST) {
          /* Phis are special as we never shuffle them */
          unsigned index = jay_index(I->dst);
-         jay_reg reg = ra->phi_web[phi_web_find(ra->phi_web, index)].reg;
+         struct phi_web_node w = ra->phi_web[phi_web_find(ra->phi_web, index)];
+         jay_reg reg = w.reg;
 
-         if (reg == NO_REG || !reg_is_available(ra, reg)) {
+         if (reg != NO_REG && !reg_is_available(ra, reg)) {
+            reg = NO_REG;
+         }
+
+         if (reg == NO_REG && I->dst.file == GPR) {
+            reg = try_find_free_reg(ra, I->dst.file, ~0,
+                                    best_stride(w.affinity), true);
+         }
+
+         if (reg == NO_REG) {
             reg = find_free_reg(ra, I->dst.file, ~0);
          }
 
@@ -1246,11 +1258,13 @@ local_ra(jay_ra_state *ra, jay_block *block)
           reg != NO_REG &&
           reg_is_available(ra, reg) &&
           !(r_file(reg) == GPR &&
-            ra->affinities[i].stride != JAY_NUM_STRIDES &&
-            ra->affinities[i].src_weight >= block->weight &&
-            !ra->affinities[i].mixed_stride &&
             jay_lookup_block(&ra->b.shader->partition, r_reg(reg), GPR).stride !=
-               ra->affinities[i].stride)) {
+               best_stride(ra->affinities[i]) &&
+            ra->affinities[i].stride_costs[best_stride(ra->affinities[i])] <
+               ra->affinities[i]
+                  .stride_costs[jay_lookup_block(&ra->b.shader->partition,
+                                                 r_reg(reg), GPR)
+                                   .stride])) {
 
          assign_reg_for_index(ra, i, reg);
          ra->global_reg_for_index[i] = reg;
@@ -1263,8 +1277,8 @@ local_ra(jay_ra_state *ra, jay_block *block)
 
       if (ra->global_reg_for_index[i] == NO_REG && reg != NO_REG) {
          jay_reg old = reg;
-         reg = try_find_free_reg(ra, r_file(old), ~0, ra->affinities[i].stride,
-                                 ~0);
+         reg = try_find_free_reg(ra, r_file(old), ~0,
+                                 best_stride(ra->affinities[i]), ~0);
          if (reg == NO_REG && reg_is_available(ra, old)) {
             reg = old;
          } else if (reg == NO_REG) {
@@ -1410,7 +1424,18 @@ jay_register_allocate_function(jay_function *f)
       jay_foreach_dst_index(I, _, index) {
          order[index] = order_counter++;
          def[index] = I;
-         ra.affinities[index].stride = JAY_NUM_STRIDES;
+
+         if (I->dst.file == GPR && I->op != JAY_OPCODE_PHI_DST) {
+            enum jay_stride min = jay_dst_stride_minmax(shader, I, false);
+            enum jay_stride max = jay_dst_stride_minmax(shader, I, true);
+
+            for (unsigned i = 0; i < JAY_NUM_STRIDES; ++i) {
+               if (i != min) {
+                  float cost = (i < min || i > max) ? 1.0f : 0.5f;
+                  ra.affinities[index].stride_costs[i] += cost * block->weight;
+               }
+            }
+         }
       }
 
       bool is_sendg = I->op == JAY_OPCODE_SEND && !jay_is_null(I->src[2]);
@@ -1487,21 +1512,29 @@ jay_register_allocate_function(jay_function *f)
                   ra.affinities[index].align_offs = j;
                }
 
-               enum jay_stride old_stride = ra.affinities[index].stride;
-               enum jay_stride new_stride =
-                  I->src[s].file == GPR ? jay_src_stride_minmax(shader, I, s, false)
-                                       : JAY_NUM_STRIDES;
+               if (I->src[s].file == GPR && I->op != JAY_OPCODE_PHI_SRC) {
+                  enum jay_stride min =
+                     jay_src_stride_minmax(shader, I, s, false);
+                  enum jay_stride max =
+                     jay_src_stride_minmax(shader, I, s, true);
 
-               if (old_stride == JAY_NUM_STRIDES || old_stride == new_stride) {
-                  ra.affinities[index].stride = new_stride;
-                  ra.affinities[index].src_weight =
-                     MAX2(ra.affinities[index].src_weight, block->weight);
-               } else {
-                  ra.affinities[index].mixed_stride = true;
+                  for (unsigned i = 0; i < JAY_NUM_STRIDES; ++i) {
+                     if (i != min) {
+                        float cost = (i < min || i > max) ? 1.0f : 0.5f;
+                        ra.affinities[index].stride_costs[i] +=
+                           cost * block->weight;
+                     }
+                  }
                }
 
-               ra.phi_web[phi_web_find(ra.phi_web, index)].affinity =
-                  ra.affinities[index];
+               uint32_t phi = phi_web_find(ra.phi_web, index);
+               struct affinity old = ra.phi_web[phi].affinity;
+               ra.phi_web[phi].affinity = ra.affinities[index];
+               for (unsigned i = 0; i < JAY_NUM_STRIDES; ++i) {
+                  ra.phi_web[phi].affinity.stride_costs[i] =
+                     MAX2(old.stride_costs[i],
+                          ra.affinities[index].stride_costs[i]);
+               }
             }
 
             c += jay_num_values(I->src[s]);

@@ -36,21 +36,14 @@ struct instruction_req {
 };
 
 /*
- * Associate a stride with an operand. If we must use 16-bit strides (for fp16),
- * return 16-bit. But where we have a choice, prefer 32-bit to reduce shuffling.
+ * Return the preferred stride for an operand. Even when we can use larger
+ * strides, we prefer smaller due to cycle count penalties on unpacked math.
  */
 static enum jay_stride
 assumed_stride(jay_shader *shader, jay_inst *I, signed i)
 {
-   enum jay_stride min_stride =
-      i >= 0 ? jay_src_stride_minmax(shader, I, i, false) :
-               jay_dst_stride_minmax(shader, I, false);
-   enum jay_stride max_stride =
-      i >= 0 ? jay_src_stride_minmax(shader, I, i, true) :
-               jay_dst_stride_minmax(shader, I, true);
-
-   bool allow_4 = (min_stride <= JAY_STRIDE_4 && JAY_STRIDE_4 <= max_stride);
-   return allow_4 ? JAY_STRIDE_4 : min_stride;
+   return i >= 0 ? jay_src_stride_minmax(shader, I, i, false) :
+                   jay_dst_stride_minmax(shader, I, false);
 }
 
 static struct instruction_req
