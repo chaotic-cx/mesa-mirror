@@ -714,12 +714,8 @@ nir_lower_clip_fs(nir_shader *shader, unsigned ucp_enables,
       }
    }
 
-   nir_foreach_function_with_impl(function, impl, shader) {
-      if (!strcmp(function->name, "main")) {
-         lower_clip_fs(impl, ucp_enables, driver_location, use_clipdist_array,
-                       use_load_interp);
-      }
-   }
+   lower_clip_fs(nir_shader_get_entrypoint(shader), ucp_enables,
+                 driver_location, use_clipdist_array, use_load_interp);
 
    return true;
 }
