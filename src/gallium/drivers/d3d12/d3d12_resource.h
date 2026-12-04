@@ -40,6 +40,10 @@ enum d3d12_resource_binding_type {
    D3D12_RESOURCE_BINDING_TYPES
 };
 
+struct d3d12_resource_bind_counts {
+   uint8_t counts[MESA_SHADER_STAGES][D3D12_RESOURCE_BINDING_TYPES];
+};
+
 struct d3d12_resource {
    struct threaded_resource base;
    struct d3d12_bo *bo;
@@ -55,7 +59,7 @@ struct d3d12_resource {
    struct pipe_resource *dt_proxy;
 
    struct util_range valid_buffer_range;
-   uint32_t bind_counts[MESA_SHADER_STAGES][D3D12_RESOURCE_BINDING_TYPES];
+   struct d3d12_resource_bind_counts local_bind_counts[16];
    unsigned generation_id;
 
    util_once_flag logicop_texture_init_flag;

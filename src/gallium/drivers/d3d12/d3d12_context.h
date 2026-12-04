@@ -210,6 +210,7 @@ struct d3d12_context {
    struct hash_table *gs_variant_cache;
    struct hash_table *tcs_variant_cache;
    struct hash_table *compute_transform_cache;
+   struct hash_table *bind_counts_table;
 
    struct pipe_constant_buffer cbufs[MESA_SHADER_STAGES][PIPE_MAX_CONSTANT_BUFFERS];
    struct d3d12_surface *fb_cbufs[PIPE_MAX_COLOR_BUFS];

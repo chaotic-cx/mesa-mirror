@@ -35,6 +35,8 @@
 #include "d3d12_screen.h"
 #include "d3d12_surface.h"
 #include "indices/u_primconvert.h"
+#include "util/hash_table.h"
+#include "util/ralloc.h"
 #include "util/u_atomic.h"
 #include "util/u_blitter.h"
 #include "util/u_dual_blend.h"
@@ -951,6 +953,39 @@ d3d12_create_sampler_view(struct pipe_context *pctx,
    return &sampler_view->base;
 }
 
+static_assert(ARRAY_SIZE(d3d12_resource::local_bind_counts) ==
+              ARRAY_SIZE(d3d12_screen::context_id_list),
+              "local_bind_counts array size must match d3d12_screen::context_id_list");
+static_assert(PIPE_MAX_SHADER_SAMPLER_VIEWS <= UINT8_MAX &&
+              PIPE_MAX_CONSTANT_BUFFERS <= UINT8_MAX &&
+              PIPE_MAX_SHADER_BUFFERS <= UINT8_MAX &&
+              PIPE_MAX_SHADER_IMAGES <= UINT8_MAX,
+              "Per-context bind counts must fit in uint8_t");
+static_assert(MESA_SHADER_STAGES * (PIPE_MAX_SHADER_SAMPLER_VIEWS +
+                                    PIPE_MAX_CONSTANT_BUFFERS +
+                                    PIPE_MAX_SHADER_BUFFERS +
+                                    PIPE_MAX_SHADER_IMAGES) <= UINT16_MAX,
+              "Total per-context bind count must fit in uint16_t");
+
+struct d3d12_bind_counts_entry {
+   struct d3d12_resource_bind_counts counts;
+   uint16_t total;
+};
+
+static struct d3d12_resource_bind_counts *
+d3d12_get_bind_counts(struct d3d12_context *ctx,
+                      struct d3d12_resource *res)
+{
+   if (ctx->id != D3D12_CONTEXT_NO_ID)
+      return &res->local_bind_counts[ctx->id];
+
+   if (!ctx->bind_counts_table)
+      return NULL;
+
+   struct hash_entry *he = _mesa_hash_table_search(ctx->bind_counts_table, res);
+   return he ? &((struct d3d12_bind_counts_entry *)he->data)->counts : NULL;
+}
+
 static void
 d3d12_increment_bind_count(struct d3d12_context *ctx,
                            mesa_shader_stage shader,
@@ -960,7 +995,36 @@ d3d12_increment_bind_count(struct d3d12_context *ctx,
    if (!res)
       return;
 
-   res->bind_counts[shader][type]++;
+   if (ctx->id != D3D12_CONTEXT_NO_ID) {
+      assert(res->local_bind_counts[ctx->id].counts[shader][type] < UINT8_MAX);
+      res->local_bind_counts[ctx->id].counts[shader][type]++;
+      return;
+   }
+
+   if (!ctx->bind_counts_table) {
+      ctx->bind_counts_table = _mesa_pointer_hash_table_create(NULL);
+      if (!ctx->bind_counts_table)
+         return;
+   }
+
+   struct hash_entry *he = _mesa_hash_table_search(ctx->bind_counts_table, res);
+   struct d3d12_bind_counts_entry *entry;
+   if (he) {
+      entry = (struct d3d12_bind_counts_entry *)he->data;
+   } else {
+      entry = rzalloc(ctx->bind_counts_table, struct d3d12_bind_counts_entry);
+      if (!entry)
+         return;
+      if (!_mesa_hash_table_insert(ctx->bind_counts_table, res, entry)) {
+         ralloc_free(entry);
+         return;
+      }
+   }
+
+   assert(entry->counts.counts[shader][type] < UINT8_MAX);
+   assert(entry->total < UINT16_MAX);
+   entry->counts.counts[shader][type]++;
+   entry->total++;
 }
 
 static void
@@ -972,8 +1036,31 @@ d3d12_decrement_bind_count(struct d3d12_context *ctx,
    if (!res)
       return;
 
-   assert(res->bind_counts[shader][type] > 0);
-   res->bind_counts[shader][type]--;
+   if (ctx->id != D3D12_CONTEXT_NO_ID) {
+      assert(res->local_bind_counts[ctx->id].counts[shader][type] > 0);
+      res->local_bind_counts[ctx->id].counts[shader][type]--;
+      return;
+   }
+
+   assert(ctx->bind_counts_table);
+   if (!ctx->bind_counts_table)
+      return;
+
+   struct hash_entry *he = _mesa_hash_table_search(ctx->bind_counts_table, res);
+   assert(he);
+   if (!he)
+      return;
+
+   struct d3d12_bind_counts_entry *entry = (struct d3d12_bind_counts_entry *)he->data;
+   assert(entry->counts.counts[shader][type] > 0);
+   if (!entry->counts.counts[shader][type])
+      return;
+   assert(entry->total > 0);
+   entry->counts.counts[shader][type]--;
+   if (--entry->total == 0) {
+      _mesa_hash_table_remove(ctx->bind_counts_table, he);
+      ralloc_free(entry);
+   }
 }
 
 static void
@@ -2312,23 +2399,28 @@ d3d12_need_zero_one_depth_range(struct d3d12_context *ctx)
 }
 
 void
-d3d12_invalidate_context_bindings(struct d3d12_context *ctx, struct d3d12_resource *res) {
+d3d12_invalidate_context_bindings(struct d3d12_context *ctx, struct d3d12_resource *res)
+{
+   struct d3d12_resource_bind_counts *bind_counts = d3d12_get_bind_counts(ctx, res);
+   if (!bind_counts)
+      return;
+
    // For each shader type, if the resource is currently bound as CBV, SRV, or UAV
    // set the context shader_dirty bit.
    for (uint i = 0; i < MESA_SHADER_STAGES; ++i) {
-      if (res->bind_counts[i][D3D12_RESOURCE_BINDING_TYPE_CBV] > 0) {
+      if (bind_counts->counts[i][D3D12_RESOURCE_BINDING_TYPE_CBV] > 0) {
          ctx->shader_dirty[i] |= D3D12_SHADER_DIRTY_CONSTBUF;
       }
 
-      if (res->bind_counts[i][D3D12_RESOURCE_BINDING_TYPE_SRV] > 0) {
+      if (bind_counts->counts[i][D3D12_RESOURCE_BINDING_TYPE_SRV] > 0) {
          ctx->shader_dirty[i] |= D3D12_SHADER_DIRTY_SAMPLER_VIEWS;
       }
 
-      if (res->bind_counts[i][D3D12_RESOURCE_BINDING_TYPE_SSBO] > 0) {
+      if (bind_counts->counts[i][D3D12_RESOURCE_BINDING_TYPE_SSBO] > 0) {
          ctx->shader_dirty[i] |= D3D12_SHADER_DIRTY_SSBO;
       }
 
-      if (res->bind_counts[i][D3D12_RESOURCE_BINDING_TYPE_IMAGE] > 0) {
+      if (bind_counts->counts[i][D3D12_RESOURCE_BINDING_TYPE_IMAGE] > 0) {
          ctx->shader_dirty[i] |= D3D12_SHADER_DIRTY_IMAGE;
       }
    }
@@ -2347,6 +2439,12 @@ d3d12_unbind_context_resources(struct d3d12_context *ctx)
       }
       d3d12_set_shader_buffers(&ctx->base, stage, 0, ARRAY_SIZE(ctx->ssbo_views[s]), NULL, 0);
       d3d12_set_shader_images(&ctx->base, stage, 0, 0, ARRAY_SIZE(ctx->image_views[s]), NULL);
+   }
+
+   if (ctx->bind_counts_table) {
+      assert(_mesa_hash_table_num_entries(ctx->bind_counts_table) == 0);
+      _mesa_hash_table_destroy(ctx->bind_counts_table, NULL);
+      ctx->bind_counts_table = NULL;
    }
 }
 

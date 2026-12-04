@@ -525,8 +525,6 @@ d3d12_resource_create_or_place(struct d3d12_screen *screen,
       templ->target == PIPE_BUFFER &&
       templ->width0 < 0x1000);
 
-   memset(&res->bind_counts, 0, sizeof(d3d12_resource::bind_counts));
-
    convert_planar_resource(res);
 
    return &res->base.b;
