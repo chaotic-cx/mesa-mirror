@@ -57,6 +57,10 @@ RENAMED_FEATURES = {
     ('CooperativeMatrix2FeaturesNV', 'cooperativeMatrixConversions'): 'cooperativeMatrixConversionsNV',
     ('CooperativeMatrix2FeaturesNV', 'cooperativeMatrixReductions'): 'cooperativeMatrixReductionsNV',
     ('CooperativeMatrix2FeaturesNV', 'cooperativeMatrixPerElementOperations'): 'cooperativeMatrixPerElementOperationsNV',
+
+    ('ShaderEarlyAndLateFragmentTestsFeaturesAMD', 'shaderEarlyAndLateFragmentTests'): 'shaderEarlyAndLateFragmentTestsAMD',
+    ('CooperativeVectorFeaturesNV', 'cooperativeVector'): 'cooperativeVectorNV',
+    ('CooperativeVectorFeaturesNV', 'cooperativeVectorTraining'): 'cooperativeVectorTrainingNV',
 }
 
 KNOWN_ALIASES = [

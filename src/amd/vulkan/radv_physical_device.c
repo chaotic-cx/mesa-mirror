@@ -1444,7 +1444,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
       .descriptorBufferPushDescriptors = true,
 
       /* VK_AMD_shader_early_and_late_fragment_tests */
-      .shaderEarlyAndLateFragmentTests = true,
+      .shaderEarlyAndLateFragmentTestsAMD = true,
 
       /* VK_EXT_image_sliced_view_of_3d */
       .imageSlicedViewOf3D = true,
