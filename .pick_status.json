@@ -6474,7 +6474,7 @@
         "description": "v3d: use clear count to clear bitset",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cbcfb34cf78245ce130077b6928f830487dbf613",
         "notes": null
