@@ -7144,7 +7144,7 @@
         "description": "gallivm: mangle the names of host symbols mapped into ORC JITDylibs",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6f02ec5ed18a0a9bdd3739287cce54a621ea3bad",
         "notes": null
