@@ -80,6 +80,7 @@ genX(cmd_buffer_ensure_cfe_state)(struct anv_cmd_buffer *cmd_buffer,
    }
 
    comp_state->scratch_size = total_scratch;
+   comp_state->cfe_state_emitted = true;
 #else
    UNREACHABLE("Invalid call");
 #endif
