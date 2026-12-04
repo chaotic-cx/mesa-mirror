@@ -199,28 +199,31 @@ jay_send_src_latency(jay_shader *s, jay_inst *I)
 }
 
 static bool
-is_packed_hf(const jay_shader *s, enum jay_type type, jay_def x)
+is_packed_16(const jay_shader *s, enum jay_type type, jay_def x)
 {
-   return type == JAY_TYPE_F16 &&
+   return jay_type_size_bits(type) == 16 &&
           (x.file == UGPR ||
            (x.file == GPR &&
             (!s->post_ra || jay_def_stride(s, x) == JAY_STRIDE_2)));
 }
 
 /*
- * Check for a "fast" packed half-float instruction. Corresponds to
+ * Check for a "fast" packed 16-bit instruction. Corresponds to
  * isFastHFInstruction in IGC: all operands are packed half-float GRFs.
+ *
+ * It turns out, at least on Xe2, that packed 16-bit math is also double
+ * throughput as unpacked. So we need our condition to be more general.
  */
 static bool
-is_fast_hf_instruction(const jay_shader *shader, const jay_inst *I)
+is_fast_16_instruction(const jay_shader *shader, const jay_inst *I)
 {
    for (unsigned s = 0; s < jay_num_isa_srcs(I); ++s) {
-      if (!is_packed_hf(shader, jay_src_type(I, s), I->src[s])) {
+      if (!is_packed_16(shader, jay_src_type(I, s), I->src[s])) {
          return false;
       }
    }
 
-   return is_packed_hf(shader, I->type, I->dst);
+   return is_packed_16(shader, I->type, I->dst);
 }
 
 static unsigned
@@ -236,7 +239,7 @@ jay_occupancy(jay_shader *s, jay_inst *I)
 
    if (I->op == JAY_OPCODE_MATH)
       return LAT(lat, oc_math) * scale;
-   if (is_fast_hf_instruction(s, I)) {
+   if (is_fast_16_instruction(s, I)) {
       scale = (exec_size <= native * 2) ? 1 : 2;
    } else if (I->op == JAY_OPCODE_MOV_INDIRECT) {
       scale = exec_size;
