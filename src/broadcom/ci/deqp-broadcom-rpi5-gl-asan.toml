@@ -10,7 +10,7 @@ deqp_args = [
 ]
 version_check = "GL ES 3.1.*git"
 tests_per_group = 500
-renderer_check = "V3D 7.1.7"
+renderer_check = "V3D 7.1"
 prefix = "asan-"
 
 [[deqp]]

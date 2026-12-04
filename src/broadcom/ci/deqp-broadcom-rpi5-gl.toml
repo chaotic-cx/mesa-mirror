@@ -9,7 +9,7 @@ deqp_args = [
     "--deqp-visibility=hidden",
 ]
 version_check = "GL ES 3.1.*git"
-renderer_check = "V3D 7.1.7"
+renderer_check = "V3D 7.1"
 
 [[deqp]]
 deqp = "/deqp-gles/modules/gles3/deqp-gles3"
