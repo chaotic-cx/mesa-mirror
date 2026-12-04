@@ -6400,15 +6400,18 @@ radv_emit_occlusion_query_state(struct radv_cmd_buffer *cmd_buffer)
    const enum amd_gfx_level gfx_level = pdev->info.gfx_level;
    const bool enable_occlusion_queries =
       cmd_buffer->state.active_occlusion_queries || cmd_buffer->state.inherited_occlusion_queries;
-   uint32_t db_count_control;
+   uint32_t db_count_control, pa_sc_hisz_render_override;
 
    if (!enable_occlusion_queries) {
       db_count_control = S_028004_ZPASS_INCREMENT_DISABLE(gfx_level < GFX11);
+      pa_sc_hisz_render_override = S_028BC0_DISABLE_TILE_RATE_TILES(0);
    } else {
+      const bool precise_occlusion_queries =
+         cmd_buffer->state.perfect_occlusion_queries_enabled ||
+         (cmd_buffer->state.inherited_query_control_flags & VK_QUERY_CONTROL_PRECISE_BIT);
       const bool disable_conservative_zpass_counts =
-         gfx_level >= GFX11 ||
-         (gfx_level >= GFX10 && (cmd_buffer->state.perfect_occlusion_queries_enabled ||
-                                 cmd_buffer->state.inherited_query_control_flags & VK_QUERY_CONTROL_PRECISE_BIT));
+         gfx_level >= GFX11 || (gfx_level >= GFX10 && precise_occlusion_queries);
+      const uint32_t rasterization_samples = cmd_buffer->state.num_rast_samples;
 
       if (gfx_level >= GFX7) {
          /* Always enable PERFECT_ZPASS_COUNTS due to issues with partially
@@ -6421,8 +6424,14 @@ radv_emit_occlusion_query_state(struct radv_cmd_buffer *cmd_buffer)
          db_count_control = S_028004_PERFECT_ZPASS_COUNTS(1);
       }
 
-      if (gfx_level < GFX12) {
-         const uint32_t rasterization_samples = cmd_buffer->state.num_rast_samples;
+      if (gfx_level >= GFX12) {
+         /* GFX12 seems to have a bug with precise occlusion queries, HiZ and MSAA because it
+          * undercounts.
+          */
+         const bool disable_tile_rate_tiles = pdev->use_hiz && precise_occlusion_queries && rasterization_samples > 1;
+
+         pa_sc_hisz_render_override = S_028BC0_DISABLE_TILE_RATE_TILES(disable_tile_rate_tiles);
+      } else {
          const uint32_t sample_rate = util_logbase2(rasterization_samples);
 
          db_count_control |= S_028004_SAMPLE_RATE(sample_rate);
@@ -6433,6 +6442,8 @@ radv_emit_occlusion_query_state(struct radv_cmd_buffer *cmd_buffer)
 
    if (pdev->info.gfx_level >= GFX12) {
       radeon_opt_set_context_reg(R_028060_DB_COUNT_CONTROL, AC_TRACKED_DB_COUNT_CONTROL, db_count_control);
+      radeon_opt_set_context_reg(R_028BC0_PA_SC_HISZ_RENDER_OVERRIDE, AC_TRACKED_PA_SC_HISZ_RENDER_OVERRIDE,
+                                 pa_sc_hisz_render_override);
    } else {
       radeon_opt_set_context_reg(R_028004_DB_COUNT_CONTROL, AC_TRACKED_DB_COUNT_CONTROL, db_count_control);
    }
@@ -14484,8 +14495,7 @@ radv_emit_all_graphics_states(struct radv_cmd_buffer *cmd_buffer, bool indexed_d
          cmd_buffer->state.dirty |= RADV_CMD_DIRTY(BINNING_STATE) | RADV_CMD_DIRTY(RAST_SAMPLES_STATE) |
                                     RADV_CMD_DIRTY(PS_STATE) | RADV_CMD_DIRTY(DB_SHADER_CONTROL) |
                                     RADV_CMD_DIRTY(MSAA_STATE) | RADV_CMD_DIRTY(NGGC_SETTINGS);
-         if (pdev->info.gfx_level < GFX12)
-            cmd_buffer->state.dirty |= RADV_CMD_DIRTY(OCCLUSION_QUERY);
+         cmd_buffer->state.dirty |= RADV_CMD_DIRTY(OCCLUSION_QUERY);
       }
    }
 
