@@ -4646,6 +4646,9 @@ genX(CmdExecuteCommands)(
 
       if (secondary->state.compute.cfe_state_emitted)
          container->state.compute.scratch_size = secondary->state.compute.scratch_size;
+
+      if (secondary->state.compute.shader)
+         container->state.compute.pipeline_dirty = true;
    }
 
    /* The secondary isn't counted in our VF cache tracking so we need to
