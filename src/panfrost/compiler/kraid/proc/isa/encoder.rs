@@ -1400,7 +1400,7 @@ impl ToTokens for InstrEnc {
 
 pub fn gen_add_types(isa: &mut ISA) -> Result<TokenStream2> {
     let mut ts = quote! {
-        use crate::isa::*;
+        use crate::isa_common::*;
         use crate::data_type::DataType;
         use mesa_util::bitset::ConstBitSet;
         use mesa_util::bitview::*;
@@ -1487,6 +1487,7 @@ pub fn gen_encoder(
     let mut ts = gen_add_types(&mut isa)?;
 
     ts.extend(quote! {
+        use crate::isa::*;
         pub type InstructionInfo = super::InstructionInfo<SrcSwizzle, DstLanes>;
         pub type InstructionSrcInfo = super::InstructionSrcInfo<SrcSwizzle>;
         pub type InstructionDstInfo = super::InstructionDstInfo<DstLanes>;

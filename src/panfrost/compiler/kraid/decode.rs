@@ -4,7 +4,7 @@
 use kraid_bindings::*;
 use std::io::Write;
 
-use crate::isa::EncodeError;
+use crate::isa_common::EncodeError;
 
 #[derive(Debug)]
 pub enum InvalidInstrError {
@@ -40,7 +40,7 @@ pub mod v9 {
     use rustc_hash::FxHashMap;
 
     use super::InvalidInstrError;
-    use crate::isa::{EncodeError, TryDecode, TryEncode};
+    use crate::isa_common::{EncodeError, TryDecode, TryEncode};
 
     gen_isa_types!(9..=14);
 

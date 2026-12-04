@@ -15,6 +15,7 @@ mod foldable;
 mod hw_tests;
 mod ir;
 mod isa;
+mod isa_common;
 mod jump_thread;
 mod legalize;
 mod legalize_src_swizzles;
