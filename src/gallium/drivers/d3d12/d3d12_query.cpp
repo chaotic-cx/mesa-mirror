@@ -258,7 +258,7 @@ accumulate_subresult_cpu(struct d3d12_context *ctx, struct d3d12_query *q_parent
       case D3D12_QUERY_TYPE_SO_STATISTICS_STREAM3:
          if (q_parent->type == PIPE_QUERY_SO_OVERFLOW_ANY_PREDICATE ||
              q_parent->type == PIPE_QUERY_SO_OVERFLOW_PREDICATE) {
-            result->b = results_so[i].NumPrimitivesWritten != results_so[i].PrimitivesStorageNeeded;
+            result->b |= results_so[i].NumPrimitivesWritten != results_so[i].PrimitivesStorageNeeded;
          } else {
             result->so_statistics.num_primitives_written += results_so[i].NumPrimitivesWritten;
             result->so_statistics.primitives_storage_needed += results_so[i].PrimitivesStorageNeeded;
