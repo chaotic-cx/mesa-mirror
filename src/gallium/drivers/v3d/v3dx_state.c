@@ -1405,7 +1405,7 @@ v3d_set_shader_buffers(struct pipe_context *pctx,
                         pipe_resource_reference(&buf->buffer, NULL);
                 }
 
-                BITSET_CLEAR_RANGE(so->enabled_mask, start, start + count);
+                BITSET_CLEAR_COUNT(so->enabled_mask, start, count);
         }
 
         v3d->dirty |= V3D_DIRTY_SSBO;
@@ -1494,7 +1494,7 @@ v3d_set_shader_images(struct pipe_context *pctx,
                         pipe_resource_reference(&iview->tex_state, NULL);
                 }
 
-                BITSET_CLEAR_RANGE(so->enabled_mask, start, start + count);
+                BITSET_CLEAR_COUNT(so->enabled_mask, start, count);
         }
 
         v3d->dirty |= V3D_DIRTY_SHADER_IMAGE;
