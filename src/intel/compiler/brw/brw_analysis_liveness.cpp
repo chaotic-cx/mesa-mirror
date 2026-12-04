@@ -235,13 +235,16 @@ brw_live_variables::brw_live_variables(const brw_shader *s)
    block_data = linear_alloc_array(lin_ctx, struct block_data, cfg->num_blocks);
 
    bitset_words = BITSET_WORDS(num_vars);
+   BITSET_WORD *bitsets =
+      linear_zalloc_array(lin_ctx, BITSET_WORD,
+                          (size_t)cfg->num_blocks * bitset_words * 6);
    for (int i = 0; i < cfg->num_blocks; i++) {
-      block_data[i].def = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
-      block_data[i].use = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
-      block_data[i].livein = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
-      block_data[i].liveout = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
-      block_data[i].defin = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
-      block_data[i].defout = linear_zalloc_array(lin_ctx, BITSET_WORD, bitset_words);
+      block_data[i].def = bitsets;      bitsets += bitset_words;
+      block_data[i].use = bitsets;      bitsets += bitset_words;
+      block_data[i].livein = bitsets;   bitsets += bitset_words;
+      block_data[i].liveout = bitsets;  bitsets += bitset_words;
+      block_data[i].defin = bitsets;    bitsets += bitset_words;
+      block_data[i].defout = bitsets;   bitsets += bitset_words;
 
       block_data[i].flag_def = 0;
       block_data[i].flag_use = 0;
