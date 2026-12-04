@@ -136,6 +136,16 @@ fn cfg_isa_xml_path() -> String {
 }
 
 #[proc_macro]
+pub fn gen_isa_types(item: TokenStream) -> TokenStream {
+    let args = parse_macro_input!(item as GenIsaArgs);
+    let xml_path = cfg_isa_xml_path();
+
+    isa::encoder::gen_types(&xml_path, args.arch)
+        .unwrap()
+        .into()
+}
+
+#[proc_macro]
 pub fn gen_isa_encode(item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(item as GenIsaArgs);
     let xml_path = cfg_isa_xml_path();
