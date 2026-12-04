@@ -89,6 +89,7 @@ d3d12_context_destroy(struct pipe_context *pctx)
 #ifdef HAVE_GALLIUM_D3D12_GRAPHICS
    if ((screen->max_feature_level >= D3D_FEATURE_LEVEL_11_0) && !(ctx->flags & PIPE_CONTEXT_MEDIA_ONLY)) {
       util_blitter_destroy(ctx->blitter); // Must be called before d3d12_destroy_batch
+      d3d12_unbind_context_resources(ctx);
    }
 #endif // HAVE_GALLIUM_D3D12_GRAPHICS
 

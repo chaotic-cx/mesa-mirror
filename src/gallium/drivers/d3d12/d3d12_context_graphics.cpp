@@ -2335,6 +2335,22 @@ d3d12_invalidate_context_bindings(struct d3d12_context *ctx, struct d3d12_resour
 }
 
 void
+d3d12_unbind_context_resources(struct d3d12_context *ctx)
+{
+   for (unsigned s = 0; s < MESA_SHADER_STAGES; ++s) {
+      mesa_shader_stage stage = (mesa_shader_stage)s;
+
+      d3d12_set_sampler_views(&ctx->base, stage, 0, 0, ARRAY_SIZE(ctx->sampler_views[s]), NULL);
+      for (unsigned i = 0; i < ARRAY_SIZE(ctx->cbufs[s]); ++i) {
+         if (ctx->cbufs[s][i].buffer)
+            d3d12_set_constant_buffer(&ctx->base, stage, i, NULL);
+      }
+      d3d12_set_shader_buffers(&ctx->base, stage, 0, ARRAY_SIZE(ctx->ssbo_views[s]), NULL, 0);
+      d3d12_set_shader_images(&ctx->base, stage, 0, 0, ARRAY_SIZE(ctx->image_views[s]), NULL);
+   }
+}
+
+void
 d3d12_init_graphics_context_functions(struct d3d12_context *ctx)
 {
    ctx->base.create_compute_state = d3d12_create_compute_state;

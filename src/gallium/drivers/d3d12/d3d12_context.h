@@ -405,6 +405,11 @@ d3d12_init_sampler_view_descriptor(struct d3d12_sampler_view *sampler_view);
 void
 d3d12_invalidate_context_bindings(struct d3d12_context *ctx, struct d3d12_resource *res);
 
+#ifdef HAVE_GALLIUM_D3D12_GRAPHICS
+void
+d3d12_unbind_context_resources(struct d3d12_context *ctx);
+#endif
+
 void
 d3d12_rebind_buffer(struct d3d12_context *ctx, struct d3d12_resource *res);
 
