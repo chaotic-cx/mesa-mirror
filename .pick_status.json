@@ -1,5 +1,995 @@
 [
     {
+        "sha": "a8f93f72f2a86948570d1b1903e808cd5b758dbf",
+        "description": "d3d12: Track resource bind counts per context",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8e4b88e680c5932847453cbd8c5cbb6fe863bff0",
+        "description": "d3d12: Unbind remaining shader resources on context destroy",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dc1a710ff37ea83f3bfd701b565f942437920f0e",
+        "description": "d3d12: Consolidate resource bind count helpers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3cab3758c7c12fccd7beaa23a1e1101f4f6efb82",
+        "description": "vulkan/runtime: Mark BVH build pipelines as internal",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "00b024220022fdc415574ab434a237270067d04a",
+        "description": "vulkan: move internal flags to their own bitfield",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "72be1e7992774dbab695ba0891895dabba65f7c5",
+        "description": "jay/ra: make pick_regs debug info more useful",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8a1c717236747c80bed17992ec9ecea974ff8530",
+        "description": "jay/partition: tweak stride heuristic for u16",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9968b4be0368e46608cd3e7b4e66be2528029d0c",
+        "description": "jay: call nir_opt_algebraic_integer_promotion",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a3fe18aaf351a3ba455b09368326aa402969f176",
+        "description": "nir: take min_bit_size in nir_opt_algebraic_integer_promotion",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6fffeb3086f6be48550c62fe23832507bb3a4dcb",
+        "description": "ci/windows: Update Piglit to 10f962925a25 and refresh d3d12 expectations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ed38b0124f1aba7b5369b5bbb53e57a85bf5640b",
+        "description": "ci/windows: Update deqp-runner to v0.16.3 and check cargo install status",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "714420fbd582fc78ef2822cfdc17a6bf13003fe7",
+        "description": "nir/lower_clip: Use nir_shader_get_entrypoint(..)",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "be6728714ae5ef01b520c88a3c02d794d977ef55",
+        "description": "amd: Version the mesa3d triple",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "93a83a6c5208c51335030da425698168f82f0e4c",
+        "description": "ac/llvm: set the amdgpu.xnack and amdgpu.sramecc module flags",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7344d40304715adea3a888f668eb2e059bb77d1d",
+        "description": "ac/llvm,radeonsi,radv: only request LLVM disassembly when it's printed",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fa7cf3171a1d3840bd9c9b6aaef4c76dbb6a24b9",
+        "description": "v3d: expose GL_EXT_demote_to_helper_invocation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5986a5d0900992ccbbabae72632a28d78fa4496c",
+        "description": "gfxstream: advertise VK_EXT_physical_device_drm on DRM guests",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f02f539e37e2b17e41a0cf03a3a5ff97e0d0582e",
+        "description": "gfxstream: validate DRM node info in DrmVirtGpuDevice",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "20bf164e407af291d4490ac69048529239628f0e",
+        "description": "broadcom/ci: fix renderer check",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a7e549efad4bde2dba328dcd8877b91f00bf72e8",
+        "description": "kraid: Stop handling read_invocation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5b16f2906c05ba86be18393b0c1b43375cb14a48",
+        "description": "pan/bi: Stop handling read_invocation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a3fccd0af5175690074e907c93f0054aafdeeeed",
+        "description": "pan/bi: Switch to pan_nir_lower_subgroups() for subgroup lowering",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "602acdbe38bb91efc3cfcd17b6608d6bb7263f16",
+        "description": "pan/bi: Plug nir_intrinsic_clper_pan to bi_clper_i32",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1bf516b6874dcd2a5f9d7c7eb4ed325be4a658ff",
+        "description": "pan/bi: Check cluster_size validity in bi_subgroup_from_cluster_size()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5f32bbe3d703204578e45f7c7ea1b0edbe096c06",
+        "description": "kraid: Plug nir_intrinsic_clper_pan to OpClper",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fdf8f83102d612eb7a2b5639f85ac543642fd047",
+        "description": "kraid: Add ClperInactiveResult::from_bits()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c4f3b0d43332d5b63ed413619741013e5fefb5d3",
+        "description": "rust/nir: Add AsDef::as_undef()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ff674ebf8e0cbee23eeb4cff63a44ee6cdb3f6a0",
+        "description": "pan/nir: Add a custom lowering pass for subgroup ops",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "75cb241c36f3ff11a75463228fbad2cae7a73dcb",
+        "description": "pan/model: Add macros to extract/mask arch info from a gpu_prod_id",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f5a7c1b8375a554953c91b275bcc9f5de536429e",
+        "description": "nir: Don't make ::lower_quad[_broadcast_dynamic_to_const] mutually exclusive",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1edadf2cdf8cf699a4c25b30ead9a55ada2550a7",
+        "description": "nir: Add Mali-specific clper intrinsics",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0d8f6690a7472c3dde6dfb278a853320c5ca4fe9",
+        "description": "nir/opt_sink: Handle load_global_constant",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "87d2b38800fe78d756f5b08dd975fb7b9284b6c6",
+        "description": "nir: avoid double-rounding 16-bit ffma constant folding",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "32e91a746758437cc4886feb873cd930e342db37",
+        "notes": null
+    },
+    {
+        "sha": "cdd21590e4800b3b3b6f75551912e69a19456b9e",
+        "description": "nir/memory_model: simplify get_intrinsic_info a bit",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e5dd971c6cbe51f3bd775f871a2609f1b967590e",
+        "description": "nir/memory_model: handle all image intrinsics",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "f117b81435b07831186507851f55eba33f111a7f",
+        "notes": null
+    },
+    {
+        "sha": "88cac0c436c7fcf6f8b196808aeb525babf84a6b",
+        "description": "d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ea15cd661c8355e8e35624eba0bf10cbcd57f61",
+        "notes": null
+    },
+    {
+        "sha": "a1bcbba4d02959a07289cf9306794900b17efcce",
+        "description": "d3d12: don't set FS provoking vertex for lowered polygon fill modes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8f279bbf29a75e420c8929521dec1698e8efa9bb",
+        "description": "anv: Disable sparseResidencyNonResidentStrict on gen12",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "6368c1445f44e3c05b399d9e279d36a79a1a6bcc",
+        "notes": null
+    },
+    {
+        "sha": "62519f7a9137e531504d1a4c5e774c870681177e",
+        "description": "intel/gen: Use a table for MOV type validation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "462229517845ec7813da5afc9a13fc1440b2d4e4",
+        "description": "intel/gen: Use a table for SRND type validation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "72281c723ba14d34f629f9cf741bc62ab97ba75a",
+        "description": "intel/gen: Use a table for DPAS type validation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b7dbc3f59d2eb8781c8866ed7c8a7e1c6bdf01bb",
+        "description": "gallivm: handle compact tcs output fetch",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "650f0f960fd3fd31858b52bb9f927e34c028fbd9",
+        "description": "jay/performance: model packed half-floats",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "984561d3f959d9cf095303f1eb46e891d90e1ec2",
+        "description": "jay/performance: model mov_indirect cost",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c8053a64dfe172d94a6557fb35d252a9455caa77",
+        "description": "jay/partition: optimize UGPR only programs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f5e4c999eb39b3d1a6596c1269165b1dbab327ba",
+        "description": "jay/partition: bias u16 towards 32-bit",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b2159a4271ba0e05c7761c866ce3fd9ead6c06fe",
+        "description": "jay/opt_dead_code: handle vector flags",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1358afe82e7aa523f80de7cb78ff8731e1407dc8",
+        "description": "jay/ra: ban dead phis",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "387f8d63e5573b7399afe07ef12a63237050c3b6",
+        "description": "jay: factor out and simplify calculate_nr_mem",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ad4c0281c86ff06e92dcc07289d41954ff517c6c",
+        "description": "jay/opt_postra_vectorize: vectorize 16-bit moves",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "beddded6a1be4c35aebc32ccf7d1a4db5f255639",
+        "description": "jay: Implement SIMD heuristic based on net throughput estimated by static analysis.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9134d5138c0e1cd312daa6b1ba7467e7e78565bc",
+        "description": "jay/ptl: Choose scalar gather registers round-robin",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9b52b67f2aab79ee0fd0a2a5eb50d3e099cf1f48",
+        "description": "jay/ptl: Implement RA support for SEND-gather",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d883d4e470346d9c7adbaa29ee961f359cfb538b",
+        "description": "jay/lower_send: handle 16-bit regs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2040ba59c95b2bbf8b70207c6ab978cdcb359916",
+        "description": "jay/ptl: Implement support for scalar gather registers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f32ddb874be7c240b886453871e5119249f23e79",
+        "description": "jay: Defer running jay_lower_send until after SIMD splitting",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "791c89c76c84c9ef4ac7a9072fa93b660a41d615",
+        "description": "jay: Add a variant of jay_extract_range that supports collects",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "71619f803bf9efed8f34bd164426e7e2185a8b00",
+        "description": "jay: Unify logic in to_gen_operand and jay_reg_offset_B",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9bd78c6dd9fef8b7f8b797b32db135bb003fba67",
+        "description": "jay: Reduce the number of parameters needed for to_gen_operand",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4381ad6ffc61ffd38747e34763a59d9e9d5efde6",
+        "description": "ir3: disable imul -> umul_16x16 optimization",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dbb6d6d963c0345fe9d8f19aca560d36ac8f3c47",
+        "description": "ir3: fuse 8/16bit imad",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d30ddc5d29a65d42cafbde0f723d3b5018414622",
+        "description": "ir3: implement umul_32x16",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "35043582a93f8656f6c4f70a3417383a91a16334",
+        "description": "ir3: fuse umad24",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "905c83903d34f69d2eea8db4c4ec6d24d8823c31",
+        "description": "ir3: only fuse imad24 if the imul24 is only used by iadd",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5c4b8fce55fc18c771d97e9af610757cb907043d",
+        "description": "nir/opt_uub: create imul_32x16/umul_32x16",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0f2159fabad04a80a10fad2c2a0801952d2e9caa",
+        "description": "nir: replace lower_mul_32x16 with has_imul_32x16 and has_umul_32x16",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c7f4c6cbe89b563dc31372fd696ed7b9f2c4e694",
+        "description": "nir/opt_uub: use signed range analysis to select special imuls",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c1ba9c5c98d4b199a05e5fcca8f45086ed75e276",
+        "description": "nir/opt_uub: don't reuse hash tables across function implementations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "aa47b297c3f204b450172e72382b2a5106a1078a",
+        "description": "aco: prevent an undefined shift when selecting PS epilogs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dcd1c53d8618d4eb1f2cb7f2bc8512a3897eb185",
+        "description": "radv: make sure to compile PS epilogs using the same wave size",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7d217ab357c79a582e6f234421ec020e1b9d4a4e",
+        "description": "radv: fix the null export workaround with PS epilogs",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "ccb8eb5cb7aec9368dc5bad6ad007921bd17bbed",
+        "notes": null
+    },
+    {
+        "sha": "0de0fb5f4c3d6da39d5cfc9182d21d357bfdce89",
+        "description": "radv: fix RADV_GF12_HIZ_WA_FULL_REZ with PS epilogs",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "128a3e1b452d3c8a322be0f5aa00fc98fc829781",
+        "notes": null
+    },
+    {
+        "sha": "6a340047ae37a9e3579e26f3fafe6de32109f7b3",
+        "description": "radv: fix dirtying DB_SHADER_CONTROL when binding a new PS epilog",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "9ea322b5524849828e29332075ab120588b04d95",
+        "notes": null
+    },
+    {
+        "sha": "e78e66dce0e3bf51200ba6676dabf938a5e655be",
+        "description": "radv: do not enable sparse with less than 2GiB of sparse address space",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dd8e87dd931235b97294056b88a6b4c15e8d51b7",
+        "description": "ac/virtio: skip the SMEM for NULL PRT page workaround on GFX1156",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "66e32e94631886a75d5976aaa2ec98ec9c217221",
+        "description": "ac/gpu_info: fix reporting the correct sparse address space size",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "16e4f03d4545f80078424246716c03e5fca8119b",
+        "description": "ac/gpu_info: fail initialization if the PRT control bit is invalid",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d3bddf03cdf13ec04cb0bc766fe6f96a4ceadf25",
+        "description": "ac/gpu_info: fix address_prt_wa_control_bit size",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c6032750c902c6b23806aa22c7f262f0c8183181",
+        "description": "ir3/a7xx: Add and handle QCTDD11168486_ep_ldc_k_sync quirk",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ec0875f62d1d022a461aae196dbd6125cf742c17",
+        "description": "radv/nir/opt_tid_function: optimize alu(shuffle_lo(x), shuffle_hi(x)) to shuffle_xor",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5f2d7fe96666160751c8345677298bc1b81a2848",
+        "description": "nir,radv: optimize bcsel of select between compare with swapped operands",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8086086e8ff5317b876a4dce3a4ed4cda1b34371",
+        "description": "nir/opt_intrinsics: optimize more bitwise alu of inverse_ballot",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3d9c833a0320a3ec142505012bba3cc6c1ac32e2",
+        "description": "radv: always run nir_opt_intrinsics late",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "895c34ea6fa14d836d7776c592a203cd37bc7dba",
+        "description": "nir: add nir_instr_can_change_active_invocations helper",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "96f7faaabfff1ed6d41cc1273dd4626319b41cae",
+        "description": "d3d12/video: support AV1 film grain on non-reference-only and texture-array configs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e4b8b79271b94c3c74676021c3eff875a06106db",
+        "description": "d3d12: treat nr_samples 0 and 1 as equivalent in copy_subregion_no_barriers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f8069bb2f043fa6064cd50b2ab6ce8873cde6a7b",
+        "description": "kk: convert the topology before testing for Bresenham lines",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8e23020f1f6aa1d953c576bf727dc8c3c7b85e78",
+        "description": "radv: disable DCC for all video dst/src images on pre-GFX12",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "934c6cd894baad0381ef8c50989489175d57d165",
+        "description": "brw/cse: Add surface_index to mem_inst_match()",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "dfceddb18554084b8e68af65a36e0faed3426142",
+        "notes": null
+    },
+    {
+        "sha": "c5913cdb19ea5128495eb107f64074dc72208a71",
+        "description": "spirv/bindgen2: Call nir_opt_memcpy()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9a34323b1a9f76796890ef32b69c10cc0ea5fdd7",
+        "description": "spirv/bindgen2: Lower var copies later",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fa5f7fa757c7351c047a1099c94ddadf9ec9fb8d",
+        "description": "spirv/bindgen2: Lower memcpy and UBO/constant mem later",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "caa45078e7039b418b3f55add951033b8c5e0d15",
+        "description": "spirv/bindgen2: Use less shared/scratch memory",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "036e2c073f4f6594df8feb9908caebcdfac5ab59",
+        "description": "spirv/bindgen2: Call nir_opt_dead_write_vars()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0b76dcbb543e29353cda2b6881ed6c984bdabd8d",
+        "description": "vulkan: Make vk_buffer_alignment inline",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "dd6840733c2e86883baa4e536cd7b21729e3948d",
+        "notes": null
+    },
+    {
+        "sha": "a3982fc94d9863a17f71cf6397ae38199727e1ce",
+        "description": "aco/opt_postRA: optimize scc zero cmp with s_max_u32",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c8135a28a45acb95aa76c3952ec1436631612f63",
+        "description": "tu: Actually advertise VK_EXT_pipeline_robustness",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "e9bb906a32f905e1ba30472c047096dc6d8003da",
+        "notes": null
+    },
+    {
+        "sha": "313d972d9562d0cd2076a05d671ed989c56390c3",
+        "description": "freedreno/a6xx: synchronize GMEM blits before framebuffer fetch",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "ad90bf0500e07b1bc35f87a406f284c0a7fa7049",
+        "notes": null
+    },
+    {
+        "sha": "895b9ed8a55812e55d7c4e8df1184b1f44d5f8d4",
+        "description": "nir: require nnan and nsz for dot-product zero removal",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "78e9997c08d416273f4fb9a81a1188bfdc8fc0a2",
         "description": "anv: start using MI_SEMAPHORE_WAIT_64 by default",
         "nominated": false,
