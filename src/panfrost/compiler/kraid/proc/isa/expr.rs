@@ -215,7 +215,7 @@ impl Expr {
 
 pub fn declare_expr_helpers(ts: &mut TokenStream2) {
     ts.extend(quote! {
-        pub fn expr_mask_u32(bits: u32) -> u32 {
+        fn expr_mask_u32(bits: u32) -> u32 {
             if bits < 32 {
                 (1_u32 << bits) - 1
             } else {
@@ -223,7 +223,7 @@ pub fn declare_expr_helpers(ts: &mut TokenStream2) {
             }
         }
 
-        pub fn expr_slice_u32(x: u32, high_bit: u32, low_bit: u32) -> u32 {
+        fn expr_slice_u32(x: u32, high_bit: u32, low_bit: u32) -> u32 {
             (x >> low_bit) & expr_mask_u32(high_bit + 1 - low_bit)
         }
     });

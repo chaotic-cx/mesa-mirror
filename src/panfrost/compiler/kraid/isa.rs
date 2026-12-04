@@ -38,8 +38,8 @@ impl std::fmt::Display for EncodeError {
     }
 }
 
-struct ArchSet {
-    bits: u32,
+pub struct ArchSet {
+    pub bits: u32,
 }
 
 impl ArchSet {

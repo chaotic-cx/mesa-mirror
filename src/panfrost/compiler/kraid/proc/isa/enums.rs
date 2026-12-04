@@ -218,7 +218,7 @@ impl Enum {
         if self.has_none {
             ts.extend(quote! {
                 impl #e_ident {
-                    pub fn is_none(&self) -> bool {
+                    fn is_none(&self) -> bool {
                         matches!(self, #e_ident::None)
                     }
                 }
@@ -654,7 +654,7 @@ impl MetaEnum {
         if self.has_none {
             ts.extend(quote! {
                 impl #me_ident {
-                    pub fn is_none(&self) -> bool {
+                    fn is_none(&self) -> bool {
                         matches!(self, #me_ident::None)
                     }
                 }

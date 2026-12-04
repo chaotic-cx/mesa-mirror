@@ -41,8 +41,8 @@ pub mod v9 {
 
     use super::InvalidInstrError;
     use crate::isa::{EncodeError, TryDecode, TryEncode};
-    // Import all generated types
-    use crate::isa::v9::*;
+
+    gen_isa_types!(9..=14);
 
     trait FauSpecialPageResolver {
         type P0: TryDecode<u8> + std::fmt::Display;
