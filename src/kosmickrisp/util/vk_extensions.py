@@ -341,7 +341,6 @@ ALLOWED_ANDROID_VERSION = {
     "VK_KHR_format_feature_flags2": 33,
     "VK_KHR_global_priority": 33,
     "VK_KHR_maintenance4": 33,
-    "VK_KHR_portability_subset": 33,
     "VK_KHR_present_id": 33,
     "VK_KHR_present_wait": 33,
     "VK_KHR_shader_subgroup_uniform_control_flow": 33,
