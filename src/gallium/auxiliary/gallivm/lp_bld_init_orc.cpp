@@ -221,12 +221,11 @@ public:
 #else
       using llvm::JITEvaluatedSymbol;
 #endif
-      using llvm::orc::ExecutionSession;
       using llvm::orc::JITDylib;
       using llvm::orc::SymbolMap;
       JITDylib* JD = ::unwrap(jd);
-      auto& es = LPJit::get_instance()->lljit->getExecutionSession();
-      auto name = es.intern(llvm::unwrap(sym)->getName());
+      /* The object refers to the linker name, e.g. with a '_' prefix on MachO. */
+      auto name = LPJit::get_instance()->lljit->mangleAndIntern(llvm::unwrap(sym)->getName());
       SymbolMap map(1);
 #if LLVM_VERSION_MAJOR >= 17
       map[name] = ExecutorSymbolDef(ExecutorAddr::fromPtr(addr), JITSymbolFlags::Exported);
