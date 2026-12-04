@@ -2739,6 +2739,7 @@ dzn_device_memory_create(struct dzn_device *device,
    VkExternalMemoryHandleTypeFlags export_flags = 0;
    HANDLE import_handle = NULL;
    bool imported_from_d3d11 = false;
+   bool must_ignore_allocation_size = false;
    void *host_pointer = NULL;
 #ifdef _WIN32
    const wchar_t *import_name = NULL;
@@ -2761,8 +2762,19 @@ dzn_device_memory_create(struct dzn_device *device,
          case VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT:
             imported_from_d3d11 = true;
             FALLTHROUGH;
-         case VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT:
          case VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT:
+            /* VkMemoryAllocateInfo Specification 1.3.261 states:
+             *
+             *    "If the parameters define an import operation and the external
+             *    handle type is VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_BIT,
+             *    VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT, or
+             *    VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_RESOURCE_BIT,
+             *    allocationSize is ignored. The implementation must query the size
+             *    of these allocations from the OS."
+             */
+            must_ignore_allocation_size = true;
+            FALLTHROUGH;
+         case VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT:
          case VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D12_HEAP_BIT:
             break;
          default:
@@ -2817,7 +2829,9 @@ dzn_device_memory_create(struct dzn_device *device,
 
    D3D12_HEAP_DESC heap_desc = { 0 };
 
-   heap_desc.SizeInBytes = pAllocateInfo->allocationSize;
+   if (!must_ignore_allocation_size)
+      heap_desc.SizeInBytes = pAllocateInfo->allocationSize;
+
    if (buffer) {
       heap_desc.Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
    } else if (image) {
@@ -2857,10 +2871,19 @@ dzn_device_memory_create(struct dzn_device *device,
    mem->export_handle = (HANDLE)(intptr_t)-1;
 #endif
 
-   /* The Vulkan 1.0.33 spec says "allocationSize must be greater than 0". */
-   assert(pAllocateInfo->allocationSize > 0);
+   /* Vulkan Specification 1.3.261 states:
+    *
+    *   VUID-VkMemoryAllocateInfo-allocationSize-07899
+    *
+    *   "If the parameters define an export operation and the handle type is
+    *   not VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID,
+    *   allocationSize must be greater than 0."
+    */
+   if (export_flags)
+      assert(pAllocateInfo->allocationSize > 0);
 
-   mem->size = pAllocateInfo->allocationSize;
+   if (!must_ignore_allocation_size)
+      mem->size = pAllocateInfo->allocationSize;
 
    heap_desc.SizeInBytes = ALIGN_POT(heap_desc.SizeInBytes, heap_desc.Alignment);
    if (!image && !buffer)
@@ -2886,6 +2909,16 @@ dzn_device_memory_create(struct dzn_device *device,
       import_handle = handle_from_name;
    }
 #endif
+
+   /* Vulkan Specification 1.3.261 states:
+    *
+    *   VUID-VkMemoryAllocateInfo-allocationSize-07897
+    *
+    *   "If the parameters do not define an import or export operation,
+    *   allocationSize must be greater than 0."
+    */
+   if (!import_handle && !host_pointer && !export_flags)
+      assert(pAllocateInfo->allocationSize > 0);
 
    if (host_pointer) {
       error = VK_ERROR_INVALID_EXTERNAL_HANDLE;
@@ -2958,6 +2991,13 @@ dzn_device_memory_create(struct dzn_device *device,
             goto cleanup;
          else if ((heap_desc.Flags & D3D12_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES) && !(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
             goto cleanup;
+
+         if (image) {
+            D3D12_RESOURCE_ALLOCATION_INFO info = dzn_ID3D12Device4_GetResourceAllocationInfo(device->dev, 0, 1, &desc);
+            mem->size = info.SizeInBytes;
+         } else {
+            mem->size = desc.Width;
+         }
       } else {
          hr = ID3D12Device_OpenSharedHandle(device->dev, import_handle, &IID_ID3D12Heap, (void **)&mem->heap);
          if (FAILED(hr))
