@@ -1619,6 +1619,8 @@ add_gpus([
         cs_shared_mem_size = 32 * 1024,
         wave_granularity = 2,
         fibers_per_sp = 64 * 2 * 32,
+        max_waves = 32,
+        max_wg_waves = 16,
         raw_magic_regs = a8xx_base_raw_magic_regs,
     ))
 
@@ -1639,6 +1641,8 @@ add_gpus([
         cs_shared_mem_size = 32 * 1024,
         wave_granularity = 2,
         fibers_per_sp = 64 * 2 * 32,
+        max_waves = 32,
+        max_wg_waves = 16,
         raw_magic_regs = a8xx_base_raw_magic_regs,
     ))
 
@@ -1660,6 +1664,8 @@ add_gpus([
         cs_shared_mem_size = 32 * 1024,
         wave_granularity = 2,
         fibers_per_sp = 64 * 2 * 32,
+        max_waves = 32,
+        max_wg_waves = 16,
         raw_magic_regs = a8xx_base_raw_magic_regs,
     ))
 

@@ -180,7 +180,7 @@ fd5_get_compute_state_info(struct pipe_context *pctx, void *cso, struct pipe_com
 
    uint32_t threadsize = threadsize_base << v->info.double_threadsize;
 
-   cinfo->max_threads = threadsize * info->max_waves;
+   cinfo->max_threads = threadsize * info->max_wg_waves;
    cinfo->simd_sizes = threadsize;
    cinfo->preferred_simd_size = threadsize;
 

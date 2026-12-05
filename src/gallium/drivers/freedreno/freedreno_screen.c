@@ -398,7 +398,7 @@ fd_init_compute_caps(struct fd_screen *screen)
    if (screen->info->props.supports_double_threadsize)
       caps->subgroup_sizes |= 2 * screen->info->threadsize_base;
 
-   caps->max_subgroups = screen->info->max_waves;
+   caps->max_subgroups = screen->info->max_wg_waves;
 
    caps->max_variable_threads_per_block = compiler->max_variable_workgroup_size;
 }

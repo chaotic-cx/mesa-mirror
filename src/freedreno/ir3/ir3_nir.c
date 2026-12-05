@@ -1500,7 +1500,7 @@ ir3_nir_set_threadsize(struct ir3_shader_variant *v, const nir_shader *s)
        * worry about the workgroup fitting.
        */
       if (compiler->gen < 6 &&
-          threads_per_wg > compiler->info->threadsize_base * compiler->info->max_waves) {
+          threads_per_wg > compiler->info->threadsize_base * compiler->info->max_wg_waves) {
          v->shader_options.real_wavesize = IR3_DOUBLE_ONLY;
       } else if (compiler->gen < 6 && info->workgroup_size_variable) {
          /* A variable workgroup size cannot force the doubled threadsize: a

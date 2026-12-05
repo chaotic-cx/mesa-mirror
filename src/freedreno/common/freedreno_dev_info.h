@@ -63,6 +63,11 @@ struct fd_dev_info {
    /* The maximum number of simultaneous waves per core. */
    uint32_t max_waves;
 
+   /* The maximum number of waves of threadsize_base in one workgroup, the
+    * limit exposed through the API.
+    */
+   uint32_t max_wg_waves;
+
    /* Local Memory (i.e. shared memory in GL/Vulkan) and compute shader
     * const registers, as well as other things not relevant here, share the
     * same storage space, called the Local Buffer or LB. This is the size of

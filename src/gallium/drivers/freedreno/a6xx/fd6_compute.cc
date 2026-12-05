@@ -335,7 +335,7 @@ fd6_get_compute_state_info(struct pipe_context *pctx, void *cso, struct pipe_com
    const struct fd_dev_info *info = fd_context(pctx)->screen->info;
    uint32_t threadsize_base = info->threadsize_base;
 
-   cinfo->max_threads = threadsize_base * info->max_waves;
+   cinfo->max_threads = threadsize_base * info->max_wg_waves;
    cinfo->simd_sizes = threadsize_base;
    cinfo->preferred_simd_size = threadsize_base;
 

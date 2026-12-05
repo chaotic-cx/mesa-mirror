@@ -138,7 +138,7 @@ class GPUInfo(Struct):
                  cs_shared_mem_size, num_sp_cores, wave_granularity, fibers_per_sp,
                  highest_bank_bit = 0, ubwc_swizzle = 0x7, macrotile_mode = 0,
                  threadsize_base = 64, max_waves = 16, compute_lb_size = 0,
-                 reg_size_vec4 = 0, gmem_size = 0):
+                 reg_size_vec4 = 0, gmem_size = 0, max_wg_waves = 0):
         self.chip          = chip.value
         self.props = Struct()
         self.props.reg_size_vec4 = reg_size_vec4
@@ -155,6 +155,7 @@ class GPUInfo(Struct):
         self.fibers_per_sp = fibers_per_sp
         self.threadsize_base = threadsize_base
         self.max_waves     = max_waves
+        self.max_wg_waves  = max_wg_waves or max_waves
         self.highest_bank_bit = highest_bank_bit
         self.ubwc_swizzle = ubwc_swizzle
         self.macrotile_mode = macrotile_mode
@@ -260,7 +261,7 @@ class A6xxGPUInfo(GPUInfo):
                  raw_magic_regs = None, highest_bank_bit = 15,
                  ubwc_swizzle = 0x6, macrotile_mode = 1,
                  threadsize_base = 64, max_waves = 16, num_slices = 0,
-                 gmem_size = 0):
+                 gmem_size = 0, max_wg_waves = 0):
         if chip == CHIP.A6XX:
             compute_lb_size = 0
         else:
@@ -283,6 +284,7 @@ class A6xxGPUInfo(GPUInfo):
                          macrotile_mode = macrotile_mode,
                          threadsize_base    = threadsize_base,
                          max_waves    = max_waves,
+                         max_wg_waves = max_wg_waves,
                          compute_lb_size = compute_lb_size,
                          gmem_size = gmem_size)
 

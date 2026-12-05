@@ -1120,7 +1120,7 @@ tu_get_physical_device_properties_1_3(struct tu_physical_device *pdevice,
 {
    p->minSubgroupSize = pdevice->info->threadsize_base;
    p->maxSubgroupSize = tu_subgroup_size(pdevice);
-   p->maxComputeWorkgroupSubgroups = pdevice->info->max_waves;
+   p->maxComputeWorkgroupSubgroups = pdevice->info->max_wg_waves;
    /* Only compute and fragment shaders can run with a doubled wave size, the
     * geometry stages always run at threadsize_base.  So when we expose more
     * than one possible subgroup size we can't honor a required subgroup size
@@ -1266,7 +1266,7 @@ tu_get_properties(struct tu_physical_device *pdevice,
       props->maxComputeWorkGroupCount[1] =
       props->maxComputeWorkGroupCount[2] = 65535;
    props->maxComputeWorkGroupInvocations =
-      tu_subgroup_size(pdevice) * pdevice->info->max_waves;
+      tu_subgroup_size(pdevice) * pdevice->info->max_wg_waves;
    props->maxComputeWorkGroupSize[0] =
       props->maxComputeWorkGroupSize[1] =
       props->maxComputeWorkGroupSize[2] =
