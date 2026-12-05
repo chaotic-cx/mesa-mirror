@@ -262,6 +262,7 @@ static void print_token(FILE *file, int type, YYSTYPE value)
 %token <tok> T_OP_WMM
 %token <tok> T_OP_WMM_ACCU
 %token <tok> T_OP_MAD32_U16
+%token <tok> T_OP_MAD32_BF16
 
 /* category 4: */
 %token <tok> T_OP_RCP
@@ -866,6 +867,7 @@ cat3_opc:          T_OP_MAD_F16 T_MUL2 { new_instr(OPC_MAD_F16_MUL2); }
 |                  T_OP_SEL_F16   { new_instr(OPC_SEL_F16); }
 |                  T_OP_SEL_F32   { new_instr(OPC_SEL_F32); }
 |                  T_OP_MAD32_U16 { new_instr(OPC_MAD32_U16); }
+|                  T_OP_MAD32_BF16{ new_instr(OPC_MAD32_BF16); }
 
 cat3_imm_reg_opc:  T_OP_SHRM      { new_instr(OPC_SHRM); }
 |                  T_OP_SHLM      { new_instr(OPC_SHLM); }

@@ -186,6 +186,7 @@ static const struct test {
 
    INSTR_7XX(60070004_80136009, "mad32.u16 r1.x, (high)r2.y, (low)r3.z, (high)r4.w"),
    INSTR_7XX(60070004_40132009, "mad32.u16 r1.x, (low)r2.y, (high)r3.z, (low)r4.w"),
+   INSTR_7XX(61048004_000a2008, "mad32.bf16 r1.x, hr2.x, hr2.y, r2.z"),
    INSTR_7XX(61808000_04020400, "madsh.m16 r0.x, (last)r0.x, r0.y, (last)r0.z"),
    INSTR_7XX(64838806_04088406, "(nop3) sel.b32 r1.z, (last)r1.z, r1.w, (last)r2.x"),
    INSTR_7XX(6286880e_040ee002, "(nop3) mad.f32.mul2 r3.z, (neg)r0.z, r3.y, (last)r3.z"),

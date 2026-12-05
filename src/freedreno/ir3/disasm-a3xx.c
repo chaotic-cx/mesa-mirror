@@ -289,6 +289,7 @@ static const struct opc_info {
    OPC(3, OPC_MAD_F16_DIV2, mad.f16.div2),
    OPC(3, OPC_MAD_F32_DIV2, mad.f32.div2),
    OPC(3, OPC_MAD32_U16,    mad32.u16),
+   OPC(3, OPC_MAD32_BF16,   mad32.bf16),
 
    /* category 4: */
    OPC(4, OPC_RCP,          rcp),

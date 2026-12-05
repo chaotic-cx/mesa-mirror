@@ -320,6 +320,7 @@ static int parse_reg(const char *str)
 "wmm"                             return TOKEN(T_OP_WMM);
 "wmm.accu"                        return TOKEN(T_OP_WMM_ACCU);
 "mad32.u16"                       return TOKEN(T_OP_MAD32_U16);
+"mad32.bf16"                      return TOKEN(T_OP_MAD32_BF16);
 
                                   /* category 4: */
 "rcp"                             return TOKEN(T_OP_RCP);

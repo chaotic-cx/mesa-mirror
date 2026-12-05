@@ -353,6 +353,22 @@ SOFTWARE.
 	<field name="SRC3_MOD" pos="31" type="#hilo"/>
 </bitset>
 
+<bitset name="mad32.bf16" extends="#instruction-cat3-flex">
+	<gen min="700"/>  <!-- a740 -->
+	<!-- NOTE no rptN if all three srcs are GPR -->
+	<pattern pos="13">1</pattern>  <!-- AL OP -->
+	<pattern pos="46">0</pattern>  <!-- DEST_CONV -->
+	<pattern low="55" high="58">0010</pattern>   <!-- OPC -->
+	<derived name="FULL" expr="#true" type="bool"/>
+	<derived name="DST_CONV" expr="#false" type="bool"/>
+	<derived name="SRC1_HALF" expr="#true" type="bool" display="h"/>
+	<derived name="SRC2_HALF" expr="#true" type="bool" display="h"/>
+	<derived name="SRC3_HALF" expr="#false" type="bool" display="h"/>
+	<field name="SRC1_MOD" pos="14" type="bool" display="(neg)"/>
+	<field name="SRC2_MOD" pos="30" type="bool" display="(neg)"/>
+	<field name="SRC3_MOD" pos="31" type="bool" display="(neg)"/>
+</bitset>
+
 <bitset name="mad.f16.mul2" extends="#instruction-cat3">
 	<gen min="700"/>
 	<pattern pos="13">1</pattern>  <!-- AL OP -->
