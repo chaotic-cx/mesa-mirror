@@ -159,6 +159,10 @@ to_gen_reg_nr(jay_shader *s,
       }
 
       unsigned simd_offs_lanes = simd_offs * simd_width_instr;
+      if (I->op == JAY_OPCODE_BROADCAST_IMM && idx == 0) {
+         simd_offs_lanes = jay_broadcast_imm_lane(I);
+      }
+
       unsigned offs_in_subblock_lanes = simd_offs_lanes % simd_width_block;
       unsigned subblock_idx = simd_offs_lanes / simd_width_block;
 
@@ -577,8 +581,6 @@ emit(struct jay_codegen *jc,
 
    case JAY_OPCODE_BROADCAST_IMM: {
       if (gen->src[0].file != GEN_IMM) {
-         gen->src[0] = gen_element_offset(jc->devinfo, gen->src[0],
-                                          jay_broadcast_imm_lane(I));
          gen->src[0] = gen_restride(gen->src[0], 0, 1, 0);
       }
       break;
