@@ -262,7 +262,15 @@ pass(jay_function *func)
          } else {
             unsigned offset_B = jay_reg_offset_B(func->shader, I, 0);
 
-            jay_inst *add = jay_ADD(&b, JAY_TYPE_U16, a0, I->src[1], offset_B);
+            jay_inst *add;
+            if (jay_is_imm(I->src[1])) {
+               /* Fold now to avoid two immediates. */
+               add = jay_MOV(&b, a0,
+                             (offset_B + jay_as_uint(I->src[1])) & 0xffffu);
+               add->type = JAY_TYPE_U16;
+            } else {
+               add = jay_ADD(&b, JAY_TYPE_U16, a0, I->src[1], offset_B);
+            }
             add->uniform = !VxH;
             add->simd_split = I->simd_split;
             add->simd_offs = I->simd_offs;
