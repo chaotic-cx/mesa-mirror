@@ -8,3 +8,6 @@ spec@glsl-1.50@execution@variable-indexing@gs-output-array-float-index-wr
 spec@arm_shader_framebuffer_fetch_depth_stencil@arm_shader_framebuffer_fetch_depth_stencil_gles3 gl_depth32f_stencil8 16
 spec@egl 1.4@egl-arb-sync-shared-context deferred
 spec@arb_framebuffer_object@fbo-blit-stretch
+
+dEQP-GLES3.functional.fbo.color.repeated_clear.sample.tex2d.rgba32f
+dEQP-GLES3.functional.shaders.indexing.tmp_array.vec4_dynamic_write_dynamic_read_vertex

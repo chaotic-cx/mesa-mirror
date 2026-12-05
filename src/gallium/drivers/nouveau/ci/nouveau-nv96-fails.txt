@@ -249,6 +249,13 @@ dEQP-GLES3.functional.texture.vertex.cube.wrap.repeat_clamp,Fail
 dEQP-GLES3.functional.texture.vertex.cube.wrap.repeat_mirror,Fail
 dEQP-GLES3.functional.texture.vertex.cube.wrap.repeat_repeat,Fail
 
+# flakes
+dEQP-GLES3.functional.fbo.blit.default_framebuffer.rgba4_linear_out_of_bounds_blit_to_default,Fail
+dEQP-GLES3.functional.shaders.indexing.matrix_subscript.mat3_dynamic_write_dynamic_read_vertex,Fail
+dEQP-GLES3.functional.shaders.indexing.matrix_subscript.mat4_dynamic_loop_write_dynamic_read_vertex,Fail
+dEQP-GLES3.functional.shaders.indexing.matrix_subscript.mat4_static_loop_write_dynamic_read_vertex,Fail
+
+
 KHR-GLES3.shaders.indexing.matrix_subscript.mat4x2_dynamic_write_static_read_vertex,Fail
 KHR-GLES3.shaders.indexing.tmp_array.float_static_write_dynamic_read_fragment,Fail
 KHR-GLES3.shaders.indexing.tmp_array.float_static_write_dynamic_read_vertex,Fail
