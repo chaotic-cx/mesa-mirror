@@ -7,6 +7,7 @@
 #include "blorp_nir_builder.h"
 #include "brw/brw_compiler.h"
 #include "brw/brw_nir.h"
+#include "jay/jay.h"
 #include "dev/intel_debug.h"
 
 static debug_archiver *
@@ -46,6 +47,41 @@ blorp_nir_rt_write(nir_builder *b, UNUSED signed rt,
                    UNUSED struct intel_shader_info *info, UNUSED void *data)
 {
    return nir_load_push_data_intel(b, 1, 64, nir_imm_int(b, 0), .base = 0, .range = 8);
+}
+
+static intel_shader_bin *
+brw_or_jay_compile(struct blorp_context *blorp,
+                   const struct brw_compiler *compiler,
+                   struct brw_compile_params *brw_params)
+{
+   struct nir_shader *nir = brw_params->nir;
+
+   /* TODO: .debug_flag = DEBUG_BLORP on Jay */
+
+   if (intel_use_jay(compiler->devinfo, nir)) {
+      char *error_str = NULL;
+      struct jay_compile_params jay_params = {
+         .mem_ctx = brw_params->mem_ctx,
+         .nir = nir,
+         .key = (union brw_any_prog_key *)brw_params->key,
+         .source_hash = brw_params->source_hash,
+         .push_layout = brw_params->push_layout,
+         .cs = {
+            .uses_btd_stack_ids = brw_params->cs.uses_btd_stack_ids,
+            .dispatch = brw_params->cs.dispatch,
+            .push = brw_params->cs.push,
+            .force_simd32 = brw_params->cs.force_simd32,
+         },
+         .fs = {
+            .mue_map = NULL,
+         },
+         .archiver = brw_params->archiver,
+         .error_str = &error_str,
+      };
+      return jay_compile(compiler->devinfo, &jay_params);
+   } else {
+      return brw_compile(compiler, brw_params);
+   }
 }
 
 static struct blorp_program
@@ -105,7 +141,7 @@ blorp_compile_fs_brw(struct blorp_context *blorp, void *mem_ctx,
       .archiver = archiver,
    };
 
-   const intel_shader_bin *bin = brw_compile(compiler, &params);
+   const intel_shader_bin *bin = brw_or_jay_compile(blorp, compiler, &params);
    assert(bin != NULL);
    const void *kernel = bin->code;
 
@@ -147,7 +183,7 @@ blorp_compile_vs_brw(struct blorp_context *blorp, void *mem_ctx,
       .archiver = archiver,
    };
 
-   const intel_shader_bin *bin = brw_compile(compiler, &params);
+   const intel_shader_bin *bin = brw_or_jay_compile(blorp, compiler, &params);
    assert(bin != NULL);
    const void *kernel = bin->code;
 
@@ -269,7 +305,7 @@ blorp_compile_cs_brw(struct blorp_context *blorp, void *mem_ctx,
       .archiver = archiver,
    };
 
-   const intel_shader_bin *bin = brw_compile(compiler, &params);
+   const intel_shader_bin *bin = brw_or_jay_compile(blorp, compiler, &params);
    assert(bin != NULL);
    const void *kernel = bin->code;
 
