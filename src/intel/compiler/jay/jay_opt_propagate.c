@@ -211,6 +211,7 @@ propagate_forwards(jay_function *f)
              */
             if ((I->src[s].file == def->src[0].file) ||
                 (s <= I->num_srcs - I->predication &&
+                 !(s == 0 && jay_opcode_infos[I->op].shuffle) &&
                  !(I->src[s].file == UFLAG && !jay_is_imm(def->src[0])) &&
                  !(I->src[s].file == FLAG) &&
                  !(I->predication &&
@@ -226,8 +227,7 @@ propagate_forwards(jay_function *f)
                   def->src[0].file != UGPR ||
                   (jay_type_size_bits(jay_src_type(I, s)) ==
                       jay_type_size_bits(def->type) &&
-                   def->type == I->type &&
-                   !jay_opcode_infos[I->op].shuffle)) &&
+                   def->type == I->type)) &&
                  !(jay_is_imm(def->src[0]) &&
                    jay_type_size_bits(jay_src_type(I, s)) == 8))) {
 
