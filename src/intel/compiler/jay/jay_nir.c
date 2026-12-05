@@ -811,7 +811,7 @@ jay_process_nir(const struct intel_device_info *devinfo,
       brw_nir_opt_vectorize_urb(pt);
       nir_lower_gs_intrinsics(nir, 0);
 
-      jay_populate_shader_info(devinfo, nir, info, key, NULL);
+      jay_populate_shader_info(devinfo, info, params, NULL);
 
       /* Get constant offsets out of the way for proper clip/cull handling */
       JAY_NIR_PASS(nir_lower_io_to_scalar, nir_var_shader_out, NULL, NULL);
@@ -1014,7 +1014,7 @@ jay_process_nir(const struct intel_device_info *devinfo,
       /* Do this before lower_fs_config_intel so that the pass has the right
        * information.
        */
-      jay_populate_shader_info(devinfo, nir, info, key, fs_perprim);
+      jay_populate_shader_info(devinfo, info, params, fs_perprim);
 
       /* Although its not required by the spec, other vendors mask out helper
        * lanes entirely unless the shader uses derivatives. Some applications
@@ -1333,7 +1333,7 @@ jay_process_nir_for_simd(const struct intel_device_info *devinfo,
          }
       }
    } else {
-      jay_populate_shader_info(devinfo, nir, info, params->key, NULL);
+      jay_populate_shader_info(devinfo, info, params, NULL);
    }
 
    /* This must be the very last pass since nir_print itself will reindex! */

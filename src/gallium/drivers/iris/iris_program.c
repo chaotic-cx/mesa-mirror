@@ -97,6 +97,8 @@ iris_backend_compile(const struct iris_screen *screen,
       };
       if (mesa_shader_stage_is_compute(nir->info.stage))
          jc_params.cs.push = params->cs.push;
+      else if (nir->info.stage == MESA_SHADER_FRAGMENT)
+         jc_params.fs.vue_map = params->fs.vue_map;
 
       intel_shader_bin *bin = jay_compile(devinfo, &jc_params);
 

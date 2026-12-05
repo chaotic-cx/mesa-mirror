@@ -5270,9 +5270,7 @@ jay_compile(const struct intel_device_info *devinfo,
    void *mem_ctx = params->mem_ctx;
    nir_shader *nir = params->nir;
 
-   struct jay_fs_perprim_data fs_perprim = {
-      .mue = params->fs.mue_map,
-   };
+   struct jay_fs_perprim_data fs_perprim = {};
 
    struct intel_shader_info info = {
       .source_hash = params->source_hash,

@@ -2089,6 +2089,8 @@ anv_shader_compile_jay(const struct intel_device_info *devinfo, void *mem_ctx,
       .source_hash = params->source_hash,
       .simd_override = params->simd_override,
       .push_layout = params->push_layout,
+      .fs.vue_map =
+         nir->info.stage == MESA_SHADER_FRAGMENT ? params->fs.vue_map : NULL,
       .fs.mue_map =
          nir->info.stage == MESA_SHADER_FRAGMENT ? params->fs.mue_map : NULL,
       .archiver = shader_data->archiver,
