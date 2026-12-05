@@ -9754,7 +9754,7 @@
         "description": "d3d12: flush stream output fill buffer before SOSetTargets",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cab0ed52e8c46f464d00611286f0a2bc4706a442",
         "notes": null
