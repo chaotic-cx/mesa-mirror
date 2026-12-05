@@ -303,7 +303,7 @@ presentation_handle_sync_output(void *data,
 }
 
 static void
-feedback_fini(struct loader_wayland_presentation_feedback_data *fd)
+feedback_fini_locked(struct loader_wayland_presentation_feedback_data *fd)
 {
    if (fd->tracing)
       free(fd->buffer_name);
@@ -311,6 +311,16 @@ feedback_fini(struct loader_wayland_presentation_feedback_data *fd)
    wp_presentation_feedback_destroy(fd->feedback);
    list_del(&fd->link);
    free(fd);
+}
+
+static void
+feedback_fini(struct loader_wayland_presentation_feedback_data *fd)
+{
+   struct loader_wayland_presentation *pres = fd->presentation;
+
+   simple_mtx_lock(&pres->outstanding_lock);
+   feedback_fini_locked(fd);
+   simple_mtx_unlock(&pres->outstanding_lock);
 }
 
 static void
@@ -380,6 +390,7 @@ loader_wayland_wrap_presentation(struct loader_wayland_presentation *lpf,
    lpf->presented_callback = presented_callback;
    lpf->discarded_callback = discarded_callback;
    lpf->teardown_callback = teardown_callback;
+   simple_mtx_init(&lpf->outstanding_lock, mtx_plain);
    list_inithead(&lpf->outstanding_list);
 }
 
@@ -391,12 +402,15 @@ loader_wayland_presentation_destroy(struct loader_wayland_presentation *pres)
    if (pres->presentation == NULL)
       return;
 
+   simple_mtx_lock(&pres->outstanding_lock);
    LIST_FOR_EACH_ENTRY_SAFE(fb, tmp, &pres->outstanding_list, link) {
       if (pres->teardown_callback)
          pres->teardown_callback(fb->callback_data);
 
-      feedback_fini(fb);
+      feedback_fini_locked(fb);
    }
+   simple_mtx_unlock(&pres->outstanding_lock);
+   simple_mtx_destroy(&pres->outstanding_lock);
    wl_proxy_wrapper_destroy(pres->presentation);
    pres->presentation = NULL;
 }
@@ -433,5 +447,9 @@ loader_wayland_presentation_feedback(struct loader_wayland_presentation *pres,
    wp_presentation_feedback_add_listener(fd->feedback,
                                          &pres_feedback_listener,
                                          fd);
+
+   /* A dispatcher may be removing an older feedback entry. */
+   simple_mtx_lock(&pres->outstanding_lock);
    list_add(&fd->link, &pres->outstanding_list);
+   simple_mtx_unlock(&pres->outstanding_lock);
 }

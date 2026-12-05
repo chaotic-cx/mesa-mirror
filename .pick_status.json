@@ -5954,7 +5954,7 @@
         "description": "loader/wayland: lock the outstanding presentation feedback list",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "336cbc499faedd30a1131be98a32f3f1a451bfca",
         "notes": null
