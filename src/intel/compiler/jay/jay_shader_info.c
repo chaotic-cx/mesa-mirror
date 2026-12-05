@@ -188,7 +188,9 @@ calculate_urb_setup(const struct intel_device_info *devinfo,
       key->mesh_input == INTEL_NEVER ? 0 : VARYING_BIT_PRIMITIVE_ID;
    const uint64_t inputs_read =
       nir->info.inputs_read &
-      (~nir->info.per_primitive_inputs | per_vert_primitive_id);
+      (~nir->info.per_primitive_inputs | per_vert_primitive_id) &
+      BRW_FS_VARYING_INPUT_MASK &
+      ~BRW_VUE_HEADER_VARYING_MASK;
    const uint64_t per_primitive_header_bits =
       VARYING_BIT_PRIMITIVE_SHADING_RATE |
       VARYING_BIT_LAYER |
