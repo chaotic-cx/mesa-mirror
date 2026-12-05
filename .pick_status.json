@@ -9624,7 +9624,7 @@
         "description": "d3d12: Fix off-by-one Y coordinate in flipped MSAA stencil resolve",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9003735b9141fb156d3b2e1133b94cdf14f63424",
         "notes": null
