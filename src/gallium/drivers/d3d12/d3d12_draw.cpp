@@ -1032,6 +1032,7 @@ d3d12_draw_vbo(struct pipe_context *pctx,
    }
    if (!validate_stream_output_targets(ctx)) {
       debug_printf("validate_stream_output_targets() failed\n");
+      pipe_resource_reference(&patched_indirect.buffer, NULL);
       return;
    }
 
@@ -1391,6 +1392,35 @@ prepare_compute_pipeline_state(struct d3d12_context *ctx)
    if (!ctx->current_compute_pso || ctx->state_dirty & D3D12_DIRTY_COMPUTE_PSO)
       ctx->current_compute_pso = d3d12_get_compute_pipeline_state(ctx);
    return ctx->current_compute_pso != nullptr;
+}
+
+bool
+d3d12_prepare_compute_transform(struct d3d12_context *ctx,
+                                struct d3d12_shader_selector *cs,
+                                bool indirect)
+{
+   if (!cs)
+      return false;
+
+   ctx->base.bind_compute_state(&ctx->base, cs);
+
+   struct pipe_grid_info grid = {};
+   grid.block[0] = grid.block[1] = grid.block[2] = 1;
+   grid.grid[0] = grid.grid[1] = grid.grid[2] = 1;
+   if (!d3d12_select_compute_shader_variants(ctx, &grid) ||
+       !prepare_compute_pipeline_state(ctx))
+      return false;
+
+   if (indirect) {
+      assert(!BITSET_TEST(cs->initial->info.system_values_read, SYSTEM_VALUE_NUM_WORKGROUPS));
+      struct d3d12_cmd_signature_key cmd_sig_key;
+      memset(&cmd_sig_key, 0, sizeof(cmd_sig_key));
+      cmd_sig_key.compute = 1;
+      cmd_sig_key.multi_draw_stride = sizeof(D3D12_DISPATCH_ARGUMENTS);
+      return d3d12_get_cmd_signature(ctx, &cmd_sig_key) != nullptr;
+   }
+
+   return true;
 }
 
 bool

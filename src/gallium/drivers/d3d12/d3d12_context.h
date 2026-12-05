@@ -387,6 +387,11 @@ d3d12_draw_vbo(struct pipe_context *pctx,
                unsigned num_draws);
 
 bool
+d3d12_prepare_compute_transform(struct d3d12_context *ctx,
+                                struct d3d12_shader_selector *cs,
+                                bool indirect);
+
+bool
 d3d12_launch_grid_internal(struct d3d12_context *ctx,
                            const struct pipe_grid_info *info);
 
