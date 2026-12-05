@@ -5434,7 +5434,7 @@
         "description": "brw: Handle VARYING_BIT_PRIMITIVE_ID when using previous stage VUE map",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c88e30f0e4b8e31ce82e6b6b7d5bce8e78492e65",
         "notes": null
