@@ -37,6 +37,12 @@ fn nir_opts(arch: u8, merge_wg: bool) -> nir_shader_compiler_options {
         lower_bitfield_extract16: true,
         has_bitfield_select: true,
 
+        has_rotate8: true,
+        has_rotate16: true,
+        // In v11 32-bit shift/lops are on the CVT, we're better off with the
+        // lowered version instead of using the SFU.
+        has_rotate32: arch <= 10,
+
         lower_pack_64_4x16: true,
         lower_pack_half_2x16: true,
         lower_pack_unorm_2x16: true,
