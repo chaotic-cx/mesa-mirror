@@ -881,7 +881,9 @@ pick_regs(jay_ra_state *ra,
    bool eot = jay_is_early_eot_send(ra->b.shader, I) && file != FLAG;
    bool allow_split = !jay_is_send_like(I) &&
                       I->op != JAY_OPCODE_DPAS &&
-                      I->op != JAY_OPCODE_SLICE_REPACK;
+                      I->op != JAY_OPCODE_SLICE_REPACK &&
+                      !(I->op == JAY_OPCODE_SHUFFLE && is_src &&
+                        jay_defs_equivalent(var, I->src[0]));
    unsigned split = I->simd_split;
    struct affinity affinity =
       ra->phi_web[phi_web_find(ra->phi_web, jay_channel(var, 0))].affinity;
