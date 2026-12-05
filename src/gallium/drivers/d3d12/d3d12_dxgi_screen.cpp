@@ -73,7 +73,7 @@ get_dxgi_factory()
 static IDXGIAdapter3 *
 choose_dxgi_adapter(IDXGIFactory4 *factory, LUID *adapter)
 {
-   IDXGIAdapter3 *ret;
+   IDXGIAdapter3 *ret = NULL;
    if (adapter) {
       if (SUCCEEDED(factory->EnumAdapterByLuid(*adapter,
                                                IID_PPV_ARGS(&ret))))
@@ -87,6 +87,30 @@ choose_dxgi_adapter(IDXGIFactory4 *factory, LUID *adapter)
          return ret;
       debug_printf("D3D12: failed to enum warp adapter\n");
       return NULL;
+   }
+
+   const char *adapter_name = os_get_option("MESA_D3D12_DEFAULT_ADAPTER_NAME");
+   if (adapter_name && adapter_name[0]) {
+      wchar_t adapter_name_w[sizeof(DXGI_ADAPTER_DESC1::Description) / sizeof(WCHAR)];
+      if (MultiByteToWideChar(CP_ACP, 0, adapter_name, -1,
+                              adapter_name_w, (int)ARRAY_SIZE(adapter_name_w)) > 0) {
+         IDXGIAdapter1 *adapter1 = NULL;
+         for (UINT i = 0; SUCCEEDED(factory->EnumAdapters1(i, &adapter1)); ++i) {
+            DXGI_ADAPTER_DESC1 desc = {};
+            HRESULT hr = E_FAIL;
+            if (SUCCEEDED(adapter1->GetDesc1(&desc))) {
+               desc.Description[ARRAY_SIZE(desc.Description) - 1] = L'\0';
+               if (FindStringOrdinal(FIND_FROMSTART, desc.Description, -1,
+                                     adapter_name_w, -1, TRUE) >= 0) {
+                  hr = adapter1->QueryInterface(IID_PPV_ARGS(&ret));
+               }
+            }
+            adapter1->Release();
+            if (SUCCEEDED(hr))
+               return ret;
+         }
+      }
+      debug_printf("D3D12: Couldn't find an adapter containing the substring (%s)\n", adapter_name);
    }
 
    // The first adapter is the default

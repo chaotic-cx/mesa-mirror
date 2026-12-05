@@ -59,48 +59,61 @@ get_dxcore_factory()
    return factory;
 }
 
+#ifdef _WIN32
+static unsigned char
+ascii_tolower(unsigned char c)
+{
+   return (c >= 'A' && c <= 'Z') ? (unsigned char)(c + ('a' - 'A')) : c;
+}
+#endif
+
+static bool
+adapter_name_matches(const char *desc, const char *adapter_name)
+{
+#ifndef _WIN32
+   return strcasestr(desc, adapter_name) != NULL;
+#else
+   if (!*adapter_name)
+      return true;
+
+   for (; *desc; ++desc) {
+      size_t i = 0;
+      while (adapter_name[i] && desc[i] &&
+             ascii_tolower((unsigned char)desc[i]) ==
+             ascii_tolower((unsigned char)adapter_name[i])) {
+         ++i;
+      }
+      if (!adapter_name[i])
+         return true;
+      if (!desc[i])
+         return false;
+   }
+
+   return false;
+#endif
+}
+
 static IDXCoreAdapter *
 choose_dxcore_adapter_from_list(IDXCoreAdapterList *list)
 {
    IDXCoreAdapter *adapter = nullptr;
 
-#ifndef _WIN32
    // Pick the user selected adapter if any
    const char *adapter_name = os_get_option("MESA_D3D12_DEFAULT_ADAPTER_NAME");
    if (adapter_name) {
-      for (unsigned i=0; i<list->GetAdapterCount(); i++) {
+      for (unsigned i = 0; i < list->GetAdapterCount(); ++i) {
          if (SUCCEEDED(list->GetAdapter(i, &adapter))) {
-
-            size_t desc_size;
-            if (!SUCCEEDED(adapter->GetPropertySize(DXCoreAdapterProperty::DriverDescription, &desc_size))) {
-               adapter->Release();
-               continue;
-            }
-
-            char *desc = (char*)malloc(desc_size);
-            if (!desc) {
-               adapter->Release();
-               continue;
-            }
-
-            if (!SUCCEEDED(adapter->GetProperty(DXCoreAdapterProperty::DriverDescription, desc_size, desc))) {
-               free(desc);
-               adapter->Release();
-               continue;
-            }
-
-            if (strcasestr(desc, adapter_name)) {
-               free(desc);
+            char desc[sizeof(d3d12_dxcore_screen::description) + 1] = {};
+            if (SUCCEEDED(adapter->GetProperty(DXCoreAdapterProperty::DriverDescription,
+                                               sizeof(d3d12_dxcore_screen::description),
+                                               desc)) &&
+                adapter_name_matches(desc, adapter_name))
                return adapter;
-            } else {
-               free(desc);
-               adapter->Release();
-            }
+            adapter->Release();
          }
       }
       debug_printf("D3D12: Couldn't find an adapter containing the substring (%s)\n", adapter_name);
    }
-#endif
 
    // Adapter not specified or not found, so pick an integrated adapter if possible
    for (unsigned i = 0; i < list->GetAdapterCount(); ++i) {
