@@ -9634,7 +9634,7 @@
         "description": "d3d12: Dirty compute shader stage in d3d12_memory_barrier()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "65a16a568c5972b657963ad95c73c71b23f5fd0b",
         "notes": null
