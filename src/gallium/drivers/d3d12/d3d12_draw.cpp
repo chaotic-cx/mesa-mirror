@@ -1230,13 +1230,18 @@ d3d12_draw_vbo(struct pipe_context *pctx,
       if (ctx->cmdlist_dirty & D3D12_DIRTY_STREAM_OUTPUT) {
          d3d12_batch_reference_resource(batch, so_buffer, true);
          d3d12_batch_reference_resource(batch, fill_buffer, true);
+         /* Workaround for a D3D12 driver bug (observed on NVIDIA) where
+          * rebinding SO targets in the same command list can read a stale
+          * BufferFilledSizeLocation without an intervening barrier; the
+          * accumulated STREAM_OUT transition below implicitly promotes from
+          * COMMON.
+          */
+         d3d12_transition_resource_state(ctx, fill_buffer, D3D12_RESOURCE_STATE_COMMON, D3D12_TRANSITION_FLAG_NONE);
       }
 
       d3d12_transition_resource_state(ctx, so_buffer, D3D12_RESOURCE_STATE_STREAM_OUT, D3D12_TRANSITION_FLAG_ACCUMULATE_STATE);
       d3d12_transition_resource_state(ctx, fill_buffer, D3D12_RESOURCE_STATE_STREAM_OUT, D3D12_TRANSITION_FLAG_ACCUMULATE_STATE);
    }
-   if (ctx->cmdlist_dirty & D3D12_DIRTY_STREAM_OUTPUT)
-      ctx->cmdlist->SOSetTargets(0, 4, so_buffer_views);
 
    for (int i = 0; i < ctx->fb.nr_cbufs; ++i) {
       struct d3d12_surface *surf = ctx->fb_cbufs[i];
@@ -1281,6 +1286,9 @@ d3d12_draw_vbo(struct pipe_context *pctx,
    }
 
    d3d12_apply_resource_states(ctx, false);
+
+   if (ctx->cmdlist_dirty & D3D12_DIRTY_STREAM_OUTPUT)
+      ctx->cmdlist->SOSetTargets(0, 4, so_buffer_views);
 
    for (unsigned i = 0; i < num_root_descriptors; ++i)
       ctx->cmdlist->SetGraphicsRootDescriptorTable(root_desc_indices[i], root_desc_tables[i]);
