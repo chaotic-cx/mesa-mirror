@@ -534,7 +534,7 @@
         "description": "nir: Fix endless loop when both local ID lowerings are enabled",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "2ecb7a9e1848ccb655333d52c13dd140aee1bcaa",
         "notes": null

@@ -648,6 +648,10 @@ lower_compute_system_value_instr(nir_builder *b,
       return NULL;
 
    case nir_intrinsic_load_local_invocation_index:
+      /* The caller wants the id from the index, so the index stays. */
+      if (options && options->lower_cs_local_id_to_index)
+         return NULL;
+
       /* If lower_cs_local_index_to_id is true, then we replace
        * local_invocation_index with a formula based on local_invocation_id.
        */
