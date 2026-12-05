@@ -1622,13 +1622,25 @@ static void
 update_so_fill_buffer_count(struct d3d12_context *ctx,
                             struct pipe_resource *fill_buffer,
                             unsigned fill_buffer_offset,
-                            unsigned value)
+                            uint32_t value)
 {
-   struct pipe_transfer *transfer = NULL;
-   uint32_t *ptr = (uint32_t *)pipe_buffer_map_range(&ctx->base, fill_buffer,
-      fill_buffer_offset, sizeof(uint32_t), PIPE_MAP_WRITE, &transfer);
-   *ptr = value;
-   pipe_buffer_unmap(&ctx->base, transfer);
+   struct pipe_resource *src_buf = NULL;
+   struct pipe_resource *releasebuf = NULL;
+   unsigned src_offset = 0;
+
+   u_upload_data(ctx->base.stream_uploader, 0, sizeof(value), 4,
+                 &value, &src_offset, &src_buf, &releasebuf);
+   pipe_resource_release(&ctx->base, releasebuf);
+   if (!src_buf)
+      return;
+
+   u_upload_unmap(ctx->base.stream_uploader);
+   if (ctx->current_predication)
+      ctx->cmdlist->SetPredication(nullptr, 0, D3D12_PREDICATION_OP_EQUAL_ZERO);
+   pipe_buffer_copy(&ctx->base, fill_buffer, src_buf,
+                    fill_buffer_offset, src_offset, sizeof(value));
+   if (ctx->current_predication)
+      d3d12_enable_predication(ctx);
 }
 
 static void
