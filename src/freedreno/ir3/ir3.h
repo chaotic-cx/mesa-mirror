@@ -199,10 +199,15 @@ typedef enum ir3_register_flags {
     * (ss) to synchronize like any scalar ALU result.
     */
    IR3_REG_UNIFORM = BIT(24),
+
+   /* Some instructions have can either take the high or low 16b in a 32b reg.
+    * Encoded the same as the (neg) bit.
+    */
+   IR3_REG_HI = BIT(25),
 } ir3_register_flags;
 
 #define IR3_REG_SRC_MODS (IR3_REG_FNEG | IR3_REG_FABS | IR3_REG_SNEG | \
-                          IR3_REG_SABS | IR3_REG_BNOT)
+                          IR3_REG_SABS | IR3_REG_BNOT | IR3_REG_HI)
 
 struct ir3_register {
    BITMASK_ENUM(ir3_register_flags) flags;

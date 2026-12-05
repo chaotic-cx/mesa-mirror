@@ -98,6 +98,8 @@ static void print_token(FILE *file, int type, YYSTYPE value)
 %token <tok> T_ABS
 %token <tok> T_R
 %token <tok> T_LAST
+%token <tok> T_HI
+%token <tok> T_LO
 
 %token <tok> T_HR
 %token <tok> T_HC
@@ -259,6 +261,7 @@ static void print_token(FILE *file, int type, YYSTYPE value)
 %token <tok> T_OP_DP4ACC
 %token <tok> T_OP_WMM
 %token <tok> T_OP_WMM_ACCU
+%token <tok> T_OP_MAD32_U16
 
 /* category 4: */
 %token <tok> T_OP_RCP
@@ -862,6 +865,7 @@ cat3_opc:          T_OP_MAD_F16 T_MUL2 { new_instr(OPC_MAD_F16_MUL2); }
 |                  T_OP_MAD_F32   { new_instr(OPC_MAD_F32); }
 |                  T_OP_SEL_F16   { new_instr(OPC_SEL_F16); }
 |                  T_OP_SEL_F32   { new_instr(OPC_SEL_F32); }
+|                  T_OP_MAD32_U16 { new_instr(OPC_MAD32_U16); }
 
 cat3_imm_reg_opc:  T_OP_SHRM      { new_instr(OPC_SHRM); }
 |                  T_OP_SHLM      { new_instr(OPC_SHLM); }
@@ -1394,6 +1398,8 @@ dst_reg:           dst                 { $1->flags |= IR3_REG_R; }
 
 src_reg_flag:      T_ABSNEG       { rflags.flags |= IR3_REG_ABS|IR3_REG_NEGATE; }
 |                  T_NEG          { rflags.flags |= IR3_REG_NEGATE; }
+|                  T_HI           { rflags.flags |= IR3_REG_HI; }
+|                  T_LO           { }
 |                  T_NOT          { rflags.flags |= IR3_REG_BNOT; }
 |                  T_ABS          { rflags.flags |= IR3_REG_ABS; }
 |                  T_R            { rflags.flags |= IR3_REG_R; }

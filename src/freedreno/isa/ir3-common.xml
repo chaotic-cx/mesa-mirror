@@ -346,6 +346,11 @@ SOFTWARE.
 	<value val="3" display="(absneg)"/>
 </enum>
 
+<enum name="#hilo">
+	<value val="0" display="(low)"/>
+	<value val="1" display="(high)"/>
+</enum>
+
 <enum name="#flut">
 	<doc>int to float lookup table</doc>
 	<value val="0"  display="(0.0)"/>

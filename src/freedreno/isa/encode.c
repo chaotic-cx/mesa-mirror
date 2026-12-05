@@ -110,7 +110,7 @@ static inline unsigned
 extract_ABSNEG(const struct ir3_register *reg)
 {
 	// TODO generate enums for this:
-	if (reg->flags & (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT)) {
+	if (reg->flags & (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI)) {
 		if (reg->flags & (IR3_REG_FABS | IR3_REG_SABS)) {
 			return 3; // ABSNEG
 		} else {

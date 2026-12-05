@@ -103,6 +103,7 @@ combine_flags(unsigned *dstflags, struct ir3_instruction *src)
    *dstflags |= srcflags & IR3_REG_RELATIV;
    *dstflags |= srcflags & IR3_REG_ARRAY;
    *dstflags |= srcflags & IR3_REG_SHARED;
+   *dstflags |= srcflags & IR3_REG_HI;
 
    /* if src of the src is boolean we can drop the (abs) since we know
     * the source value is already a postitive integer.  This cleans

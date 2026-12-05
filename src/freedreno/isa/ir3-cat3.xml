@@ -154,12 +154,12 @@ SOFTWARE.
 	<derived name="SRC2_HALF" expr="#multisrc-half" type="bool" display="h"/>
 	<derived name="SRC3_HALF" expr="#multisrc-half" type="bool" display="h"/>
 	<encode>
-		<map name="SRC1_MOD">!!(src->srcs[0]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT))</map>
+		<map name="SRC1_MOD">!!(src->srcs[0]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI))</map>
 		<map name="SRC1_R">extract_SRC1_R(src)</map>
 		<map name="SRC2_R">extract_SRC2_R(src)</map>
 		<map name="SRC3_R">!!(src->srcs[2]->flags &amp; IR3_REG_R)</map>
-		<map name="SRC2_MOD">!!(src->srcs[1]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT))</map>
-		<map name="SRC3_MOD">!!(src->srcs[2]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT))</map>
+		<map name="SRC2_MOD">!!(src->srcs[1]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI))</map>
+		<map name="SRC3_MOD">!!(src->srcs[2]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI))</map>
 		<map name="SRC1">src->srcs[0]</map>
 	</encode>
 </bitset>
@@ -336,6 +336,21 @@ SOFTWARE.
 	<pattern pos="13">0</pattern>  <!-- AL OP -->
 	<pattern low="55" high="58">1111</pattern>   <!-- OPC -->
 	<derived name="FULL" expr="#true" type="bool"/>
+</bitset>
+
+<bitset name="mad32.u16" extends="#instruction-cat3-flex">
+	<gen min="700"/>  <!-- unsure, might have existed earlier -->
+	<pattern pos="13">1</pattern>  <!-- AL OP -->
+	<pattern pos="46">0</pattern>  <!-- DEST_CONV -->
+	<pattern low="55" high="58">0000</pattern>   <!-- OPC -->
+	<derived name="FULL" expr="#true" type="bool"/>
+	<derived name="DST_CONV" expr="#false" type="bool"/>
+	<derived name="SRC1_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC2_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC3_HALF" expr="#false" type="bool" display="h"/>
+	<field name="SRC1_MOD" pos="14" type="#hilo"/>
+	<field name="SRC2_MOD" pos="30" type="#hilo"/>
+	<field name="SRC3_MOD" pos="31" type="#hilo"/>
 </bitset>
 
 <bitset name="mad.f16.mul2" extends="#instruction-cat3">

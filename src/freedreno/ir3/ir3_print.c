@@ -349,7 +349,14 @@ static void
 print_reg_name(struct log_stream *stream, struct ir3_instruction *instr,
                struct ir3_register *reg, bool dest)
 {
-   if ((reg->flags & (IR3_REG_FABS | IR3_REG_SABS)) &&
+   if (instr->opc == OPC_MAD32_U16) {
+      /* Special case, so far only applies to this one instruction: */
+      if (reg->flags & IR3_REG_HI) {
+         mesa_log_stream_printf(stream, "(high)");
+      } else {
+         mesa_log_stream_printf(stream, "(low)");
+      }
+   } else if ((reg->flags & (IR3_REG_FABS | IR3_REG_SABS)) &&
        (reg->flags & (IR3_REG_FNEG | IR3_REG_SNEG)))
       mesa_log_stream_printf(stream, "(absneg)");
    else if (reg->flags & (IR3_REG_FNEG | IR3_REG_SNEG))
