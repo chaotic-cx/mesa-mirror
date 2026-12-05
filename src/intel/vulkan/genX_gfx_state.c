@@ -1904,10 +1904,12 @@ update_blend_state(struct anv_gfx_dynamic_state *hw_state,
       bool ignores_logic_op =
          vk_format_is_float(gfx->color_att[att].vk_format) ||
          vk_format_is_srgb(gfx->color_att[att].vk_format);
-      SET(BLEND_STATE, blend.rts[rt].LogicOpFunction,
-                       vk_to_intel_logic_op[dyn->cb.logic_op]);
-      SET(BLEND_STATE, blend.rts[rt].LogicOpEnable,
-                       dyn->cb.logic_op_enable && !ignores_logic_op);
+      bool logic_op_enable = dyn->cb.logic_op_enable && !ignores_logic_op;
+      SET(BLEND_STATE, blend.rts[rt].LogicOpEnable, logic_op_enable);
+      if (logic_op_enable) {
+         SET(BLEND_STATE, blend.rts[rt].LogicOpFunction,
+                          vk_to_intel_logic_op[dyn->cb.logic_op]);
+      }
 
       SET(BLEND_STATE, blend.rts[rt].ColorClampRange, COLORCLAMP_RTFORMAT);
       SET(BLEND_STATE, blend.rts[rt].PreBlendColorClampEnable, true);
