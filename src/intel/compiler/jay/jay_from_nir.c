@@ -2774,16 +2774,20 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       jay_def icp_handles = tcs ? tcs->icp_handles : gs->icp_handles;
       nir_src vertex_id = intr->src[0];
 
-      if (nir_src_is_const(vertex_id)) {
-         jay_copy(b, dst, jay_extract(icp_handles, nir_src_as_uint(vertex_id)));
+      if (nir_src_is_const(vertex_id) || jay_num_values(icp_handles) == 1) {
+         unsigned idx =
+            nir_src_is_const(vertex_id) ? nir_src_as_uint(vertex_id) : 0;
+         jay_copy(b, dst, jay_extract(icp_handles, idx));
       } else {
          jay_def addr = nj_src(b, vertex_id);
 
-         if (tcs) {
-            addr = jay_SHL_u32(b, addr, shift);
-         } else if (gs && s->info.gs.invocations == 1) {
-            addr =
-               jay_MAD_u32(b, jay_SHL_u32(b, lane_id(b), 2), addr, 1u << shift);
+         if (tcs || s->info.gs.invocations == 1) {
+            if (jay_is_uniform(addr)) {
+               addr = jay_SHL_u32(b, addr, shift);
+            } else {
+               addr = jay_MAD_u32(b, jay_SHL_u32(b, lane_id(b), 2u), addr,
+                                  1u << shift);
+            }
          } else {
             addr = jay_SHL_u32(b, addr, 2u);
          }
