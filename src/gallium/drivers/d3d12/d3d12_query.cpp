@@ -155,7 +155,7 @@ d3d12_create_query(struct pipe_context *pctx,
       }
       if (FAILED(screen->dev->CreateQueryHeap(&desc,
                                               IID_PPV_ARGS(&query->subqueries[i].query_heap)))) {
-         FREE(query);
+         d3d12_destroy_query(query);
          return NULL;
       }
 
@@ -163,6 +163,10 @@ d3d12_create_query(struct pipe_context *pctx,
       unsigned buffer_size = query->subqueries[i].query_size * query->subqueries[i].num_queries;
       u_suballocator_alloc(&ctx->query_allocator, buffer_size, 256,
                            &query->subqueries[i].buffer_offset, &query->subqueries[i].buffer);
+      if (!query->subqueries[i].buffer) {
+         d3d12_destroy_query(query);
+         return NULL;
+      }
 
       query->subqueries[i].active = (query_type == PIPE_QUERY_TIMESTAMP);
    }
@@ -173,10 +177,13 @@ d3d12_create_query(struct pipe_context *pctx,
 void
 d3d12_destroy_query(struct d3d12_query *query)
 {
-   pipe_resource *predicate = &query->predicate->base.b;
-   pipe_resource_reference(&predicate, NULL);
+   if (query->predicate) {
+      pipe_resource *predicate = &query->predicate->base.b;
+      pipe_resource_reference(&predicate, NULL);
+   }
    for (unsigned i = 0; i < num_sub_queries(query->type, query->index); ++i) {
-      query->subqueries[i].query_heap->Release();
+      if (query->subqueries[i].query_heap)
+         query->subqueries[i].query_heap->Release();
       pipe_resource_reference(&query->subqueries[i].buffer, NULL);
    }
    FREE(query);
