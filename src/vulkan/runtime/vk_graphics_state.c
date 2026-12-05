@@ -1023,8 +1023,13 @@ vk_color_blend_state_init(struct vk_color_blend_state *cb,
    if (!cb_info)
       return;
 
-   cb->logic_op_enable = cb_info->logicOpEnable;
-   cb->logic_op = cb_info->logicOp;
+   if (!IS_DYNAMIC(CB_LOGIC_OP_ENABLE))
+      cb->logic_op_enable = cb_info->logicOpEnable;
+
+   if (!IS_DYNAMIC(CB_LOGIC_OP) &&
+       (cb->logic_op_enable || IS_DYNAMIC(CB_LOGIC_OP_ENABLE)) &&
+       (uint32_t)cb_info->logicOp <= VK_LOGIC_OP_SET)
+      cb->logic_op = cb_info->logicOp;
 
    /* Per spec, attachmentCount and pAttachments are ignored if
     * BLEND_ENABLES, BLEND_EQUATIONS, WRITE_MASKS, and BLEND_ADVANCED are all
