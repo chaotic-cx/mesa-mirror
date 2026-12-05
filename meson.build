@@ -2035,9 +2035,9 @@ else
   llvm_modules += ['mcjit']
 endif
 
-if (with_amd_vk or with_gallium_radeonsi) and amd_with_llvm
+if ((with_amd_vk or with_gallium_radeonsi) and amd_with_llvm) or llvm_with_orcjit
   _llvm_version = '>= 18.0.0'
-elif with_clc or llvm_with_orcjit
+elif with_clc
   _llvm_version = '>= 15.0.0'
 else
   _llvm_version = '>= 8.0.0'

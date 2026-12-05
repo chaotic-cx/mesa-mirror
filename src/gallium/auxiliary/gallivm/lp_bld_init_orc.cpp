@@ -28,31 +28,21 @@
 #include <llvm-c/Support.h>
 
 #include <llvm-c/Analysis.h>
-#if LLVM_VERSION_MAJOR < 17
-#include <llvm-c/Transforms/Scalar.h>
-#include <llvm-c/Transforms/Utils.h>
-#endif
 #include <llvm-c/BitWriter.h>
 
 #include <llvm/ADT/StringMap.h>
 #include <llvm/ExecutionEngine/Orc/LLJIT.h>
 #include <llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h>
 #include <llvm/ExecutionEngine/Orc/CompileUtils.h>
-#if LLVM_VERSION_MAJOR >= 18
 #include "llvm/ExecutionEngine/Orc/Debugging/DebugInfoSupport.h"
 #include "llvm/ExecutionEngine/Orc/Debugging/PerfSupportPlugin.h"
 #include "llvm/ExecutionEngine/Orc/TargetProcess/JITLoaderPerf.h"
-#endif
 #include <llvm/ExecutionEngine/ObjectCache.h>
 #include "llvm/ExecutionEngine/JITLink/JITLink.h"
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Support/TargetSelect.h>
 #include <llvm/Support/Casting.h>
-#if LLVM_VERSION_MAJOR >= 18
 #include <llvm/TargetParser/Host.h>
-#else
-#include <llvm/Support/Host.h>
-#endif
 #include <llvm/Support/CBindingWrapping.h>
 #if LLVM_USE_INTEL_JITEVENTS
 #include <llvm/ExecutionEngine/JITEventListener.h>
@@ -61,7 +51,7 @@
 /* conflict with ObjectLinkingLayer.h */
 #include "util/u_memory.h"
 
-#if DETECT_ARCH_RISCV64 == 1 || DETECT_ARCH_RISCV32 == 1 || DETECT_ARCH_LOONGARCH64 == 1 || (defined(_WIN32) && LLVM_VERSION_MAJOR >= 15)
+#if DETECT_ARCH_RISCV64 == 1 || DETECT_ARCH_RISCV32 == 1 || DETECT_ARCH_LOONGARCH64 == 1 || defined(_WIN32)
 /* use ObjectLinkingLayer (JITLINK backend) */
 #define USE_JITLINK
 #endif
@@ -214,24 +204,16 @@ public:
          LLVMValueRef sym,
          void *addr,
          LLVMOrcJITDylibRef jd) {
-#if LLVM_VERSION_MAJOR >= 17
       using llvm::orc::ExecutorAddr;
       using llvm::orc::ExecutorSymbolDef;
       using llvm::JITSymbolFlags;
-#else
-      using llvm::JITEvaluatedSymbol;
-#endif
       using llvm::orc::JITDylib;
       using llvm::orc::SymbolMap;
       JITDylib* JD = ::unwrap(jd);
       /* The object refers to the linker name, e.g. with a '_' prefix on MachO. */
       auto name = LPJit::get_instance()->lljit->mangleAndIntern(llvm::unwrap(sym)->getName());
       SymbolMap map(1);
-#if LLVM_VERSION_MAJOR >= 17
       map[name] = ExecutorSymbolDef(ExecutorAddr::fromPtr(addr), JITSymbolFlags::Exported);
-#else
-      map[name] = JITEvaluatedSymbol::fromPointer(addr);
-#endif
       auto munit = llvm::orc::absoluteSymbols(map);
       llvm::cantFail(JD->define(std::move(munit)));
    }
@@ -252,11 +234,7 @@ public:
       sc.setObjectCache(objcache);
       auto func = ExitOnErr(jit->lljit->lookup(*JD, func_name));
       jit->lookup_mutex.unlock();
-#if LLVM_VERSION_MAJOR >= 15
       return func.toPtr<void *>();
-#else
-      return (void *)(func.getAddress());
-#endif
    }
 
    static void remove_jd(LLVMOrcJITDylibRef jd) {
@@ -370,7 +348,7 @@ LPJit::LPJit() :jit_dylib_count(0) {
 #endif
          .create());
 
-#if defined(USE_JITLINK) && LLVM_VERSION_MAJOR >= 18 && DETECT_OS_LINUX
+#if defined(USE_JITLINK) && DETECT_OS_LINUX
    if (gallivm_debug & GALLIVM_DEBUG_SYMBOLS) {
       ExecutionSession &ES = lljit->getExecutionSession();
       ObjectLinkingLayer &OL = dynamic_cast<ObjectLinkingLayer&>(lljit->getObjLinkingLayer());
@@ -408,35 +386,13 @@ llvm::orc::JITTargetMachineBuilder LPJit::create_jtdb() {
    using namespace llvm;
    using orc::JITTargetMachineBuilder;
 
-#if defined(_WIN32) && LLVM_VERSION_MAJOR < 15
-   /*
-    * JITLink works on Windows, but only through ELF object format.
-    *
-    * XXX: We could use `LLVM_HOST_TRIPLE "-elf"` but LLVM_HOST_TRIPLE has
-    * different strings for MinGW/MSVC, so better play it safe and be
-    * explicit.
-    */
-#  ifdef _WIN64
-   JITTargetMachineBuilder JTMB((Triple("x86_64-pc-win32-elf")));
-#  else
-   JITTargetMachineBuilder JTMB((Triple("i686-pc-win32-elf")));
-#  endif
-#else
    /*
     * llvm::sys::getProcessTriple() is bogus. It returns the host LLVM was
     * compiled on. Be careful when doing cross compilation
     */
    JITTargetMachineBuilder JTMB((Triple(sys::getProcessTriple())));
-#endif
 
    TargetOptions options;
-   /**
-    * LLVM 3.1+ haven't more "extern unsigned llvm::StackAlignmentOverride" and
-    * friends for configuring code generation options, like stack alignment.
-    */
-#if DETECT_ARCH_X86 == 1 && LLVM_VERSION_MAJOR < 13
-   options.StackAlignmentOverride = 4;
-#endif
 
 #if DETECT_ARCH_RISCV64 == 1
 #if defined(__riscv_float_abi_soft)
