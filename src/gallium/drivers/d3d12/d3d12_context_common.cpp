@@ -288,7 +288,7 @@ d3d12_memory_barrier(struct pipe_context *pctx, unsigned flags)
    if (flags & PIPE_BARRIER_STREAMOUT_BUFFER)
       ctx->state_dirty |= D3D12_DIRTY_STREAM_OUTPUT;
 
-   for (unsigned i = 0; i < D3D12_GFX_SHADER_STAGES; ++i) {
+   for (unsigned i = 0; i < MESA_SHADER_STAGES; ++i) {
       if (flags & PIPE_BARRIER_CONSTANT_BUFFER)
          ctx->shader_dirty[i] |= D3D12_SHADER_DIRTY_CONSTBUF;
       if (flags & PIPE_BARRIER_TEXTURE)
