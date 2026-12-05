@@ -1095,9 +1095,13 @@ nir_lower_workgroup_size(nir_shader *shader, const uint32_t target_wg_size)
     *
     * If the caller really needs 3D invocation ID, it will need to lower it
     * back later.
+    *
+    * A global invocation ID of the hardware counts the real workgroups,
+    * so compute it from the workgroup ID and the local invocation ID.
     */
    nir_lower_compute_system_values_options nlcsv_options = {
       .lower_cs_local_id_to_index = true,
+      .lower_global_invocation_id = true,
    };
    bool progress = nir_lower_compute_system_values(shader, &nlcsv_options);
 

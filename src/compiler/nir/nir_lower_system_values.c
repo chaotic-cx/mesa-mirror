@@ -703,7 +703,8 @@ lower_compute_system_value_instr(nir_builder *b,
       }
 
    case nir_intrinsic_load_global_invocation_id: {
-      if (!b->shader->options->has_cs_global_id) {
+      if (!b->shader->options->has_cs_global_id ||
+          (options && options->lower_global_invocation_id)) {
          nir_def *group_size = nir_load_workgroup_size(b);
          nir_def *group_id = nir_load_workgroup_id(b);
          nir_def *base_group_id = nir_load_base_workgroup_id(b, bit_size);
