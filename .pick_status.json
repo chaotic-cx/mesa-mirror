@@ -9644,7 +9644,7 @@
         "description": "d3d12/wgl: adopt resource_from_handle reference on swapchain resize",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6a602703367fb9f14ac1f94f85d8e496b2c4783e",
         "notes": null
