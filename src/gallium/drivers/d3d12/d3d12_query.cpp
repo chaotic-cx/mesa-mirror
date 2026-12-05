@@ -481,29 +481,15 @@ begin_query(struct d3d12_context *ctx, struct d3d12_query *q_parent, bool restar
 
 
 static void
-begin_timer_query(struct d3d12_context *ctx, struct d3d12_query *q_parent, bool restart)
+begin_timer_query(struct d3d12_context *ctx, struct d3d12_query *q_parent)
 {
    struct d3d12_query_impl *q = &q_parent->subqueries[0];
 
    /* For PIPE_QUERY_TIME_ELAPSED we record one time with BeginQuery and one in
     * EndQuery, so we need two query slots */
-   unsigned query_index = 2 * q->curr_query;
+   q->curr_query = 0;
 
-   if (restart) {
-      q->curr_query = 0;
-      query_index = 0;
-   } else if (query_index == q->num_queries) {
-      /* Accumulate current results and store in first slot */
-      bool queries_disabled = ctx->queries_disabled;
-      if (!queries_disabled)
-         ctx->base.set_active_query_state(&ctx->base, false);
-      accumulate_subresult_gpu(ctx, q_parent, 0);
-      if (!queries_disabled)
-         ctx->base.set_active_query_state(&ctx->base, true);
-      query_index = 2 * q->curr_query;
-   }
-
-   ctx->cmdlist->EndQuery(q->query_heap, q->d3d12qtype, query_index);
+   ctx->cmdlist->EndQuery(q->query_heap, q->d3d12qtype, 0);
    ctx->has_commands = true;
    q->active = true;
 }
@@ -517,13 +503,13 @@ d3d12_begin_query(struct pipe_context *pctx,
 
    assert(query->type != PIPE_QUERY_TIMESTAMP);
 
-   if (unlikely(query->type == PIPE_QUERY_TIME_ELAPSED))
-      begin_timer_query(ctx, query, true);
-   else {
-      begin_query(ctx, query, true);
-      list_addtail(&query->active_list, &ctx->active_queries);
+   if (unlikely(query->type == PIPE_QUERY_TIME_ELAPSED)) {
+      begin_timer_query(ctx, query);
+      return true;
    }
 
+   begin_query(ctx, query, true);
+   list_addtail(&query->active_list, &ctx->active_queries);
    return true;
 }
 
