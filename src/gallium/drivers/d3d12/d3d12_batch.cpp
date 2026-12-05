@@ -397,19 +397,25 @@ d3d12_end_batch(struct d3d12_context *ctx, struct d3d12_batch *batch)
    }
 
 #ifdef HAVE_GALLIUM_D3D12_GRAPHICS
-   /* batch->queries is NULL when no grfx supported */
+   uint64_t fence_value = screen->fence_value;
+#endif // HAVE_GALLIUM_D3D12_GRAPHICS
+
+   mtx_unlock(&screen->submit_mutex);
+
+#ifdef HAVE_GALLIUM_D3D12_GRAPHICS
+   /* Run outside submit_mutex because d3d12_destroy_query() can lock it via
+    * d3d12_bo_unreference(). batch->queries is NULL when no grfx supported.
+    */
    if (screen->max_feature_level >= D3D_FEATURE_LEVEL_11_0) {
       set_foreach_remove(batch->queries, entry) {
          d3d12_query *query = (struct d3d12_query *)entry->key;
          if (pipe_reference(&query->reference, nullptr))
             d3d12_destroy_query(query);
          else
-            query->fence_value = screen->fence_value;
+            query->fence_value = fence_value;
       }
    }
 #endif // HAVE_GALLIUM_D3D12_GRAPHICS
-
-   mtx_unlock(&screen->submit_mutex);
 
    d3d12_screen_reclaim_completed(screen);
 }

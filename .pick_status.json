@@ -9654,7 +9654,7 @@
         "description": "d3d12: Avoid destroying queries while holding submit_mutex",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6384ccd1cd2b77a08275e7ce6e917ef0159e171a",
         "notes": null
