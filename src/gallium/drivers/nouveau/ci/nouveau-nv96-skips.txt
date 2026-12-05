@@ -1,0 +1,10 @@
+# was running piglit under GBM
+glx
+
+# failed to idle channel
+# to recover: (echo 1 | sudo tee /sys/bus/pci/devices/0000:01:00.0/remove) && (echo 1 | sudo tee /sys/bus/pci/rescan)
+
+spec@glsl-1.50@execution@variable-indexing@gs-output-array-float-index-wr
+spec@arm_shader_framebuffer_fetch_depth_stencil@arm_shader_framebuffer_fetch_depth_stencil_gles3 gl_depth32f_stencil8 16
+spec@egl 1.4@egl-arb-sync-shared-context deferred
+spec@arb_framebuffer_object@fbo-blit-stretch
