@@ -265,7 +265,7 @@ insert_reload(struct spill_ctx *ctx,
             sb->active_lane_x4 = jay_alloc_def(&b, UGPR, 16, 1);
 
          jay_SHUFFLE(&b, JAY_TYPE_U | bitsize, new_def, spilled,
-                     sb->active_lane_x4);
+                     sb->active_lane_x4, false);
 
          if (initialize) {
             jay_builder init =

@@ -246,11 +246,24 @@ op('not', 1, 'u1 u16 u32 s16 s32', Props.CMOD)
 op('mov_imm64', 0, 'u64', 0, ['uint64_t imm'])
 
 # Indirect move. src0=data, src1=offset in bytes. Clobbers an address reg.
-op('shuffle', 2, 'u8 u16 u32', Props.SPLIT_SRC | Props.SHUFFLE)
+#
+# When src0 is a GPR and src1 is a UGPR, src1 is used as the offset for all
+# lanes, unless lane_stride is true, in which case src1 is the initial offset
+# and the lanes read from sequential positions.
+#
+# The lane_stride is currently used for efficiently reading the TCS/GS
+# icp_handles: the data is multicomponent GPR and the offset is a UGPR giving
+# the offset for the first lane.  It allows MOV_INDIRECT to use regioning
+# instead of building a sequence of offset + (lane_id * 4).
+op('shuffle', 2, 'u8 u16 u32', Props.SPLIT_SRC | Props.SHUFFLE,
+   ['bool lane_stride'])
 
 # Indirect move directly from the register file. src0=data vector. src1=offset
 # in bytes inside the register file (as an address register).
-op('mov_indirect', 2, 'u8 u16 u32', Props.SPLIT_SRC | Props.SHUFFLE)
+# With a single address register, lane_stride uses a <1;1,0> region to read
+# per-lane instead of broadcasting with <0;1,0>.
+op('mov_indirect', 2, 'u8 u16 u32', Props.SPLIT_SRC | Props.SHUFFLE,
+   ['bool lane_stride'])
 
 # Move indexed. src0=data (one GPR within one GRF), src1=a0 window (a0.0 or
 # a0.8) holding per-channel subregister byte offsets. The register base is

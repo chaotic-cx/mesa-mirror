@@ -757,6 +757,8 @@ emit(struct jay_codegen *jc,
               (jay_num_values(I->src[0]) > 1 ||
                jay_type_size_bits(I->type) < 32)));
 
+      assert(!jay_mov_indirect_lane_stride(I) || I->src[0].file == GPR);
+
       gen->src[0] = gen_grf(0, I->src[1].reg);
       gen->src[0].type = to_gen_reg_type(I->type);
       gen->src[0].indirect = true;
@@ -764,9 +766,7 @@ emit(struct jay_codegen *jc,
 
       if (jay_num_regs(I->src[1]) * 2 > MAX2(jay_type_size_B(I->type), 2)) {
          gen->src[0].region.vstride = GEN_VSTRIDE_ONE_DIMENSIONAL;
-      } else if (jay_num_regs(I->src[0]) * 2 >
-                    MAX2(jay_type_size_B(I->type), 2) &&
-                 I->src[0].file == GPR) {
+      } else if (jay_mov_indirect_lane_stride(I)) {
          gen->src[0] =
             gen_restride(gen->src[0], 32 / jay_type_size_bits(I->type), 1, 0);
       } else {

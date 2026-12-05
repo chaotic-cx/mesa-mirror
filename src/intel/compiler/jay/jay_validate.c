@@ -408,6 +408,15 @@ validate_inst(struct validate_state *validate, jay_inst *I)
    } else if (I->op == JAY_OPCODE_DEINTERLEAVE) {
       CHECK(I->dst.file == UGPR && I->src[0].file == UGPR);
       CHECK(jay_num_values(I->src[0]) == 2 * jay_num_values(I->dst));
+   } else if (I->op == JAY_OPCODE_SHUFFLE) {
+      if (jay_shuffle_lane_stride(I)) {
+         CHECK(I->src[0].file == GPR && jay_is_uniform(I->src[1]) &&
+               I->dst.file == GPR);
+      }
+   } else if (I->op == JAY_OPCODE_MOV_INDIRECT) {
+      if (jay_mov_indirect_lane_stride(I)) {
+         CHECK(I->src[0].file == GPR && I->dst.file == GPR);
+      }
    }
 }
 

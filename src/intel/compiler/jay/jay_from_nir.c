@@ -270,7 +270,7 @@ emit_uniformize(struct nir_to_jay_state *nj, jay_def x)
 
    unsigned bitsize = jay_size_to_bits(x.size);
    jay_def dst = jay_alloc_def(b, UGPR, bitsize, 1);
-   jay_SHUFFLE(b, JAY_TYPE_U | bitsize, dst, x, nj->active_lane_x4);
+   jay_SHUFFLE(b, JAY_TYPE_U | bitsize, dst, x, nj->active_lane_x4, false);
    return dst;
 }
 
@@ -2360,13 +2360,13 @@ load_push_data(struct nir_to_jay_state *nj,
              */
             jay_def aligned = jay_alloc_def(b, addr.file, 16, 1);
             jay_AND(b, JAY_TYPE_U16, aligned, addr, ~1u);
-            jay_def word = jay_SHUFFLE_u16(b, push_data, aligned);
+            jay_def word = jay_SHUFFLE_u16(b, push_data, aligned, false);
             jay_SHR(b, JAY_TYPE_U16, jay_extract(dst, c), word,
                     jay_SHL_u32(b, jay_AND_u32(b, addr, 1), 3));
          } else {
             /* TODO: Optimize */
             jay_SHUFFLE(b, JAY_TYPE_U | intr->def.bit_size, jay_extract(dst, c),
-                        push_data, jay_u2u16(b, addr));
+                        push_data, jay_u2u16(b, addr), false);
          }
       }
    }
@@ -2782,7 +2782,9 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
          }
 
          /* TODO: Lift this to NIR so we can optimize more */
-         jay_SHUFFLE(b, JAY_TYPE_U32, dst, icp_handles, jay_u2u16(b, addr));
+         bool lane_stride = icp_handles.file == GPR && jay_is_uniform(addr);
+         jay_SHUFFLE(b, JAY_TYPE_U32, dst, icp_handles, jay_u2u16(b, addr),
+                     lane_stride);
       }
       break;
    }
@@ -2897,7 +2899,7 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
          /* TODO: Lift to NIR */
          jay_SHUFFLE(b, JAY_TYPE_U32, dst,
                      jay_contiguous_def(UGPR, 32, start, end_excl - start),
-                     jay_u2u16(b, nj_src(b, intr->src[0])));
+                     jay_u2u16(b, nj_src(b, intr->src[0])), false);
       } else {
          UNREACHABLE("TODO: attribute payload data");
       }
@@ -3015,7 +3017,7 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       } else {
          /* Shuffle takes a byte index */
          assert(intr->src[1].ssa->bit_size == 16);
-         jay_SHUFFLE(b, T, dst, data, nj_src(b, intr->src[1]));
+         jay_SHUFFLE(b, T, dst, data, nj_src(b, intr->src[1]), false);
       }
 
       break;

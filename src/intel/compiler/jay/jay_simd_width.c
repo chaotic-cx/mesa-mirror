@@ -224,6 +224,7 @@ pass(jay_function *func)
          b.cursor = jay_before_inst(I);
 
          if (use_movi) {
+            assert(!jay_shuffle_lane_stride(I));
             /* Writes to the address register are uniform, so this AND is
              * NoMask and covers disabled channels too.
              */
@@ -266,6 +267,12 @@ pass(jay_function *func)
             }
          } else {
             unsigned offset_B = jay_reg_offset_B(func->shader, I, 0);
+            bool lane_stride = jay_shuffle_lane_stride(I);
+
+            if (lane_stride) {
+               offset_B += I->simd_offs *
+                           jay_simd_width_physical(func->shader, I) * 4;
+            }
 
             jay_inst *add;
             if (jay_is_imm(I->src[1])) {
@@ -282,8 +289,11 @@ pass(jay_function *func)
                add->simd_offs = I->simd_offs;
             }
 
+            static_assert(sizeof(jay_shuffle_info) >=
+                          sizeof(jay_mov_indirect_info));
             I->op = JAY_OPCODE_MOV_INDIRECT;
             I->src[1] = a0;
+            jay_set_mov_indirect_lane_stride(I, lane_stride);
          }
       } else if (I->op == JAY_OPCODE_SLICE_REPACK) {
          b.cursor = jay_after_inst(I);
