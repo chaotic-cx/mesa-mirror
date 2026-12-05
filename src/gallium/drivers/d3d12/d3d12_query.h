@@ -54,6 +54,7 @@ struct d3d12_query_impl {
    unsigned buffer_offset;
 
    bool active;
+   uint64_t accumulate_failed_submit_id;
 };
 
 struct d3d12_query {

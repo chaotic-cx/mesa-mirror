@@ -9784,7 +9784,7 @@
         "description": "d3d12: Handle compute transform dispatch failures in queries",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "13baeb70c066a9f82d2bcfb29f06e4865212affa",
         "notes": null
