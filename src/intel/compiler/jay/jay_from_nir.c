@@ -2350,6 +2350,13 @@ load_push_data(struct nir_to_jay_state *nj,
       unsigned range = DIV_ROUND_UP(nir_intrinsic_range(intr), 4);
       unsigned range_base = jay_base_index(push_data[base_offset / 4]);
       jay_def push_data = jay_contiguous_def(UGPR, 32, range_base, range);
+
+      if (range == 1 && intr->def.bit_size == 32) {
+         assert(jay_num_values(dst) == 1);
+         jay_MOV(b, dst, push_data);
+         return;
+      }
+
       jay_def offset = nj_src(b, intr->src[0]);
       if (!intr->def.divergent)
          offset = emit_uniformize(nj, offset);
