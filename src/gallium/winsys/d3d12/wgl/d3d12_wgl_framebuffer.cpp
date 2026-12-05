@@ -284,9 +284,10 @@ d3d12_wgl_framebuffer_resize(stw_winsys_framebuffer *fb,
       templ.usage = PIPE_USAGE_DEFAULT;
       templ.flags = 0;
 
-      pipe_resource_reference(&framebuffer->buffers[i],
-                              screen->base.base.resource_from_handle(&screen->base.base, &templ, &handle,
-                                                                     PIPE_HANDLE_USAGE_FRAMEBUFFER_WRITE));
+      assert(!framebuffer->buffers[i]);
+      framebuffer->buffers[i] =
+         screen->base.base.resource_from_handle(&screen->base.base, &templ, &handle,
+                                                PIPE_HANDLE_USAGE_FRAMEBUFFER_WRITE);
 
 #ifndef NDEBUG
       struct d3d12_bo *bo = d3d12_resource(framebuffer->buffers[i])->bo;
