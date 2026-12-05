@@ -1516,6 +1516,8 @@ optimizations.extend([
     (('ishl', a, ('iand', b, '#c(uint)')), ('ishl', a, b), when('c == (a->bit_size - 1)'), TestStatus.UNSUPPORTED),
     (('ishr', a, ('iand', b, '#c(uint)')), ('ishr', a, b), when('c == (a->bit_size - 1)'), TestStatus.UNSUPPORTED),
     (('ushr', a, ('iand', b, '#c(uint)')), ('ushr', a, b), when('c == (a->bit_size - 1)'), TestStatus.UNSUPPORTED),
+    (('urol', a, ('iand', b, '#c(uint)')), ('urol', a, b), when('c == (a->bit_size - 1)'), TestStatus.UNSUPPORTED),
+    (('uror', a, ('iand', b, '#c(uint)')), ('uror', a, b), when('c == (a->bit_size - 1)'), TestStatus.UNSUPPORTED),
 
     (('ushr', a, ('ishl(is_used_once)', ('iand', b, 1), '#c(uint)')),
      ('ushr', a, ('ishl', b, c)),
