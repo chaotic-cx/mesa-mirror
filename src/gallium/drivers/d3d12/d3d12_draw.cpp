@@ -753,7 +753,13 @@ d3d12_last_vertex_stage(struct d3d12_context *ctx)
    return sel;
 }
 
-static bool
+enum d3d12_indirect_transform_result {
+   D3D12_INDIRECT_TRANSFORM_NONE,
+   D3D12_INDIRECT_TRANSFORM_APPLIED,
+   D3D12_INDIRECT_TRANSFORM_FAILED,
+};
+
+static enum d3d12_indirect_transform_result
 update_draw_indirect_with_sysvals(struct d3d12_context *ctx,
    const struct pipe_draw_info *dinfo,
    unsigned drawid,
@@ -762,7 +768,7 @@ update_draw_indirect_with_sysvals(struct d3d12_context *ctx,
 {
    if (*indirect_inout == nullptr ||
       ctx->gfx_stages[MESA_SHADER_VERTEX] == nullptr)
-      return false;
+      return D3D12_INDIRECT_TRANSFORM_NONE;
 
    auto sys_values_read = ctx->gfx_stages[MESA_SHADER_VERTEX]->initial->info.system_values_read;
    bool any =  BITSET_TEST(sys_values_read, SYSTEM_VALUE_VERTEX_ID_ZERO_BASE) ||
@@ -772,20 +778,36 @@ update_draw_indirect_with_sysvals(struct d3d12_context *ctx,
                BITSET_TEST(sys_values_read, SYSTEM_VALUE_DRAW_ID);
 
    if (!any)
-      return false;
-
-   d3d12_compute_transform_save_restore save;
-   d3d12_save_compute_transform_state(ctx, &save);
+      return D3D12_INDIRECT_TRANSFORM_NONE;
 
    auto indirect_in = *indirect_inout;
-   *indirect_inout = indirect_out;
 
    d3d12_compute_transform_key key;
    memset(&key, 0, sizeof(key));
    key.type = d3d12_compute_transform_type::base_vertex;
    key.base_vertex.indexed = dinfo->index_size > 0;
    key.base_vertex.dynamic_count = indirect_in->indirect_draw_count != nullptr;
-   ctx->base.bind_compute_state(&ctx->base, d3d12_get_compute_transform(ctx, &key));
+   struct d3d12_shader_selector *cs = d3d12_get_compute_transform(ctx, &key);
+   if (!cs)
+      return D3D12_INDIRECT_TRANSFORM_FAILED;
+
+   /* 4 additional uints for base vertex, base instance, draw ID, and a bool for indexed draw */
+   unsigned out_stride = sizeof(uint32_t) * ((key.base_vertex.indexed ? 5 : 4) + 4);
+   pipe_resource output_buf_templ = {};
+   output_buf_templ.target = PIPE_BUFFER;
+   output_buf_templ.width0 = out_stride * indirect_in->draw_count;
+   output_buf_templ.height0 = output_buf_templ.depth0 = output_buf_templ.array_size =
+      output_buf_templ.last_level = 1;
+   output_buf_templ.usage = PIPE_USAGE_DEFAULT;
+
+   struct pipe_resource *output_buf = ctx->base.screen->resource_create(ctx->base.screen, &output_buf_templ);
+   if (!output_buf)
+      return D3D12_INDIRECT_TRANSFORM_FAILED;
+
+   d3d12_compute_transform_save_restore save;
+   d3d12_save_compute_transform_state(ctx, &save);
+
+   ctx->base.bind_compute_state(&ctx->base, cs);
 
    ctx->transform_state_vars[0] = indirect_in->stride;
    ctx->transform_state_vars[1] = indirect_in->offset;
@@ -799,22 +821,13 @@ update_draw_indirect_with_sysvals(struct d3d12_context *ctx,
       draw_count_cbuf.user_buffer = nullptr;
       ctx->base.set_constant_buffer(&ctx->base, MESA_SHADER_COMPUTE, 1, &draw_count_cbuf);
    }
-   
+
    pipe_shader_buffer new_cs_ssbos[2];
    new_cs_ssbos[0].buffer = indirect_in->buffer;
    new_cs_ssbos[0].buffer_offset = 0;
    new_cs_ssbos[0].buffer_size = indirect_in->buffer->width0;
 
-   /* 4 additional uints for base vertex, base instance, draw ID, and a bool for indexed draw */
-   unsigned out_stride = sizeof(uint32_t) * ((key.base_vertex.indexed ? 5 : 4) + 4);
-   pipe_resource output_buf_templ = {};
-   output_buf_templ.target = PIPE_BUFFER;
-   output_buf_templ.width0 = out_stride * indirect_in->draw_count;
-   output_buf_templ.height0 = output_buf_templ.depth0 = output_buf_templ.array_size =
-      output_buf_templ.last_level = 1;
-   output_buf_templ.usage = PIPE_USAGE_DEFAULT;
-
-   new_cs_ssbos[1].buffer = ctx->base.screen->resource_create(ctx->base.screen, &output_buf_templ);
+   new_cs_ssbos[1].buffer = output_buf;
    new_cs_ssbos[1].buffer_offset = 0;
    new_cs_ssbos[1].buffer_size = output_buf_templ.width0;
    ctx->base.set_shader_buffers(&ctx->base, MESA_SHADER_COMPUTE, 0, 2, new_cs_ssbos, 2);
@@ -823,18 +836,24 @@ update_draw_indirect_with_sysvals(struct d3d12_context *ctx,
    grid.block[0] = grid.block[1] = grid.block[2] = 1;
    grid.grid[0] = indirect_in->draw_count;
    grid.grid[1] = grid.grid[2] = 1;
-   ctx->base.launch_grid(&ctx->base, &grid);
+   bool dispatched = d3d12_launch_grid_internal(ctx, &grid);
 
    d3d12_restore_compute_transform_state(ctx, &save);
 
+   if (!dispatched) {
+      pipe_resource_reference(&output_buf, NULL);
+      return D3D12_INDIRECT_TRANSFORM_FAILED;
+   }
+
    *indirect_out = *indirect_in;
-   indirect_out->buffer = new_cs_ssbos[1].buffer;
+   indirect_out->buffer = output_buf;
    indirect_out->offset = 0;
    indirect_out->stride = out_stride;
-   return true;
+   *indirect_inout = indirect_out;
+   return D3D12_INDIRECT_TRANSFORM_APPLIED;
 }
 
-static bool
+static enum d3d12_indirect_transform_result
 update_draw_auto(struct d3d12_context *ctx,
    const struct pipe_draw_indirect_info **indirect_inout,
    struct pipe_draw_indirect_info *indirect_out)
@@ -842,25 +861,28 @@ update_draw_auto(struct d3d12_context *ctx,
    if (*indirect_inout == nullptr ||
        (*indirect_inout)->count_from_stream_output == nullptr ||
        ctx->gfx_stages[MESA_SHADER_VERTEX] == nullptr)
-      return false;
+      return D3D12_INDIRECT_TRANSFORM_NONE;
+
+   d3d12_compute_transform_key key;
+   memset(&key, 0, sizeof(key));
+   key.type = d3d12_compute_transform_type::draw_auto;
+   struct d3d12_shader_selector *cs = d3d12_get_compute_transform(ctx, &key);
+   if (!cs)
+      return D3D12_INDIRECT_TRANSFORM_FAILED;
 
    d3d12_compute_transform_save_restore save;
    d3d12_save_compute_transform_state(ctx, &save);
 
    auto indirect_in = *indirect_inout;
-   *indirect_inout = indirect_out;
 
-   d3d12_compute_transform_key key;
-   memset(&key, 0, sizeof(key));
-   key.type = d3d12_compute_transform_type::draw_auto;
-   ctx->base.bind_compute_state(&ctx->base, d3d12_get_compute_transform(ctx, &key));
+   ctx->base.bind_compute_state(&ctx->base, cs);
 
    auto so_arg = indirect_in->count_from_stream_output;
    d3d12_stream_output_target *target = (d3d12_stream_output_target *)so_arg;
 
    ctx->transform_state_vars[0] = ctx->gfx_pipeline_state.ves->strides[0];
    ctx->transform_state_vars[1] = 0;
-   
+
    pipe_shader_buffer new_cs_ssbo;
    new_cs_ssbo.buffer = target->fill_buffer;
    new_cs_ssbo.buffer_offset = target->fill_buffer_offset;
@@ -870,16 +892,20 @@ update_draw_auto(struct d3d12_context *ctx,
    pipe_grid_info grid = {};
    grid.block[0] = grid.block[1] = grid.block[2] = 1;
    grid.grid[0] = grid.grid[1] = grid.grid[2] = 1;
-   ctx->base.launch_grid(&ctx->base, &grid);
+   bool dispatched = d3d12_launch_grid_internal(ctx, &grid);
 
    d3d12_restore_compute_transform_state(ctx, &save);
+
+   if (!dispatched)
+      return D3D12_INDIRECT_TRANSFORM_FAILED;
 
    *indirect_out = *indirect_in;
    pipe_resource_reference(&indirect_out->buffer, target->fill_buffer);
    indirect_out->offset = target->fill_buffer_offset + 4;
    indirect_out->stride = sizeof(D3D12_DRAW_ARGUMENTS);
    indirect_out->count_from_stream_output = nullptr;
-   return true;
+   *indirect_inout = indirect_out;
+   return D3D12_INDIRECT_TRANSFORM_APPLIED;
 }
 
 void
@@ -922,8 +948,19 @@ d3d12_draw_vbo(struct pipe_context *pctx,
       return;
    }
 
-   bool draw_auto = update_draw_auto(ctx, &indirect, &patched_indirect);
-   bool indirect_with_sysvals = !draw_auto && update_draw_indirect_with_sysvals(ctx, dinfo, drawid_offset, &indirect, &patched_indirect);
+   enum d3d12_indirect_transform_result draw_auto_res =
+      update_draw_auto(ctx, &indirect, &patched_indirect);
+   enum d3d12_indirect_transform_result indirect_sysvals_res =
+      draw_auto_res == D3D12_INDIRECT_TRANSFORM_NONE ?
+      update_draw_indirect_with_sysvals(ctx, dinfo, drawid_offset, &indirect, &patched_indirect) :
+      D3D12_INDIRECT_TRANSFORM_NONE;
+   if (draw_auto_res == D3D12_INDIRECT_TRANSFORM_FAILED ||
+       indirect_sysvals_res == D3D12_INDIRECT_TRANSFORM_FAILED) {
+      ctx->initial_api_prim = MESA_PRIM_COUNT;
+      return;
+   }
+   bool draw_auto = draw_auto_res == D3D12_INDIRECT_TRANSFORM_APPLIED;
+   bool indirect_with_sysvals = indirect_sysvals_res == D3D12_INDIRECT_TRANSFORM_APPLIED;
    struct d3d12_cmd_signature_key cmd_sig_key;
    memset(&cmd_sig_key, 0, sizeof(cmd_sig_key));
 
@@ -1331,13 +1368,36 @@ update_dispatch_indirect_with_sysvals(struct d3d12_context *ctx,
    return true;
 }
 
-void
-d3d12_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
+static bool
+prepare_compute_pipeline_state(struct d3d12_context *ctx)
 {
-   struct d3d12_context *ctx = d3d12_context(pctx);
+   struct d3d12_shader *shader = ctx->compute_state ? ctx->compute_state->current : NULL;
+   if (ctx->compute_pipeline_state.stage != shader) {
+      ctx->compute_pipeline_state.stage = shader;
+      ctx->state_dirty |= D3D12_DIRTY_COMPUTE_SHADER;
+   }
 
+   if (!ctx->compute_pipeline_state.root_signature || ctx->state_dirty & D3D12_DIRTY_COMPUTE_SHADER) {
+      ID3D12RootSignature *root_signature = d3d12_get_root_signature(ctx, true);
+      if (ctx->compute_pipeline_state.root_signature != root_signature) {
+         ctx->compute_pipeline_state.root_signature = root_signature;
+         ctx->state_dirty |= D3D12_DIRTY_COMPUTE_ROOT_SIGNATURE;
+         ctx->shader_dirty[MESA_SHADER_COMPUTE] |= D3D12_SHADER_DIRTY_ALL;
+      }
+   }
+   if (!ctx->compute_pipeline_state.root_signature)
+      return false;
+
+   if (!ctx->current_compute_pso || ctx->state_dirty & D3D12_DIRTY_COMPUTE_PSO)
+      ctx->current_compute_pso = d3d12_get_compute_pipeline_state(ctx);
+   return ctx->current_compute_pso != nullptr;
+}
+
+bool
+d3d12_launch_grid_internal(struct d3d12_context *ctx, const struct pipe_grid_info *info)
+{
    if (!d3d12_select_compute_shader_variants(ctx, info))
-      return;
+      return false;
 
    struct d3d12_batch *batch;
    struct pipe_resource *patched_indirect = nullptr;
@@ -1353,25 +1413,11 @@ d3d12_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
       cmd_sig_key.multi_draw_stride = sizeof(D3D12_DISPATCH_ARGUMENTS) * 2;
 
    d3d12_validate_queries(ctx);
-   struct d3d12_shader *shader = ctx->compute_state ? ctx->compute_state->current : NULL;
-   if (ctx->compute_pipeline_state.stage != shader) {
-      ctx->compute_pipeline_state.stage = shader;
-      ctx->state_dirty |= D3D12_DIRTY_COMPUTE_SHADER;
+   if (!prepare_compute_pipeline_state(ctx)) {
+      pipe_resource_reference(&patched_indirect, nullptr);
+      return false;
    }
-
-   if (!ctx->compute_pipeline_state.root_signature || ctx->state_dirty & D3D12_DIRTY_COMPUTE_SHADER) {
-      ID3D12RootSignature *root_signature = d3d12_get_root_signature(ctx, true);
-      if (ctx->compute_pipeline_state.root_signature != root_signature) {
-         ctx->compute_pipeline_state.root_signature = root_signature;
-         ctx->state_dirty |= D3D12_DIRTY_COMPUTE_ROOT_SIGNATURE;
-         ctx->shader_dirty[MESA_SHADER_COMPUTE] |= D3D12_SHADER_DIRTY_ALL;
-      }
-   }
-
-   if (!ctx->current_compute_pso || ctx->state_dirty & D3D12_DIRTY_COMPUTE_PSO) {
-      ctx->current_compute_pso = d3d12_get_compute_pipeline_state(ctx);
-      assert(ctx->current_compute_pso);
-   }
+   struct d3d12_shader *shader = ctx->compute_pipeline_state.stage;
 
    ctx->cmdlist_dirty |= ctx->state_dirty;
 
@@ -1411,11 +1457,16 @@ d3d12_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
    for (unsigned i = 0; i < num_root_descriptors; ++i)
       ctx->cmdlist->SetComputeRootDescriptorTable(root_desc_indices[i], root_desc_tables[i]);
 
+   bool dispatched = false;
    if (indirect) {
       ID3D12CommandSignature *cmd_sig = d3d12_get_cmd_signature(ctx, &cmd_sig_key);
-      ctx->cmdlist->ExecuteIndirect(cmd_sig, 1, indirect_arg_buf, indirect_arg_offset, nullptr, 0);
+      if (cmd_sig) {
+         ctx->cmdlist->ExecuteIndirect(cmd_sig, 1, indirect_arg_buf, indirect_arg_offset, nullptr, 0);
+         dispatched = true;
+      }
    } else {
       ctx->cmdlist->Dispatch(info->grid[0], info->grid[1], info->grid[2]);
+      dispatched = true;
    }
    ctx->has_commands = true;
 
@@ -1424,11 +1475,20 @@ d3d12_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
 
    /* The next draw needs to reassert the graphics PSO */
    ctx->cmdlist_dirty |= D3D12_DIRTY_SHADER;
-   batch->pending_memory_barrier = false;
+   if (dispatched)
+      batch->pending_memory_barrier = false;
 
    if (shader->end_srv_binding > 0 && shader->has_samplers)
       ctx->shader_dirty[MESA_SHADER_COMPUTE] = 0;
    else
       ctx->shader_dirty[MESA_SHADER_COMPUTE] &= D3D12_SHADER_DIRTY_SAMPLERS;
    pipe_resource_reference(&patched_indirect, nullptr);
+
+   return dispatched;
+}
+
+void
+d3d12_launch_grid(struct pipe_context *pctx, const struct pipe_grid_info *info)
+{
+   d3d12_launch_grid_internal(d3d12_context(pctx), info);
 }
