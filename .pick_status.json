@@ -9774,7 +9774,7 @@
         "description": "d3d12: Clean up subqueries on failure in d3d12_create_query",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ba82ffaba6b5e275e8a3c23848c152932ae86f56",
         "notes": null
