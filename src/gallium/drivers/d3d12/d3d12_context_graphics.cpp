@@ -2322,12 +2322,16 @@ d3d12_get_timestamp(struct pipe_context *pctx)
 {
    struct d3d12_context *ctx = d3d12_context(pctx);
 
-   if (!ctx->timestamp_query)
-      ctx->timestamp_query =  pctx->create_query(pctx, PIPE_QUERY_TIMESTAMP, 0);
+   if (!ctx->timestamp_query) {
+      ctx->timestamp_query = pctx->create_query(pctx, PIPE_QUERY_TIMESTAMP, 0);
+      if (!ctx->timestamp_query)
+         return 0;
+   }
 
    pipe_query_result result;
    pctx->end_query(pctx, ctx->timestamp_query);
-   pctx->get_query_result(pctx, ctx->timestamp_query, true, &result);
+   if (!pctx->get_query_result(pctx, ctx->timestamp_query, true, &result))
+      return 0;
    return result.u64;
 }
 
