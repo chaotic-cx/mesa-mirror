@@ -1,6 +1,5 @@
 spec@!opengl 1.0@gl-1.0-beginend-coverage,Fail
 spec@!opengl 1.0@gl-1.0-beginend-coverage@glFlush,Fail
-spec@!opengl 1.0@gl-1.0-blend-func,Fail
 spec@!opengl 1.1@line-smooth-coverage,Fail
 spec@!opengl 1.1@line-smooth-stipple,Fail
 spec@!opengl 1.1@linestipple,Fail
