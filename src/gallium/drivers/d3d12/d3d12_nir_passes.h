@@ -92,6 +92,9 @@ bool
 d3d12_lower_primitive_id(nir_shader *shader);
 
 bool
+d3d12_lower_quad_primitive_id(nir_shader *nir);
+
+bool
 d3d12_lower_triangle_strip(nir_shader *shader);
 
 bool
