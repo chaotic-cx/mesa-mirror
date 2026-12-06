@@ -386,6 +386,38 @@ impl BlockLiveness {
         }
         bytes
     }
+
+    /// Iterate all live values that are live at each instruction.
+    ///
+    /// The visit function is called only with SSAs that are live after dead-SSA
+    /// parameters have been removed
+    pub fn iter_live(
+        &self,
+        f: &Function,
+        block: &BasicBlock,
+        mut visit_instr: impl FnMut(usize, &Instr, &LiveSet),
+    ) {
+        // Copy into a LiveSet for fast sparse iterations
+        let mut live = LiveSet::new();
+        for idx in self.live_in_set().iter() {
+            live.insert(f.ssa_alloc.lookup_by_idx(idx));
+        }
+        for (ip, instr) in block.instrs.iter().enumerate() {
+            for ssa in instr.iter_ssa_uses() {
+                if !self.is_live_after_ip(ssa, ip) {
+                    live.remove(ssa);
+                }
+            }
+
+            visit_instr(ip, instr, &live);
+
+            for ssa in instr.iter_ssa_defs() {
+                if self.is_live_after_ip(ssa, ip) {
+                    live.insert(*ssa);
+                }
+            }
+        }
+    }
 }
 
 pub struct Liveness {
