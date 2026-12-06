@@ -1135,12 +1135,13 @@ d3d12_draw_vbo(struct pipe_context *pctx,
 
    if (ctx->cmdlist_dirty & D3D12_DIRTY_BLEND_COLOR) {
       unsigned blend_factor_flags = ctx->gfx_pipeline_state.blend->blend_factor_flags;
-      if (blend_factor_flags & (D3D12_BLEND_FACTOR_COLOR | D3D12_BLEND_FACTOR_ANY)) {
-         ctx->cmdlist->OMSetBlendFactor(ctx->blend_factor);
-      } else if (blend_factor_flags & D3D12_BLEND_FACTOR_ALPHA) {
+      if ((blend_factor_flags & (D3D12_BLEND_FACTOR_COLOR | D3D12_BLEND_FACTOR_ALPHA)) ==
+          D3D12_BLEND_FACTOR_ALPHA) {
          float alpha_const[4] = { ctx->blend_factor[3], ctx->blend_factor[3],
-                                 ctx->blend_factor[3], ctx->blend_factor[3] };
+                                  ctx->blend_factor[3], ctx->blend_factor[3] };
          ctx->cmdlist->OMSetBlendFactor(alpha_const);
+      } else if (blend_factor_flags != D3D12_BLEND_FACTOR_NONE) {
+         ctx->cmdlist->OMSetBlendFactor(ctx->blend_factor);
       }
    }
 
