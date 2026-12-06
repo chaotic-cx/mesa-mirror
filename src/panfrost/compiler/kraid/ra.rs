@@ -555,6 +555,9 @@ struct SSAAffinity {
 
     /// Preferred register, in bytes, or u16::MAX
     reg_byte: u16,
+
+    /// Fixed bytes that interfere with this SSA
+    fixed_interf: BitSet<usize>,
 }
 
 impl Default for SSAAffinity {
@@ -564,13 +567,14 @@ impl Default for SSAAffinity {
 }
 
 impl SSAAffinity {
-    const fn new() -> SSAAffinity {
+    fn new() -> SSAAffinity {
         SSAAffinity {
             align_cost: [0_u8; 8],
             vec_repr: None,
             vec_offset: 0,
             vec_size: 0,
             reg_byte: u16::MAX,
+            fixed_interf: BitSet::new(),
         }
     }
 
@@ -587,6 +591,15 @@ impl SSAAffinity {
     #[inline]
     fn align_cost(&self, b: u16) -> u8 {
         self.align_cost[usize::from(b % 8)]
+    }
+
+    fn interferes_with_fixed(&self, bytes: Range<u16>) -> bool {
+        self.fixed_interf
+            .any_set_in_range(bytes.start.into()..bytes.end.into())
+    }
+
+    fn fixed_cost(&self, bytes: Range<u16>) -> u8 {
+        self.interferes_with_fixed(bytes) as u8
     }
 
     fn reg_byte(&self) -> Option<u16> {
@@ -690,6 +703,8 @@ struct AffinityMapBuilder<'a> {
     phi_map: &'a PhiMap,
     ssa_affinities: SSAValueIndexedVec<SSAAffinity>,
     def_order: SSAValueIndexedVec<u32>,
+    has_fixed_ssa: bool,
+    has_clobber: bool,
 }
 
 impl AffinityMapBuilder<'_> {
@@ -763,10 +778,15 @@ impl AffinityMapBuilder<'_> {
                         for (ssa, bytes) in vec.iter_zip_bytes(bytes) {
                             self.ssa_affinities[ssa].reg_byte = bytes.start;
                         }
+                        self.has_fixed_ssa = true;
                     }
                 }
             }
             _ => {
+                if self.arena.is_reg() {
+                    self.has_clobber |=
+                        !instr_clobbered_regs(self.model, &instr.op).is_empty();
+                }
                 for src in instr.srcs() {
                     let SrcRef::SSA(vec) = &src.src_ref else {
                         continue;
@@ -780,6 +800,7 @@ impl AffinityMapBuilder<'_> {
                             for (ssa, bytes) in vec.iter_zip_bytes(bytes) {
                                 self.ssa_affinities[ssa].reg_byte = bytes.start;
                             }
+                            self.has_fixed_ssa = true;
                         }
                     }
 
@@ -802,6 +823,50 @@ impl AffinityMapBuilder<'_> {
                     }
                 }
             }
+        }
+    }
+
+    /// Record interference between fixed/clobbered  regs and other live SSAs
+    ///
+    /// This helps fixed registers find an empty spot when they are defined
+    fn gather_fixed_reg_interference(
+        &mut self,
+        f: &Function,
+        arena: &Arena,
+        live: &Liveness,
+    ) {
+        let affinities = &mut self.ssa_affinities;
+
+        // In SSA form two SSAs interfere only if one is live while the other
+        // one is defined.  We only care about values live while the fixed SSA
+        // is defined, the other direction is covered by `displaced_bytes`
+        for (bi, block) in f.blocks.iter().enumerate() {
+            let bl = live.block(bi);
+
+            bl.iter_live(f, block, |_, instr, live| {
+                let mut interfered = BitSet::new();
+                // All live values will be overwritten by clobbers
+                for reg in instr_clobbered_regs(self.model, &instr.op) {
+                    let bytes = arena.reg_to_bytes(&reg);
+                    interfered.set_range(bytes.start.into()..bytes.end.into());
+                }
+
+                // Check each non-dead definition for interference with fixed,
+                // non-doomed SSAs
+                for ssa in instr.iter_ssa_defs() {
+                    if let Some(reg) = affinities[ssa].reg_byte() {
+                        let reg = usize::from(reg);
+                        let range = reg..(reg + usize::from(ssa.bytes()));
+                        interfered.set_range(range.clone());
+                    }
+                }
+
+                if !interfered.is_empty() {
+                    for ssa in live.iter() {
+                        affinities[ssa].fixed_interf |= interfered.s(..);
+                    }
+                }
+            });
         }
     }
 }
@@ -827,6 +892,8 @@ impl AffinityMap {
             phi_map,
             ssa_affinities: SSAValueIndexedVec::with_count(ssa_count),
             def_order: SSAValueIndexedVec::with_count(ssa_count),
+            has_fixed_ssa: false,
+            has_clobber: false,
         };
 
         let mut def_idx = (1_u32..).into_iter();
@@ -850,6 +917,12 @@ impl AffinityMap {
             phi_webs[k] = Some(v);
         }
 
+        // Heavy optimization steps that iterate all live values multiple times,
+        // only run them when they're useful
+        if arena.is_reg() && (b.has_fixed_ssa || b.has_clobber) {
+            b.gather_fixed_reg_interference(f, arena, live)
+        }
+
         AffinityMap {
             ssa_affinities: b.ssa_affinities,
             phi_webs,
@@ -870,6 +943,14 @@ impl AffinityMap {
             let a = self.get_ssa(*ssa);
             cost = cost.saturating_add(a.align_cost(b));
             b += u16::from(ssa.bytes());
+        }
+        cost
+    }
+
+    fn fixed_cost(&self, vec: &SSARef, bytes: Range<u16>) -> u8 {
+        let mut cost = 0;
+        for (ssa, bytes) in vec.iter_zip_bytes(bytes) {
+            cost += self.get_ssa(*ssa).fixed_cost(bytes.clone());
         }
         cost
     }
@@ -1365,6 +1446,10 @@ impl LocalRegAlloc<'_> {
                 )
             };
 
+            let fixed_cost = |b: u16| {
+                a.interferes_with_fixed(b..(b + u16::from(ssa.bytes()))) as u8
+            };
+
             if a.vec_size > 0 {
                 // We have a vector use. Try to find a "nice" allocation
                 debug_assert!(a.vec_size >= ssa.bytes());
@@ -1379,10 +1464,14 @@ impl LocalRegAlloc<'_> {
                             bytes.clone(),
                             align,
                         ) && self.bytes_are_unused(bytes.clone())
+                            && !a.interferes_with_fixed(bytes.clone())
                         {
                             return bytes;
                         }
                     }
+
+                    let cost_fn =
+                        |b: u16| cost_fn(b).saturating_add(fixed_cost(b));
 
                     // Fall back to the default allocation
                     self.choose_bytes(p, ssa.bytes(), align, cost_fn)
@@ -1403,7 +1492,9 @@ impl LocalRegAlloc<'_> {
                             return a.vec_size;
                         }
 
-                        self.used_bytes(start..end)
+                        let used_cost = self.used_bytes(start..end);
+                        let fixed_cost = a.fixed_cost(start..end);
+                        used_cost.saturating_add(fixed_cost)
                     };
 
                     let bytes = self.choose_bytes(p, ssa.bytes(), align, |b| {
@@ -1421,6 +1512,7 @@ impl LocalRegAlloc<'_> {
                 }
             } else {
                 // No vector use
+                let cost_fn = |b: u16| cost_fn(b).saturating_add(fixed_cost(b));
                 self.choose_bytes(p, ssa.bytes(), align, cost_fn)
             }
         } else {
@@ -1429,7 +1521,12 @@ impl LocalRegAlloc<'_> {
             // or it'll get split up.  The chances of two vectors being combined
             // into one where everything still aligns is pretty low.
             self.choose_bytes(p, vec.bytes(), align, |b| {
-                cost_fn(b).saturating_add(self.affinities.align_cost(vec, b))
+                let bytes = b..(b + u16::from(vec.bytes()));
+                let fixed_cost = self.affinities.fixed_cost(vec, bytes);
+
+                cost_fn(b)
+                    .saturating_add(self.affinities.align_cost(vec, b))
+                    .saturating_add(fixed_cost)
             })
         }
     }
