@@ -1365,6 +1365,7 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
          result = vk_build_stage(ploc_build_internal, commandBuffer, device, meta, args, states, infoCount,
                                  VK_PLOC_BUILD_FLAGS, false);
          if (result != VK_SUCCESS) {
+            free(states);
             vk_command_buffer_set_error(cmd_buffer, result);
             return;
          }
@@ -1374,6 +1375,7 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
          result = vk_build_stage(hploc_build_internal, commandBuffer, device, meta, args, states, infoCount,
                                  VK_HPLOC_BUILD_FLAGS, false);
          if (result != VK_SUCCESS) {
+            free(states);
             vk_command_buffer_set_error(cmd_buffer, result);
             return;
          }
