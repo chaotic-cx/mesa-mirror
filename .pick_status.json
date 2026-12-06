@@ -5184,7 +5184,7 @@
         "description": "dzn: Use SYNC_ALL when restoring layouts with enhanced barriers",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "4fb076fc22487066cd5febd7d136a2294b21a691",
         "notes": null
