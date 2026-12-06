@@ -655,7 +655,7 @@ d3d12_get_query_result_resource(struct pipe_context *pctx,
          { gpuva_base + sizeof(uint32_t), 0 },
       };
       D3D12_WRITEBUFFERIMMEDIATE_MODE modes[2] = { D3D12_WRITEBUFFERIMMEDIATE_MODE_DEFAULT, D3D12_WRITEBUFFERIMMEDIATE_MODE_DEFAULT };
-      ctx->cmdlist8->WriteBufferImmediate(result_type == PIPE_QUERY_TYPE_I64 || result_type == PIPE_QUERY_TYPE_U64 ? 2 : 1,
+      ctx->cmdlist2->WriteBufferImmediate(result_type == PIPE_QUERY_TYPE_I64 || result_type == PIPE_QUERY_TYPE_U64 ? 2 : 1,
                                           params, modes);
       ctx->has_commands = true;
       return;
