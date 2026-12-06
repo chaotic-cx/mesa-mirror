@@ -745,7 +745,8 @@ is_multisampling_instr(const nir_instr *instr, const void *_data)
       return semantics.location == FRAG_RESULT_SAMPLE_MASK;
    } else if (intr->intrinsic == nir_intrinsic_store_deref) {
       nir_variable *var = nir_intrinsic_get_var(intr, 0);
-      return var->data.location == FRAG_RESULT_SAMPLE_MASK;
+      return var->data.mode == nir_var_shader_out &&
+             var->data.location == FRAG_RESULT_SAMPLE_MASK;
    } else if (intr->intrinsic == nir_intrinsic_load_sample_id ||
               intr->intrinsic == nir_intrinsic_load_sample_mask_in)
       return true;
