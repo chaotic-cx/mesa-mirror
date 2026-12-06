@@ -6807,6 +6807,8 @@ nir_to_dxil_impl(struct ntd_context *ctx, struct blob *blob)
       NIR_PASS(_, s, dxil_nir_fixup_tess_level_for_domain);
    }
 
+   NIR_PASS(_, s, dxil_nir_clamp_var_array_indices, nir_var_function_temp);
+
    optimize_nir(s, opts);
 
    NIR_PASS(_, s, nir_remove_dead_variables,
