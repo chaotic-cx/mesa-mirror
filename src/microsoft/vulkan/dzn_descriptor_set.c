@@ -2356,9 +2356,12 @@ dzn_descriptor_set_copy(struct dzn_device *device,
          dzn_descriptor_set_ptr_get_vk_type(dst_set->layout, &dst_ptr);
 
       assert(src_type == dst_type);
-      uint32_t count =
-         MIN2(dzn_descriptor_set_remaining_descs_in_binding(src_set->layout, &src_ptr),
-              dzn_descriptor_set_remaining_descs_in_binding(dst_set->layout, &dst_ptr));
+      uint32_t src_remaining =
+         dzn_descriptor_set_remaining_descs_in_binding(src_set->layout, &src_ptr);
+      uint32_t dst_remaining =
+         dzn_descriptor_set_remaining_descs_in_binding(dst_set->layout, &dst_ptr);
+      uint32_t count = MIN3(src_remaining, dst_remaining,
+                            pDescriptorCopy->descriptorCount - copied_count);
 
       if (vk_descriptor_type_is_dynamic(src_type)) {
          uint32_t src_idx =
