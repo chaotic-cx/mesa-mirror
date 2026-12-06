@@ -646,6 +646,7 @@ d3d12_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
 
       ctx->missing_dual_src_outputs = false;
       ctx->manual_depth_range = false;
+      ctx->initial_api_prim = MESA_PRIM_COUNT;
       
       d3d12_compute_pipeline_state_cache_init(ctx);
       d3d12_root_signature_cache_init(ctx);

@@ -632,6 +632,8 @@ d3d12_blit(struct pipe_context *pctx,
            const struct pipe_blit_info *info)
 {
    struct d3d12_context *ctx = d3d12_context(pctx);
+   enum mesa_prim saved_initial_api_prim = ctx->initial_api_prim;
+   ctx->initial_api_prim = MESA_PRIM_COUNT;
 
    if (!info->render_condition_enable && ctx->current_predication) {
       if (D3D12_DEBUG_BLIT & d3d12_debug)
@@ -691,6 +693,8 @@ d3d12_blit(struct pipe_context *pctx,
             debug_printf("D3D12 BLIT: Re-enable predication\n");
       }
    }
+
+   ctx->initial_api_prim = saved_initial_api_prim;
 }
 
 void
