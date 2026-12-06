@@ -359,6 +359,10 @@ invert_depth_intr(nir_builder *b, struct nir_intrinsic_instr *intr, void *_state
       if (var->data.location == VARYING_SLOT_POS)
          state->store_pos_instr = &intr->instr;
    } else if (intr->intrinsic == nir_intrinsic_emit_vertex) {
+      if (!state->store_pos_instr) {
+         state->viewport_index = NULL;
+         return false;
+      }
       b->cursor = nir_before_instr(&intr->instr);
       return invert_depth_impl(b, state);
    }
