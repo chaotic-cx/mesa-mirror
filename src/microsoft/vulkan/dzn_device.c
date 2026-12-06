@@ -2699,10 +2699,10 @@ dzn_device_memory_create(struct dzn_device *device,
 
    VkExternalMemoryHandleTypeFlags export_flags = 0;
    HANDLE import_handle = NULL;
+   const wchar_t *import_name = NULL;
    bool imported_from_d3d11 = false;
    void *host_pointer = NULL;
 #ifdef _WIN32
-   const wchar_t *import_name = NULL;
    const VkExportMemoryWin32HandleInfoKHR *win32_export = NULL;
 #endif
    vk_foreach_struct_const(sType, ext, pAllocateInfo->pNext) {
@@ -2836,18 +2836,6 @@ dzn_device_memory_create(struct dzn_device *device,
    VkResult error = VK_ERROR_OUT_OF_DEVICE_MEMORY;
    HRESULT hr = S_OK;
 
-#ifdef _WIN32
-   HANDLE handle_from_name = NULL;
-   if (import_name) {
-      hr = ID3D12Device_OpenSharedHandleByName(device->dev, import_name, GENERIC_ALL, &handle_from_name);
-      if (FAILED(hr)) {
-         error = VK_ERROR_INVALID_EXTERNAL_HANDLE;
-         goto cleanup;
-      }
-      import_handle = handle_from_name;
-   }
-#endif
-
    if (host_pointer) {
       error = VK_ERROR_INVALID_EXTERNAL_HANDLE;
 
@@ -2881,13 +2869,29 @@ dzn_device_memory_create(struct dzn_device *device,
 #else
       goto cleanup;
 #endif
-   } else if (import_handle) {
+   } else if (import_handle || import_name) {
       error = VK_ERROR_INVALID_EXTERNAL_HANDLE;
-      if (image || buffer) {
-         hr = ID3D12Device_OpenSharedHandle(device->dev, import_handle, &IID_ID3D12Resource, (void **)&mem->dedicated_res);
+#ifdef _WIN32
+      HANDLE handle_from_name = NULL;
+      if (import_name) {
+         hr = ID3D12Device_OpenSharedHandleByName(device->dev, import_name, GENERIC_ALL, &handle_from_name);
          if (FAILED(hr))
             goto cleanup;
+         import_handle = handle_from_name;
+      }
+#endif
+      if (image || buffer)
+         hr = ID3D12Device_OpenSharedHandle(device->dev, import_handle, &IID_ID3D12Resource, (void **)&mem->dedicated_res);
+      else
+         hr = ID3D12Device_OpenSharedHandle(device->dev, import_handle, &IID_ID3D12Heap, (void **)&mem->heap);
+#ifdef _WIN32
+      if (handle_from_name)
+         CloseHandle(handle_from_name);
+#endif
+      if (FAILED(hr))
+         goto cleanup;
 
+      if (image || buffer) {
          /* Verify compatibility */
          D3D12_RESOURCE_DESC desc = dzn_ID3D12Resource_GetDesc(mem->dedicated_res);
          D3D12_HEAP_PROPERTIES opened_props = { 0 };
@@ -2920,10 +2924,6 @@ dzn_device_memory_create(struct dzn_device *device,
          else if ((heap_desc.Flags & D3D12_HEAP_FLAG_DENY_NON_RT_DS_TEXTURES) && !(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
             goto cleanup;
       } else {
-         hr = ID3D12Device_OpenSharedHandle(device->dev, import_handle, &IID_ID3D12Heap, (void **)&mem->heap);
-         if (FAILED(hr))
-            goto cleanup;
-
          D3D12_HEAP_DESC desc = dzn_ID3D12Heap_GetDesc(mem->heap);
          if (desc.Properties.Type != D3D12_HEAP_TYPE_CUSTOM)
             desc.Properties = dzn_ID3D12Device4_GetCustomHeapProperties(device->dev, 0, desc.Properties.Type);
@@ -3035,10 +3035,6 @@ dzn_device_memory_create(struct dzn_device *device,
    return VK_SUCCESS;
 
 cleanup:
-#ifdef _WIN32
-   if (handle_from_name)
-      CloseHandle(handle_from_name);
-#endif
    dzn_device_memory_destroy(mem, pAllocator);
    /* vkAllocateMemory cannot return VK_ERROR_DEVICE_LOST, only record it. */
    dzn_device_check_hr(device, hr);
