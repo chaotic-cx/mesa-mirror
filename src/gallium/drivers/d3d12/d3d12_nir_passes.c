@@ -29,6 +29,7 @@
 #include "nir_format_convert.h"
 #include "mesa/program/prog_statevars.h"
 #include "dxil_nir.h"
+#include "util/set.h"
 
 /**
  * Lower Y Flip:
@@ -600,24 +601,50 @@ d3d12_lower_primitive_id(nir_shader *shader)
 }
 
 static bool
-lower_triangle_strip_store(nir_builder *b, nir_intrinsic_instr *intr,
-                           nir_variable *vertex_count_var,
-                           struct hash_table *varyings)
+rewrite_triangle_strip_deref_src(nir_builder *b, nir_src *src,
+                                 nir_variable *vertex_count_var,
+                                 struct hash_table *varyings)
 {
+   nir_deref_instr *orig_deref = nir_src_as_deref(*src);
+   if (!nir_deref_mode_is(orig_deref, nir_var_shader_out))
+      return false;
+
+   nir_deref_path path;
+   nir_deref_path_init(&path, orig_deref, NULL);
+   if (path.path[0]->deref_type != nir_deref_type_var) {
+      nir_deref_path_finish(&path);
+      return false;
+   }
+
+   struct hash_entry *entry = _mesa_hash_table_search(varyings, path.path[0]->var);
+   if (!entry) {
+      nir_deref_path_finish(&path);
+      return false;
+   }
+
    /**
-    * tmp_varying[slot][min(vertex_count, 2)] = src
+    * tmp_varying[slot][min(vertex_count, 2)]...
     */
    nir_def *vertex_count = nir_load_var(b, vertex_count_var);
    nir_def *index = nir_imin(b, vertex_count, nir_imm_int(b, 2));
-   nir_variable *var = nir_intrinsic_get_var(intr, 0);
+   nir_deref_instr *deref =
+      nir_build_deref_array(b, nir_build_deref_var(b, entry->data), index);
+   for (unsigned i = 1; path.path[i]; ++i) {
+      if (path.path[i]->deref_type == nir_deref_type_cast) {
+         nir_deref_instr *cast = path.path[i];
+         deref = nir_build_deref_cast_with_alignment(b, &deref->def,
+                                                     deref->modes,
+                                                     cast->type,
+                                                     cast->cast.ptr_stride,
+                                                     cast->cast.align_mul,
+                                                     cast->cast.align_offset);
+      } else {
+         deref = nir_build_deref_follower(b, deref, path.path[i]);
+      }
+   }
+   nir_deref_path_finish(&path);
 
-   if (var->data.mode != nir_var_shader_out)
-      return false;
-
-   nir_deref_instr *deref = nir_build_deref_array(b, nir_build_deref_var(b, _mesa_hash_table_search(varyings, var)->data), index);
-   nir_def *value = intr->src[1].ssa;
-   nir_store_deref(b, deref, value, 0xf);
-   nir_instr_remove(&intr->instr);
+   nir_src_rewrite(src, &deref->def);
    return true;
 }
 
@@ -626,7 +653,6 @@ lower_triangle_strip_emit_vertex(nir_builder *b, nir_intrinsic_instr *intr,
                                  nir_variable *vertex_count_var,
                                  struct hash_table *varyings)
 {
-   // TODO xfb + flat shading + last_pv
    /**
     * if (vertex_count >= 2) {
     *    for (i = 0; i < 3; i++) {
@@ -686,11 +712,15 @@ lower_triangle_strip_end_primitive(nir_builder *b, nir_intrinsic_instr *intr,
 bool
 d3d12_lower_triangle_strip(nir_shader *shader)
 {
+   assert(shader->info.stage == MESA_SHADER_GEOMETRY);
+   assert(shader->info.gs.vertices_out >= 3);
+
    nir_builder b;
    nir_function_impl *impl = nir_shader_get_entrypoint(shader);
    struct hash_table *tmp_vars = _mesa_pointer_hash_table_create(NULL);
+   struct set *lower_vars = _mesa_pointer_set_create(NULL);
    b = nir_builder_create(impl);
-   bool progress = false;
+   bool progress = true;
 
    shader->info.gs.vertices_out = (shader->info.gs.vertices_out - 2) * 3;
 
@@ -701,7 +731,9 @@ d3d12_lower_triangle_strip(nir_shader *shader)
    b.cursor = nir_before_block(first);
    nir_foreach_variable_with_modes(var, shader, nir_var_shader_out) {
       const struct glsl_type *type = glsl_array_type(var->type, 3, 0);
-      _mesa_hash_table_insert(tmp_vars, var, nir_local_variable_create(impl, type, "tmp_var"));
+      nir_variable *tmp_var = nir_local_variable_create(impl, type, "tmp_var");
+      _mesa_hash_table_insert(tmp_vars, var, tmp_var);
+      _mesa_set_add(lower_vars, tmp_var);
    }
    nir_store_var(&b, vertex_count_var, nir_imm_int(&b, 0), 1);
 
@@ -713,9 +745,20 @@ d3d12_lower_triangle_strip(nir_shader *shader)
          nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);
          switch (intrin->intrinsic) {
          case nir_intrinsic_store_deref:
+         case nir_intrinsic_load_deref:
             b.cursor = nir_before_instr(instr);
-            progress |= lower_triangle_strip_store(&b, intrin, vertex_count_var, tmp_vars);
+            progress |= rewrite_triangle_strip_deref_src(&b, &intrin->src[0],
+                                                         vertex_count_var, tmp_vars);
             break;
+         case nir_intrinsic_copy_deref: {
+            b.cursor = nir_before_instr(instr);
+            bool p0 = rewrite_triangle_strip_deref_src(&b, &intrin->src[0],
+                                                       vertex_count_var, tmp_vars);
+            bool p1 = rewrite_triangle_strip_deref_src(&b, &intrin->src[1],
+                                                       vertex_count_var, tmp_vars);
+            progress |= p0 | p1;
+            break;
+         }
          case nir_intrinsic_emit_vertex_with_counter:
          case nir_intrinsic_emit_vertex:
             b.cursor = nir_before_instr(instr);
@@ -734,7 +777,10 @@ d3d12_lower_triangle_strip(nir_shader *shader)
 
    _mesa_hash_table_destroy(tmp_vars, NULL);
    nir_progress(progress, impl, nir_metadata_none);
-   NIR_PASS(progress, shader, nir_lower_var_copies);
+   progress |= nir_lower_var_copies(shader);
+   progress |= nir_lower_indirect_var_derefs_to_if_else_trees(shader, lower_vars);
+   progress |= nir_remove_dead_derefs(shader);
+   _mesa_set_destroy(lower_vars, NULL);
    return progress;
 }
 
