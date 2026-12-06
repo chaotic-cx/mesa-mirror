@@ -1591,13 +1591,21 @@ dzn_physical_device_get_image_format_properties(struct dzn_physical_device *pdev
    if (vk_format_is_block_compressed(info->format) && info->type == VK_IMAGE_TYPE_1D)
       return VK_ERROR_FORMAT_NOT_SUPPORTED;
 
-   if ((usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
-       /* Note: format support for SAMPLED is not necessarily accurate for integer formats */
+   /* Match dzn_physical_device_get_format_properties(): SHADER_LOAD is required
+    * for sampled (SHADER_SAMPLE excludes ints), storage, and attachment usages.
+    */
+   if ((usage & (VK_IMAGE_USAGE_SAMPLED_BIT |
+                 VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT |
+                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                 VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
+                 VK_IMAGE_USAGE_STORAGE_BIT)) &&
        !(dfmt_info.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_LOAD))
       return VK_ERROR_FORMAT_NOT_SUPPORTED;
 
    if ((usage & VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT) &&
-       (!(dfmt_info.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_LOAD) || is_bgra4))
+       (!(dfmt_info.Support1 & (D3D12_FORMAT_SUPPORT1_RENDER_TARGET |
+                                D3D12_FORMAT_SUPPORT1_DEPTH_STENCIL)) ||
+        is_bgra4))
       return VK_ERROR_FORMAT_NOT_SUPPORTED;
 
    if ((usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) &&
