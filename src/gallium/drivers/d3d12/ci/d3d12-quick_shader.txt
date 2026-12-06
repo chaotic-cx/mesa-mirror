@@ -13,7 +13,6 @@ spec@arb_tessellation_shader@execution@tes-primitiveid,Fail
 spec@arb_tessellation_shader@execution@variable-indexing@tcs-patch-output-array-vec4-index-wr,Crash
 spec@arb_tessellation_shader@execution@variable-indexing@tcs-patch-vec4-index-wr,Fail
 spec@arb_tessellation_shader@execution@variable-indexing@tcs-patch-vec4-swiz-index-wr,Fail
-spec@glsl-1.50@execution@geometry@primitive-id-out,Fail
 spec@glsl-1.50@execution@primitive-id-no-gs-quad-strip,Fail
 spec@glsl-1.50@execution@primitive-id-no-gs-quads,Fail
 

@@ -250,6 +250,7 @@ struct d3d12_selection_context {
    bool needs_point_sprite_lowering;
    bool needs_vertex_reordering;
    unsigned provoking_vertex;
+   unsigned gs_provoking_vertex;
    bool alternate_tri;
    unsigned fill_mode_lowered;
    unsigned cull_mode_lowered;
@@ -460,7 +461,7 @@ get_provoking_vertex(struct d3d12_selection_context *sel_ctx, bool *alternate, c
    *alternate = (mode == MESA_PRIM_TRIANGLE_STRIP || mode == MESA_PRIM_TRIANGLE_STRIP_ADJACENCY) &&
                 (!gs || gs->is_variant ||
                  gs->initial->info.gs.vertices_out > u_prim_vertex_count(mode)->min);
-   return flatshade_first ? 0 : u_prim_vertex_count(mode)->min - 1;
+   return flatshade_first ? 0 : u_prim_vertex_count(u_reduced_prim(mode))->min - 1;
 }
 
 static bool
@@ -470,30 +471,52 @@ needs_vertex_reordering(struct d3d12_selection_context *sel_ctx, const struct pi
    struct d3d12_shader_selector *fs = ctx->gfx_stages[MESA_SHADER_FRAGMENT];
    bool flat = fs && fs->has_flat_inputs;
    bool xfb = ctx->gfx_pipeline_state.num_so_targets > 0;
-
-   if (fill_mode_lowered(ctx, dinfo) != PIPE_POLYGON_MODE_FILL)
-      return false;
-
+   bool have_load_at_vertex = d3d12_screen(ctx->base.screen)->have_load_at_vertex;
    struct d3d12_shader_selector *gs = ctx->gfx_stages[MESA_SHADER_GEOMETRY];
-   if (gs && !gs->is_variant && !gs->can_lower_triangle_strip)
+   bool has_user_gs = gs && !gs->is_variant;
+   struct d3d12_shader_selector *last_vertex_stage =
+      has_user_gs ? gs : ctx->gfx_stages[MESA_SHADER_VERTEX];
+   bool last_vertex_stage_writes_pos =
+      last_vertex_stage &&
+      (last_vertex_stage->initial->info.outputs_written & VARYING_BIT_POS);
+   bool rasterizer_discard = (ctx->gfx_pipeline_state.rast &&
+                              ctx->gfx_pipeline_state.rast->base.rasterizer_discard) ||
+                             !last_vertex_stage_writes_pos;
+
+   sel_ctx->gs_provoking_vertex = 0;
+
+   if (sel_ctx->fill_mode_lowered != PIPE_POLYGON_MODE_FILL)
       return false;
 
-   /* TODO add support for line primitives */
-   if (u_reduced_prim((mesa_prim)dinfo->mode) == MESA_PRIM_LINES)
+   /* Only triangle primitives with last-vertex convention (provoking_vertex >= 2)
+    * need vertex reordering; points, lines, and first-vertex convention already
+    * match D3D12's native provoking vertex and strip winding order. */
+   if (sel_ctx->provoking_vertex < 2)
       return false;
 
-   /* When flat shading a triangle and provoking vertex is not the first one, we use load_at_vertex.
-      If not available for this adapter, or if it's a triangle strip, we need to reorder the vertices */
-   if (flat && sel_ctx->provoking_vertex >= 2 && (!d3d12_screen(ctx->base.screen)->have_load_at_vertex ||
-                                                  sel_ctx->alternate_tri))
+   if (has_user_gs ? !gs->can_lower_triangle_strip :
+       (dinfo->mode != MESA_PRIM_TRIANGLES && dinfo->mode != MESA_PRIM_TRIANGLE_STRIP))
+      return false;
+
+   /* When transform feedback is enabled and the output is a triangle strip, emitting
+    * odd triangles as (v2, v1, v3) preserves winding and keeps the provoking vertex in
+    * slot 2 for flat shading and XFB round-trip. Keep gs_provoking_vertex = 0 when
+    * rasterizer_discard is enabled or when the FS can read flat inputs via
+    * attributeAtVertex; otherwise rotate in the variant GS. */
+   if (xfb && sel_ctx->alternate_tri) {
+      if (flat && !have_load_at_vertex && !rasterizer_discard && !has_user_gs)
+         sel_ctx->gs_provoking_vertex = sel_ctx->provoking_vertex;
       return true;
+   }
 
-   /* When transform feedback is enabled and the output is alternating (triangle strip or triangle
-      strip with adjacency), we need to reorder vertices to get the order expected by OpenGL. This
-      only works when there is no flat shading involved. In that scenario, we don't care about
-      the provoking vertex. */
-   if (xfb && !flat && sel_ctx->alternate_tri) {
-      sel_ctx->provoking_vertex = 0;
+   /* When flat shading without XFB and provoking vertex is not the first one, we use
+    * attributeAtVertex when supported. Otherwise, or for triangle strips, we need to
+    * reorder the vertices. */
+   if (!xfb && flat && !rasterizer_discard &&
+       (has_user_gs ? have_load_at_vertex :
+                      (sel_ctx->alternate_tri || !have_load_at_vertex))) {
+      if (!has_user_gs)
+         sel_ctx->gs_provoking_vertex = sel_ctx->provoking_vertex;
       return true;
    }
 
@@ -668,8 +691,7 @@ validate_geometry_shader_variant(struct d3d12_selection_context *sel_ctx)
    } else if (sel_ctx->needs_point_sprite_lowering) {
       key.passthrough = true;
    } else if (sel_ctx->needs_vertex_reordering) {
-      /* TODO support cases where flat shading (pv != 0) and xfb are enabled, or lines */
-      key.provoking_vertex = sel_ctx->provoking_vertex;
+      key.provoking_vertex = sel_ctx->gs_provoking_vertex;
       key.alternate_tri = sel_ctx->alternate_tri;
    }
 
@@ -901,11 +923,12 @@ d3d12_fill_shader_key(struct d3d12_selection_context *sel_ctx,
       }
 
       /* Set the provoking vertex based on the previous shader output. Only set the
-       * key value if the driver actually supports changing the provoking vertex and
-       * polygon fill mode wasn't lowered to points or lines. */
+       * key value if the driver actually supports changing the provoking vertex,
+       * polygon fill mode wasn't lowered to points or lines, and the GS didn't
+       * already rotate the provoking vertex to slot 0. */
       if (stage == MESA_SHADER_FRAGMENT && sel_ctx->ctx->gfx_pipeline_state.rast &&
           sel_ctx->fill_mode_lowered == PIPE_POLYGON_MODE_FILL &&
-          !sel_ctx->needs_vertex_reordering &&
+          sel_ctx->gs_provoking_vertex == 0 &&
           d3d12_screen(sel_ctx->ctx->base.screen)->have_load_at_vertex)
          key->fs.provoking_vertex = sel_ctx->provoking_vertex;
 
