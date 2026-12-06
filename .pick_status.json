@@ -5094,7 +5094,7 @@
         "description": "d3d12: use non-comparison filter for handle_without_shadow",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9dba60f397fe4283df7bdfbe23e6bfd959199e76",
         "notes": null
