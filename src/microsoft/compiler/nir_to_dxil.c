@@ -3717,21 +3717,28 @@ emit_store_output_via_intrinsic(struct ntd_context *ctx, nir_intrinsic_instr *in
 static bool
 emit_load_input_via_intrinsic(struct ntd_context *ctx, nir_intrinsic_instr *intr)
 {
-   bool attr_at_vertex = false;
-   if (ctx->mod.shader_kind == DXIL_PIXEL_SHADER &&
-      ctx->opts->interpolate_at_vertex &&
-      ctx->opts->provoking_vertex != 0 &&
-      (nir_intrinsic_dest_type(intr) & nir_type_float)) {
-      nir_variable *var = nir_find_variable_with_driver_location(ctx->shader, nir_var_shader_in, nir_intrinsic_base(intr));
-
-      attr_at_vertex = var && var->data.interpolation == INTERP_MODE_FLAT;
-   }
-
    bool is_patch_constant = (ctx->mod.shader_kind == DXIL_DOMAIN_SHADER &&
                              intr->intrinsic == nir_intrinsic_load_input) ||
                             (ctx->mod.shader_kind == DXIL_HULL_SHADER &&
                              intr->intrinsic == nir_intrinsic_load_output);
    bool is_output_control_point = intr->intrinsic == nir_intrinsic_load_per_vertex_output;
+
+   uint8_t *io_mappings =
+      is_patch_constant ? ctx->mod.patch_mappings :
+      is_output_control_point ? ctx->mod.output_mappings :
+      ctx->mod.input_mappings;
+   uint8_t io_index = io_mappings[nir_intrinsic_base(intr)];
+
+   bool attr_at_vertex = false;
+   if (ctx->mod.shader_kind == DXIL_PIXEL_SHADER &&
+       ctx->opts->interpolate_at_vertex &&
+       ctx->opts->provoking_vertex != 0 &&
+       intr->intrinsic == nir_intrinsic_load_input &&
+       (intr->def.bit_size == 16 || intr->def.bit_size == 32)) {
+      const struct dxil_psv_signature_element *psv_in = &ctx->mod.psv_inputs[io_index];
+      attr_at_vertex = psv_in->semantic_kind == DXIL_SEM_ARBITRARY &&
+                       psv_in->interpolation_mode == DXIL_INTERP_CONSTANT;
+   }
 
    unsigned opcode_val;
    const char *func_name;
@@ -3755,11 +3762,6 @@ emit_load_input_via_intrinsic(struct ntd_context *ctx, nir_intrinsic_instr *intr
    if (!opcode)
       return false;
 
-   uint8_t *io_mappings =
-      is_patch_constant ? ctx->mod.patch_mappings :
-      is_output_control_point ? ctx->mod.output_mappings :
-      ctx->mod.input_mappings;
-   uint8_t io_index = io_mappings[nir_intrinsic_base(intr)];
    const struct dxil_value *input_id = dxil_module_get_int32_const(&ctx->mod, io_index);
    if (!input_id)
       return false;
