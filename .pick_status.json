@@ -9374,7 +9374,7 @@
         "description": "d3d12: Close Win32 shared handle opened by name in d3d12_open_fence",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "416f10fc3fb84475ec1bac07c355beba886a8fc2",
         "notes": null
