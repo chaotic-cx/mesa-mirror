@@ -6734,7 +6734,7 @@
         "description": "vulkan/wsi/win32: Advertise only supported composite alpha modes",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "e757238370dda6290057b8be8151717db0ffdc94",
         "notes": null
