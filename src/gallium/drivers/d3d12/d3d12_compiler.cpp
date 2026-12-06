@@ -474,6 +474,10 @@ needs_vertex_reordering(struct d3d12_selection_context *sel_ctx, const struct pi
    if (fill_mode_lowered(ctx, dinfo) != PIPE_POLYGON_MODE_FILL)
       return false;
 
+   struct d3d12_shader_selector *gs = ctx->gfx_stages[MESA_SHADER_GEOMETRY];
+   if (gs && !gs->is_variant && !gs->can_lower_triangle_strip)
+      return false;
+
    /* TODO add support for line primitives */
    if (u_reduced_prim((mesa_prim)dinfo->mode) == MESA_PRIM_LINES)
       return false;
@@ -1344,6 +1348,35 @@ hash_glsl_type(blake3_hasher *ctx, const struct glsl_type *type)
    }
 }
 
+static bool
+can_lower_user_gs_triangle_strip(const nir_shader *nir)
+{
+   if (nir->info.gs.output_primitive != MESA_PRIM_TRIANGLE_STRIP ||
+       nir->info.gs.vertices_out <= 3)
+      return false;
+
+   uint32_t lowered_vertices = (uint32_t)(nir->info.gs.vertices_out - 2) * 3u;
+   uint32_t invocations = MAX2((uint32_t)nir->info.gs.invocations, 1u);
+   if (lowered_vertices * invocations > D3D12_GS_MAX_OUTPUT_VERTEX_COUNT_ACROSS_INSTANCES)
+      return false;
+
+   uint32_t output_scalars = 0;
+   nir_foreach_variable_with_modes(var, nir, nir_var_shader_out) {
+      if (var->data.compact) {
+         output_scalars += glsl_get_aoa_size(var->type);
+      } else {
+         const struct glsl_type *type = var->type;
+         unsigned rows = glsl_count_vec4_slots(type, false, false);
+         if (glsl_type_is_array(type))
+            type = glsl_get_array_element(type);
+         unsigned cols = MIN2(glsl_get_component_slots(type), DXIL_IO_ROW_COMPONENTS);
+         output_scalars += rows * cols;
+      }
+   }
+   return lowered_vertices * output_scalars <=
+          D3D12_REQ_GS_INVOCATION_32BIT_OUTPUT_COMPONENT_LIMIT;
+}
+
 static struct d3d12_shader_selector *
 d3d12_create_shader_impl(struct d3d12_context *ctx,
                          struct d3d12_shader_selector *sel,
@@ -1424,6 +1457,9 @@ d3d12_create_shader_impl(struct d3d12_context *ctx,
                     DXIL_IO_ROW_COMPONENTS + var->data.location_frac);
       }
    }
+
+   if (nir->info.stage == MESA_SHADER_GEOMETRY)
+      sel->can_lower_triangle_strip = can_lower_user_gs_triangle_strip(nir);
 
    if (nir->info.stage == MESA_SHADER_TESS_CTRL) {
       blake3_hasher hash_ctx;

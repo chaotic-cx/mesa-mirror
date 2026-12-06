@@ -269,6 +269,7 @@ struct d3d12_shader_selector {
    unsigned has_frac_inputs:1;
    unsigned has_frac_outputs:1;
    unsigned has_flat_inputs:1;
+   unsigned can_lower_triangle_strip:1;
 
    BITSET_DECLARE(varying_frac_inputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
    BITSET_DECLARE(varying_frac_outputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
