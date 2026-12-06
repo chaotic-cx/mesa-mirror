@@ -268,6 +268,7 @@ struct d3d12_shader_selector {
    unsigned workgroup_size_variable:1;
    unsigned has_frac_inputs:1;
    unsigned has_frac_outputs:1;
+   unsigned has_flat_inputs:1;
 
    BITSET_DECLARE(varying_frac_inputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
    BITSET_DECLARE(varying_frac_outputs, MAX_VARYINGS_INCL_PATCH * DXIL_IO_ROW_COMPONENTS);
@@ -320,9 +321,6 @@ d3d12_get_tcs_variant(struct d3d12_context *ctx, struct d3d12_tcs_variant_key *k
 
 unsigned
 missing_dual_src_outputs(struct d3d12_context* ctx);
-
-bool
-has_flat_varyings(struct d3d12_context* ctx);
 
 bool
 d3d12_compare_varying_info(const struct d3d12_varying_info *expect, const struct d3d12_varying_info *have);

@@ -463,31 +463,12 @@ get_provoking_vertex(struct d3d12_selection_context *sel_ctx, bool *alternate, c
    return flatshade_first ? 0 : u_prim_vertex_count(mode)->min - 1;
 }
 
-bool
-has_flat_varyings(struct d3d12_context *ctx)
-{
-   struct d3d12_shader_selector *fs = ctx->gfx_stages[MESA_SHADER_FRAGMENT];
-
-   if (!fs)
-      return false;
-
-   nir_foreach_variable_with_modes(input, fs->initial,
-                                   nir_var_shader_in) {
-      if (input->data.interpolation == INTERP_MODE_FLAT &&
-          /* Disregard sysvals */
-          (input->data.location >= VARYING_SLOT_VAR0 ||
-             input->data.location <= VARYING_SLOT_TEX7))
-         return true;
-   }
-
-   return false;
-}
-
 static bool
 needs_vertex_reordering(struct d3d12_selection_context *sel_ctx, const struct pipe_draw_info *dinfo)
 {
    struct d3d12_context *ctx = sel_ctx->ctx;
-   bool flat = ctx->has_flat_varyings;
+   struct d3d12_shader_selector *fs = ctx->gfx_stages[MESA_SHADER_FRAGMENT];
+   bool flat = fs && fs->has_flat_inputs;
    bool xfb = ctx->gfx_pipeline_state.num_so_targets > 0;
 
    if (fill_mode_lowered(ctx, dinfo) != PIPE_POLYGON_MODE_FILL)
@@ -1427,6 +1408,13 @@ d3d12_create_shader_impl(struct d3d12_context *ctx,
                     (var->data.location - VARYING_SLOT_VAR0) *
                     DXIL_IO_ROW_COMPONENTS + var->data.location_frac);
       }
+      if (nir->info.stage == MESA_SHADER_FRAGMENT &&
+          var->data.interpolation == INTERP_MODE_FLAT &&
+          /* Disregard sysvals */
+          (var->data.location >= VARYING_SLOT_VAR0 ||
+           (var->data.location >= VARYING_SLOT_COL0 &&
+            var->data.location <= VARYING_SLOT_TEX7)))
+         sel->has_flat_inputs = 1;
    }
    nir_foreach_variable_with_modes(var, nir, nir_var_shader_out) {
       if (var->data.location >= VARYING_SLOT_VAR0 && var->data.location_frac) {

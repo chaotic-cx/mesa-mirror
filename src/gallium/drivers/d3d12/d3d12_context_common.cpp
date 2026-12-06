@@ -644,7 +644,6 @@ d3d12_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
                      PIPE_USAGE_DEFAULT,
                      0, false);
 
-      ctx->has_flat_varyings = false;
       ctx->missing_dual_src_outputs = false;
       ctx->manual_depth_range = false;
       

@@ -259,7 +259,6 @@ struct d3d12_context {
    struct d3d12_shader_selector *gfx_stages[D3D12_GFX_SHADER_STAGES];
    struct d3d12_shader_selector *compute_state;
 
-   bool has_flat_varyings;
    bool missing_dual_src_outputs;
    bool manual_depth_range;
 

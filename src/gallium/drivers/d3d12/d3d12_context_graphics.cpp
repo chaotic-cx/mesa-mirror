@@ -1213,7 +1213,6 @@ d3d12_bind_fs_state(struct pipe_context *pctx,
    struct d3d12_context* ctx = d3d12_context(pctx);
    bind_stage(ctx, MESA_SHADER_FRAGMENT,
               (struct d3d12_shader_selector *) fss);
-   ctx->has_flat_varyings = has_flat_varyings(ctx);
    ctx->missing_dual_src_outputs = missing_dual_src_outputs(ctx) != 0;
    ctx->manual_depth_range = manual_depth_range(ctx);
 }
