@@ -874,6 +874,37 @@ impl AffinityMapBuilder<'_> {
         }
     }
 
+    /// Propagate fixed byte hints through phi webs
+    /// TODO: iterate the Phi union-find directly
+    fn propagate_phi_web_fixed(
+        &mut self,
+        phi_webs: &SSAValueIndexedVec<Option<SSAValue>>,
+        ssa_count: u32,
+    ) {
+        // Build a map of phi_representative -> fixed_reg
+        let mut web_reg: FxHashMap<SSAValue, u16> = Default::default();
+        for idx in 0..ssa_count {
+            if let Some(repr) = phi_webs[idx] {
+                if let Some(b) = self.ssa_affinities.get_by_idx(idx).reg_byte()
+                {
+                    web_reg.entry(repr).or_insert(b);
+                }
+            }
+        }
+
+        // Propagate the fixed reg into every phi
+        for idx in 0..ssa_count {
+            if let Some(repr) = phi_webs[idx] {
+                if let Some(&rb) = web_reg.get(&repr) {
+                    let a = self.ssa_affinities.get_mut_by_idx(idx);
+                    if a.reg_byte().is_none() {
+                        a.reg_byte = rb;
+                    }
+                }
+            }
+        }
+    }
+
     /// Record interference between fixed regs and other live SSAs
     ///
     /// This helps fixed registers find an empty spot when they are defined
@@ -958,6 +989,7 @@ impl AffinityMap {
         // only run them when they're useful
         if arena.is_reg() && (b.has_fixed_ssa || b.has_clobber) {
             b.gather_clobber_interference(f, arena, live);
+            b.propagate_phi_web_fixed(&mut phi_webs, ssa_count);
             b.gather_fixed_reg_interference(f, live)
         }
 
