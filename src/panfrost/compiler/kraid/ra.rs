@@ -689,12 +689,16 @@ struct AffinityMapBuilder<'a> {
     arena: &'a Arena,
     phi_map: &'a PhiMap,
     ssa_affinities: SSAValueIndexedVec<SSAAffinity>,
-    phi_webs: UnionFind<SSAValue, FxBuildHasher>,
     def_order: SSAValueIndexedVec<u32>,
 }
 
 impl AffinityMapBuilder<'_> {
-    fn add_instr(&mut self, bl: &BlockLiveness, instr: &Instr) {
+    fn add_instr(
+        &mut self,
+        bl: &BlockLiveness,
+        instr: &Instr,
+        phi_webs: &mut UnionFind<SSAValue, FxBuildHasher>,
+    ) {
         let def_order = &mut self.def_order;
         match &instr.op {
             Op::MkVecV2I16(op) => {
@@ -746,7 +750,7 @@ impl AffinityMapBuilder<'_> {
                             if bl.is_live_out(&src_ssa) {
                                 continue;
                             }
-                            self.phi_webs.union(*dst_ssa, *src_ssa);
+                            phi_webs.union(*dst_ssa, *src_ssa);
                         }
                     }
                 }
@@ -816,12 +820,12 @@ impl AffinityMap {
         phi_map: &PhiMap,
     ) -> AffinityMap {
         let ssa_count = f.ssa_alloc.count();
+        let mut phi_uf = UnionFind::new();
         let mut b = AffinityMapBuilder {
             model,
             arena,
             phi_map,
             ssa_affinities: SSAValueIndexedVec::with_count(ssa_count),
-            phi_webs: UnionFind::new(),
             def_order: SSAValueIndexedVec::with_count(ssa_count),
         };
 
@@ -830,7 +834,7 @@ impl AffinityMap {
             let bl = live.block(bi);
 
             for instr in &block.instrs {
-                b.add_instr(bl, instr);
+                b.add_instr(bl, instr, &mut phi_uf);
 
                 for ssa in instr.iter_ssa_defs() {
                     b.def_order[ssa] = def_idx.next().unwrap();
@@ -841,7 +845,7 @@ impl AffinityMap {
         // Flatten the UnionFind to an SSAValueIndexedVec for efficiency
         let mut phi_webs: SSAValueIndexedVec<Option<SSAValue>> =
             SSAValueIndexedVec::with_count(f.ssa_alloc.count());
-        for (k, v) in b.phi_webs.into_iter() {
+        for (k, v) in phi_uf.into_iter() {
             debug_assert_eq!(k.bits(), v.bits());
             phi_webs[k] = Some(v);
         }
