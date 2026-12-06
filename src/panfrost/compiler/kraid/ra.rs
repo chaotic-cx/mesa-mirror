@@ -63,7 +63,7 @@ impl Arena {
             panic!("Unsupported arch");
         };
 
-        Arena::from_reg_ranges(low_range, high_range, granularity)
+        Arena::from_reg_ranges(model, low_range, high_range, granularity)
     }
 
     /// Creates a new memory arena, starting at `tls_start`.  The newly created
@@ -84,13 +84,14 @@ impl Arena {
     }
 
     /// Creates a new register arena for blend shaders
-    pub fn new_blend() -> Arena {
+    pub fn new_blend(model: &dyn Model) -> Arena {
         let limit = 16 * 4;
-        Arena::from_reg_ranges(0..limit, 0..0, limit as u8)
+        Arena::from_reg_ranges(model, 0..limit, 0..0, limit as u8)
     }
 
     /// Creates a new register arena by using bare register ranges
     pub fn from_reg_ranges(
+        model: &dyn Model,
         low_range: Range<u16>,
         high_range: Range<u16>,
         granularity: u8,
@@ -104,11 +105,20 @@ impl Arena {
             assert!(high_range.start % 8 == 0);
             assert!(high_range.end % 8 == 0);
         }
+
+        // v9+ has a register cache, if the register write ends up in the cache
+        // the resulting code is much faster, in practice reusing registers can
+        // give us ~50% performance on some benchmarks.  This limits what a
+        // post-RA scheduler will be able to do, and we could use a cache-aware
+        // round-robin strategy, but that's left as a TODO.
+        debug_assert!(model.arch() >= 9);
+        let round_robin = false;
+
         Arena {
             used: 0.into(),
             granularity,
             is_mem: false,
-            round_robin: true,
+            round_robin,
             low_range,
             high_range,
         }
@@ -2873,7 +2883,7 @@ impl Shader<'_> {
         pass!(self.lower_repeated_phi_srcs());
 
         if self.info.stage == ShaderStage::Blend {
-            let arena = Arena::new_blend();
+            let arena = Arena::new_blend(model);
 
             pass!(self.prop_oob_reg_in(&arena));
 
