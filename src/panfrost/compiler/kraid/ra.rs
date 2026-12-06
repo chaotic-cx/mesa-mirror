@@ -1181,20 +1181,23 @@ impl LocalRegAlloc<'_> {
         self.idx_bytes[idx] = bytes;
     }
 
-    fn assign_idx_bytes(&mut self, idx: u32, bytes: Range<u16>) {
-        let bytes_usize = bytes.start.into()..bytes.end.into();
-        debug_assert!(self.used.all_unset_in_range(bytes_usize.clone()));
-
-        if let Some(repr) = self.affinities.phi_webs[idx] {
+    fn set_idx_phi_bytes(&mut self, ssa_idx: u32, bytes: Range<u16>) {
+        if let Some(repr) = self.affinities.phi_webs[ssa_idx] {
             debug_assert!(bytes.len() == usize::from(repr.bytes()));
             self.phi_web_bytes.insert(repr, bytes.clone());
         }
+    }
+
+    fn assign_idx_bytes(&mut self, idx: u32, bytes: Range<u16>) {
+        let bytes_usize = bytes.start.into()..bytes.end.into();
+        debug_assert!(self.used.all_unset_in_range(bytes_usize.clone()));
 
         self.used.set_range(bytes_usize);
         for b in bytes.clone() {
             self.byte_idx[usize::from(b)] = idx;
         }
 
+        self.set_idx_phi_bytes(idx, bytes.clone());
         self.set_idx_bytes(idx, bytes);
     }
 
@@ -2296,13 +2299,15 @@ impl GlobalRegAlloc<'_> {
         src_bytes: &BitSet<usize>,
     ) -> Range<u16> {
         let p = &self.pinned;
+        let align = RegAlignConstraint::for_align(bytes, 0);
+
         if let Some(prefer) = prefer {
             if p.bytes_are_unpinned(prefer.clone()) {
+                debug_assert!(align.satisfied(prefer.start.into()));
                 return prefer;
             }
         }
 
-        let align = RegAlignConstraint::for_align(bytes, 0);
         let b = self.local.find_unpinned_bytes(p, bytes, align, |b| {
             let bytes = b..(b + u16::from(bytes));
             let bytes = bytes.start.into()..bytes.end.into();
@@ -2544,12 +2549,16 @@ impl GlobalRegAlloc<'_> {
                 }
 
                 let src_vec = op.src.src_ref.as_ssa();
-                let src_bytes = src_vec
-                    .and_then(|vec| self.local.ssa_ref_bytes(vec))
-                    .map(|bytes| swizzle_byte_range(bytes, op.src.swizzle));
+                let prefer_bytes = match src_vec {
+                    Some(src_vec) => self
+                        .local
+                        .ssa_ref_bytes(src_vec)
+                        .map(|bytes| swizzle_byte_range(bytes, op.src.swizzle)),
+                    None => self.local.affinities.reg_bytes(dst_vec),
+                };
                 let dst_bytes = self.choose_live_out_bytes(
                     chunk_bytes,
-                    src_bytes,
+                    prefer_bytes,
                     &all_src_bytes,
                 );
 
@@ -2574,8 +2583,10 @@ impl GlobalRegAlloc<'_> {
                             op.src.clone().word(i.try_into().unwrap()),
                         );
                     }
-                    let old = live_out.insert(dst_ssa.idx(), dst_bytes);
+                    let old = live_out.insert(dst_ssa.idx(), dst_bytes.clone());
                     assert!(old.is_none());
+                    // Record the bytes as a hint for phi webs
+                    self.local.set_idx_phi_bytes(dst_ssa.idx(), dst_bytes);
                 }
 
                 false
