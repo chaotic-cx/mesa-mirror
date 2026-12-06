@@ -190,6 +190,12 @@ d3d12_init_shader_caps(struct d3d12_screen *screen)
       caps->max_temps = INT_MAX;
 
       caps->indirect_const_addr = true;
+      /* dxil_nir_split_tess_ctrl() builds PatchConstantFunc by walking SSA
+       * sources from store_output (dropping store_deref), and DXIL HS main
+       * and PatchConstantFunc phases cannot share function_temp allocas, so
+       * keep TCS indirect temporaries lowered.
+       */
+      caps->indirect_temp_addr = (i != MESA_SHADER_TESS_CTRL);
       caps->integers = true;
 
       /* Note: This is wrong, but this is the max value that

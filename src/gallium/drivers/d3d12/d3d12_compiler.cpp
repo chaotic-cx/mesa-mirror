@@ -129,6 +129,17 @@ compile_nir(struct d3d12_context *ctx, struct d3d12_shader_selector *sel,
 
    NIR_PASS(_, nir, dxil_nir_scratch_and_shared_to_dxil);
 
+   NIR_PASS(_, nir, nir_split_struct_vars, nir_var_function_temp);
+   NIR_PASS(_, nir, nir_split_array_vars, nir_var_function_temp);
+   NIR_PASS(_, nir, nir_lower_vars_to_ssa);
+   NIR_PASS(_, nir, nir_remove_dead_variables, nir_var_function_temp, NULL);
+   NIR_PASS(_, nir, dxil_nir_flatten_var_arrays, nir_var_function_temp);
+   NIR_PASS(_, nir, dxil_nir_lower_var_bit_size, nir_var_function_temp,
+              screen->max_shader_model >= SHADER_MODEL_6_2 &&
+              screen->opts4.Native16BitShaderOpsSupported ? 16 : 32,
+              !screen->nir_options.lower_int64_options &&
+              screen->opts.DoublePrecisionFloatShaderOps ? 64 : 32);
+
    if (key->stage == MESA_SHADER_FRAGMENT && key->fs.multisample_disabled)
       NIR_PASS(_, nir, d3d12_disable_multisampling);
 

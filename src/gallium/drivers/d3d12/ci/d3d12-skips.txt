@@ -37,7 +37,6 @@ intel_performance_query
 # This test will timeout and slows down the whole job, so just skip it
 spec@arb_sync@flush-readback
 spec@arb_tessellation_shader@arb_tessellation_shader-tes-gs-max-output
-spec@glsl-1.50@gs-max-output
 
 # The > symbol in a test name causes the log to be unable to be written
 >
