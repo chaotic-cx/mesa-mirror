@@ -11064,7 +11064,7 @@
         "description": "dzn: Clamp descriptor copy count to remaining descriptorCount",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a012b219640e875aa552b37dfdaf69336d5863c7",
         "notes": null
