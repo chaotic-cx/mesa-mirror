@@ -286,6 +286,18 @@ d3d12_init_screen_caps(struct d3d12_screen *screen)
 
    caps->max_texture_cube_levels = D3D12_REQ_MIP_LEVELS;
 
+   /* D3D12 requires single-resource support up to
+    * min(max(128 MB, 0.25 * local GPU memory), 2048 MB).
+    */
+   uint64_t local_mem_mb = screen->memory_device_size_megabytes;
+   if (screen->architecture.UMA)
+      local_mem_mb += screen->memory_system_size_megabytes;
+   uint64_t max_texture_mb =
+      MIN2(local_mem_mb / 4,
+           static_cast<uint64_t>(D3D12_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_C_TERM));
+   caps->max_texture_mb =
+      MAX2(caps->max_texture_mb, static_cast<unsigned>(max_texture_mb));
+
    caps->primitive_restart = true;
    caps->indep_blend_enable = true;
    caps->indep_blend_func = true;
