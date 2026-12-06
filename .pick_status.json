@@ -3114,7 +3114,7 @@
         "description": "glsl/nir: Initialize xfb_buffer from varyings[0] when linking XFB",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "de31fb2f4f75b253e7d9e4617da6c1d04ae18df9",
         "notes": null
