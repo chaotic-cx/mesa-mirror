@@ -826,15 +826,58 @@ impl AffinityMapBuilder<'_> {
         }
     }
 
-    /// Record interference between fixed/clobbered  regs and other live SSAs
+    /// Record interference between clobbers and live SSAs.
     ///
-    /// This helps fixed registers find an empty spot when they are defined
-    fn gather_fixed_reg_interference(
+    /// Some fixed SSAs are doomed by clobbers, if that happens we can remove
+    /// the hint.
+    fn gather_clobber_interference(
         &mut self,
         f: &Function,
         arena: &Arena,
         live: &Liveness,
     ) {
+        if !self.has_clobber {
+            return;
+        }
+        // Ignore fixed SSAs that interfere with clobbered ranges, it's always
+        // better to define them outside of the clobber range and then copy them
+        // just before use
+        for (bi, block) in f.blocks.iter().enumerate() {
+            let bl = live.block(bi);
+
+            bl.iter_live(f, block, |_, instr, live| {
+                let mut clobbered = BitSet::new();
+                for reg in instr_clobbered_regs(self.model, &instr.op) {
+                    let bytes = arena.reg_to_bytes(&reg);
+                    clobbered.set_range(bytes.start.into()..bytes.end.into());
+                }
+                if clobbered.is_empty() {
+                    return;
+                }
+                for ssa in live.iter() {
+                    let a = &mut self.ssa_affinities[ssa];
+
+                    // All live values will be overwritten by clobbers
+                    a.fixed_interf |= clobbered.s(..);
+
+                    // Remove fixed src/dst for live SSAs that interfere with
+                    // the clobber
+                    if let Some(reg) = a.reg_byte() {
+                        let reg = usize::from(reg);
+                        let bytes = reg..reg + usize::from(ssa.bytes());
+                        if clobbered.any_set_in_range(bytes) {
+                            a.reg_byte = u16::MAX;
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    /// Record interference between fixed regs and other live SSAs
+    ///
+    /// This helps fixed registers find an empty spot when they are defined
+    fn gather_fixed_reg_interference(&mut self, f: &Function, live: &Liveness) {
         let affinities = &mut self.ssa_affinities;
 
         // In SSA form two SSAs interfere only if one is live while the other
@@ -845,12 +888,6 @@ impl AffinityMapBuilder<'_> {
 
             bl.iter_live(f, block, |_, instr, live| {
                 let mut interfered = BitSet::new();
-                // All live values will be overwritten by clobbers
-                for reg in instr_clobbered_regs(self.model, &instr.op) {
-                    let bytes = arena.reg_to_bytes(&reg);
-                    interfered.set_range(bytes.start.into()..bytes.end.into());
-                }
-
                 // Check each non-dead definition for interference with fixed,
                 // non-doomed SSAs
                 for ssa in instr.iter_ssa_defs() {
@@ -920,7 +957,8 @@ impl AffinityMap {
         // Heavy optimization steps that iterate all live values multiple times,
         // only run them when they're useful
         if arena.is_reg() && (b.has_fixed_ssa || b.has_clobber) {
-            b.gather_fixed_reg_interference(f, arena, live)
+            b.gather_clobber_interference(f, arena, live);
+            b.gather_fixed_reg_interference(f, live)
         }
 
         AffinityMap {
