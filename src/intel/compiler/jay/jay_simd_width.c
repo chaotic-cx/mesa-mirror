@@ -150,13 +150,13 @@ pass(jay_function *func)
                   uint32_t desc_imm = jay_send_desc_imm(clone);
                   jay_set_send_desc_imm(clone, desc_imm | 0x800);
                } else if (jay_send_sfid(I) == GEN_SFID_RAY_TRACE_ACCELERATOR) {
-                  assert(clone->src[2].file == UGPR);
-                  jay_def global_lo = jay_bare_reg(UGPR, 32, clone->src[2].reg);
+                  assert(clone->src[3].file == UGPR);
+                  jay_def global_lo = jay_bare_reg(UGPR, 32, clone->src[3].reg);
                   signed offset_B = align(BRW_RT_DISPATCH_GLOBALS_SIZE, 64);
 
-                  assert(clone->src[2].reg != clone->dst.reg &&
+                  assert(clone->src[3].reg != clone->dst.reg &&
                          "must not be tied");
-                  assert(clone->src[2].file != clone->src[3].file &&
+                  assert(clone->src[3].file != clone->src[4].file &&
                          "header + payload");
 
                   b.cursor = jay_before_inst(clone);

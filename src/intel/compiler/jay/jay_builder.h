@@ -9,6 +9,7 @@
 #include "compiler/brw/brw_eu_defines.h"
 #include "util/macros.h"
 #include "util/ralloc.h"
+#include "gen_enums.h"
 #include "jay_ir.h"
 #include "jay_opcodes.h"
 
@@ -617,6 +618,7 @@ _jay_SEND(jay_builder *b, const struct jayb_send_params p)
    if (devinfo->ver >= 30 &&
        jay_type_size_bits(type[0]) > 16 &&
        jay_type_size_bits(type[1]) > 16 &&
+       !(p.sfid == GEN_SFID_RENDER_CACHE && b->shader->dispatch_width > simd) &&
        (!INTEL_DEBUG(DEBUG_NO_SEND_GATHER) && !b->shader->post_ra)) {
       /* On Xe3, we could use SEND-gather if we have more than 2 sources */
       for (unsigned i = 0; i < 2 && !jay_is_null(src[i]); ++i) {
