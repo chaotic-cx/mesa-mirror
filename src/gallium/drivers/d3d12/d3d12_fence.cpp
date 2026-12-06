@@ -109,16 +109,31 @@ d3d12_open_fence(struct d3d12_screen *screen, HANDLE handle, const void *name, p
       return NULL;
    }
 
-   HANDLE handle_to_close = nullptr;
    assert(!!handle ^ !!name);
+#ifdef _WIN32
+   HANDLE handle_to_close = nullptr;
    if (name) {
-      screen->dev->OpenSharedHandleByName((LPCWSTR)name, GENERIC_ALL, &handle_to_close);
+      if (FAILED(screen->dev->OpenSharedHandleByName((LPCWSTR)name, GENERIC_ALL,
+                                                     &handle_to_close))) {
+         FREE(ret);
+         return NULL;
+      }
       handle = handle_to_close;
    }
+#else
+   if (name) {
+      FREE(ret);
+      return NULL;
+   }
+#endif
 
-   screen->dev->OpenSharedHandle(handle, IID_PPV_ARGS(&ret->cmdqueue_fence));
-   if (!ret->cmdqueue_fence) {
-      free(ret);
+   HRESULT hr = screen->dev->OpenSharedHandle(handle, IID_PPV_ARGS(&ret->cmdqueue_fence));
+#ifdef _WIN32
+   if (handle_to_close)
+      CloseHandle(handle_to_close);
+#endif
+   if (FAILED(hr) || !ret->cmdqueue_fence) {
+      FREE(ret);
       return NULL;
    }
 
