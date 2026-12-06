@@ -988,6 +988,11 @@ d3d12_fill_shader_key(struct d3d12_selection_context *sel_ctx,
       key->fs.manual_depth_range = sel_ctx->manual_depth_range;
       key->fs.multisample_disabled = sel_ctx->ctx->gfx_pipeline_state.rast &&
          !sel_ctx->ctx->gfx_pipeline_state.rast->desc.MultisampleEnable;
+      if ((sel->initial->info.inputs_read & VARYING_BIT_PRIMITIVE_ID) &&
+          (!prev || prev->stage != MESA_SHADER_GEOMETRY || prev->is_variant) &&
+          (sel_ctx->ctx->initial_api_prim == MESA_PRIM_QUADS ||
+           sel_ctx->ctx->initial_api_prim == MESA_PRIM_QUAD_STRIP))
+         key->fs.quad_primitive_id = 1;
       if (sel_ctx->ctx->gfx_pipeline_state.blend &&
           sel_ctx->ctx->gfx_pipeline_state.blend->desc.RenderTarget[0].LogicOpEnable &&
           !sel_ctx->ctx->gfx_pipeline_state.has_float_rtv) {
@@ -1147,6 +1152,9 @@ select_shader_variant(struct d3d12_selection_context *sel_ctx, d3d12_shader_sele
 
       if (key.fs.manual_depth_range)
          NIR_PASS(_, new_nir_variant, d3d12_lower_depth_range);
+
+      if (key.fs.quad_primitive_id)
+         NIR_PASS(_, new_nir_variant, d3d12_lower_quad_primitive_id);
    }
 
 

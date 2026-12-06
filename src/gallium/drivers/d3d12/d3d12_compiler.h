@@ -173,6 +173,7 @@ struct d3d12_shader_key {
             unsigned manual_depth_range : 1;
             unsigned remap_front_facing : 1;
             unsigned multisample_disabled : 1;
+            unsigned quad_primitive_id : 1;
          };
          unsigned short all;
       } fs;

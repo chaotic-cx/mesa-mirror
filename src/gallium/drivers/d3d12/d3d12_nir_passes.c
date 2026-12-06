@@ -600,6 +600,36 @@ d3d12_lower_primitive_id(nir_shader *shader)
    return nir_progress(progress, impl, nir_metadata_control_flow);
 }
 
+/* Each GL_QUADS / GL_QUAD_STRIP primitive is decomposed into 2 triangles by primconvert. */
+static bool
+lower_quad_primitive_id(nir_builder *b, nir_intrinsic_instr *intr, void *_data)
+{
+   if (intr->intrinsic != nir_intrinsic_load_deref)
+      return false;
+
+   nir_deref_instr *deref = nir_src_as_deref(intr->src[0]);
+   if (deref->deref_type != nir_deref_type_var)
+      return false;
+
+   nir_variable *var = nir_deref_instr_get_variable(deref);
+   if (var->data.mode != nir_var_shader_in ||
+       var->data.location != VARYING_SLOT_PRIMITIVE_ID)
+      return false;
+
+   b->cursor = nir_after_instr(&intr->instr);
+   nir_def *prim_id = nir_ushr_imm(b, &intr->def, 1);
+   nir_def_rewrite_uses_after(&intr->def, prim_id);
+   return true;
+}
+
+bool
+d3d12_lower_quad_primitive_id(nir_shader *nir)
+{
+   assert(nir->info.stage == MESA_SHADER_FRAGMENT);
+   return nir_shader_intrinsics_pass(nir, lower_quad_primitive_id,
+                                     nir_metadata_control_flow, NULL);
+}
+
 static bool
 rewrite_triangle_strip_deref_src(nir_builder *b, nir_src *src,
                                  nir_variable *vertex_count_var,
