@@ -1288,6 +1288,25 @@ impl LocalRegAlloc<'_> {
         best.map(|(b, _)| b)
     }
 
+    fn used_bytes(&self, bytes: Range<u16>) -> u8 {
+        self.used
+            .count_set_in_range(bytes.start.into()..bytes.end.into())
+            .try_into()
+            .unwrap_or(u8::MAX)
+    }
+
+    fn displaced_bytes(
+        &self,
+        src_bytes: &BitSet<usize>,
+        bytes: Range<u16>,
+    ) -> u8 {
+        let displace_used = self.used_bytes(bytes.clone());
+        let bytes = bytes.start.into()..bytes.end.into();
+        let displace_src = src_bytes.count_set_in_range(bytes.clone());
+
+        displace_used.saturating_add(displace_src.try_into().unwrap_or(u8::MAX))
+    }
+
     fn choose_bytes(
         &self,
         p: &PinnedByteSet,
@@ -1380,10 +1399,7 @@ impl LocalRegAlloc<'_> {
                             return a.vec_size;
                         }
 
-                        self.used
-                            .count_set_in_range(start.into()..end.into())
-                            .try_into()
-                            .unwrap_or(u8::MAX)
+                        self.used_bytes(start..end)
                     };
 
                     let bytes = self.choose_bytes(p, ssa.bytes(), align, |b| {
@@ -1461,11 +1477,7 @@ impl LocalRegAlloc<'_> {
                 cost += 1;
 
                 // One more if we have to move something else out
-                if src_bytes
-                    .any_set_in_range(bytes.start.into()..bytes.end.into())
-                {
-                    cost += 1;
-                }
+                cost += self.displaced_bytes(src_bytes, bytes).min(1);
             }
 
             cost
@@ -1477,6 +1489,7 @@ impl LocalRegAlloc<'_> {
         vec: &SSARef,
         bytes: u8,
         align: RegAlignConstraint,
+        src_bytes: &BitSet<usize>,
     ) -> Range<u16> {
         let ssa_bytes = vec.bytes();
         let p = &self.pinned_out;
@@ -1495,14 +1508,13 @@ impl LocalRegAlloc<'_> {
             self.choose_ssa_ref_bytes(p, vec, align, |b| {
                 let bytes = aligned_u16_range(b, bytes.into());
                 debug_assert!(b + u16::from(ssa_bytes) <= bytes.end);
-                self.used
-                    .count_set_in_range(bytes.start.into()..bytes.end.into())
-                    .try_into()
-                    .unwrap_or(u8::MAX)
+                self.displaced_bytes(src_bytes, bytes)
             })
         } else {
             debug_assert_eq!(ssa_bytes, bytes);
-            self.choose_ssa_ref_bytes(p, vec, align, |_| 0)
+            self.choose_ssa_ref_bytes(p, vec, align, |b| {
+                self.displaced_bytes(src_bytes, b..(b + u16::from(bytes)))
+            })
         }
     }
 
@@ -1539,6 +1551,7 @@ impl LocalRegAlloc<'_> {
 
         let mut src_bytes = BitSet::new();
         let mut dst_bytes = BitSet::new();
+        let mut src_bytes_live_after = BitSet::new();
         let mut evicted = VecDeque::new();
         let mut srcs_dsts: Vec<SrcDst> = Vec::new();
         for (i, src) in instr.srcs().iter().enumerate() {
@@ -1581,11 +1594,15 @@ impl LocalRegAlloc<'_> {
                 // ensure we copy it back into place.
                 let mut is_killed = true;
                 for ssa in vec {
+                    let ssa_bytes = self.ssa_bytes(ssa);
+
                     if bl.is_live_after_ip(ssa, ip) {
                         is_killed = false;
+                        src_bytes_live_after.set_range(
+                            ssa_bytes.start.into()..ssa_bytes.end.into(),
+                        );
                     }
 
-                    let ssa_bytes = self.ssa_bytes(ssa);
                     src_bytes.set_range(
                         ssa_bytes.start.into()..ssa_bytes.end.into(),
                     );
@@ -1690,6 +1707,7 @@ impl LocalRegAlloc<'_> {
                     &src_dst.vec,
                     src_dst.bytes,
                     src_dst.align,
+                    &src_bytes_live_after,
                 )
             };
             debug_assert_eq!(ssa_bytes.len(), usize::from(src_dst.vec.bytes()));
@@ -1822,10 +1840,7 @@ impl LocalRegAlloc<'_> {
                 idx_bytes
             } else {
                 let nr_bytes = e.bytes.len().try_into().unwrap();
-                let cost_fn = |b| {
-                    let range = (b as usize)..(b as usize + nr_bytes as usize);
-                    self.used.count_set_in_range(range) as u8
-                };
+                let cost_fn = |b| self.used_bytes(b..(b + u16::from(nr_bytes)));
                 let bytes = self.choose_aligned_bytes(
                     &self.pinned_in_out,
                     nr_bytes,
