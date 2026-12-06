@@ -11213,14 +11213,7 @@ radv_attachment_needs_msrtss_replicate(const VkRenderingAttachmentInfo *att_info
    if (!att_info || att_info->imageView == VK_NULL_HANDLE || !should_enable_msrtss(true, att_info))
       return false;
 
-   /* Suspending resolves MSRTSS images, so they must hold the contents of attachments that
-    * are preserved when not written.
-    */
-   const bool preserved =
-      att_info->loadOp == VK_ATTACHMENT_LOAD_OP_NONE && att_info->storeOp == VK_ATTACHMENT_STORE_OP_NONE;
-
-   return !(flags & VK_RENDERING_RESUMING_BIT) &&
-          (att_info->loadOp == VK_ATTACHMENT_LOAD_OP_LOAD || ((flags & VK_RENDERING_SUSPENDING_BIT) && preserved));
+   return !(flags & VK_RENDERING_RESUMING_BIT) && att_info->loadOp == VK_ATTACHMENT_LOAD_OP_LOAD;
 }
 
 static void
@@ -11725,7 +11718,6 @@ static void
 radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRenderingEndInfoKHR *pRenderingEndInfo)
 {
    const struct radv_rendering_state *render = &cmd_buffer->state.render;
-   const bool suspending = render->flags & VK_RENDERING_SUSPENDING_BIT;
    bool need_resolve = false;
 
    radv_mark_noncoherent_rb(cmd_buffer);
@@ -11735,11 +11727,7 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
    for (uint32_t i = 0; i < render->color_att_count; i++) {
       VkResolveModeFlagBits resolve_mode = render->color_att[i].resolve_mode;
 
-      if (suspending) {
-         /* Only MSRTSS images are resolved when suspending, see radv_cmd_buffer_begin_rendering(). */
-         if (!render->color_att[i].msrtss)
-            resolve_mode = VK_RESOLVE_MODE_NONE;
-      } else if (render->color_att[i].skip_msrtss_resolve) {
+      if (render->color_att[i].skip_msrtss_resolve) {
          /* From the Vulkan spec, "Multisampled Render To Single-Sampled":
           *
           *    "If storeOp or stencilStoreOp is equal to VK_ATTACHMENT_STORE_OP_STORE, the implicit image is
@@ -11770,9 +11758,6 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
       };
    }
 
-   const bool ds_resolve = !suspending || render->ds_att.msrtss;
-   const bool depth_resolve = ds_resolve && (suspending || !render->ds_att.skip_msrtss_resolve);
-   const bool stencil_resolve = ds_resolve && (suspending || !render->ds_att.skip_msrtss_stencil_resolve);
    const VkRenderingAttachmentFlagsInfoKHR depth_att_flags = {
       .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_FLAGS_INFO_KHR,
       .flags = render->ds_att.flags,
@@ -11782,7 +11767,7 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
       .pNext = &depth_att_flags,
       .imageView = radv_image_view_to_handle(render->ds_att.iview),
       .imageLayout = render->ds_att.layout,
-      .resolveMode = depth_resolve ? render->ds_att.resolve_mode : VK_RESOLVE_MODE_NONE,
+      .resolveMode = render->ds_att.skip_msrtss_resolve ? VK_RESOLVE_MODE_NONE : render->ds_att.resolve_mode,
       .resolveImageView = radv_image_view_to_handle(render->ds_att.resolve_iview),
       .resolveImageLayout = render->ds_att.resolve_layout,
 
@@ -11799,7 +11784,8 @@ radv_cmd_buffer_end_rendering(struct radv_cmd_buffer *cmd_buffer, const VkRender
       .pNext = &stencil_att_flags,
       .imageView = radv_image_view_to_handle(render->ds_att.iview),
       .imageLayout = render->ds_att.stencil_layout,
-      .resolveMode = stencil_resolve ? render->ds_att.stencil_resolve_mode : VK_RESOLVE_MODE_NONE,
+      .resolveMode =
+         render->ds_att.skip_msrtss_stencil_resolve ? VK_RESOLVE_MODE_NONE : render->ds_att.stencil_resolve_mode,
       .resolveImageView = radv_image_view_to_handle(render->ds_att.resolve_iview),
       .resolveImageLayout = render->ds_att.stencil_resolve_layout,
    };
