@@ -554,8 +554,8 @@ dzn_meta_blits_get_fs(struct dzn_device *device,
 
    STATIC_ASSERT(sizeof(struct dzn_nir_blit_info) == sizeof(uint32_t));
 
-   struct hash_entry *he =
-      _mesa_hash_table_search(meta->fs, (void *)(uintptr_t)info->hash_key);
+   const void *key = (const void *)(uintptr_t)info->hash_key;
+   struct hash_entry *he = _mesa_hash_table_search(meta->fs, key);
 
    if (!he) {
       nir_shader *nir = dzn_nir_blit_fs(info);
@@ -580,7 +580,10 @@ dzn_meta_blits_get_fs(struct dzn_device *device,
          out->pShaderBytecode = out + 1;
          memcpy((void *)out->pShaderBytecode, bc.pShaderBytecode, bc.BytecodeLength);
          out->BytecodeLength = bc.BytecodeLength;
-         _mesa_hash_table_insert(meta->fs, &info->hash_key, out);
+         if (!_mesa_hash_table_insert(meta->fs, key, out)) {
+            vk_free(&device->vk.alloc, out);
+            out = NULL;
+         }
       }
       free((void *)bc.pShaderBytecode);
       ralloc_free(nir);
