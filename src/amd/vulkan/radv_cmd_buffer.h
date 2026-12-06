@@ -607,6 +607,7 @@ struct radv_msrtss_transient {
    VkImage image;
    VkDeviceMemory memory;
    VkImageView iview;
+   struct radv_msrtss_transient_memory *shared_memory;
 };
 
 VK_DEFINE_HANDLE_CASTS(radv_cmd_buffer, vk.base, VkCommandBuffer, VK_OBJECT_TYPE_COMMAND_BUFFER)

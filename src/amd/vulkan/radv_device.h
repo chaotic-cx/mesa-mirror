@@ -85,6 +85,9 @@ struct radv_meta_state {
     */
    mtx_t mtx;
 
+   /* Memory of MSRTSS transient images shared by suspended render passes, protected by mtx. */
+   struct util_dynarray msrtss_transient_memory;
+
    struct {
       struct vk_acceleration_structure_build_ops build_ops;
       struct vk_acceleration_structure_build_args build_args;
