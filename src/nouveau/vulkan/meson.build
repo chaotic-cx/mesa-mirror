@@ -7,7 +7,7 @@ prog_cbindgen = find_program(
   'cbindgen',
   required : true,
   native : true,
-  version : '>= 0.25'
+  version : '>= 0.29'
 )
 
 dep_paste = dependency(

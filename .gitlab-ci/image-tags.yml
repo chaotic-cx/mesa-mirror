@@ -20,7 +20,7 @@ include:
 
 variables:
   DEBIAN_BUILD_BASE_TAG: "20261111-sccache"
-  DEBIAN_BUILD_TAG: "20260923-rust-cross"
+  DEBIAN_BUILD_TAG: "20261206-cbindgen"
 
   DEBIAN_TEST_BASE_TAG: "20261109-weston-race"
   DEBIAN_TEST_ANDROID_TAG: "20261122-angle-b7a"
@@ -30,7 +30,7 @@ variables:
 
   ALPINE_X86_64_BUILD_TAG: "20261115-sccache"
 
-  FEDORA_X86_64_BUILD_TAG: "20261115-sccache"
+  FEDORA_X86_64_BUILD_TAG: "20261206-cbindgen"
 
   KERNEL_TAG: "v7.1-mesa-cb36"
   KERNEL_REPO: "gfx-ci/linux"
