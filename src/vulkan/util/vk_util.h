@@ -397,12 +397,6 @@ vk_shader_stages_from_bind_point(VkPipelineBindPoint pipelineBindPoint)
         (_i) < (_num_draws); \
         (_i)++, (_draw) = (const VkMultiDrawInfoEXT*)((const uint8_t*)(_draw) + (_stride)))
 
-
-struct nir_spirv_specialization;
-
-struct nir_spirv_specialization*
-vk_spec_info_to_nir_spirv(const VkSpecializationInfo *vk_spec_info);
-
 static inline uint8_t
 vk_index_type_to_bytes(VkIndexType type)
 {

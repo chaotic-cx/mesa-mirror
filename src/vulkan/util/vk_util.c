@@ -30,8 +30,6 @@
 #include "vk_util.h"
 #include "util/u_debug.h"
 
-#include "compiler/spirv/nir_spirv.h"
-
 uint32_t vk_get_driver_version(void)
 {
    const char *minor_string = strchr(PACKAGE_VERSION, '.');
@@ -81,37 +79,6 @@ vk_warn_non_conformant_implementation(const char *driver_name)
 
    fprintf(stderr, "WARNING: %s is not a conformant Vulkan implementation, "
                    "testing use only.\n", driver_name);
-}
-
-struct nir_spirv_specialization*
-vk_spec_info_to_nir_spirv(const VkSpecializationInfo *vk_spec_info)
-{
-   if (vk_spec_info == NULL || vk_spec_info->mapEntryCount == 0)
-      return NULL;
-
-   struct nir_spirv_specialization *spec =
-      vtn_alloc_specialization(vk_spec_info->mapEntryCount);
-   if (!spec)
-      return NULL;
-
-   for (uint32_t i = 0; i < vk_spec_info->mapEntryCount; i++) {
-      VkSpecializationMapEntry vk_entry = vk_spec_info->pMapEntries[i];
-      const void *vk_data = (uint8_t *)vk_spec_info->pData + vk_entry.offset;
-
-      assert((uint8_t *)vk_data + vk_entry.size <=
-             (uint8_t *)vk_spec_info->pData + vk_spec_info->dataSize);
-
-      if (!vtn_add_specialization_entry(spec, i,
-                                        vk_spec_info->pMapEntries[i].constantID,
-                                        vk_entry.size, vk_data, false))
-         goto fail;
-   }
-
-   return spec;
-
-fail:
-   vtn_free_specialization(spec);
-   return NULL;
 }
 
 enum mesa_prim

@@ -28,6 +28,7 @@
 #include "compiler/shader_enums.h"
 #include "vulkan/vulkan_core.h"
 
+struct nir_spirv_specialization;
 struct spirv_to_nir_options;
 struct vk_device;
 
@@ -42,6 +43,9 @@ nir_vk_is_not_xfb_output(nir_variable *var, void *data);
 
 bool
 vk_nir_lower_input_attachment_loads(nir_shader *shader);
+
+struct nir_spirv_specialization *
+vk_spec_info_to_nir_spirv(const VkSpecializationInfo *vk_spec_info);
 
 nir_shader *
 vk_spirv_to_nir(struct vk_device *device,
