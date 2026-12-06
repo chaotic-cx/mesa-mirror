@@ -3053,7 +3053,7 @@ dzn_cmd_buffer_blit_prepare_dst_view(struct dzn_cmd_buffer *cmdbuf,
    }
 }
 
-static void
+static bool
 dzn_cmd_buffer_blit_set_pipeline(struct dzn_cmd_buffer *cmdbuf,
                                  const struct dzn_image *src,
                                  VkFormat dst_format,
@@ -3096,7 +3096,11 @@ dzn_cmd_buffer_blit_set_pipeline(struct dzn_cmd_buffer *cmdbuf,
 
    const struct dzn_meta_blit *ctx =
       dzn_meta_blits_get_context(device, &ctx_key);
-   assert(ctx);
+   if (!ctx) {
+      cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].root_sig = NULL;
+      vk_command_buffer_set_error(&cmdbuf->vk, VK_ERROR_OUT_OF_HOST_MEMORY);
+      return false;
+   }
 
    cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].dirty |= DZN_CMD_BINDPOINT_DIRTY_PIPELINE;
    if (cmdbuf->state.bindpoint[VK_PIPELINE_BIND_POINT_GRAPHICS].root_sig != ctx->root_sig) {
@@ -3104,6 +3108,7 @@ dzn_cmd_buffer_blit_set_pipeline(struct dzn_cmd_buffer *cmdbuf,
       ID3D12GraphicsCommandList1_SetGraphicsRootSignature(cmdbuf->cmdlist, ctx->root_sig);
    }
    ID3D12GraphicsCommandList1_SetPipelineState(cmdbuf->cmdlist, ctx->pipeline_state);
+   return true;
 }
 
 static void
@@ -3247,7 +3252,7 @@ dzn_cmd_buffer_blit_issue_barriers(struct dzn_cmd_buffer *cmdbuf,
    }
 }
 
-static void
+static bool
 dzn_cmd_buffer_blit_region(struct dzn_cmd_buffer *cmdbuf,
                            const VkBlitImageInfo2 *info,
                            struct dzn_descriptor_heap *heap,
@@ -3272,7 +3277,8 @@ dzn_cmd_buffer_blit_region(struct dzn_cmd_buffer *cmdbuf,
    dzn_foreach_aspect(aspect, region->srcSubresource.aspectMask) {
       D3D12_BARRIER_LAYOUT restore_src_layout = D3D12_BARRIER_LAYOUT_COMMON;
       D3D12_BARRIER_LAYOUT restore_dst_layout = D3D12_BARRIER_LAYOUT_COMMON;
-      dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst->vk.format, aspect, info->filter, dzn_blit_resolve_none, stencil_bit);
+      if (!dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst->vk.format, aspect, info->filter, dzn_blit_resolve_none, stencil_bit))
+         return false;
       dzn_cmd_buffer_blit_issue_barriers(cmdbuf,
                                          src, info->srcImageLayout, &region->srcSubresource,
                                          dst, info->dstImageLayout, &region->dstSubresource,
@@ -3317,7 +3323,8 @@ dzn_cmd_buffer_blit_region(struct dzn_cmd_buffer *cmdbuf,
          src_slice_step /= src->vk.extent.depth;
       }
 
-      for (uint32_t slice = 0; slice < slice_count; slice++) {
+      bool ok = true;
+      for (uint32_t slice = 0; slice < slice_count && ok; slice++) {
          dzn_cmd_buffer_blit_prepare_dst_view(cmdbuf, dst, dst->vk.format, aspect, dst_level, dst_z_coord, region->dstOffsets);
          ID3D12GraphicsCommandList1_SetGraphicsRoot32BitConstants(cmdbuf->cmdlist, 1, 1, &src_z_coord, 16);
          if (!device->support_static_samplers) {
@@ -3328,7 +3335,10 @@ dzn_cmd_buffer_blit_region(struct dzn_cmd_buffer *cmdbuf,
             cmdbuf->state.dirty |= DZN_CMD_DIRTY_STENCIL_REF;
             ID3D12GraphicsCommandList1_OMSetStencilRef(cmdbuf->cmdlist, 0xff);
             for (stencil_bit = 0; stencil_bit < 8; ++stencil_bit) {
-               dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst->vk.format, aspect, info->filter, dzn_blit_resolve_none, stencil_bit);
+               if (!dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst->vk.format, aspect, info->filter, dzn_blit_resolve_none, stencil_bit)) {
+                  ok = false;
+                  break;
+               }
                ID3D12GraphicsCommandList1_SetGraphicsRoot32BitConstant(cmdbuf->cmdlist, stencil_bit_root_param_slot, (1 << stencil_bit), 0);
                ID3D12GraphicsCommandList1_DrawInstanced(cmdbuf->cmdlist, 4, 1, 0, 0);
             }
@@ -3343,7 +3353,11 @@ dzn_cmd_buffer_blit_region(struct dzn_cmd_buffer *cmdbuf,
                                          src, info->srcImageLayout, &region->srcSubresource,
                                          dst, info->dstImageLayout, &region->dstSubresource,
                                          aspect, &restore_src_layout, &restore_dst_layout, true);
+      if (!ok)
+         return false;
    }
+
+   return true;
 }
 
 static enum dzn_blit_resolve_mode
@@ -3358,7 +3372,7 @@ get_blit_resolve_mode(VkResolveModeFlagBits mode)
    }
 }
 
-static void
+static bool
 dzn_cmd_buffer_resolve_region(struct dzn_cmd_buffer *cmdbuf,
                               const VkResolveImageInfo2 *info,
                               VkFormat src_format,
@@ -3386,7 +3400,8 @@ dzn_cmd_buffer_resolve_region(struct dzn_cmd_buffer *cmdbuf,
    dzn_foreach_aspect(aspect, region->srcSubresource.aspectMask) {
       D3D12_BARRIER_LAYOUT restore_src_layout = D3D12_BARRIER_LAYOUT_COMMON;
       D3D12_BARRIER_LAYOUT restore_dst_layout = D3D12_BARRIER_LAYOUT_COMMON;
-      dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst_format, aspect, VK_FILTER_NEAREST, resolve_mode, stencil_bit);
+      if (!dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst_format, aspect, VK_FILTER_NEAREST, resolve_mode, stencil_bit))
+         return false;
       dzn_cmd_buffer_blit_issue_barriers(cmdbuf,
                                          src, info->srcImageLayout, &region->srcSubresource,
                                          dst, info->dstImageLayout, &region->dstSubresource,
@@ -3421,8 +3436,9 @@ dzn_cmd_buffer_resolve_region(struct dzn_cmd_buffer *cmdbuf,
                                         dst, &region->dstSubresource, dst_offset,
                                         false);
 
+      bool ok = true;
       uint32_t layer_count = dzn_get_layer_count(src, &region->srcSubresource);
-      for (uint32_t layer = 0; layer < layer_count; layer++) {
+      for (uint32_t layer = 0; layer < layer_count && ok; layer++) {
          float src_z_coord = layer;
 
          dzn_cmd_buffer_blit_prepare_dst_view(cmdbuf,
@@ -3439,7 +3455,10 @@ dzn_cmd_buffer_resolve_region(struct dzn_cmd_buffer *cmdbuf,
             cmdbuf->state.dirty |= DZN_CMD_DIRTY_STENCIL_REF;
             ID3D12GraphicsCommandList1_OMSetStencilRef(cmdbuf->cmdlist8, 0xff);
             for (stencil_bit = 0; stencil_bit < 8; ++stencil_bit) {
-               dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst_format, aspect, VK_FILTER_NEAREST, resolve_mode, stencil_bit);
+               if (!dzn_cmd_buffer_blit_set_pipeline(cmdbuf, src, dst_format, aspect, VK_FILTER_NEAREST, resolve_mode, stencil_bit)) {
+                  ok = false;
+                  break;
+               }
                ID3D12GraphicsCommandList1_SetGraphicsRoot32BitConstant(cmdbuf->cmdlist, stencil_bit_root_param_slot, (1 << stencil_bit), 0);
                ID3D12GraphicsCommandList1_DrawInstanced(cmdbuf->cmdlist, 4, 1, 0, 0);
             }
@@ -3452,7 +3471,11 @@ dzn_cmd_buffer_resolve_region(struct dzn_cmd_buffer *cmdbuf,
                                          src, info->srcImageLayout, &region->srcSubresource,
                                          dst, info->dstImageLayout, &region->dstSubresource,
                                          aspect, &restore_src_layout, &restore_dst_layout, true);
+      if (!ok)
+         return false;
    }
+
+   return true;
 }
 
 static void
@@ -4727,8 +4750,10 @@ dzn_CmdBlitImage2(VkCommandBuffer commandBuffer,
 
    ID3D12GraphicsCommandList1_IASetPrimitiveTopology(cmdbuf->cmdlist, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
-   for (uint32_t r = 0; r < info->regionCount; r++)
-      dzn_cmd_buffer_blit_region(cmdbuf, info, heap, &heap_slot, sampler_heap, sampler_heap_slot, r);
+   for (uint32_t r = 0; r < info->regionCount; r++) {
+      if (!dzn_cmd_buffer_blit_region(cmdbuf, info, heap, &heap_slot, sampler_heap, sampler_heap_slot, r))
+         break;
+   }
 
    cmdbuf->state.pipeline = NULL;
    cmdbuf->state.dirty |= DZN_CMD_DIRTY_VIEWPORTS | DZN_CMD_DIRTY_SCISSORS;
@@ -4766,9 +4791,10 @@ dzn_CmdResolveImage2(VkCommandBuffer commandBuffer,
    VK_FROM_HANDLE(dzn_image, src, info->srcImage);
    VK_FROM_HANDLE(dzn_image, dst, info->dstImage);
    for (uint32_t r = 0; r < info->regionCount; r++) {
-      dzn_cmd_buffer_resolve_region(cmdbuf, info, src->vk.format, dst->vk.format,
-                                    VK_RESOLVE_MODE_AVERAGE_BIT,
-                                    heap, &heap_slot, sampler_heap, sampler_heap_slot, r);
+      if (!dzn_cmd_buffer_resolve_region(cmdbuf, info, src->vk.format, dst->vk.format,
+                                         VK_RESOLVE_MODE_AVERAGE_BIT,
+                                         heap, &heap_slot, sampler_heap, sampler_heap_slot, r))
+         break;
    }
 
    cmdbuf->state.pipeline = NULL;
@@ -5042,10 +5068,11 @@ dzn_cmd_buffer_resolve_rendering_attachment_via_blit(struct dzn_cmd_buffer *cmdb
          u_minify(att->iview->vk.image->extent.height, region.srcSubresource.mipLevel),
          u_minify(att->iview->vk.image->extent.depth, region.srcSubresource.mipLevel),
       };
-      dzn_cmd_buffer_resolve_region(cmdbuf, &resolve_info,
-                                    att->iview->vk.format, att->resolve.iview->vk.format,
-                                    att->resolve.mode,
-                                    heap, &heap_slot, sampler_heap, sampler_heap_slot, 0);
+      if (!dzn_cmd_buffer_resolve_region(cmdbuf, &resolve_info,
+                                         att->iview->vk.format, att->resolve.iview->vk.format,
+                                         att->resolve.mode,
+                                         heap, &heap_slot, sampler_heap, sampler_heap_slot, 0))
+         break;
    }
 
    cmdbuf->state.pipeline = NULL;
