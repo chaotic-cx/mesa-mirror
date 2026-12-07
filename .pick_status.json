@@ -7424,7 +7424,7 @@
         "description": "dri: remove redundant gl-version override",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ea7646dc13306e96188e7a7fd76e8a926bede13d",
         "notes": null
