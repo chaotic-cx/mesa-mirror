@@ -107,13 +107,8 @@ create_program(enum amd_gfx_level gfx_level, Stage stage, unsigned wave_size,
    program->workgroup_size = UINT_MAX;
    calc_min_waves(program.get());
 
-   program->debug.func = nullptr;
-   program->debug.private_data = nullptr;
-
    program->debug.output = output;
    program->debug.shorten_messages = true;
-   program->debug.func = nullptr;
-   program->debug.private_data = nullptr;
 
    Block* block = program->create_and_insert_block();
    block->kind = block_kind_top_level;
@@ -429,8 +424,6 @@ finish_isel_test(enum ac_hw_stage hw_stage, unsigned wave_size)
    nir_lower_continue_constructs(nb->shader);
 
    program.reset(new Program);
-   program->debug.func = nullptr;
-   program->debug.private_data = nullptr;
 
    ac_shader_args args = {};
 
