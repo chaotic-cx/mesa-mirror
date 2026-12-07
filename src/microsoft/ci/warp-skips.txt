@@ -11,3 +11,7 @@ dEQP-VK.ubo.random.all_shared_buffer.48
 dEQP-VK.ubo.random.16bit.nested_structs_arrays.0
 dEQP-VK.ubo.random.scalar.48
 
+# Invalid partial RGB colorWriteMask on E5B9G9R9_UFLOAT_PACK32
+# (VUID-VkGraphicsPipelineCreateInfo-None-09043); removed in VK-GL-CTS
+# commit aa3ef9fe41 (VK-GL-CTS issue 5817).
+dEQP-VK.pipeline.monolithic.blend.format.e5b9g9r9_ufloat_pack32.states.*
