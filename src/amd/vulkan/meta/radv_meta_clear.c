@@ -933,6 +933,9 @@ radv_get_htile_fast_clear_value(const struct radv_device *device, const struct r
    }
 }
 
+#define RADV_HTILE_PRESERVE_ALL_FIELDS                                                                                 \
+   (RADV_HTILE_PRESERVE_Z_COMPRESSION | RADV_HTILE_PRESERVE_HIZ_RANGE | RADV_HTILE_PRESERVE_STENCIL_COMPRESSION)
+
 static uint32_t
 radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, VkImageAspectFlags aspects,
                     enum radv_meta_htile_preserve_flags preserve)
@@ -941,7 +944,7 @@ radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image 
    const struct radv_rendering_state *render = &cmd_buffer->state.render;
 
    assert(!(preserve & (RADV_HTILE_DYNAMIC_ZRANGE_PRECISION)));
-   assert(preserve != RADV_HTILE_PRESERVE_ALL);
+   assert(preserve != RADV_HTILE_PRESERVE_ALL_FIELDS);
 
    /* Only preserve depth/stencil fields when they exist, and don't preserve them when they don't,
     * so that we get read-modify-write less often.
@@ -962,7 +965,7 @@ radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image 
       preserve &= ~RADV_HTILE_PRESERVE_STENCIL_COMPRESSION;
    }
 
-   if (preserve == RADV_HTILE_PRESERVE_ALL)
+   if (preserve == RADV_HTILE_PRESERVE_ALL_FIELDS)
       return 0;
 
    const uint32_t zmask_mask = preserve & RADV_HTILE_PRESERVE_Z_COMPRESSION ? 0 : ~0;
