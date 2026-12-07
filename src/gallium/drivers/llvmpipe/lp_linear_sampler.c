@@ -549,6 +549,14 @@ lp_linear_init_sampler(struct lp_linear_sampler *samp,
                        const float (*dady)[4],
                        bool rgba_order)
 {
+   /* The fetch functions below only handle level 0: they use
+    * texture->base, width/height and row_stride[0].  Views starting at
+    * a later level (GL_TEXTURE_BASE_LEVEL, texture views) take the
+    * general path instead.
+    */
+   if (texture->first_level != 0) {
+      return false;
+   }
    const struct lp_tgsi_channel_info *schan = &info->coord[0];
    const struct lp_tgsi_channel_info *tchan = &info->coord[1];
 
