@@ -900,6 +900,16 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
          dst = ir3_MAD_U16_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
       }
       break;
+   case nir_op_umad_16x16_ir3:
+      if (use_shared) {
+         dst = ir3_ADD_U_rpt(b, dst_sz,
+                             ir3_MULL_U_rpt(b, dst_sz, src[0], 0, src[1], 0),
+                             0, src[2], 0);
+      } else {
+         /* The full-register form: lo16 * lo16 + 32b src3. */
+         dst = ir3_MAD_U16_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
+      }
+      break;
    case nir_op_imul:
       compile_assert(ctx, alu->def.bit_size == 8 || alu->def.bit_size == 16);
       dst = ir3_MUL_S24_rpt(b, dst_sz, src[0], 0, src[1], 0);

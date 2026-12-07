@@ -2604,6 +2604,13 @@ ssa_def_bits_used(const nir_def *def, unsigned comp, int recur)
             bits_used |= all_bits & 0xffff;
             break;
 
+         case nir_op_umad_16x16_ir3:
+            if (src_idx == 2)
+               return all_bits;
+            else
+               bits_used |= all_bits & 0xffff;
+            break;
+
          case nir_op_umul_32x16:
          case nir_op_imul_32x16:
             if (src_idx == 0)

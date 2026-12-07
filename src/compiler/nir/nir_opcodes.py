@@ -1549,6 +1549,15 @@ dst = (((uint32_t)src0 & 0xffff) * ((uint32_t)src1 >> 16) << 16) + src2;
 triop("imad24_ir3", tint32, _2src_commutative,
       "util_mask_sign_extend(src0, 24) * util_mask_sign_extend(src1, 24) + src2")
 
+# ir3-specific instruction that maps directly to full-register ir3 mad.u16 (or
+# a7xx mad32.u16, which can also take the high 16 bits of each source).
+triop("umad_16x16_ir3", tuint32, _2src_commutative,
+      "(uint32_t)(uint16_t)src0 * (uint32_t)(uint16_t)src1 + src2",
+      description = """
+Multiply low 16-bits of the first two sources, with zero extension, and add
+the 32-bit third source
+      """)
+
 def triop_shift_ir3(name, shift_op, bit_op):
     opcode(name, 0, tuint, [0, 0, 0], [tuint, tuint32, tuint], False, "",
            f"(src0 {shift_op} (src1 & (sizeof(src0) * 8 - 1))) {bit_op} src2")
