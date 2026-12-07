@@ -282,6 +282,12 @@ op('is_helper', 0, 'u1 u32')
 # Swap two registers. Pseudo-instruction during RA.
 op('swap', 2, 'u32', Props.NO_DEST)
 
+# Unpack a 32-bit def into 2x 16-bit defs (unpack_32_2x16 in NIR)
+op('unpack', 1, 'u16')
+
+# Pack 2x 16-bit defs into a 32-bit def (pack_32_2x16_split in NIR)
+op('pack', 2, 'u32')
+
 OPCODES = _opcodes
 
 ENUMS: 'Mapping[str, tuple[str, list[str]]]' = {
