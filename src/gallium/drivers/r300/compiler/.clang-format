@@ -4,3 +4,7 @@ BasedOnStyle: InheritParentConfig
 AllowShortCaseLabelsOnASingleLine: True
 
 DisableFormat: false
+
+ForEachMacros:
+  - u_foreach_bit
+  - rc_foreach_inst_safe

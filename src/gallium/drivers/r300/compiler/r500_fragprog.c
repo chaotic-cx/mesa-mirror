@@ -136,13 +136,9 @@ r500_transform_IF(struct radeon_compiler *c, void *user)
 {
    struct util_dynarray *var_list = rc_get_variables(c);
 
-   struct rc_instruction *inst = c->Program.Instructions.Next;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *current = inst;
-      inst = inst->Next;
-
-      if (current->U.I.Opcode == RC_OPCODE_IF)
-         r500_transform_IF_instr(c, current, var_list);
+   rc_foreach_inst_safe (inst, &c->Program) {
+      if (inst->U.I.Opcode == RC_OPCODE_IF)
+         r500_transform_IF_instr(c, inst, var_list);
    }
 }
 

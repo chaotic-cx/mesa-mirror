@@ -824,12 +824,7 @@ peephole_mul_omod(struct radeon_compiler *c, struct rc_instruction *inst_mul,
 void
 rc_opt_presubtract(struct radeon_compiler *c, void *user)
 {
-   struct rc_instruction *end = &c->Program.Instructions;
-   struct rc_instruction *next;
-
-   for (struct rc_instruction *inst = end->Next; inst != end; inst = next) {
-      next = inst->Next;
-
+   rc_foreach_inst_safe (inst, &c->Program) {
       switch (inst->U.I.Opcode) {
       case RC_OPCODE_ADD:
          if (!peephole_add_presub_inv(c, inst))
@@ -1499,33 +1494,22 @@ optimize_A0_loads(struct radeon_compiler *c)
 void
 rc_merge_movs(struct radeon_compiler *c, void *user)
 {
-   struct rc_instruction *inst = c->Program.Instructions.Next;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *cur = inst;
-      inst = inst->Next;
-      if (cur->U.I.Opcode == RC_OPCODE_MOV && cur->U.I.PreSub.Opcode == RC_PRESUB_NONE)
-         merge_channels(c, cur);
+   rc_foreach_inst_safe (inst, &c->Program) {
+      if (inst->U.I.Opcode == RC_OPCODE_MOV && inst->U.I.PreSub.Opcode == RC_PRESUB_NONE)
+         merge_channels(c, inst);
    }
 }
 
 void
 rc_optimize(struct radeon_compiler *c, void *user)
 {
-   struct rc_instruction *inst = c->Program.Instructions.Next;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *cur = inst;
-      inst = inst->Next;
-      constant_folding(c, cur);
-   }
+   rc_foreach_inst_safe (inst, &c->Program)
+      constant_folding(c, inst);
 
    /* Copy propagate simple movs away. */
-   inst = c->Program.Instructions.Next;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *cur = inst;
-      inst = inst->Next;
-      if (cur->U.I.Opcode == RC_OPCODE_MOV) {
-         copy_propagate(c, cur);
-      }
+   rc_foreach_inst_safe (inst, &c->Program) {
+      if (inst->U.I.Opcode == RC_OPCODE_MOV)
+         copy_propagate(c, inst);
    }
 
    if (c->type == RC_VERTEX_PROGRAM) {
@@ -1536,35 +1520,25 @@ rc_optimize(struct radeon_compiler *c, void *user)
     * swizzle.
     */
    if (c->is_r500 || c->type == RC_VERTEX_PROGRAM) {
-      inst = c->Program.Instructions.Next;
-      while (inst != &c->Program.Instructions) {
-         struct rc_instruction *cur = inst;
-         inst = inst->Next;
-         if (cur->U.I.Opcode == RC_OPCODE_MOV || cur->U.I.Opcode == RC_OPCODE_ADD ||
-             cur->U.I.Opcode == RC_OPCODE_MAD || cur->U.I.Opcode == RC_OPCODE_MUL)
-            merge_channels(c, cur);
+      rc_foreach_inst_safe (inst, &c->Program) {
+         if (inst->U.I.Opcode == RC_OPCODE_MOV || inst->U.I.Opcode == RC_OPCODE_ADD ||
+             inst->U.I.Opcode == RC_OPCODE_MAD || inst->U.I.Opcode == RC_OPCODE_MUL)
+            merge_channels(c, inst);
       }
    }
 
    /* Copy propagate constant swizzles */
-   inst = c->Program.Instructions.Next;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *cur = inst;
-      inst = inst->Next;
-      if (cur->U.I.Opcode == RC_OPCODE_MOV && cur->U.I.SrcReg[0].File == RC_FILE_NONE &&
-          cur->U.I.DstReg.File == RC_FILE_TEMPORARY) {
-         copy_propagate_constant_swizzle(c, cur);
+   rc_foreach_inst_safe (inst, &c->Program) {
+      if (inst->U.I.Opcode == RC_OPCODE_MOV && inst->U.I.SrcReg[0].File == RC_FILE_NONE &&
+          inst->U.I.DstReg.File == RC_FILE_TEMPORARY) {
+         copy_propagate_constant_swizzle(c, inst);
       }
    }
 
    /* Copy propagate MOVs exposed by channel merging and constant swizzles. */
-   inst = c->Program.Instructions.Next;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *cur = inst;
-      inst = inst->Next;
-      if (cur->U.I.Opcode == RC_OPCODE_MOV) {
-         copy_propagate(c, cur);
-      }
+   rc_foreach_inst_safe (inst, &c->Program) {
+      if (inst->U.I.Opcode == RC_OPCODE_MOV)
+         copy_propagate(c, inst);
    }
 
    if (c->type != RC_FRAGMENT_PROGRAM) {
@@ -1572,15 +1546,12 @@ rc_optimize(struct radeon_compiler *c, void *user)
    }
 
    /* Output modifiers. */
-   inst = c->Program.Instructions.Next;
    struct util_dynarray *var_list = NULL;
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *cur = inst;
-      inst = inst->Next;
-      if (cur->U.I.Opcode == RC_OPCODE_MUL) {
+   rc_foreach_inst_safe (inst, &c->Program) {
+      if (inst->U.I.Opcode == RC_OPCODE_MUL) {
          if (!var_list)
             var_list = rc_get_variables(c);
-         if (peephole_mul_omod(c, cur, var_list))
+         if (peephole_mul_omod(c, inst, var_list))
             var_list = NULL;
       }
    }

@@ -137,6 +137,12 @@ struct rc_program {
    struct rc_constant_list Constants;
 };
 
+#define rc_foreach_inst_safe(inst, program)                           \
+   for (struct rc_instruction *inst##_end = &(program)->Instructions, \
+                              *inst = inst##_end->Next,               \
+                              *inst##_next = inst->Next;              \
+        inst != inst##_end; inst = inst##_next, inst##_next = inst->Next)
+
 void rc_get_used_temporaries(struct radeon_compiler *c, unsigned char *used,
                              unsigned int used_length);
 
