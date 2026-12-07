@@ -470,6 +470,15 @@ struct fd_dev_info {
 
       bool has_compliant_dp4acc;
 
+      /* Whether the 16-bit half-selecting integer ALU ops are supported:
+       * mad32.u16 (a multiply-add whose three sources each select their low or
+       * (high) 16 bits, zero-extended), addh.u32 (src1 plus the low or (high)
+       * 16 bits of src2), and also cat.u32.  Checked on a660 and a750 with
+       * computerator, though only the a740 and a750 blobs use them.  All blobs
+       * seen since at least a618 disassemble them.
+       */
+      bool has_mad32_u16_addh_cat;
+
       /* Whether a single clear blit could be used for both sysmem and gmem.*/
       bool has_generic_clear;
 

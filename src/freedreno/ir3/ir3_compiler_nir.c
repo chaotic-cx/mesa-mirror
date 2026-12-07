@@ -570,6 +570,123 @@ is_unique_use(nir_src *src)
    return true;
 }
 
+/* Which 16 bits of a register a mad32.u16 or addh.u32 source reads. */
+enum half16_sel {
+   HALF16_SEL_NONE, /* not a 16-bit selection we can fold */
+   HALF16_SEL_LO,
+   HALF16_SEL_HI,
+};
+
+/* Matches a source that is a shr by 16 or an iand with 0xffff, which
+ * mad32.u16 and addh.u32 can do with their per-source 16-bit selection, and
+ * returns the unshifted/unmasked value in *src (as a shared reg if shared).
+ */
+static enum half16_sel
+get_16bit_half_src(struct ir3_context *ctx, nir_alu_instr *alu, unsigned n,
+                   unsigned dst_sz, bool shared,
+                   struct ir3_instruction_rpt *src)
+{
+   nir_alu_src *asrc = &alu->src[n];
+   nir_alu_instr *parent = nir_src_as_alu(asrc->src);
+   if (!parent)
+      return HALF16_SEL_NONE;
+
+   enum half16_sel sel;
+   unsigned val_idx;
+   switch (parent->op) {
+   case nir_op_ishr:
+      /* The 16-bit selection zero-extends, so an ishr's sign extension only
+       * doesn't matter for the multiply srcs of umad_16x16_ir3, which only
+       * read the low 16 bits.  addh.u32's src2 and mad32.u16's src3 are
+       * added as zero-extended 16 bits.
+       */
+      if (alu->op != nir_op_umad_16x16_ir3 || n == 2)
+         return HALF16_SEL_NONE;
+      FALLTHROUGH;
+   case nir_op_ushr:
+      sel = HALF16_SEL_HI;
+      val_idx = 0;
+      break;
+   case nir_op_iand:
+      sel = HALF16_SEL_LO;
+      val_idx = nir_src_is_const(parent->src[1].src) ? 0 : 1;
+      break;
+   default:
+      return HALF16_SEL_NONE;
+   }
+
+   /* The selection is in the instruction, so it has to be the same for
+    * every repeat.
+    */
+   nir_alu_src *csrc = &parent->src[1 - val_idx];
+   if (!nir_src_is_const(csrc->src))
+      return HALF16_SEL_NONE;
+   for (unsigned rpt = 0; rpt < dst_sz; rpt++) {
+      uint64_t c =
+         nir_src_comp_as_uint(csrc->src, csrc->swizzle[asrc->swizzle[rpt]]);
+      if (sel == HALF16_SEL_HI ? (c & 31) != 16 : c != 0xffff)
+         return HALF16_SEL_NONE;
+   }
+
+   nir_alu_src *vsrc = &parent->src[val_idx];
+   struct ir3_instruction *const *input =
+      ir3_get_src_shared(ctx, &vsrc->src, shared);
+   for (unsigned rpt = 0; rpt < dst_sz; rpt++) {
+      src->rpts[rpt] = input[vsrc->swizzle[asrc->swizzle[rpt]]];
+      compile_assert(ctx, src->rpts[rpt]);
+   }
+
+   return sel;
+}
+
+static bool
+alu_src_is_const_u16(nir_alu_src *asrc, unsigned dst_sz)
+{
+   if (!nir_src_is_const(asrc->src))
+      return false;
+   for (unsigned rpt = 0; rpt < dst_sz; rpt++) {
+      if (nir_src_comp_as_uint(asrc->src, asrc->swizzle[rpt]) > 0xffff)
+         return false;
+   }
+   return true;
+}
+
+/* Emits umad_16x16_ir3 as mad32.u16 if that lets us fold away the ushr by 16
+ * or iand by 0xffff of some source.  Unlike the full-register mad.u16,
+ * mad32.u16 only adds 16 bits of src3, so that has to be such a 16-bit
+ * selection (or a small constant), too.
+ */
+static bool
+emit_umad_16x16_as_mad32_u16(struct ir3_context *ctx, nir_alu_instr *alu,
+                             unsigned dst_sz,
+                             const struct ir3_instruction_rpt *src,
+                             struct ir3_instruction_rpt *dst)
+{
+   struct ir3_instruction_rpt msrc[3];
+   unsigned flags[3];
+   bool folded = false;
+
+   for (unsigned i = 0; i < 3; i++) {
+      enum half16_sel sel =
+         get_16bit_half_src(ctx, alu, i, dst_sz, false, &msrc[i]);
+      if (sel == HALF16_SEL_NONE) {
+         if (i == 2 && !alu_src_is_const_u16(&alu->src[i], dst_sz))
+            return false;
+         msrc[i] = src[i];
+      } else {
+         folded = true;
+      }
+      flags[i] = sel == HALF16_SEL_HI ? IR3_REG_HI : 0;
+   }
+
+   if (!folded)
+      return false;
+
+   *dst = ir3_MAD32_U16_rpt(&ctx->build, dst_sz, msrc[0], flags[0], msrc[1],
+                            flags[1], msrc[2], flags[2]);
+   return true;
+}
+
 static void
 emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
 {
@@ -905,7 +1022,8 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
          dst = ir3_ADD_U_rpt(b, dst_sz,
                              ir3_MULL_U_rpt(b, dst_sz, src[0], 0, src[1], 0),
                              0, src[2], 0);
-      } else {
+      } else if (!ctx->compiler->info->props.has_mad32_u16_addh_cat ||
+                 !emit_umad_16x16_as_mad32_u16(ctx, alu, dst_sz, src, &dst)) {
          /* The full-register form: lo16 * lo16 + 32b src3. */
          dst = ir3_MAD_U16_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
       }

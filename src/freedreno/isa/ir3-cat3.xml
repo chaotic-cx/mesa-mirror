@@ -370,7 +370,7 @@ SOFTWARE.
 </bitset>
 
 <bitset name="mad32.u16" extends="#instruction-cat3-flex">
-	<gen min="700"/>  <!-- unsure, might have existed earlier -->
+	<gen min="600"/>  <!-- checked on a660 with computerator -->
 	<pattern pos="13">1</pattern>  <!-- AL OP -->
 	<pattern pos="46">0</pattern>  <!-- DEST_CONV -->
 	<pattern low="55" high="58">0000</pattern>   <!-- OPC -->
