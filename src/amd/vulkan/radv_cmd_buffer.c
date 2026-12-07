@@ -8445,7 +8445,8 @@ radv_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct
     * perform the stencil transition separately.
     */
    if ((range->aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) &&
-       (src_layout != src_stencil_layout || dst_layout != dst_stencil_layout)) {
+       (!vk_depth_and_stencil_layouts_equal(src_layout, src_stencil_layout) ||
+        !vk_depth_and_stencil_layouts_equal(dst_layout, dst_stencil_layout))) {
       VkImageSubresourceRange aspect_range = *range;
       /* Depth-only transitions. */
       if (range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) {
@@ -8459,6 +8460,7 @@ radv_handle_image_transition_separate(struct radv_cmd_buffer *cmd_buffer, struct
       radv_handle_image_transition(cmd_buffer, image, src_stencil_layout, dst_stencil_layout, src_family_index,
                                    dst_family_index, &aspect_range, sample_locs);
    } else {
+      /* Passing only the depth-only layouts is fine. Stencil will be decompressed if the aspect mask contains it. */
       radv_handle_image_transition(cmd_buffer, image, src_layout, dst_layout, src_family_index, dst_family_index, range,
                                    sample_locs);
    }
