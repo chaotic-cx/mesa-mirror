@@ -758,8 +758,7 @@ cmd_buffer_maybe_flush_rt_writes(struct anv_cmd_buffer *cmd_buffer,
           * our render target messages in the shader always send the color.
           */
          anv_add_pending_pipe_bits(cmd_buffer,
-                                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                   0 /* src_stages */, 0 /* dst_stages */,
                                    ANV_PIPE_RT_BTI_CHANGE,
                                    "change RT due to shader outputs");
       }

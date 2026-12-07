@@ -1996,6 +1996,21 @@ emit_resource_barrier(struct anv_batch *batch,
 
 
 
+/* The PIPE_CONTROL command description says:
+ *
+ *    "Whenever a Binding Table Index (BTI) used by a Render Target Message
+ *     points to a different RENDER_SURFACE_STATE, SW must issue a Render
+ *     Target Cache Flush by enabling this bit. When render target flush is
+ *     set due to new association of BTI, PS Scoreboard Stall bit must be set
+ *     in this packet."
+ *
+ * On Gfx12.5+ the pixel scoreboard stall is PSS Stall Sync.
+ */
+#define ANV_PIPE_RT_BTI_CHANGE_PC_BITS                         \
+   (ANV_PIPE_RENDER_TARGET_CACHE_FLUSH_BIT |                   \
+    (GFX_VERx10 >= 125 ? ANV_PIPE_PSS_STALL_SYNC_BIT :         \
+                         ANV_PIPE_STALL_AT_SCOREBOARD_BIT))
+
 ALWAYS_INLINE static enum anv_pipe_bits
 genX(emit_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer,
                               struct anv_device *device,
@@ -2116,8 +2131,7 @@ genX(emit_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer,
 
     if (bits & ANV_PIPE_RT_BTI_CHANGE) {
        bits &= ~ANV_PIPE_RT_BTI_CHANGE;
-       bits |= ANV_PIPE_STALL_AT_SCOREBOARD_BIT |
-               ANV_PIPE_RENDER_TARGET_CACHE_FLUSH_BIT;
+       bits |= ANV_PIPE_RT_BTI_CHANGE_PC_BITS;
     }
 
 
@@ -7010,8 +7024,7 @@ void genX(CmdBeginRendering)(
       * in the case that there are no RTs (depth-only rendering), though.
       */
       anv_add_pending_pipe_bits(cmd_buffer,
-                                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                0 /* src_stages */, 0 /* dst_stages */,
                                 ANV_PIPE_RT_BTI_CHANGE,
                                 "change RT");
    }
