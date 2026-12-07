@@ -48,7 +48,6 @@
 #include "util/u_memory.h"
 #include "util/driconf.h"
 #include "main/framebuffer.h"
-#include "main/version.h"
 #include "main/debug_output.h"
 #include "main/errors.h"
 #include "loader/loader.h"
@@ -140,21 +139,6 @@ driCreateNewScreen3(int scrn, int fd,
       dri_destroy_screen(screen);
       return NULL;
    }
-
-    struct gl_constants consts = { 0 };
-    gl_api api;
-    unsigned version;
-
-    api = API_OPENGLES2;
-    if (_mesa_override_gl_version_contextless(&consts, &api, &version))
-       screen->max_gl_es2_version = version;
-
-    api = API_OPENGL_COMPAT;
-    if (_mesa_override_gl_version_contextless(&consts, &api, &version)) {
-       screen->max_gl_core_version = version;
-       if (api == API_OPENGL_COMPAT)
-          screen->max_gl_compat_version = version;
-    }
 
     screen->api_mask = 0;
     if (screen->max_gl_compat_version > 0)
