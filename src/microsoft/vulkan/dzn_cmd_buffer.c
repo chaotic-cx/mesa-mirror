@@ -156,10 +156,10 @@ dzn_cmd_buffer_queue_image_range_state_transition(struct dzn_cmd_buffer *cmdbuf,
                                                   uint32_t flags)
 {
    assert(!cmdbuf->enhanced_barriers);
-   uint32_t first_barrier = 0, barrier_count = 0;
    VkResult ret = VK_SUCCESS;
 
    dzn_foreach_aspect(aspect, range->aspectMask) {
+      uint32_t first_barrier = 0, barrier_count = 0;
       uint32_t layer_count = dzn_get_layer_count(image, range);
       uint32_t level_count = dzn_get_level_count(image, range);
       for (uint32_t layer = 0; layer < layer_count; layer++) {
@@ -179,7 +179,8 @@ dzn_cmd_buffer_queue_image_range_state_transition(struct dzn_cmd_buffer *cmdbuf,
          if (ret != VK_SUCCESS)
             return ret;
 
-         barrier_count = 0;
+         first_barrier = subres;
+         barrier_count = level_count;
       }
 
       if (barrier_count) {
@@ -203,7 +204,6 @@ dzn_cmd_buffer_queue_image_range_layout_transition(struct dzn_cmd_buffer *cmdbuf
                                                    uint32_t flags)
 {
    assert(!cmdbuf->enhanced_barriers);
-   uint32_t first_barrier = 0, barrier_count = 0;
    VkResult ret = VK_SUCCESS;
 
    if (old_layout == VK_IMAGE_LAYOUT_UNDEFINED)
@@ -218,6 +218,7 @@ dzn_cmd_buffer_queue_image_range_layout_transition(struct dzn_cmd_buffer *cmdbuf
          D3D12_RESOURCE_STATE_COMMON :
          dzn_image_layout_to_state(image, old_layout, aspect, cmdbuf->type);
 
+      uint32_t first_barrier = 0, barrier_count = 0;
       uint32_t layer_count = dzn_get_layer_count(image, range);
       uint32_t level_count = dzn_get_level_count(image, range);
       for (uint32_t layer = 0; layer < layer_count; layer++) {
@@ -237,7 +238,8 @@ dzn_cmd_buffer_queue_image_range_layout_transition(struct dzn_cmd_buffer *cmdbuf
          if (ret != VK_SUCCESS)
             return ret;
 
-         barrier_count = 0;
+         first_barrier = subres;
+         barrier_count = level_count;
       }
 
       if (barrier_count) {
