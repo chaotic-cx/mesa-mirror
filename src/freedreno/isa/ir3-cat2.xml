@@ -496,7 +496,7 @@ SOFTWARE.
 </bitset>
 
 <bitset name="shb" extends="#instruction-cat2-2src">
-	<gen max="699"/>
+	<gen max="599"/>
 	<pattern low="53" high="58">111110</pattern>
 </bitset>
 
@@ -506,7 +506,7 @@ SOFTWARE.
 		uses it to accumulate the partial products of mad32.u16 for the
 		high half of a 32x32 multiply.
 	</doc>
-	<gen min="700"/>  <!-- the a618/a650 blob disassemblers know it too -->
+	<gen min="600"/>  <!-- checked on a660 with computerator; the a618/a650 blob disassemblers know it too -->
 	<pattern low="53" high="58">111110</pattern>
 	<derived name="SRC2_HI" expr="#true" type="bool"/>
 </bitset>

@@ -687,6 +687,33 @@ emit_umad_16x16_as_mad32_u16(struct ir3_context *ctx, nir_alu_instr *alu,
    return true;
 }
 
+/* Emits a 32-bit iadd as addh.u32 if that lets us fold away the ushr by 16
+ * or iand by 0xffff of either source, since addh.u32 adds the low or (high)
+ * 16 bits of src2.  Unlike mad32.u16, it works on the scalar ALU too.
+ */
+static bool
+emit_iadd_as_addh(struct ir3_context *ctx, nir_alu_instr *alu,
+                  unsigned dst_sz, bool use_shared,
+                  const struct ir3_instruction_rpt *src,
+                  struct ir3_instruction_rpt *dst)
+{
+   if (alu->def.bit_size != 32)
+      return false;
+
+   for (unsigned i = 0; i < 2; i++) {
+      struct ir3_instruction_rpt half_src;
+      enum half16_sel sel =
+         get_16bit_half_src(ctx, alu, i, dst_sz, use_shared, &half_src);
+      if (sel != HALF16_SEL_NONE) {
+         *dst = ir3_ADDH_U32_rpt(&ctx->build, dst_sz, src[1 - i], 0, half_src,
+                                 sel == HALF16_SEL_HI ? IR3_REG_HI : 0);
+         return true;
+      }
+   }
+
+   return false;
+}
+
 static void
 emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
 {
@@ -931,7 +958,10 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
       dst = ir3_ABSNEG_S_rpt(b, dst_sz, src[0], IR3_REG_SABS);
       break;
    case nir_op_iadd:
-      dst = ir3_ADD_U_rpt(b, dst_sz, src[0], 0, src[1], 0);
+      if (!ctx->compiler->info->props.has_mad32_u16_addh ||
+          !emit_iadd_as_addh(ctx, alu, dst_sz, use_shared, src, &dst)) {
+         dst = ir3_ADD_U_rpt(b, dst_sz, src[0], 0, src[1], 0);
+      }
       break;
    case nir_op_iadd3:
       if (use_shared) {
