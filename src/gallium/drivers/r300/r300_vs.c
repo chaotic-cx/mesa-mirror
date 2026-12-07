@@ -105,7 +105,6 @@ static void r300_setup_vs_compiler(struct r300_context *r300,
         compiler->Base.math_rules = RC_MATH_FF;
     }
     compiler->Base.has_half_swizzles = false;
-    compiler->Base.has_presub = false;
     compiler->Base.has_omod = false;
     compiler->Base.max_temp_regs = 32;
     compiler->Base.max_constants = 256;
@@ -162,8 +161,6 @@ void r300_translate_vertex_shader(struct r300_context *r300,
         vs->dummy = true;
         goto cleanup;
     }
-
-    compiler.Base.remove_unused_constants = true;
 
     assert(!(BITFIELD_MASK(vs->outputs.num_total) &
              ~compiler.Base.Program.OutputsWritten));

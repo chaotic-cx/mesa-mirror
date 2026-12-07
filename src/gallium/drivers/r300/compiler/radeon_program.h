@@ -85,9 +85,6 @@ struct rc_sub_instruction {
    /** Source texture target, one of the \ref rc_texture_target enums */
    unsigned int TexSrcTarget : 3;
 
-   /** True if tex instruction should do shadow comparison */
-   unsigned int TexShadow : 1;
-
    /**/
    unsigned int TexSemWait : 1;
    unsigned int TexSemAcquire : 1;

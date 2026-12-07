@@ -65,7 +65,6 @@ struct radeon_compiler {
    unsigned is_r400 : 1;
    unsigned is_r500 : 1;
    unsigned has_half_swizzles : 1;
-   unsigned has_presub : 1;
    unsigned has_omod : 1;
    unsigned disable_optimizations : 1;
    unsigned max_temp_regs;
@@ -74,9 +73,6 @@ struct radeon_compiler {
    unsigned max_tex_insts;
 
    int max_temp_index;
-
-   /* Whether to remove unused constants and empty holes in constant space. */
-   unsigned remove_unused_constants : 1;
 
    /* Math compatibility mode, for some PVS opcodes and for multiply by zero rules on R5xx */
    unsigned math_rules : 2;
@@ -119,8 +115,6 @@ void rc_transform_fragment_face(struct radeon_compiler *c, unsigned face);
 struct r300_fragment_program_compiler {
    struct radeon_compiler Base;
    struct rX00_fragment_program_code *code;
-   /* Optional transformations and features. */
-   struct r300_fragment_program_external_state state;
    /* Register corresponding to the depthbuffer. */
    unsigned OutputDepth;
    /* Registers corresponding to the four colorbuffers. */

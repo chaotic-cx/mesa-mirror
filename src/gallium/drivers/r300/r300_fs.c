@@ -385,14 +385,12 @@ static void r300_translate_fragment_shader(
     DBG_ON(r300, DBG_FP) ? compiler.Base.Debug |= RC_DBG_LOG : 0;
 
     compiler.code = &shader->code;
-    compiler.state = shader->compare_state;
     if (!shader->dummy)
         compiler.Base.debug = &r300->context.debug;
     compiler.Base.is_r500 = r300->screen->caps.is_r500;
     compiler.Base.is_r400 = r300->screen->caps.is_r400;
     compiler.Base.disable_optimizations = DBG_ON(r300, DBG_NO_OPT);
     compiler.Base.has_half_swizzles = true;
-    compiler.Base.has_presub = true;
     compiler.Base.has_omod = true;
     compiler.Base.max_temp_regs =
         compiler.Base.is_r500 ? 128 : (compiler.Base.is_r400 ? 64 : 32);
@@ -417,8 +415,6 @@ static void r300_translate_fragment_shader(
     }
 
     face = shader->inputs.face;
-
-    compiler.Base.remove_unused_constants = true;
 
     /* R3xx/R4xx emulation already provides FACE in the API convention. */
     if (face != ATTR_UNUSED && r300->screen->caps.is_r500) {

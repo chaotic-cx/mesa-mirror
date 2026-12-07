@@ -275,9 +275,7 @@ rc_remove_unused_constants(struct radeon_compiler *c, void *user)
       rc_for_all_reads_src(inst, mark_used, s);
    }
 
-   /* Pass 2: If there is relative addressing or dead constant elimination
-    * is disabled, mark all externals as used. */
-   if (s->has_rel_addr || !c->remove_unused_constants) {
+   if (s->has_rel_addr) {
       for (unsigned i = 0; i < c->Program.Constants.Count; i++)
          if (constants[i].Type == RC_CONSTANT_EXTERNAL)
             s->constants[i].UseMask = RC_MASK_XYZW;
@@ -362,7 +360,7 @@ rc_remove_unused_constants(struct radeon_compiler *c, void *user)
 
    /*  is_identity ==> new_count == old_count
     * !is_identity ==> new_count <  old_count */
-   assert(!((s->has_rel_addr || !c->remove_unused_constants) && s->are_externals_remapped));
+   assert(!(s->has_rel_addr && s->are_externals_remapped));
 
    /* Pass 4: Redirect reads of all constants to their new locations. */
    if (!s->is_identity) {

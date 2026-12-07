@@ -349,8 +349,8 @@ rc_print_normal_instruction(FILE *f, struct rc_instruction *inst, unsigned *bran
    }
 
    if (opcode->HasTexture) {
-      fprintf(f, ", %s%s[%u]%s%s", textarget_to_string(inst->U.I.TexSrcTarget),
-              inst->U.I.TexShadow ? "SHADOW" : "", inst->U.I.TexSrcUnit,
+      fprintf(f, ", %s[%u]%s%s", textarget_to_string(inst->U.I.TexSrcTarget),
+              inst->U.I.TexSrcUnit,
               inst->U.I.TexSemWait ? " SEM_WAIT" : "",
               inst->U.I.TexSemAcquire ? " SEM_ACQUIRE" : "");
    }
