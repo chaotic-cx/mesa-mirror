@@ -1174,8 +1174,12 @@ create_nn_config(struct etna_ml_subgraph *subgraph, const struct etna_operation 
    map->kernels_per_core = DIV_ROUND_UP(DIV_ROUND_UP(output_channels, nn_core_count), superblocks);
 
    unsigned image_cache_size;
-   if (superblocks == 1) {
-      /* No point in caching the input image if there is only one iteration */
+   if (superblocks == 1 && nn_core_version != 8) {
+      /* On V7 there is no point in caching the input image if there is only
+       * one iteration. On V8, match the vendor compiler and keep image caching
+       * enabled even with a single superblock, as some V8 cores require
+       * cached input rather than operating directly on DRAM.
+       */
       image_cache_size = 0;
    } else {
       unsigned in_image_tile_x_size = map->out_image_tile_x_size + weight_width - 1;
