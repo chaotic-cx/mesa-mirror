@@ -43,7 +43,7 @@ __gen_offset(uint64_t v, ASSERTED uint32_t start, ASSERTED uint32_t end)
 static inline __attribute__((always_inline)) uint64_t
 __gen_offset_nonzero(uint64_t v, uint32_t start, uint32_t end)
 {
-   assert(v != 0ull);
+   assert(v != 0);
    return __gen_offset(v, start, end);
 }
 
