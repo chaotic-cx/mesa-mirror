@@ -55,6 +55,10 @@ bool script_show_descriptor(const uint32_t *dwords,
                             struct rnn *rnn,
                             struct rnndomain *dom);
 
+/* Whether shader stats tell which descriptors of the bindless set are used: */
+bool script_bindless_descs_known(int base, const char *pm4_pkt,
+                                 struct rnn *rnn);
+
 /* maybe at some point it is interesting to add additional script
  * hooks for CP_EVENT_WRITE, etc?
  */

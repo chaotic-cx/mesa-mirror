@@ -67,7 +67,9 @@ print_usage(const char *name)
            "\t-D, --draw=N     - decode only draw N\n"
            "\t-e, --exe=NAME   - only decode cmdstream from named process\n"
            "\t--textures       - dump texture contents (if possible)\n"
-           "\t--bindless       - dump bindless descriptors contents (if possible)\n"
+           "\t--bindless[=N]   - also dump bindless descriptors with unknown usage,\n"
+           "\t                   at most N non-empty descriptors per set if given\n"
+           "\t--bindless-all[=N] - same, but dump them as every possible type\n"
            "\t-L, --script=LUA - run specified lua script to analyze state\n"
            "\t-q, --query=REG  - query mode, dump only specified query registers on\n"
            "\t                   each draw; multiple --query/-q args can be given to\n"
@@ -96,6 +98,11 @@ print_usage(const char *name)
    exit(2);
 }
 
+enum {
+   OPT_BINDLESS = 0x100,
+   OPT_BINDLESS_ALL,
+};
+
 /* clang-format off */
 static const struct option opts[] = {
       /* Long opts that simply set a flag (no corresponding short alias: */
@@ -105,7 +112,6 @@ static const struct option opts[] = {
       { "no-pager",        no_argument, &interactive,           0 },
       { "pager",           no_argument, &interactive,           1 },
       { "textures",        no_argument, &options.dump_textures, 1 },
-      { "bindless",        no_argument, &options.dump_all_bindless, 1 },
       { "show-compositor", no_argument, &show_comp,             1 },
       { "query-all",       no_argument, &options.query_mode,    QUERY_ALL },
       { "query-written",   no_argument, &options.query_mode,    QUERY_WRITTEN },
@@ -127,6 +133,10 @@ static const struct option opts[] = {
       { "script",    required_argument, 0, 'L' },
       { "query",     required_argument, 0, 'q' },
       { "help",      no_argument,       0, 'h' },
+
+      /* Long opts without short alias that take an argument: */
+      { "bindless",     optional_argument, 0, OPT_BINDLESS },
+      { "bindless-all", optional_argument, 0, OPT_BINDLESS_ALL },
 };
 /* clang-format on */
 
@@ -186,6 +196,12 @@ main(int argc, char **argv)
                     (options.nquery + 1) * sizeof(*options.querystrs));
          options.querystrs[options.nquery] = optarg;
          options.nquery++;
+         break;
+      case OPT_BINDLESS:
+      case OPT_BINDLESS_ALL:
+         options.dump_bindless = 1;
+         options.dump_all_bindless = c == OPT_BINDLESS_ALL;
+         options.bindless_limit = optarg ? atoi(optarg) : 0;
          break;
       case 'h':
       default:

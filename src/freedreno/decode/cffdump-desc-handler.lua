@@ -44,6 +44,8 @@ function get_stats(pkt, base)
 	end
 
 	if (pkt == pm4.CP_DRAW_AUTO) or
+	   (pkt == pm4.CP_DRAW_INDIRECT) or
+	   (pkt == pm4.CP_DRAW_INDX_INDIRECT) or
 	   (pkt == pm4.CP_DRAW_INDIRECT_MULTI) or
 	   (pkt == pm4.CP_DRAW_INDX_OFFSET) then
 		append_stats(r.SP_VS_CONFIG, r.shaderstat.vs, base, stats)
@@ -55,6 +57,18 @@ function get_stats(pkt, base)
 	end
 
 	return nil
+end
+
+-- Do shader stats tell which descriptors of the bindless set are used?
+function bindless_descs_known(pkt, base)
+	local stats = get_stats(pkt, base)
+	if not stats then
+		return false
+	end
+
+	-- overflowed masks are negative
+	return (stats.img >= 0) and (stats.tex >= 0) and
+	       (stats.samp >= 0) and (stats.ubo >= 0)
 end
 
 -- Should the given descriptor be shown decoded with the specified descriptor

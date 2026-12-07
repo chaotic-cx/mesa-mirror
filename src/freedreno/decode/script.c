@@ -1094,6 +1094,36 @@ script_show_descriptor(const uint32_t *dwords,
    return ret;
 }
 
+bool
+script_bindless_descs_known(int base, const char *pm4_pkt, struct rnn *rnn)
+{
+   const char *func_name = "bindless_descs_known";
+
+   if (!iL || !pm4_pkt)
+      return false;
+
+   lua_getglobal(iL, func_name);
+   if (!lua_isfunction(iL, -1)) {
+      lua_pop(iL, 1);
+      return false;
+   }
+
+   struct rnnenum *e = rnn_enumelem(rnn, "adreno_pm4_type3_packets");
+   assert(e);
+   pushenum(iL, rnn, rnn_enumval(rnn, "adreno_pm4_type3_packets", pm4_pkt), e);
+
+   lua_pushinteger(iL, base);
+
+   /* 2 args, 1 result */
+   if (lua_pcall(iL, 2, 1, 0) != 0)
+      error(iL, "error running function `%s'", func_name);
+
+   bool ret = lua_toboolean(iL, -1);
+   lua_pop(iL, 1);
+
+   return ret;
+}
+
 /* helper to call fxn that takes and returns void: */
 static void
 simple_call(const char *name)
