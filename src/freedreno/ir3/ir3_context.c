@@ -354,7 +354,11 @@ ir3_context_error(struct ir3_context *ctx, const char *format, ...)
    nir_log_shader_annotated(ctx->s, errors);
    ralloc_free(errors);
    ctx->error = true;
-   UNREACHABLE("");
+
+   /* Make sure this is really NORETURN, even on release builds where
+    * UNREACHABLE might fall-through.
+    */
+   abort();
 }
 
 static struct ir3_instruction *

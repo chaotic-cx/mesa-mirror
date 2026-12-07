@@ -8684,7 +8684,7 @@
         "description": "ir3: make sure ir3_context_error is actually NORETURN",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "18ce6ac6328db11bc68eb5689a28a43f7479cf7f",
         "notes": null
