@@ -7794,7 +7794,7 @@
         "description": "panvk: fix timestamp query copy barrier",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "369b3826fde3b594c8aefa72c1568d0bcdcff2b5",
         "notes": null
