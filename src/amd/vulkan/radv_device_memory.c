@@ -220,6 +220,7 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
              */
             struct radeon_bo_metadata md = {0};
 
+            /* dcc_write_compress_disable acts like dcc_data_format=0 but it's more explicit. */
             md.u.gfx12.dcc_write_compress_disable = true;
 
             device->ws->buffer_set_metadata(device->ws, mem->bo, &md);
