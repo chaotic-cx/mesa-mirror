@@ -406,7 +406,10 @@ static void r600_init_screen_caps(struct r600_screen *rscreen)
 	enum radeon_family family = rscreen->b.family;
 
 	/* Supported features (boolean caps). */
-	caps->prefer_real_buffer_in_constbuf0 = true;
+	/* On big-endian r600_set_constant_buffer() swaps user buffers to little
+	 * endian; a real buffer from the threaded context is uploaded as is.
+	 */
+	caps->prefer_real_buffer_in_constbuf0 = !UTIL_ARCH_BIG_ENDIAN;
 	caps->npot_textures = true;
 	caps->mixed_framebuffer_sizes = true;
 	caps->mixed_color_depth_bits = true;
