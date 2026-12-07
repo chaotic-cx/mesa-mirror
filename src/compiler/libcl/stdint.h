@@ -32,7 +32,9 @@ typedef uint64_t uintmax_t;
  */
 #define UINT64_MAX 18446744073709551615ul
 #define INT64_MAX 9223372036854775807l
-#define UINT64_C(c)	c##UL
+
+#define INT64_C(c) c##L
+#define UINT64_C(c) c##UL
 
 #define INT8_MIN (-128)
 #define INT16_MIN (-32768)

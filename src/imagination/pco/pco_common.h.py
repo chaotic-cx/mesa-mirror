@@ -62,7 +62,7 @@ __constant const char *${enum.name}_str(uint64_t val) {
 static bool ${enum.name}_valid(uint64_t val)
 {
    % if enum.is_bitset:
-   return !(val & ~(${enum.valid}ULL));
+   return !(val & ~UINT64_C(${enum.valid}));
    % else:
    return ${' || '.join([f'val == {val}' for val in enum.valid])};
    % endif

@@ -101,8 +101,8 @@ __pvr_sint(int64_t v, uint32_t start, uint32_t end)
 
 #ifndef NDEBUG
    if (width < 64) {
-      const int64_t max = (1ll << (width - 1)) - 1;
-      const int64_t min = -(1ll << (width - 1));
+      const int64_t max = (INT64_C(1) << (width - 1)) - 1;
+      const int64_t min = -(INT64_C(1) << (width - 1));
       assert(min <= v && v <= max);
    }
 #endif
