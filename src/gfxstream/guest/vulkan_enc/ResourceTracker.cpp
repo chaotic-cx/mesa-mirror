@@ -7641,6 +7641,44 @@ VkResult ResourceTracker::on_vkGetPhysicalDeviceImageFormatProperties2(
     VkEncoder* enc = (VkEncoder*)context;
     (void)input_result;
 
+    if (pImageFormatInfo->pNext == nullptr && pImageFormatProperties->pNext == nullptr) {
+        constexpr size_t kMaxImageFormatPropertiesCacheEntries = 4096;
+        VK_FROM_HANDLE(gfxstream_vk_physical_device, physDev, physicalDevice);
+        const gfxstream_vk_image_format_properties_key cacheKey = {
+            pImageFormatInfo->format, pImageFormatInfo->type,  pImageFormatInfo->tiling,
+            pImageFormatInfo->usage,  pImageFormatInfo->flags,
+        };
+        if (physDev) {
+            std::lock_guard<std::mutex> lock(physDev->image_format_properties_cache_mutex);
+            auto it = physDev->image_format_properties_cache.find(cacheKey);
+            if (it != physDev->image_format_properties_cache.end()) {
+                pImageFormatProperties->imageFormatProperties = it->second.properties;
+                return it->second.result;
+            }
+        }
+
+        // Zero-initialize before encoding so callers like
+        // vk_common_GetPhysicalDeviceImageFormatProperties never marshal uninitialized stack bytes
+        // or return indeterminate properties on error.
+        pImageFormatProperties->imageFormatProperties = {};
+        VkResult hostRes = enc->vkGetPhysicalDeviceImageFormatProperties2(
+            physicalDevice, pImageFormatInfo, pImageFormatProperties, true /* do lock */);
+        if (hostRes == VK_ERROR_FORMAT_NOT_SUPPORTED) {
+            pImageFormatProperties->imageFormatProperties = {};
+        }
+        if (physDev && (hostRes == VK_SUCCESS || hostRes == VK_ERROR_FORMAT_NOT_SUPPORTED)) {
+            std::lock_guard<std::mutex> lock(physDev->image_format_properties_cache_mutex);
+            if (physDev->image_format_properties_cache.size() >=
+                kMaxImageFormatPropertiesCacheEntries) {
+                physDev->image_format_properties_cache.clear();
+            }
+            physDev->image_format_properties_cache.emplace(
+                cacheKey, gfxstream_vk_image_format_properties_entry{
+                              hostRes, pImageFormatProperties->imageFormatProperties});
+        }
+        return hostRes;
+    }
+
     VkPhysicalDeviceImageFormatInfo2 localImageFormatInfo = *pImageFormatInfo;
 
     uint32_t supportedHandleType = 0;
@@ -7787,6 +7825,14 @@ VkResult ResourceTracker::on_vkGetPhysicalDeviceImageFormatProperties2(
             &ext_img_properties->externalMemoryProperties, 0);
     }
     return hostRes;
+}
+
+VkResult ResourceTracker::on_vkGetPhysicalDeviceImageFormatProperties2KHR(
+    void* context, VkResult input_result, VkPhysicalDevice physicalDevice,
+    const VkPhysicalDeviceImageFormatInfo2* pImageFormatInfo,
+    VkImageFormatProperties2* pImageFormatProperties) {
+    return on_vkGetPhysicalDeviceImageFormatProperties2(context, input_result, physicalDevice,
+                                                        pImageFormatInfo, pImageFormatProperties);
 }
 
 void ResourceTracker::on_vkGetPhysicalDeviceExternalBufferProperties(

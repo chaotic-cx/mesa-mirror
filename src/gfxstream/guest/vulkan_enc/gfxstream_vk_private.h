@@ -40,9 +40,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <optional>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -284,6 +287,38 @@ struct gfxstream_vk_instance {
 VK_DEFINE_HANDLE_CASTS(gfxstream_vk_instance, base.base, VkInstance, VK_OBJECT_TYPE_INSTANCE)
 GFXSTREAM_DECLARE_VK_OBJECT_INSTANCE_ROOT(gfxstream_vk_instance, VkInstance)
 
+struct gfxstream_vk_image_format_properties_key {
+    VkFormat format;
+    VkImageType type;
+    VkImageTiling tiling;
+    VkImageUsageFlags usage;
+    VkImageCreateFlags flags;
+
+    bool operator==(const gfxstream_vk_image_format_properties_key& other) const {
+        return format == other.format && type == other.type && tiling == other.tiling &&
+               usage == other.usage && flags == other.flags;
+    }
+};
+
+struct gfxstream_vk_image_format_properties_key_hash {
+    size_t operator()(const gfxstream_vk_image_format_properties_key& key) const noexcept {
+        size_t h = std::hash<uint32_t>{}(static_cast<uint32_t>(key.format));
+        auto combine = [&h](uint32_t v) {
+            h ^= std::hash<uint32_t>{}(v) + 0x9e3779b9u + (h << 6) + (h >> 2);
+        };
+        combine(static_cast<uint32_t>(key.type));
+        combine(static_cast<uint32_t>(key.tiling));
+        combine(static_cast<uint32_t>(key.usage));
+        combine(static_cast<uint32_t>(key.flags));
+        return h;
+    }
+};
+
+struct gfxstream_vk_image_format_properties_entry {
+    VkResult result;
+    VkImageFormatProperties properties;
+};
+
 struct gfxstream_vk_physical_device {
     // Must be first member.
     struct vk_physical_device base;
@@ -295,6 +330,11 @@ struct gfxstream_vk_physical_device {
     const struct vk_sync_type* sync_types[2];
     bool doImageDrmFormatModifierEmulation;
     std::vector<std::pair<VkFormat, VkFormatProperties>> yuv_format_properties;
+    std::mutex image_format_properties_cache_mutex;
+    std::unordered_map<gfxstream_vk_image_format_properties_key,
+                       gfxstream_vk_image_format_properties_entry,
+                       gfxstream_vk_image_format_properties_key_hash>
+        image_format_properties_cache;
 };
 VK_DEFINE_HANDLE_CASTS(gfxstream_vk_physical_device, base.base, VkPhysicalDevice,
                        VK_OBJECT_TYPE_PHYSICAL_DEVICE)
