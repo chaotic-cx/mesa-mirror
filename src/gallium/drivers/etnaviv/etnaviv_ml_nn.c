@@ -1246,8 +1246,8 @@ create_nn_config(struct etna_ml_subgraph *subgraph, const struct etna_operation 
       }
    }
 
-   /* Caching is not supported yet on V8 */
-   if (nn_core_version == 8) {
+   /* Partial caching is not supported yet on V8 */
+   if (nn_core_version == 8 && map->kernel_caching_mode == SRAM_CACHE_MODE_PARTIAL_CACHE) {
       map->kernel_caching_mode = SRAM_CACHE_MODE_NO_CACHE;
       map->image_caching_mode = SRAM_CACHE_MODE_NO_CACHE;
    }
