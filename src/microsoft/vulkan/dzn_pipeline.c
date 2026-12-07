@@ -1725,7 +1725,9 @@ translate_logic_op(VkLogicOp in)
 static void
 dzn_graphics_pipeline_translate_blend(struct dzn_graphics_pipeline *pipeline,
                                       D3D12_PIPELINE_STATE_STREAM_DESC *out,
-                                      const VkGraphicsPipelineCreateInfo *in)
+                                      const VkGraphicsPipelineCreateInfo *in,
+                                      const DXGI_FORMAT *rt_fmts,
+                                      uint32_t rt_count)
 {
    const VkPipelineRasterizationStateCreateInfo *in_rast =
       in->pRasterizationState;
@@ -1752,17 +1754,31 @@ dzn_graphics_pipeline_translate_blend(struct dzn_graphics_pipeline *pipeline,
           sizeof(pipeline->blend.constants));
 
    for (uint32_t i = 0; i < in_blend->attachmentCount; i++) {
-      if (i > 0 &&
-          memcmp(&in_blend->pAttachments[i - 1], &in_blend->pAttachments[i],
-                 sizeof(*in_blend->pAttachments)) != 0)
-         desc->IndependentBlendEnable = true;
+      bool is_r9g9b9e5 =
+         i < rt_count && rt_fmts[i] == DXGI_FORMAT_R9G9B9E5_SHAREDEXP;
+      bool r9g9b9e5_disable_write =
+         is_r9g9b9e5 &&
+         !(in_blend->pAttachments[i].colorWriteMask &
+           (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT));
 
+      /* D3D12 requires RenderTargetWriteMask == ALL for R9G9B9E5_SHAREDEXP
+       * (for the shared exponent); emulate RGB-masked writes (0x0/0x8 per
+       * VUID-VkGraphicsPipelineCreateInfo-None-09043) via 0*src + 1*dst blend.
+       */
       desc->RenderTarget[i].BlendEnable =
-         in_blend->pAttachments[i].blendEnable;
+         r9g9b9e5_disable_write || in_blend->pAttachments[i].blendEnable;
       desc->RenderTarget[i].RenderTargetWriteMask =
+         is_r9g9b9e5 ? D3D12_COLOR_WRITE_ENABLE_ALL :
          in_blend->pAttachments[i].colorWriteMask;
 
-      if (in_blend->logicOpEnable) {
+      if (r9g9b9e5_disable_write) {
+         desc->RenderTarget[i].SrcBlend = D3D12_BLEND_ZERO;
+         desc->RenderTarget[i].DestBlend = D3D12_BLEND_ONE;
+         desc->RenderTarget[i].BlendOp = D3D12_BLEND_OP_ADD;
+         desc->RenderTarget[i].SrcBlendAlpha = D3D12_BLEND_ZERO;
+         desc->RenderTarget[i].DestBlendAlpha = D3D12_BLEND_ONE;
+         desc->RenderTarget[i].BlendOpAlpha = D3D12_BLEND_OP_ADD;
+      } else if (in_blend->logicOpEnable) {
          desc->RenderTarget[i].LogicOpEnable = true;
          desc->RenderTarget[i].LogicOp = logicop;
       } else {
@@ -1779,6 +1795,11 @@ dzn_graphics_pipeline_translate_blend(struct dzn_graphics_pipeline *pipeline,
          desc->RenderTarget[i].BlendOpAlpha =
             translate_blend_op(in_blend->pAttachments[i].alphaBlendOp);
       }
+
+      if (i > 0 &&
+          memcmp(&desc->RenderTarget[i - 1], &desc->RenderTarget[i],
+                 sizeof(desc->RenderTarget[i])) != 0)
+         desc->IndependentBlendEnable = true;
    }
 }
 
@@ -1993,7 +2014,6 @@ dzn_graphics_pipeline_create(struct dzn_device *device,
    dzn_graphics_pipeline_translate_rast(device, pipeline, stream_desc, pCreateInfo);
    dzn_graphics_pipeline_translate_ms(pipeline, stream_desc, pCreateInfo);
    dzn_graphics_pipeline_translate_zsa(device, pipeline, stream_desc, pCreateInfo);
-   dzn_graphics_pipeline_translate_blend(pipeline, stream_desc, pCreateInfo);
 
    unsigned view_mask = 0;
    if (pass) {
@@ -2041,6 +2061,9 @@ dzn_graphics_pipeline_create(struct dzn_device *device,
       if (rt_fmts[i] != DXGI_FORMAT_UNKNOWN)
          rt_count = i + 1;
    }
+
+   dzn_graphics_pipeline_translate_blend(pipeline, stream_desc, pCreateInfo,
+                                         rt_fmts, rt_count);
 
    if (rt_count > 0) {
       d3d12_gfx_pipeline_state_stream_new_desc(stream_desc, RENDER_TARGET_FORMATS, struct D3D12_RT_FORMAT_ARRAY, rts);

@@ -15,3 +15,7 @@ dEQP-VK.ubo.random.scalar.48
 # removed in VK-GL-CTS commit 1a38a9a1b (VK-GL-CTS issue 5998).
 dEQP-VK.spirv_assembly.instruction.compute.variable_pointers.dynamic_offset.select_descriptor_array
 
+# Invalid partial RGB colorWriteMask on E5B9G9R9_UFLOAT_PACK32
+# (VUID-VkGraphicsPipelineCreateInfo-None-09043); removed in VK-GL-CTS
+# commit aa3ef9fe41 (VK-GL-CTS issue 5817).
+dEQP-VK.pipeline.monolithic.blend.format.e5b9g9r9_ufloat_pack32.states.*
