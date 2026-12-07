@@ -163,8 +163,8 @@ emit_abort(isel_context* ctx)
 {
    Builder bld(ctx->program, ctx->block);
 
-   bld.barrier(aco_opcode::p_barrier,
-               memory_sync_info(storage_buffer, semantic_release, scope_device));
+   emit_barrier(bld, memory_sync_info(storage_buffer, semantic_release, scope_device),
+                scope_invocation);
 
    bld.sopp(aco_opcode::s_sethalt, 0x1); /* set HALT */
 }

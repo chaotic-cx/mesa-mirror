@@ -705,6 +705,11 @@ emit_barrier(Builder& bld, memory_sync_info sync, sync_scope exec_scope, aco_opc
    } else {
       bld.barrier(op, sync, exec_scope);
    }
+
+   if (sync.scope >= scope_queuefamily) {
+      u_foreach_bit(i, sync.storage)
+         bld.program->has_interwg_memory_barrier[i] = true;
+   }
 }
 
 void
