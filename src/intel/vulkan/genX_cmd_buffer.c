@@ -2042,6 +2042,22 @@ genX(emit_apply_pipe_flushes)(struct anv_cmd_buffer *cmd_buffer,
       cmd_buffer->state.rt.trace_rays_active = false;
    }
 
+   /* RESOURCE_BARRIER can't handle ANV_PIPE_RT_BTI_CHANGE (see
+    * can_use_resource_barrier()), but that shouldn't push the rest of the
+    * barrier it got merged with to PIPE_CONTROL. Emit the PIPE_CONTROL
+    * required for a BTI change on its own first, then the rest as a
+    * RESOURCE_BARRIER.
+    */
+   if ((bits & ANV_PIPE_RT_BTI_CHANGE) &&
+       can_use_resource_barrier(device->info, batch->engine_class,
+                                src_stages, dst_stages,
+                                bits & ~ANV_PIPE_RT_BTI_CHANGE,
+                                signal_addr, wait_addr)) {
+      genx_batch_emit_pipe_control(batch, device->info, current_pipeline,
+                                   ANV_PIPE_RT_BTI_CHANGE_PC_BITS);
+      bits &= ~ANV_PIPE_RT_BTI_CHANGE;
+   }
+
    if (can_use_resource_barrier(device->info, batch->engine_class,
                                 src_stages, dst_stages, bits,
                                 signal_addr, wait_addr)) {
