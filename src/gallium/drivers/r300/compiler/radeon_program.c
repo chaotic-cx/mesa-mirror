@@ -10,43 +10,6 @@
 #include "radeon_compiler.h"
 #include "radeon_dataflow.h"
 
-/**
- * Transform the given clause in the following way:
- *  1. Replace it with an empty clause
- *  2. For every instruction in the original clause, try the given
- *     transformations in order.
- *  3. If one of the transformations returns GL_TRUE, assume that it
- *     has emitted the appropriate instruction(s) into the new clause;
- *     otherwise, copy the instruction verbatim.
- *
- * \note The transformation is currently not recursive; in other words,
- * instructions emitted by transformations are not transformed.
- *
- * \note The transform is called 'local' because it can only look at
- * one instruction at a time.
- */
-void
-rc_local_transform(struct radeon_compiler *c, void *user)
-{
-   struct radeon_program_transformation *transformations =
-      (struct radeon_program_transformation *)user;
-   struct rc_instruction *inst = c->Program.Instructions.Next;
-
-   while (inst != &c->Program.Instructions) {
-      struct rc_instruction *current = inst;
-      int i;
-
-      inst = inst->Next;
-
-      for (i = 0; transformations[i].function; ++i) {
-         struct radeon_program_transformation *t = transformations + i;
-
-         if (t->function(c, current, t->userData))
-            break;
-      }
-   }
-}
-
 unsigned int
 rc_find_free_temporary(struct radeon_compiler *c)
 {

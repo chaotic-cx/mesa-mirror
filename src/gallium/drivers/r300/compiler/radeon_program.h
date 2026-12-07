@@ -140,23 +140,6 @@ struct rc_program {
    struct rc_constant_list Constants;
 };
 
-/**
- * A transformation that can be passed to \ref rc_local_transform.
- *
- * The function will be called once for each instruction.
- * It has to either emit the appropriate transformed code for the instruction
- * and return true, or return false if it doesn't understand the
- * instruction.
- *
- * The function gets passed the userData as last parameter.
- */
-struct radeon_program_transformation {
-   int (*function)(struct radeon_compiler *, struct rc_instruction *, void *);
-   void *userData;
-};
-
-void rc_local_transform(struct radeon_compiler *c, void *user);
-
 void rc_get_used_temporaries(struct radeon_compiler *c, unsigned char *used,
                              unsigned int used_length);
 

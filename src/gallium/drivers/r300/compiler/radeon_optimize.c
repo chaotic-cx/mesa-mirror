@@ -821,31 +821,27 @@ peephole_mul_omod(struct radeon_compiler *c, struct rc_instruction *inst_mul,
    return 1;
 }
 
-/**
- * @return
- * 	0 if inst is still part of the program.
- * 	1 if inst is no longer part of the program.
- */
-int
-rc_opt_presubtract(struct radeon_compiler *c, struct rc_instruction *inst, void *data)
+void
+rc_opt_presubtract(struct radeon_compiler *c, void *user)
 {
-   switch (inst->U.I.Opcode) {
-   case RC_OPCODE_ADD: {
-      if (peephole_add_presub_inv(c, inst))
-         return 1;
-      if (peephole_add_presub_add(c, inst))
-         return 1;
-      break;
+   struct rc_instruction *end = &c->Program.Instructions;
+   struct rc_instruction *next;
+
+   for (struct rc_instruction *inst = end->Next; inst != end; inst = next) {
+      next = inst->Next;
+
+      switch (inst->U.I.Opcode) {
+      case RC_OPCODE_ADD:
+         if (!peephole_add_presub_inv(c, inst))
+            peephole_add_presub_add(c, inst);
+         break;
+      case RC_OPCODE_MAD:
+         peephole_mad_presub_bias(c, inst);
+         break;
+      default:
+         break;
+      }
    }
-   case RC_OPCODE_MAD: {
-      if (peephole_mad_presub_bias(c, inst))
-         return 1;
-      break;
-   }
-   default:
-      break;
-   }
-   return 0;
 }
 
 static unsigned int

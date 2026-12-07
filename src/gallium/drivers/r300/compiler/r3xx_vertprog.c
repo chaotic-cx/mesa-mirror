@@ -689,8 +689,8 @@ allocate_temporary_registers(struct radeon_compiler *c, void *user)
  * Vertex engine cannot read two inputs or two constants at the same time.
  * Introduce intermediate MOVs to temporary registers to account for this.
  */
-static int
-transform_source_conflicts(struct radeon_compiler *c, struct rc_instruction *inst, void *unused)
+static void
+resolve_instruction_source_conflicts(struct radeon_compiler *c, struct rc_instruction *inst)
 {
    const struct rc_opcode_info *opcode = rc_get_opcode_info(inst->U.I.Opcode);
 
@@ -730,8 +730,14 @@ transform_source_conflicts(struct radeon_compiler *c, struct rc_instruction *ins
          inst->U.I.SrcReg[1].RelAddr = false;
       }
    }
+}
 
-   return 1;
+static void
+resolve_source_conflicts(struct radeon_compiler *c, void *user)
+{
+   struct rc_instruction *end = &c->Program.Instructions;
+   for (struct rc_instruction *inst = end->Next; inst != end; inst = inst->Next)
+      resolve_instruction_source_conflicts(c, inst);
 }
 
 static int
@@ -754,11 +760,6 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
    int opt = !c->Base.disable_optimizations;
    bool debug = c->Base.Debug & RC_DBG_LOG;
 
-   /* Lists of instruction transformations. */
-   struct radeon_program_transformation resolve_src_conflicts[] = {
-      {&transform_source_conflicts, NULL},
-      {NULL, NULL}};
-
    /* List of compiler passes. */
    struct radeon_compiler_pass vs_list[] = {
       /* clang-format off */
@@ -767,7 +768,7 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
       {"dataflow optimize",          1,   opt,      rc_optimize,                  NULL},
       {"dead constants",             1,   1,        rc_remove_unused_constants,   &c->code->constants_remap_table},
       /* This pass must be done after optimizations. */
-      {"source conflict resolve",    1,   1,        rc_local_transform,           resolve_src_conflicts},
+      {"source conflict resolve",    1,   1,        resolve_source_conflicts,     NULL},
       {"register allocation",        1,   opt,      allocate_temporary_registers, NULL},
       {"lower control flow opcodes", 1,   is_r500,  rc_vert_fc,                   NULL},
       {"final code validation",      0,   1,        rc_validate_final_shader,     NULL},

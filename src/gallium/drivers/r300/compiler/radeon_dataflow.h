@@ -98,6 +98,6 @@ void rc_dataflow_swizzles(struct radeon_compiler *c, void *user);
 void rc_optimize(struct radeon_compiler *c, void *user);
 void rc_merge_movs(struct radeon_compiler *c, void *user);
 void rc_inline_literals(struct radeon_compiler *c, void *user);
-int rc_opt_presubtract(struct radeon_compiler *c, struct rc_instruction *inst, void *data);
+void rc_opt_presubtract(struct radeon_compiler *c, void *user);
 
 #endif /* RADEON_DATAFLOW_H */
