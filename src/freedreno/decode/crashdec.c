@@ -1676,6 +1676,9 @@ usage(void)
            "Options:\n"
            "\t-a, --allregs   - show all registers (including ones not written since\n"
            "\t                  previous draw) at each draw\n"
+           "\t--bindless[=N]  - also dump bindless descriptors with unknown usage,\n"
+           "\t                  at most N non-empty descriptors per set if given\n"
+           "\t--bindless-all[=N] - same, but dump them as every possible type\n"
            "\t-c, --color     - use colors\n"
            "\t-f, --file=FILE - read input from specified file (rather than stdin)\n"
            "\t-h, --help      - this usage message\n"
@@ -1691,9 +1694,16 @@ usage(void)
    exit(2);
 }
 
+enum {
+   OPT_BINDLESS = 0x100,
+   OPT_BINDLESS_ALL,
+};
+
 /* clang-format off */
 static const struct option opts[] = {
       { .name = "allregs", .has_arg = 0, NULL, 'a' },
+      { .name = "bindless",.has_arg = 2, NULL, OPT_BINDLESS },
+      { .name = "bindless-all",.has_arg = 2, NULL, OPT_BINDLESS_ALL },
       { .name = "color",   .has_arg = 0, NULL, 'c' },
       { .name = "file",    .has_arg = 1, NULL, 'f' },
       { .name = "help",    .has_arg = 0, NULL, 'h' },
@@ -1734,6 +1744,12 @@ main(int argc, char **argv)
       switch (c) {
       case 'a':
          options.allregs = true;
+         break;
+      case OPT_BINDLESS:
+      case OPT_BINDLESS_ALL:
+         options.dump_bindless = 1;
+         options.dump_all_bindless = c == OPT_BINDLESS_ALL;
+         options.bindless_limit = optarg ? atoi(optarg) : 0;
          break;
       case 'c':
          options.color = true;
