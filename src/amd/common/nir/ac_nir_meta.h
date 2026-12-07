@@ -25,6 +25,8 @@ typedef union {
    };
    uint64_t key; /* use with hash_table_u64 */
 } ac_ps_resolve_key;
+static_assert(sizeof(ac_ps_resolve_key) == sizeof(uint64_t),
+              "ac_ps_resolve_key: bitfields must fit in key");
 
 /* Only immutable settings. */
 struct ac_ps_resolve_options {
@@ -92,6 +94,8 @@ typedef union {
    };
    uint64_t key;
 } ac_cs_blit_key;
+static_assert(sizeof(ac_cs_blit_key) == sizeof(uint64_t),
+              "ac_cs_blit_key: bitfields must fit in key");
 
 typedef struct {
    /* Global options. */
@@ -199,22 +203,24 @@ ac_prepare_compute_blit(const ac_cs_blit_options *options,
 /* clear_buffer/copy_buffer compute shader. */
 typedef union {
    struct {
-      bool is_clear:1;
+      unsigned is_clear:1;
       unsigned dwords_per_thread:3; /* 1..4 allowed */
-      bool clear_value_size_is_12:1;
-      bool clear_value_size_is_4:1;
-      bool src_scalarize_for_sparse:1;
+      unsigned clear_value_size_is_12:1;
+      unsigned clear_value_size_is_4:1;
+      unsigned src_scalarize_for_sparse:1;
       /* Unaligned clears and copies. */
       unsigned src_align_offset:2; /* how much is the source address unaligned */
       unsigned dst_align_offset:4; /* the first thread shouldn't write this many bytes */
       unsigned dst_last_thread_bytes:4; /* if non-zero, the last thread should write this many bytes */
-      bool dst_single_thread_unaligned:1; /* only 1 thread executes, both previous fields apply */
-      bool has_start_thread:1; /* whether the first few threads should be skipped, making later
-                                  waves start on a 256B boundary */
-      bool addr_user_data:1;   /* pass src/dst addresses in user data SGPRs */
+      unsigned dst_single_thread_unaligned:1; /* only 1 thread executes, both previous fields apply */
+      unsigned has_start_thread:1; /* whether the first few threads should be skipped, making later
+                                      waves start on a 256B boundary */
+      unsigned addr_user_data:1;   /* pass src/dst addresses in user data SGPRs */
    };
    uint64_t key;
 } ac_cs_clear_copy_buffer_key;
+static_assert(sizeof(ac_cs_clear_copy_buffer_key) == sizeof(uint64_t),
+              "ac_cs_clear_copy_buffer_key: bitfields must fit in key");
 
 typedef struct {
    const nir_shader_compiler_options *nir_options;
