@@ -93,7 +93,7 @@ validate_flagness(struct validate_state *validate,
 static unsigned
 adjust_width_for_type(unsigned width, enum jay_type type)
 {
-   return (width * jay_type_size_bits(type)) / 32;
+   return (width * jay_type_size_bits(type)) / 16;
 }
 
 static unsigned
@@ -103,15 +103,15 @@ get_src_words(struct validate_state *validate, jay_inst *I, unsigned s)
 
    /* TODO: I think this can be simplified */
    if (I->op == JAY_OPCODE_EXPAND_QUAD) {
-      return 4;
-   }
-
-   if (I->op == JAY_OPCODE_OFFSET_PACKED_PIXEL_COORDS && s == 1) {
       return 8;
    }
 
+   if (I->op == JAY_OPCODE_OFFSET_PACKED_PIXEL_COORDS && s == 1) {
+      return 16;
+   }
+
    if (I->op == JAY_OPCODE_ZIP) {
-      return jay_ugpr_per_grf(shader);
+      return jay_grf_size_B(shader) / 2;
    }
 
    if (I->op == JAY_OPCODE_DPAS) {
@@ -134,22 +134,34 @@ get_src_words(struct validate_state *validate, jay_inst *I, unsigned s)
          UNREACHABLE("invalid DPAS source");
       }
 
-      return bytes / (shader->dispatch_width * 4);
+      return bytes / (shader->dispatch_width * 2);
    }
 
    if (I->op == JAY_OPCODE_SLICE_REPACK && !jay_slice_repack_unpack(I))
-      return 1 << jay_slice_repack_factor_log2(I);
+      return 2 << jay_slice_repack_factor_log2(I);
 
    unsigned simd_width = jay_simd_width_logical(validate->func->shader, I);
-   unsigned elsize = jay_type_vector_length(jay_src_type(I, s));
+   enum jay_type type = jay_src_type(I, s);
+   if (type == JAY_TYPE_U1) {
+      type = jay_flag_type(validate->func);
+   }
+
+   unsigned elsize = MAX2(jay_type_size_B(type) / 2, 1);
+
+   /* Some conversions are special because their index slices 16-bit within a
+    * 32-bit source. This special case should eventually go away. TODO.
+    */
+   if (I->op == JAY_OPCODE_CVT && jay_num_regs(I->src[s]) == 2) {
+      elsize = 2;
+   }
 
    if (I->src[s].file == GPR && I->dst.file == UGPR) {
       if (I->op != JAY_OPCODE_SEND)
-         CHECK_EQ(jay_num_values(I->dst),
+         CHECK_EQ(jay_num_regs(I->dst),
                   adjust_width_for_type(simd_width, I->type));
 
       return elsize;
-   } else if (I->src[s].file == UGPR && jay_num_values(I->src[s]) > elsize) {
+   } else if (I->src[s].file == UGPR && jay_num_regs(I->src[s]) > elsize) {
       return adjust_width_for_type(simd_width, jay_src_type(I, s));
    } else {
       return elsize;
@@ -191,7 +203,6 @@ validate_def(struct validate_state *validate,
 
    if (def.collect) {
       CHECK(jay_num_values(def) >= 2);
-      CHECK(def.file == GPR || def.file == UGPR);
 
       bool contiguous = true;
       jay_foreach_comp(def, c) {
@@ -215,8 +226,6 @@ validate_def(struct validate_state *validate,
          CHECK(jay_channel(def, c) < validate->func->ssa_alloc);
       }
    }
-
-   CHECK(jay_num_values(def) == 1 || !jay_is_flag(def));
 
    /* With some exceptions we cannot access GPRs from uniform instructions */
    CHECK(def.file != GPR ||
@@ -324,13 +333,12 @@ validate_inst(struct validate_state *validate, jay_inst *I)
    for (unsigned s = 0; s < num_srcs; s++) {
       if (jay_is_ssa(I->src[s]) && !jay_is_null(I->src[s])) {
          unsigned expected = get_src_words(validate, I, s);
-         unsigned words = jay_num_values(I->src[s]);
          if ((I->op != JAY_OPCODE_SEND || s < 3) &&
              I->op != JAY_OPCODE_SHUFFLE &&
              I->op != JAY_OPCODE_MOV_INDIRECT &&
              I->op != JAY_OPCODE_BROADCAST_IMM &&
              I->op != JAY_OPCODE_MOVI) {
-            CHECK_EQ(expected, words);
+            CHECK_EQ(expected, jay_num_regs(I->src[s]));
          }
 
          validate_flagness(validate, I->src[s], jay_src_type(I, s), "source");
@@ -350,7 +358,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
          I->op == JAY_OPCODE_DEMOTE || I->op == JAY_OPCODE_IS_HELPER);
 
    if (I->op == JAY_OPCODE_DPAS) {
-      CHECK_EQ(jay_num_values(I->dst), get_src_words(validate, I, 0));
+      CHECK_EQ(jay_num_regs(I->dst), get_src_words(validate, I, 0));
    } else if (I->op == JAY_OPCODE_SEL) {
       CHECK(jay_is_flag(I->src[2]) && "SEL src[2] (selector) must be a flag");
    } else if (I->op == JAY_OPCODE_SEND) {
@@ -376,7 +384,7 @@ validate_inst(struct validate_state *validate, jay_inst *I)
       const bool unpack = jay_slice_repack_unpack(I);
       const unsigned pf = 1 << jay_slice_repack_factor_log2(I);
       CHECK(pf == 1 || pf == 2 || pf == 4);
-      CHECK_EQ(jay_num_values(I->dst), (unpack ? pf : 1));
+      CHECK_EQ(jay_num_regs(I->dst), (unpack ? pf : 1) * 2);
    } else if (I->op == JAY_OPCODE_BROADCAST_IMM) {
       CHECK(jay_broadcast_imm_lane(I) <
                validate->func->shader->dispatch_width &&

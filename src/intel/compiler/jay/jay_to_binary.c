@@ -111,10 +111,12 @@ to_gen_reg_nr(jay_shader *s,
          *nr = reg_w * jay_grf_per_gpr(s) / 2;
       }
 
+      bool vectorized = jay_num_regs(d) * 2 > MAX2(jay_type_size_B(type), 2);
+
       /* Handle SIMD split of vectorized uniform code. The mov case comes up
        * from the SEL_ACTIVE lowering for 64-bit code, CVT with lane IDs.
        */
-      if (jay_num_values(d) > jay_type_vector_length(type) &&
+      if (vectorized &&
           (I->uniform || I->op == JAY_OPCODE_MOV || I->op == JAY_OPCODE_CVT)) {
          unsigned simd_width = jay_simd_width_physical(s, I);
 
@@ -235,8 +237,10 @@ to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
          R = d.file == UGPR ? gen_grf(nr, 0) : gen_accumulator(nr);
          R = gen_retype(gen_restride(R, 0, 1, 0), GEN_TYPE_UD);
 
+         bool vectorized = jay_num_regs(d) * 2 > MAX2(jay_type_size_B(type), 2);
+
          /* Handle 3-src restrictions and vectorized uniform code. */
-         if (is_dest || jay_num_values(d) > jay_type_vector_length(type)) {
+         if (is_dest || vectorized) {
             R = gen_restride(R, 2, 2, 1);
          }
 
@@ -255,20 +259,19 @@ to_gen_operand(jay_shader *s, const jay_inst *I, signed idx)
                  !jay_type_is_any_float(src0_type)) ||
                 (src0_type == JAY_TYPE_F16 &&
                  !jay_type_is_any_float(I->type))) {
-               assert(jay_num_values(d) == 1 && "must not vectorize HF<->Int");
+               assert(!vectorized && "must not vectorize HF<->Int");
                R = gen_restride(R, 4, 2, 2);
             }
 
             /* Packed floats have restrictions on mixed sizes.  Use <2>. */
             if (I->type == JAY_TYPE_F16 &&
                 jay_type_size_bits(src0_type) != 16) {
-               assert(jay_num_values(d) == 1 &&
-                      "must not vectorize mixed float");
+               assert(!vectorized && "must not vectorize mixed float");
                R = gen_restride(R, 4, 2, 2);
             }
 
             /* bf16 destination has stride restrictions */
-            if (I->type == JAY_TYPE_BF16 && jay_num_values(d) == 1) {
+            if (I->type == JAY_TYPE_BF16 && !vectorized) {
                R = gen_restride(R, 4, 2, 2);
             }
          }
@@ -698,9 +701,11 @@ emit(struct jay_codegen *jc,
       gen->src[0].indirect = true;
       gen->src[0].addr_imm = 0;
 
-      if (jay_num_values(I->src[1]) > 1) {
+      if (jay_num_regs(I->src[1]) * 2 > MAX2(jay_type_size_B(I->type), 2)) {
          gen->src[0].region.vstride = GEN_VSTRIDE_ONE_DIMENSIONAL;
-      } else if (jay_num_values(I->src[0]) > 1 && I->src[0].file == GPR) {
+      } else if (jay_num_regs(I->src[0]) * 2 >
+                    MAX2(jay_type_size_B(I->type), 2) &&
+                 I->src[0].file == GPR) {
          gen->src[0] =
             gen_restride(gen->src[0], 32 / jay_type_size_bits(I->type), 1, 0);
       } else {
@@ -841,7 +846,11 @@ jay_to_binary(jay_shader *s,
                if (type_size_B < 4) {
                   unsigned index_B = jay_cvt_index(I) * type_size_B;
                   I->src[0].reg += index_B / 2;
-                  I->src[0].size = JAY_SIZE_16;
+
+                  if (jay_num_values(I->src[0]) == 2) {
+                     I->src[0].num_values_m1 = 0;
+                  }
+
                   jay_set_cvt_index(I, index_B & 1);
                }
             }

@@ -7,6 +7,7 @@
 #include "util/hash_table.h"
 #include "util/lut.h"
 #include "util/macros.h"
+#include "util/ralloc.h"
 #include "util/sparse_bitset.h"
 #include "util/u_math.h"
 #include "jay_builder.h"
@@ -59,7 +60,8 @@ lower_contiguous_sources(jay_builder *b, jay_inst *I)
                                 jay_size_to_bits(I->src[s].size), 1);
                jay_def x = jay_extract(I->src[s], c);
                x.negate = x.abs = false; /* XXX: rework modifiers */
-               jay_MOV(b, copy, x);
+               jay_MOV(b, copy, x)->type =
+                  JAY_TYPE_U | jay_size_to_bits(copy.size);
                jay_insert_channel(b, &I->src[s], c, copy);
             }
          }
@@ -69,27 +71,49 @@ lower_contiguous_sources(jay_builder *b, jay_inst *I)
    }
 }
 
+static uint64_t
+imm_key(enum jay_type T, uint32_t imm)
+{
+   /* We have separate keys per bitsize to model zero-extension issues and so on
+    * properly.  We could optimize this but it doesn't really matter.
+    */
+   unsigned bits = jay_type_size_bits(T);
+   return imm | ((uint64_t) bits << 32);
+}
+
 static jay_def
 lower_imm_to_ugpr(jay_builder *b,
                   jay_inst *I,
                   unsigned s,
                   struct hash_table_u64 *constants)
 {
-   /* Although only 32-bit constants are supported, 64-bit constants are
-    * separate in the key since they must be zero-extended. We could optimize
-    * this but it doesn't really matter.
-    */
    uint32_t imm = jay_as_uint(I->src[s]);
-   bool is_64bit = jay_type_size_bits(jay_src_type(I, s)) == 64;
-   uint64_t key = imm | (is_64bit ? BITFIELD64_BIT(32) : 0);
+   enum jay_type T = jay_src_type(I, s);
 
-   jay_inst *mov = _mesa_hash_table_u64_search(constants, key);
+   jay_inst *mov = _mesa_hash_table_u64_search(constants, imm_key(T, imm));
    if (mov)
-      return mov->dst;
+      return jay_extract_range(mov->dst, 0, jay_type_vector_length(T));
+
+   /* Try to use the lower 16-bits of a 32-bit constant we already emitted.
+    *
+    * TODO: It would be better to record constants 16-bits at a time and then
+    * vectorize things as needed. But this is good for now.
+    */
+   if (jay_type_size_bits(T) == 16) {
+      mov = _mesa_hash_table_u64_search(constants, imm_key(JAY_TYPE_U32, imm));
+      if (mov) {
+         b->cursor = jay_after_inst(mov);
+         jay_def halves = jay_alloc_def(b, UGPR, 16, 2);
+         jay_inst *unpack = jay_UNPACK(b, halves, mov->dst);
+         jay_def half = jay_extract(halves, 0);
+         _mesa_hash_table_u64_insert(constants, imm_key(T, imm), unpack);
+         return half;
+      }
+   }
 
    /* Try to use source modifiers to reuse a constant if we can */
-   if (jay_src_type(I, s) == JAY_TYPE_F32 && jay_has_src_mods(I, s)) {
-      mov = _mesa_hash_table_u64_search(constants, fui(-uif(imm)));
+   if (T == JAY_TYPE_F32 && jay_has_src_mods(I, s)) {
+      mov = _mesa_hash_table_u64_search(constants, imm_key(T, fui(-uif(imm))));
       if (mov)
          return jay_negate(mov->dst);
    }
@@ -100,8 +124,11 @@ lower_imm_to_ugpr(jay_builder *b,
     * The spiller should rematerialize constants where necessary to ensure we
     * don't lose the wave, but we could still probably optimize this.
     */
-   jay_def x = jay_alloc_def(b, UGPR, 32, is_64bit ? 2 : 1);
-   _mesa_hash_table_u64_insert(constants, key, jay_MOV(b, x, imm));
+   unsigned bits = jay_type_size_bits(T);
+   jay_def x = jay_alloc_def(b, UGPR, MIN2(bits, 32), bits == 64 ? 2 : 1);
+   mov = jay_MOV(b, x, imm);
+   mov->type = JAY_TYPE_U | bits;
+   _mesa_hash_table_u64_insert(constants, imm_key(T, imm), mov);
    return x;
 }
 
@@ -150,8 +177,9 @@ lower_immediates(jay_builder *b, jay_inst *I, struct hash_table_u64 *constants)
    unsigned nr_srcs = jay_num_isa_srcs(I);
    unsigned other = nr_srcs == 2 ? 0 : 1;
    if ((other < I->num_srcs && jay_is_imm(I->src[other])) &&
-       !_mesa_hash_table_u64_search(constants, jay_as_uint(I->src[other]))) {
-
+       !_mesa_hash_table_u64_search(constants,
+                                    imm_key(jay_src_type(I, other),
+                                            jay_as_uint(I->src[other])))) {
       if (I->op == JAY_OPCODE_MAD && jay_type_is_any_float(I->type)) {
          SWAP(I->src[1], I->src[2]);
       } else {
@@ -201,6 +229,9 @@ lower_immediates(jay_builder *b, jay_inst *I, struct hash_table_u64 *constants)
             allowed = s < 2;
          }
 
+         /* RA expects real register sources for pack */
+         allowed &= (I->op != JAY_OPCODE_PACK);
+
          if (!allowed) {
             I->src[s] = lower_imm_to_ugpr(b, I, s, constants);
          }
@@ -247,6 +278,7 @@ lower_repeated_phi_srcs(jay_function *f,
          jay_def repl = jay_alloc_def(&b, phi->src[0].file,
                                       jay_size_to_bits(phi->src[0].size), 1);
          jay_inst *mov = jay_MOV(&b, repl, phi->src[0]);
+         mov->type = JAY_TYPE_U | jay_size_to_bits(repl.size);
          if (jay_is_flag(phi->src[0])) {
             mov->type = jay_flag_type(f);
          }
@@ -327,7 +359,9 @@ jay_lower_pre_ra(jay_shader *s)
              */
             if (I->predication > 1) {
                b.cursor = jay_before_inst(I);
-               jay_def copy = jay_alloc_def(&b, FLAG, 32, 1);
+               jay_def copy =
+                  jay_alloc_def(&b, FLAG, jay_type_size_bits(jay_flag_type(f)),
+                                1);
                jay_MOV(&b, copy, I->src[I->num_srcs - 1])->type =
                   jay_flag_type(f);
                assert(jay_defs_equivalent(I->src[I->num_srcs - 1],

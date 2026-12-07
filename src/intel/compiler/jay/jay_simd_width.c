@@ -19,7 +19,7 @@ movi_promotable(const jay_shader *shader, const jay_inst *I)
    return shader->devinfo->ver >= 20 &&
           I->type == JAY_TYPE_U32 &&
           I->src[0].file == GPR &&
-          jay_num_values(I->src[0]) == 1 &&
+          jay_num_regs(I->src[0]) == 2 &&
           !jay_is_uniform(I->src[1]) &&
           I->dst.file == GPR &&
           jay_def_stride(shader, I->dst) == JAY_STRIDE_4 &&
@@ -211,7 +211,8 @@ pass(jay_function *func)
          unsigned nr = VxH ? jay_simd_width_physical(func->shader, I) : 1;
          unsigned addr = VxH ? 0 : 4;
 
-         jay_def a0 = jay_bare_regs(J_ADDRESS, 32, addr, DIV_ROUND_UP(nr, 2));
+         jay_def a0 = jay_bare_regs(J_ADDRESS, 16, addr, nr);
+         assert(jay_num_regs(I->src[1]) == 1);
 
          b.cursor = jay_before_inst(I);
 
@@ -254,7 +255,7 @@ pass(jay_function *func)
 
                I->simd_split += extra;
                I->simd_offs *= pieces;
-               I->src[1] = jay_bare_regs(J_ADDRESS, 32, addr, movi_width / 2);
+               I->src[1] = jay_bare_regs(J_ADDRESS, 16, addr, movi_width);
             }
          } else {
             unsigned offset_B = jay_reg_offset_B(func->shader, I, 0);

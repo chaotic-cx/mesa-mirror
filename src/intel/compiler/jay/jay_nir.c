@@ -251,7 +251,8 @@ jay_nir_lower_simd(nir_builder *b, nir_intrinsic_instr *intr, void *simd_)
          /* Likewise, clamp non-constant indexes to avoid out of bounds
           * indirect register file access.
           */
-         nir_def *index = nir_iand_imm(b, intr->src[1].ssa, simd_width - 1);
+         nir_def *index =
+            nir_iand_imm(b, nir_u2u16(b, intr->src[1].ssa), simd_width - 1);
          if (intr->intrinsic == nir_intrinsic_read_invocation) {
             /* read_invocation allows the index to be dynamically uniform
              * rather than statically convergent (results are undefined if
@@ -1225,7 +1226,9 @@ jay_process_nir_for_simd(const struct intel_device_info *devinfo,
     */
    JAY_NIR_PASS(jay_nir_lower_bfloat_math);
    JAY_NIR_PASS(jay_nir_lower_algebraic, devinfo->verx10);
-   JAY_NIR_PASS(jay_nir_lower_bool);
+   JAY_NIR_PASS(jay_nir_lower_algebraic, devinfo->verx10);
+   JAY_NIR_PASS(jay_nir_lower_algebraic, devinfo->verx10);
+   JAY_NIR_PASS(jay_nir_lower_bool, MAX2(simd_width, 16));
    JAY_NIR_PASS(nir_opt_cse);
    JAY_NIR_PASS(nir_opt_dce);
 
@@ -1263,7 +1266,7 @@ jay_process_nir_for_simd(const struct intel_device_info *devinfo,
    nir_divergence_analysis(nir);
    JAY_NIR_PASS(nir_shader_phi_pass, lower_after_lcssa,
                 nir_metadata_control_flow, NULL);
-   JAY_NIR_PASS(jay_nir_lower_bool);
+   JAY_NIR_PASS(jay_nir_lower_bool, MAX2(simd_width, 16));
 
    if (JAY_NIR_PASS(intel_nir_lower_local_ids)) {
       JAY_NIR_PASS(nir_opt_copy_prop);

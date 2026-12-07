@@ -186,7 +186,7 @@ op('lane_id_8', 0, 'u16', 0, ['unsigned base'])
 op('zip', 4, 'u32', Props.SPLIT_SRC)
 
 # Sample ID calculation
-op('extract_byte_per_8lanes', 2, 'u32', Props.SPLIT_SRC)
+op('extract_byte_per_8lanes', 2, 'u16', Props.SPLIT_SRC)
 op('shr_odd_subspans_by_4', 1, 'u16')
 op('and_u32_u16', 2, 'u32')
 op('and_sN', 2, 's16 s32', 0, ['unsigned n'])
@@ -252,7 +252,7 @@ op('mov_indirect', 2, 'u8 u16 u32', Props.SPLIT_SRC)
 op('movi', 2, 'u32', Props.SPLIT_SRC)
 
 # Shuffle with a constant lane index.
-op('broadcast_imm', 1, 'u1 u32', 0, ['unsigned lane'])
+op('broadcast_imm', 1, 'u1 u16 u32', 0, ['unsigned lane'])
 
 # Follows hardware source order: C B A.  Data is already packed u32 slots
 # by NIR, types are used when making the gen_inst.
@@ -271,7 +271,7 @@ op('slice_repack', 1, 'u32', Props.NO_MASK, [
    ])
 
 # Active lanes select source 0, inactive lanes select the constant value
-op('sel_active', 1, 'u32 u64', 0, ['uint64_t value'])
+op('sel_active', 1, 'u16 u32 u64', 0, ['uint64_t value'])
 
 # Compare the arguments and demote based on the result.
 op('demote', 2, 'u1 u16 u32 u64 s16 s32 s64 f16 f32 f64', Props.NEGATE | Props.NO_DEST)

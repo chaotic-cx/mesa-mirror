@@ -188,12 +188,14 @@ void
 jay_calculate_register_demands(jay_function *func)
 {
    enum jay_file *files = calloc(func->ssa_alloc, sizeof(enum jay_file));
+   unsigned *sizes = calloc(func->ssa_alloc, sizeof(unsigned));
    unsigned *max_demand = func->demand;
    memset(max_demand, 0, sizeof(func->demand));
 
    jay_foreach_inst_in_func(func, block, I) {
       jay_foreach_dst_index(I, def, index) {
          files[index] = def.file;
+         sizes[index] = jay_size_regs(def.size);
       }
    }
 
@@ -207,7 +209,7 @@ jay_calculate_register_demands(jay_function *func)
     * to make sure r10 actually exists.
     */
    jay_foreach_preload(func, I) {
-      uint32_t max = jay_preload_reg(I) + jay_num_values(I->dst);
+      uint32_t max = jay_preload_reg(I) * 2 + jay_num_regs(I->dst);
       max_demand[I->dst.file] = MAX2(max_demand[I->dst.file], max);
    }
 
@@ -217,7 +219,7 @@ jay_calculate_register_demands(jay_function *func)
 
       /* Everything live-in. */
       U_SPARSE_BITSET_FOREACH_SET(&block->live_in, i) {
-         ++demands[files[i]];
+         demands[files[i]] += sizes[i];
       }
 
       jay_foreach_ssa_file(f) {
@@ -227,7 +229,7 @@ jay_calculate_register_demands(jay_function *func)
       jay_foreach_inst_in_block(block, I) {
          /* Make destinations live */
          jay_foreach_dst(I, d) {
-            demands[d.file] += jay_num_values(d);
+            demands[d.file] += jay_num_regs(d);
          }
 
          /* Update maximum demands */
@@ -241,7 +243,7 @@ jay_calculate_register_demands(jay_function *func)
          jay_foreach_dst_index(I, d, index) {
             if (BITSET_TEST(func->dead_defs, index)) {
                assert(demands[d.file] > 0);
-               --demands[d.file];
+               demands[d.file] -= jay_size_regs(d.size);
             }
          }
 
@@ -251,8 +253,9 @@ jay_calculate_register_demands(jay_function *func)
          if (I->op != JAY_OPCODE_PHI_SRC) {
             jay_foreach_src_index(I, s, c, idx) {
                if (BITSET_TEST(block->last_use, kill_idx)) {
-                  assert(demands[I->src[s].file] > 0);
-                  --demands[I->src[s].file];
+                  unsigned size = jay_size_regs(I->src[s].size);
+                  assert(demands[I->src[s].file] >= size);
+                  demands[I->src[s].file] -= size;
                }
 
                ++kill_idx;
@@ -272,5 +275,11 @@ jay_calculate_register_demands(jay_function *func)
       }
    }
 
+   jay_foreach_ssa_file(f) {
+      unsigned factor = f == FLAG ? jay_phys_flag_per_virt(func->shader) : 2;
+      max_demand[f] = DIV_ROUND_UP(max_demand[f], factor);
+   }
+
    free(files);
+   free(sizes);
 }

@@ -145,8 +145,9 @@ struct spill_ctx {
    /* Set of rematerializable values */
    BITSET_WORD *remat;
 
-   /* Map from values to definitions */
+   /* Map from values to definitions/sizes */
    jay_inst **defs;
+   enum jay_size *sizes;
 
    /* For values that have not yet been spilled, map to the block of their
     * definition where a spill will be inserted. NULL for spilled values.
@@ -192,7 +193,8 @@ remap_inst(struct spill_ctx *ctx, struct hash_table_u64 *remap, jay_inst *I)
 static inline jay_def
 jay_def_spilled(struct spill_ctx *ctx, unsigned index)
 {
-   return jay_scalar(ctx->target, 32, index + ctx->n);
+   return jay_scalar(ctx->target, jay_size_to_bits(ctx->sizes[index]),
+                     index + ctx->n);
 }
 
 static bool
@@ -215,8 +217,10 @@ ensure_spilled(struct spill_ctx *ctx, unsigned node)
 
       if (!BITSET_TEST(ctx->remat, node)) {
          jay_builder b = jay_init_builder(ctx->func, cursor);
-         jay_MOV(&b, jay_def_spilled(ctx, node),
-                 jay_scalar(ctx->file, 32, node));
+         unsigned bitsize = jay_size_to_bits(ctx->sizes[node]);
+         jay_inst *I = jay_MOV(&b, jay_def_spilled(ctx, node),
+                               jay_scalar(ctx->file, bitsize, node));
+         I->type = JAY_TYPE_U | bitsize;
       }
 
       ctx->spill_block[node] = NULL;
@@ -230,7 +234,13 @@ insert_reload(struct spill_ctx *ctx,
               unsigned node)
 {
    jay_builder b = jay_init_builder(ctx->func, cursor);
-   jay_def new_def = jay_alloc_def(&b, ctx->file, 32, 1);
+   unsigned bitsize = jay_size_to_bits(ctx->sizes[node]);
+
+   /* 16-bit reloads use d16u32 sends, which clobber 32-bits of GPR even though
+    * only 16-bits are read. Extend the def to model that clobber.
+    */
+   unsigned nr = bitsize == 16 && ctx->target == MEM ? 2 : 1;
+   jay_def new_def = jay_alloc_def(&b, ctx->file, bitsize, nr);
 
    if (BITSET_TEST(ctx->remat, node)) {
       jay_inst *I = ctx->defs[node];
@@ -252,32 +262,43 @@ insert_reload(struct spill_ctx *ctx,
           */
          bool initialize = jay_is_null(sb->active_lane_x4);
          if (initialize)
-            sb->active_lane_x4 = jay_alloc_def(&b, UGPR, 32, 1);
+            sb->active_lane_x4 = jay_alloc_def(&b, UGPR, 16, 1);
 
-         jay_SHUFFLE(&b, JAY_TYPE_U32, new_def, spilled, sb->active_lane_x4);
+         jay_SHUFFLE(&b, JAY_TYPE_U | bitsize, new_def, spilled,
+                     sb->active_lane_x4);
 
          if (initialize) {
             jay_builder init =
                jay_init_builder(ctx->func, jay_before_block(block));
-            jay_def ballot = jay_alloc_def(&init, FLAG, 32, 1);
-            jay_def lane = jay_alloc_def(&init, UGPR, 32, 1);
+            jay_def ballot =
+               jay_alloc_def(&init, FLAG, jay_flag_bits(ctx->func), 1);
+            jay_def lane = jay_alloc_def(&init, UGPR, 16, 2);
 
             jay_inst *mov = jay_MOV(&init, jay_null(), 1);
             jay_set_conditional_mod(&init, mov, ballot, GEN_CONDITION_NE);
             mov->zero_inactive = true;
-            jay_FBL(&init, lane, ballot);
 
-            jay_SHL(&init, JAY_TYPE_U32, sb->active_lane_x4, lane, 2);
+            if (ballot.size == JAY_SIZE_16) {
+               ballot = jay_collect_two(&init, ballot, jay_null());
+            }
+
+            jay_FBL(&init, lane, ballot)->type = JAY_TYPE_U32;
+
+            jay_SHL(&init, JAY_TYPE_U16, sb->active_lane_x4,
+                    jay_extract(lane, 0), 2);
          }
       } else {
          jay_inst *I = jay_MOV(&b, new_def, spilled);
+
          if (ctx->file == FLAG)
             I->type = jay_flag_type(ctx->func);
+         else
+            I->type = JAY_TYPE_U | bitsize;
       }
    }
 
    _mesa_hash_table_u64_insert(ctx->blocks[block->index].remap, node,
-                               (void *) (uintptr_t) jay_index(new_def));
+                               (void *) (uintptr_t) jay_base_index(new_def));
 }
 
 /* Insert into the register file */
@@ -775,16 +796,18 @@ add_phi(struct spill_ctx *ctx,
    if (!trivial) {
       /* If the value differs across predecessors, insert a phi for it. */
       jay_builder b = jay_init_builder(ctx->func, jay_before_block(succ));
-      jay_def def = jay_alloc_def(&b, ctx->file, 32, 1);
-      jay_PHI_DST(&b, ctx->file == FLAG ? JAY_TYPE_U1 : JAY_TYPE_U32, def);
+      unsigned bitsize = jay_size_to_bits(ctx->sizes[node]);
+      jay_def def = jay_alloc_def(&b, ctx->file, bitsize, 1);
+      jay_PHI_DST(&b, JAY_TYPE_U | bitsize, def);
       remapped = jay_index(def);
 
       jay_foreach_predecessor(succ, pred, ctx->cfg) {
          b.cursor = jay_after_block_logical(*pred);
 
          uint32_t src = lookup_remap(ctx->blocks[(*pred)->index].remap, node);
-         jay_PHI_SRC_u32(&b, jay_scalar(ctx->file, 32, src ? src : node),
-                         remapped);
+         jay_PHI_SRC(&b, JAY_TYPE_U | bitsize,
+                     jay_scalar(ctx->file, bitsize, src ? src : node),
+                     remapped);
       }
    }
 
@@ -815,6 +838,7 @@ jay_spill(jay_function *f, enum jay_file file, enum jay_file target, unsigned l)
    ctx.in_file = BITSET_LINEAR_ZALLOC(linctx, ctx.n);
    ctx.remat = BITSET_LINEAR_ZALLOC(linctx, ctx.n);
    ctx.defs = linear_zalloc_array(linctx, jay_inst *, ctx.n);
+   ctx.sizes = linear_zalloc_array(linctx, enum jay_size, ctx.n);
    ctx.spill_block = linear_zalloc_array(linctx, jay_block *, ctx.n);
    ctx.next_uses = linear_alloc_array(linctx, dist_t, ctx.n);
    ctx.candidates = linear_alloc_array(linctx, struct next_use, ctx.n);
@@ -824,6 +848,7 @@ jay_spill(jay_function *f, enum jay_file file, enum jay_file target, unsigned l)
       jay_foreach_dst_index(I, dst, idx) {
          ctx.defs[idx] = I;
          ctx.spill_block[idx] = block;
+         ctx.sizes[idx] = dst.size;
 
          if (can_remat(I)) {
             BITSET_SET(ctx.remat, idx);

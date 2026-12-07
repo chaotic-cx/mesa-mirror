@@ -65,6 +65,13 @@ jay_dst_stride_minmax(jay_shader *shader, jay_inst *I, bool do_max)
 {
    assert(I->dst.file == GPR || jay_is_null(I->dst));
 
+   /* Spills/fills always happen at stride-4, because the data port is bonkers
+    * and trying to make anything else work is a descent into madness.
+    */
+   if (jay_is_send_like(I) && I->op == JAY_OPCODE_MOV) {
+      return JAY_STRIDE_4;
+   }
+
    enum jay_stride min = min_stride_for_type(I->type);
    enum jay_stride max = max_stride_for_type(I->type);
 
@@ -122,6 +129,20 @@ jay_src_stride_minmax(jay_shader *shader, jay_inst *I, unsigned s,
 
    enum jay_stride min = min_stride_for_type(jay_src_type(I, s));
    enum jay_stride max = max_stride_for_type(jay_src_type(I, s));
+
+   /* Spills/fills always happen at stride-4, because the data port is bonkers
+    * and trying to make anything else work is a descent into madness.
+    */
+   if (jay_is_send_like(I) && I->op == JAY_OPCODE_MOV) {
+      return JAY_STRIDE_4;
+   }
+
+   /* Shuffles are always 32-bit granularity right now. Changing this would
+    * require changing the math at an isel level.
+    */
+   if (I->op == JAY_OPCODE_SHUFFLE) {
+      return JAY_STRIDE_4;
+   }
 
    /* Stride 8 would result in the input spanning four GRFs for SIMD32. */
    if (I->op == JAY_OPCODE_OFFSET_PACKED_PIXEL_COORDS && do_max) {

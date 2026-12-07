@@ -286,9 +286,10 @@ near_register_limit(struct sched_ctx *s, unsigned headroom)
 {
    jay_shader *shader = s->func->shader;
 
-   return s->demand[GPR] >= s->demand_limit[GPR] - (int32_t) headroom ||
-          s->demand[UGPR] >= s->demand_limit[UGPR] -
-                                (int32_t) (headroom * jay_ugpr_per_gpr(shader));
+   return s->demand[GPR] >= s->demand_limit[GPR] - (2 * (int32_t) headroom) ||
+          s->demand[UGPR] >=
+             s->demand_limit[UGPR] -
+                (int32_t) (headroom * 2 * jay_ugpr_per_gpr(shader));
 }
 
 /*
@@ -303,7 +304,7 @@ adjust_demand_before(struct sched_ctx *ctx, jay_inst *I, signed *demand)
 
    /* Make destinations live */
    jay_foreach_dst(I, dst) {
-      demand[dst.file] -= jay_num_values(dst);
+      demand[dst.file] -= jay_num_regs(dst);
    }
 }
 
@@ -317,13 +318,15 @@ adjust_demand_after(struct sched_ctx *ctx, jay_inst *I, signed *demand)
     */
    jay_foreach_dst_index(I, dst, index) {
       assert(dst.file < JAY_NUM_SSA_FILES);
-      demand[dst.file] += !u_sparse_bitset_test(&ctx->live, index);
+      demand[dst.file] +=
+         !u_sparse_bitset_test(&ctx->live, index) * jay_size_regs(dst.size);
    }
 
    /* Late-kill sources. TODO: Is there a better way to deduplicate? */
    jay_foreach_src_index(I, s, c, index) {
       if (!BITSET_TEST(ctx->seen, index)) {
-         demand[I->src[s].file] += !u_sparse_bitset_test(&ctx->live, index);
+         demand[I->src[s].file] += !u_sparse_bitset_test(&ctx->live, index) *
+                                   jay_size_regs(I->src[s].size);
       }
 
       BITSET_SET(ctx->seen, index);
@@ -367,6 +370,8 @@ choose_inst(struct sched_ctx *s, enum sched_mode mode)
          pressure_weight = AGGRESSION_SCALE;
       }
    }
+
+   latency_weight *= 2;
 
    int32_t min_score = INT32_MAX;
    int32_t best = -1;
@@ -661,19 +666,20 @@ pass(jay_function *f)
 
    if (sctx.phase == POSTSPILL) {
       jay_foreach_ssa_file(file) {
-         sctx.demand_limit[file] = f->shader->num_regs[file];
+         unsigned factor = file == FLAG ? jay_phys_flag_per_virt(f->shader) : 2;
+         sctx.demand_limit[file] = f->shader->num_regs[file] * factor;
       }
 
       for (unsigned i = 0; i < f->shader->partition.nr_blocks[UGPR]; ++i) {
          if (f->shader->partition.blocks[UGPR][i].type == JAY_BLOCK_SPILL) {
             sctx.demand_limit[UGPR] -=
-               f->shader->partition.blocks[UGPR][i].len_gpr;
+               f->shader->partition.blocks[UGPR][i].len_gpr * 2;
          }
       }
 
       /* XXX: common code */
       if (f->shader->helpers_tracked)
-         sctx.demand_limit[FLAG]--;
+         sctx.demand_limit[FLAG] -= jay_phys_flag_per_virt(f->shader);
    }
 
    jay_foreach_block(f, block) {
@@ -689,8 +695,9 @@ pass(jay_function *f)
             block->demand_max[UGPR] + block->demand_max[FLAG];
          unsigned demand_gpr = block->demand_max[GPR];
 
-         unsigned sched_at = f->shader->devinfo->ver >= 30 ? 64 : 120;
-         unsigned prioritize_at = f->shader->devinfo->ver >= 30 ? 90 : 120;
+         unsigned sched_at = (f->shader->devinfo->ver >= 30 ? 64 : 120) * 2;
+         unsigned prioritize_at =
+            (f->shader->devinfo->ver >= 30 ? 90 : 120) * 2;
 
          unsigned demand =
             (demand_gpr * jay_ugpr_per_gpr(f->shader)) + demand_ugpr;

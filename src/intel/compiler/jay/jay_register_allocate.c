@@ -12,6 +12,7 @@
 #include "util/u_dynarray.h"
 #include "util/u_math.h"
 #include "jay_builder.h"
+#include "jay_builder_opcodes.h"
 #include "jay_ir.h"
 #include "jay_opcodes.h"
 #include "jay_private.h"
@@ -49,12 +50,7 @@ struct affinity {
     * If there is a vector affinity defined for this SSA def, it is relative to
     * some representative SSA index. Else 0 if there is no affinity.
     */
-   uint32_t repr:28;
-
-   /** If the representative: offset in registers from the base.
-    *
-    * If not the representative: offset in registers from the representative. */
-   signed offset:7;
+   uint32_t repr:25;
 
    /**
     * If true, this value is used in an early end-of-thread SEND and requires
@@ -62,17 +58,23 @@ struct affinity {
     */
    bool eot:1;
 
+   /** Preferred SIMD split for the block */
+   unsigned split:2;
+
+   unsigned nr:8;
+
    /**
     * If align is nonzero, this SSA def should be assigned to a register of the
     * form (k * align) + align_offs for some integer k. In other words, align is
     * the alignment of the whole vector and align_offs is this def's channel.
     */
-   unsigned align     :7;
-   unsigned align_offs:7;
-   unsigned nr        :8;
+   unsigned align     :8;
+   unsigned align_offs:8;
 
-   /** Preferred SIMD split for the block */
-   unsigned split     :2;
+   /** If the representative: offset in registers from the base.
+    *
+    * If not the representative: offset in registers from the representative. */
+   signed offset:8;
 };
 static_assert(sizeof(struct affinity) == 20, "packed");
 
@@ -158,7 +160,14 @@ r_file(jay_reg r)
 static jay_def
 def_from_reg(jay_reg r)
 {
-   return jay_bare_reg(r_file(r), 32, r_reg(r));
+   return jay_bare_reg(r_file(r), 16, r_reg(r));
+}
+
+static jay_def
+def_from_temp(struct jay_temp t, unsigned n)
+{
+   assert(n <= t.n && "must have enough temporaries");
+   return jay_bare_regs(r_file(t.reg), 16, r_reg(t.reg), n);
 }
 
 struct jay_roundrobin {
@@ -282,33 +291,26 @@ must_split_copy(jay_shader *shader, jay_def dst, jay_def src)
 static void
 mov(jay_builder *b, jay_def dst, jay_def src, struct jay_temp_regs temps)
 {
-   /* Split memory copies as an optimization, not for correctness */
-   bool split_copy =
-      must_split_copy(b->shader, dst, src) ||
-      (dst.file == MEM && src.file == MEM && temps.gpr != NO_REG);
+   bool split_copy = must_split_copy(b->shader, dst, src);
+   unsigned n = jay_num_regs(dst);
+   enum jay_type type = jay_type(JAY_TYPE_U, n * 16);
 
-   if (split_copy && temps.gpr != NO_REG) {
-      jay_MOV(b, def_from_reg(temps.gpr), src);
-      jay_MOV(b, dst, def_from_reg(temps.gpr));
-   } else if (split_copy) {
-      jay_def t = jay_bare_reg(GPR, 32, 0);
-
-      /* This is terrible, but it's really uncommon. Use 4<-->8 swaps which
-       * don't require further splitting to reduce the pain slightly.
+   if (dst.file == MEM && temps.gpr.n >= 2) {
+      /* Opportunistically split memory copies. This requires a 32-bit temporary
+       * due to the extra clobbering happening.
        */
-      if (jay_def_stride(b->shader, src) == JAY_STRIDE_8) {
-         jay_SWAP(b, t, src);
-         jay_MOV(b, dst, t);
-         jay_SWAP(b, t, src);
-      } else {
-         assert(jay_def_stride(b->shader, dst) == JAY_STRIDE_8);
-         jay_SWAP(b, t, dst);
-         jay_MOV(b, t, src);
-         jay_SWAP(b, t, dst);
-      }
+      jay_MOV(b, def_from_temp(temps.gpr, 2), src)->type = type;
+      jay_MOV(b, dst, def_from_temp(temps.gpr, 2))->type = type;
+   } else if (split_copy && temps.gpr.n >= n) {
+      jay_MOV(b, def_from_temp(temps.gpr, n), src)->type = type;
+      jay_MOV(b, dst, def_from_temp(temps.gpr, n))->type = type;
+   } else if (split_copy) {
+      jay_def t = jay_bare_reg(GPR, 16 * n, 0);
+      jay_SWAP(b, t, src)->type = type;
+      jay_MOV(b, dst, t)->type = type;
+      jay_SWAP(b, t, src)->type = type;
    } else {
-      jay_MOV(b, dst, src)->type =
-         dst.file == FLAG ? jay_flag_type(b->func) : JAY_TYPE_U32;
+      jay_MOV(b, dst, src)->type = type;
    }
 }
 
@@ -316,38 +318,35 @@ static void
 swap(jay_builder *b, jay_def dst, jay_def src, struct jay_temp_regs temps)
 {
    assert(dst.file == src.file);
+   unsigned n = jay_num_regs(dst);
+   enum jay_type type = jay_type(JAY_TYPE_U, n * 16);
 
-   if (dst.file == MEM && temps.gpr != NO_REG && temps.gpr2 != NO_REG) {
-      jay_MOV(b, def_from_reg(temps.gpr), dst);
-      jay_MOV(b, def_from_reg(temps.gpr2), src);
-      jay_MOV(b, src, def_from_reg(temps.gpr));
-      jay_MOV(b, dst, def_from_reg(temps.gpr2));
+   if (dst.file == MEM && temps.gpr.n >= 2 && temps.gpr2.n >= 2) {
+      jay_MOV(b, def_from_temp(temps.gpr, 2), dst)->type = type;
+      jay_MOV(b, def_from_temp(temps.gpr2, 2), src)->type = type;
+      jay_MOV(b, src, def_from_temp(temps.gpr, n))->type = type;
+      jay_MOV(b, dst, def_from_temp(temps.gpr2, n))->type = type;
    } else if (dst.file == GPR && must_split_copy(b->shader, dst, src)) {
-      jay_def t = jay_bare_reg(GPR, 32, 0);
-      jay_SWAP(b, dst, t);
-      jay_SWAP(b, src, t);
-      jay_SWAP(b, dst, t);
-   } else if (dst.file == FLAG && temps.ugpr != NO_REG) {
-      jay_def t = def_from_reg(temps.ugpr);
-      jay_MOV(b, t, dst)->type = jay_flag_type(b->func);
-      jay_MOV(b, dst, src)->type = jay_flag_type(b->func);
-      jay_MOV(b, src, t)->type = jay_flag_type(b->func);
+      jay_def t = jay_bare_reg(GPR, 16 * n, 0);
+      jay_SWAP(b, dst, t)->type = type;
+      jay_SWAP(b, src, t)->type = type;
+      jay_SWAP(b, dst, t)->type = type;
+   } else if ((dst.file == UGPR || dst.file == FLAG) && temps.ugpr.n >= n) {
+      jay_MOV(b, def_from_temp(temps.ugpr, n), dst)->type = type;
+      jay_MOV(b, dst, src)->type = type;
+      jay_MOV(b, src, def_from_temp(temps.ugpr, n))->type = type;
    } else if (dst.file == FLAG) {
       /* We can swap flag<-->UGPR but not directly flag<-->flag, split */
-      jay_def u = jay_bare_reg(UGPR, 32, 0);
-      jay_SWAP(b, dst, u)->type = jay_flag_type(b->func);
-      jay_SWAP(b, src, u)->type = jay_flag_type(b->func);
-      jay_SWAP(b, dst, u)->type = jay_flag_type(b->func);
-   } else if (dst.file == GPR && temps.gpr != NO_REG) {
-      jay_MOV(b, def_from_reg(temps.gpr), dst);
-      jay_MOV(b, dst, src);
-      jay_MOV(b, src, def_from_reg(temps.gpr));
-   } else if (dst.file == UGPR && temps.ugpr != NO_REG) {
-      jay_MOV(b, def_from_reg(temps.ugpr), dst);
-      jay_MOV(b, dst, src);
-      jay_MOV(b, src, def_from_reg(temps.ugpr));
+      jay_def u = jay_bare_regs(UGPR, 16, 0, n);
+      jay_SWAP(b, dst, u)->type = type;
+      jay_SWAP(b, src, u)->type = type;
+      jay_SWAP(b, dst, u)->type = type;
+   } else if (dst.file == GPR && temps.gpr.n >= n) {
+      jay_MOV(b, def_from_temp(temps.gpr, n), dst)->type = type;
+      jay_MOV(b, dst, src)->type = type;
+      jay_MOV(b, src, def_from_temp(temps.gpr, n))->type = type;
    } else {
-      jay_SWAP(b, dst, src);
+      jay_SWAP(b, dst, src)->type = type;
    }
 }
 
@@ -357,6 +356,11 @@ sort_copy_by_dst(const void *a_, const void *b_)
    const struct jay_parallel_copy *a = a_, *b = b_;
    return (a->dst > b->dst) - (a->dst < b->dst);
 }
+
+struct swap_desc {
+   jay_reg a, b;
+   struct jay_temp_regs temp;
+};
 
 /*
  * Sequentialize a parallel copy. temps are registers free *before* the
@@ -396,8 +400,10 @@ jay_emit_parallel_copies(jay_builder *b,
    }
 
    struct jay_parallel_copy *simple = malloc(num_copies * sizeof(*simple));
+   struct swap_desc *swaps = malloc(num_copies * sizeof(*swaps));
+
    ASSERTED jay_reg last_dst = NO_REG;
-   unsigned num_simple = 0;
+   unsigned num_simple = 0, num_swaps = 0;
 
    for (unsigned i = 0; i < num_copies; i++) {
       ++reg_use_count[r_file(pcopies[i].src)][r_reg(pcopies[i].src)];
@@ -476,7 +482,9 @@ jay_emit_parallel_copies(jay_builder *b,
       struct jay_parallel_copy *copy = &pcopies[i];
 
       if (!BITSET_TEST(done, i) && copy->dst != copy->src) {
-         swap(b, def_from_reg(copy->dst), def_from_reg(copy->src), temps);
+         struct swap_desc swap_desc = { copy->dst, copy->src, temps };
+         assert(num_swaps < num_copies);
+         swaps[num_swaps++] = swap_desc;
 
          for (unsigned j = 0; j < num_copies; j++) {
             if (pcopies[j].src == copy->dst)
@@ -499,22 +507,69 @@ jay_emit_parallel_copies(jay_builder *b,
       BITSET_SET(done, i);
    }
 
+   for (unsigned i = 0; i < num_swaps; ++i) {
+      struct swap_desc s = swaps[i];
+      struct swap_desc t = i + 1 < num_swaps ? swaps[i + 1] : swaps[i];
+      jay_def u = def_from_reg(s.a);
+      jay_def v = def_from_reg(s.b);
+
+      if ((i + 1) < num_swaps &&
+          t.a == s.a + 1 &&
+          t.b == s.b + 1 &&
+          !(u.file == GPR && jay_def_stride(b->shader, u) == JAY_STRIDE_2) &&
+          !(v.file == GPR && jay_def_stride(b->shader, v) == JAY_STRIDE_2) &&
+          util_is_aligned(s.a, 2) &&
+          util_is_aligned(s.b, 2) &&
+          memcmp(&s.temp, &t.temp, sizeof(s.temp)) == 0) {
+
+         u.num_values_m1 = 2 - 1;
+         v.num_values_m1 = 2 - 1;
+         ++i;
+      }
+
+      swap(b, u, v, s.temp);
+   }
+
    /* Emit moves after swaps because they fan out and thus increase demand.
     * This gives us more freedom around temporaries. The rewrite of simple
     * copies above ensures correctness.
     */
-   for (unsigned i = 0; i < num_simple; i++) {
+   for (unsigned i = 0; i < num_simple;) {
       jay_def dst = def_from_reg(simple[i].dst);
       jay_def src = def_from_reg(simple[i].src);
+      bool skip = false;
+
+      if ((i + 1) < num_simple &&
+          simple[i + 1].dst == simple[i].dst + 1 &&
+          simple[i + 1].src == simple[i].src + 1 &&
+          !(dst.file == GPR &&
+            (jay_def_stride(b->shader, dst) == JAY_STRIDE_2 ||
+             jay_def_stride(b->shader, src) == JAY_STRIDE_2)) &&
+          util_is_aligned(simple[i].dst, 2) &&
+          util_is_aligned(simple[i].src, 2)) {
+
+         dst.num_values_m1 = 2 - 1;
+         src.num_values_m1 = 2 - 1;
+         skip = true;
+      }
 
       mov(b, dst, src, temps);
 
-      if (temps.gpr == simple[i].dst || temps.gpr == simple[i].src) {
-         temps.gpr = NO_REG;
-      }
+      struct jay_temp *temp_out[] = { &temps.gpr, &temps.ugpr };
+      for (unsigned j = 0; j < 1 + skip; ++j) {
+         for (unsigned t = 0; t < ARRAY_SIZE(temp_out); ++t) {
+            bool collide = temp_out[t]->reg <= simple[i].dst &&
+                           simple[i].dst < temp_out[t]->reg + temp_out[t]->n;
+            collide |= temp_out[t]->reg <= simple[i].src &&
+                       simple[i].src < temp_out[t]->reg + temp_out[t]->n;
 
-      if (temps.ugpr == simple[i].dst || temps.ugpr == simple[i].src) {
-         temps.ugpr = NO_REG;
+            if (collide) {
+               temp_out[t]->reg = NO_REG;
+               temp_out[t]->n = 0;
+            }
+         }
+
+         ++i;
       }
    }
 
@@ -523,6 +578,7 @@ jay_emit_parallel_copies(jay_builder *b,
    }
 
    free(simple);
+   free(swaps);
    free(done);
 }
 
@@ -574,33 +630,51 @@ is_block_compatible(struct jay_register_block block,
            (block.split > split && allow_split));
 }
 
-static jay_reg
+static struct jay_temp
 try_find_free_reg(jay_ra_state *ra,
                   enum jay_file file,
-                  unsigned except,
+                  unsigned except_base,
+                  unsigned except_n,
                   enum jay_stride stride,
                   bool allow_special)
 {
+   struct jay_temp t = { .reg = NO_REG };
    for (unsigned b = 0; b < ra->b.shader->partition.nr_blocks[file]; ++b) {
       struct jay_register_block B = ra->b.shader->partition.blocks[file][b];
 
       if (is_block_compatible(B, file, stride == JAY_NUM_STRIDES ? 0 : stride,
                               stride, 0, false, allow_special)) {
          for (unsigned i = B.start_gpr; i < B.start_gpr + B.len_gpr; ++i) {
-            if (BITSET_TEST(ra->available_regs[file], i) && i != except) {
-               return make_reg(file, i);
+            if (BITSET_TEST(ra->available_regs[file], i) &&
+                !(i >= except_base && i < except_base + except_n)) {
+               bool next =
+                  i + 1 <= ra->num_regs[file] &&
+                  BITSET_TEST(ra->available_regs[file], i + 1) &&
+                  !(i + 1 >= except_base && i + 1 < except_base + except_n);
+
+               /* TODO: Why does searching for bigger temps sometimes hurt? */
+               struct jay_temp t2 = {
+                  .reg = make_reg(file, i),
+                  .n = next && util_is_aligned(i, 2) ? 2 : 1,
+               };
+
+               if (allow_special || t2.n == 2) {
+                  return t2;
+               } else if (!t.n) {
+                  t = t2;
+               }
             }
          }
       }
    }
 
-   return NO_REG;
+   return t;
 }
 
 static jay_reg
-find_free_reg(jay_ra_state *ra, enum jay_file file, unsigned except)
+find_free_reg(jay_ra_state *ra, enum jay_file file)
 {
-   jay_reg reg = try_find_free_reg(ra, file, except, JAY_NUM_STRIDES, true);
+   jay_reg reg = try_find_free_reg(ra, file, 0, 0, JAY_NUM_STRIDES, true).reg;
 
    if (reg == NO_REG) {
       fprintf(stderr, "file %u, current demand %u, target %u\n", file,
@@ -611,16 +685,53 @@ find_free_reg(jay_ra_state *ra, enum jay_file file, unsigned except)
    return reg;
 }
 
+static jay_reg
+find_free_pair_inner(jay_ra_state *ra,
+                     enum jay_file file,
+                     enum jay_stride stride)
+{
+   for (unsigned b = 0; b < ra->b.shader->partition.nr_blocks[file]; ++b) {
+      struct jay_register_block B = ra->b.shader->partition.blocks[file][b];
+
+      if (is_block_compatible(B, file, stride == JAY_NUM_STRIDES ? 0 : stride,
+                              stride, 0, false, false)) {
+         for (unsigned i = B.start_gpr; i < B.start_gpr + B.len_gpr; i += 2) {
+            if (i + 1 < ra->num_regs[file] &&
+                BITSET_TEST(ra->available_regs[file], i) &&
+                BITSET_TEST(ra->available_regs[file], i + 1)) {
+
+               return make_reg(file, i);
+            }
+         }
+      }
+   }
+
+   return NO_REG;
+}
+
+static jay_reg
+find_free_pair(jay_ra_state *ra, jay_reg like)
+{
+   enum jay_file file = r_file(like);
+   struct jay_partition *partition = &ra->b.shader->partition;
+   enum jay_stride stride =
+      file == GPR ? jay_lookup_block(partition, r_reg(like), file).stride :
+                    JAY_NUM_STRIDES;
+
+   return find_free_pair_inner(ra, file, stride);
+}
+
 static inline struct jay_temp_regs
 find_temp_regs(jay_ra_state *ra)
 {
    /* For efficiency we only bother using stride=4 temporaries */
-   jay_reg gpr = try_find_free_reg(ra, GPR, ~0, JAY_STRIDE_4, false);
+   struct jay_temp gpr = try_find_free_reg(ra, GPR, 0, 0, JAY_STRIDE_4, false);
 
    return (struct jay_temp_regs){
       .gpr = gpr,
-      .ugpr = try_find_free_reg(ra, UGPR, ~0, JAY_NUM_STRIDES, true),
-      .gpr2 = try_find_free_reg(ra, GPR, gpr, JAY_STRIDE_4, false),
+      .ugpr = try_find_free_reg(ra, UGPR, 0, 0, JAY_NUM_STRIDES, true),
+      .gpr2 = try_find_free_reg(ra, GPR, gpr.n ? r_reg(gpr.reg) : 0, gpr.n,
+                                JAY_STRIDE_4, false),
    };
 }
 
@@ -866,13 +977,13 @@ pick_regs(jay_ra_state *ra,
       }
    }
 
-   /* If we chose a register roundrobin (the constant 16 here is determined
+   /* If we chose a register roundrobin (the constant 32 here is determined
     * experimentally), advance the roundrobin. As a heuristic, advance by a
     * whole vector if we are the representative. This leaves us registers for
     * the rest of the vector.
     */
    if (file != MEM) {
-      if (rr->gpr <= best_reg && best_reg <= rr->gpr + 16) {
+      if (rr->gpr <= best_reg && best_reg <= rr->gpr + 32) {
          bool is_repr = affinity.repr == jay_channel(var, 0);
          rr->gpr = best_reg +
                    MAX2(size, is_repr ? (affinity.nr - affinity.offset) : 0);
@@ -925,9 +1036,9 @@ assign_regs_for_inst(jay_ra_state *ra, jay_inst *I)
          duplicate |= jay_defs_equivalent(*vars[i], I->src[s]);
       }
 
-      /* Likewise filter out scalars that are fully containted in another
-       * vector, which can happen when accessing both the bottom 16-bits and the
-       * full 32-bit value in the same instruction.
+      /* Likewise filter out scalars that are fully contained in another vector,
+       * which can happen when accessing both the bottom 16-bits and the full
+       * 32-bit value in the same instruction.
        */
       if (jay_num_values(I->src[s]) == 1) {
          jay_foreach_src_index(I, s2, _, idx) {
@@ -988,7 +1099,7 @@ assign_regs_for_inst(jay_ra_state *ra, jay_inst *I)
       unsigned size = jay_num_values(var);
       unsigned alignment = I->op == JAY_OPCODE_EXPAND_QUAD ||
                                  (I->op == JAY_OPCODE_SHUFFLE && is_src) ?
-                              1 :
+                              2 :
                               util_next_power_of_two(size);
       enum jay_file file = var.file;
       enum jay_stride min_stride = JAY_STRIDE_2, max_stride = JAY_STRIDE_8;
@@ -1105,9 +1216,27 @@ assign_regs_for_inst(jay_ra_state *ra, jay_inst *I)
       copies[i].dst = ra->reg_for_index[eviction_indices[i]];
    }
 
-   /* Assign new registers for evicted values */
+   /* Assign new registers for evicted values. We try to keep register pairs
+    * together to enable 32-bit shuffle code.
+    */
    for (unsigned i = first_eviction_copy; i < nr_copies; ++i) {
-      copies[i].dst = find_free_reg(ra, r_file(copies[i].src), ~0);
+      if (i + 1 < nr_copies &&
+          copies[i + 1].src == copies[i].src + 1 &&
+          (copies[i].src & 1) == 0) {
+
+         jay_reg pair = find_free_pair(ra, copies[i].src);
+         if (pair != NO_REG) {
+            copies[i].dst = pair;
+            copies[i + 1].dst = pair + 1;
+            assign_reg_for_index(ra, eviction_indices[i], copies[i].dst);
+            assign_reg_for_index(ra, eviction_indices[i + 1],
+                                 copies[i].dst + 1);
+            ++i;
+            continue;
+         }
+      }
+
+      copies[i].dst = find_free_reg(ra, r_file(copies[i].src));
       assign_reg_for_index(ra, eviction_indices[i], copies[i].dst);
    }
 
@@ -1161,25 +1290,56 @@ local_ra(jay_ra_state *ra, jay_block *block)
          break;
       } else if (I->op == JAY_OPCODE_PHI_DST) {
          /* Phis are special as we never shuffle them */
-         unsigned index = jay_index(I->dst);
-         struct phi_web_node w = ra->phi_web[phi_web_find(ra->phi_web, index)];
-         jay_reg reg = w.reg;
+         jay_reg regs[2] = { NO_REG, NO_REG };
 
-         if (reg != NO_REG && !reg_is_available(ra, reg)) {
-            reg = NO_REG;
+         jay_foreach_comp(I->dst, c) {
+            unsigned index = jay_channel(I->dst, c);
+            struct phi_web_node w =
+               ra->phi_web[phi_web_find(ra->phi_web, index)];
+
+            /* First try the affinity */
+            if (w.reg != NO_REG && reg_is_available(ra, w.reg)) {
+               regs[c] = w.reg;
+            }
+
+            /* Try to find a pair at a time */
+            if (c == 0 && regs[0] == NO_REG && jay_num_values(I->dst) == 2) {
+               regs[0] = find_free_pair_inner(ra, I->dst.file,
+                                              best_stride(w.affinity));
+               if (regs[0] != NO_REG) {
+                  regs[1] = regs[0] + 1;
+               }
+            }
+
+            /* Or only a scalar */
+            if (regs[c] == NO_REG && I->dst.file == GPR) {
+               regs[c] = try_find_free_reg(ra, I->dst.file, 0, 0,
+                                           best_stride(w.affinity), true)
+                            .reg;
+            }
+
+            /* Fallback */
+            if (regs[c] == NO_REG) {
+               regs[c] = find_free_reg(ra, I->dst.file);
+            }
+
+            assign_reg_for_index(ra, jay_channel(I->dst, c), regs[c]);
          }
 
-         if (reg == NO_REG && I->dst.file == GPR) {
-            reg = try_find_free_reg(ra, I->dst.file, ~0,
-                                    best_stride(w.affinity), true);
-         }
+         if (jay_num_values(I->dst) == 2) {
+            ra->b.cursor = jay_before_inst(I);
+            I->type = JAY_TYPE_U16;
+            I->dst.num_values_m1--;
+            I->dst._payload++;
+            jay_inst *clone = jay_clone_inst(&ra->b, I, I->num_srcs);
+            clone->dst._payload--;
+            jay_builder_insert(&ra->b, clone);
 
-         if (reg == NO_REG) {
-            reg = find_free_reg(ra, I->dst.file, ~0);
+            clone->dst.reg = r_reg(regs[0]);
+            I->dst.reg = r_reg(regs[1]);
+         } else {
+            I->dst.reg = r_reg(regs[0]);
          }
-
-         assign_reg_for_index(ra, jay_index(I->dst), reg);
-         I->dst.reg = r_reg(reg);
       } else if (I->op == JAY_OPCODE_PRELOAD) {
          /* Preloads always get what they want */
          I->dst.reg = jay_preload_reg(I);
@@ -1227,7 +1387,9 @@ local_ra(jay_ra_state *ra, jay_block *block)
       }
 
       jay_foreach_ra_src(I, s) {
-         u_sparse_bitset_set(&block->live_out, jay_index(I->src[s]));
+         jay_foreach_index(I->src[s], c, index) {
+            u_sparse_bitset_set(&block->live_out, index);
+         }
       }
    }
 
@@ -1245,11 +1407,6 @@ local_ra(jay_ra_state *ra, jay_block *block)
 
    /* Live-out variables defined in this block need global registers assigned.
     * Assign trivially first as a heuristic to reduce shuffling.
-    *
-    * If the stride at the definition doesn't match the stride of the users, and
-    * the users are deeper in control flow than the definition, we elect to
-    * insert a shuffle here to try to avoid shuffling at the source. This has
-    * the effect of hoisting some shuffles out of loops.
     */
    U_SPARSE_BITSET_FOREACH_SET(&block->live_out, i) {
       jay_reg reg = ra->reg_for_index[i];
@@ -1277,12 +1434,13 @@ local_ra(jay_ra_state *ra, jay_block *block)
 
       if (ra->global_reg_for_index[i] == NO_REG && reg != NO_REG) {
          jay_reg old = reg;
-         reg = try_find_free_reg(ra, r_file(old), ~0,
-                                 best_stride(ra->affinities[i]), ~0);
+         reg = try_find_free_reg(ra, r_file(old), 0, 0,
+                                 best_stride(ra->affinities[i]), ~0)
+                  .reg;
          if (reg == NO_REG && reg_is_available(ra, old)) {
             reg = old;
          } else if (reg == NO_REG) {
-            reg = find_free_reg(ra, r_file(old), ~0);
+            reg = find_free_reg(ra, r_file(old));
          }
 
          add_copy(&copies, reg, old);
@@ -1305,8 +1463,8 @@ local_ra(jay_ra_state *ra, jay_block *block)
       }
 
       jay_foreach_ra_src(I, s) {
-         jay_set_reg(&I->src[s],
-                     r_reg(ra->global_reg_for_index[jay_index(I->src[s])]));
+         uint32_t index = jay_channel(I->src[s], 0);
+         jay_set_reg(&I->src[s], r_reg(ra->global_reg_for_index[index]));
       }
    }
 
@@ -1381,11 +1539,6 @@ insert_parallel_copies_for_phis(jay_function *f)
 static void
 jay_register_allocate_function(jay_function *f)
 {
-   /* Pre-RA scheduling ran a liveness analysis but disrupted all the
-    * last-use bits, so recalculate that only.
-    */
-   jay_calculate_last_use(f);
-
    jay_shader *shader = f->shader;
    jay_ra_state ra = { .b.shader = shader, .b.func = f };
    typed_memcpy(ra.num_regs, shader->num_regs, JAY_NUM_RA_FILES);
@@ -1462,7 +1615,10 @@ jay_register_allocate_function(jay_function *f)
 
          uint32_t repr = UINT_MAX, repr_c = 0, nr = 0, best_order = UINT_MAX;
 
-         if (s_end - s_start > 1 || jay_num_values(I->src[s_start]) > 1) {
+         if (s_end - s_start > 1 ||
+             !jay_channel(I->src[s_start], 0) ||
+             !jay_defs_equivalent(I->src[s_start],
+                                  def[jay_channel(I->src[s_start], 0)]->dst)) {
             /* Pick the earliest representative to maximize freedom. However,
              * exclude preloads that are too early in the register file and
              * cannot possibly fit the vector.
@@ -1557,34 +1713,12 @@ jay_register_allocate_function(jay_function *f)
    if (f->demand[MEM]) {
       jay_lower_spill(f);
    }
-
-   jay_foreach_inst_in_func(f, block, I) {
-      if (I->dst.file == GPR || I->dst.file == UGPR) {
-         I->dst.reg *= 2;
-      } else if (I->dst.file == FLAG) {
-         I->dst.reg *= jay_phys_flag_per_virt(shader);
-      }
-
-      I->cond_flag.reg *= jay_phys_flag_per_virt(shader);
-
-      jay_foreach_src(I, s) {
-         if (I->src[s].file == GPR || I->src[s].file == UGPR) {
-            I->src[s].reg *= 2;
-         } else if (I->src[s].file == FLAG) {
-            I->src[s].reg *= jay_phys_flag_per_virt(shader);
-         }
-      }
-   }
 }
 
 void
 jay_register_allocate(jay_shader *s)
 {
    s->num_regs[ACCUM] = 8 / jay_grf_per_gpr(s);
-
-   jay_foreach_function(s, f) {
-      jay_register_allocate_function(f);
-   }
 
    jay_foreach_ra_file(file) {
       unsigned factor = file == FLAG ? jay_phys_flag_per_virt(s) : 2;
@@ -1595,5 +1729,12 @@ jay_register_allocate(jay_shader *s)
       }
 
       s->num_regs[file] *= factor;
+   }
+
+   /* Lower to 16-bit just before RA. This could be improved in the future. */
+   jay_lower_to_16b(s);
+
+   jay_foreach_function(s, f) {
+      jay_register_allocate_function(f);
    }
 }

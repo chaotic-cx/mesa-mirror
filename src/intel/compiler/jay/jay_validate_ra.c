@@ -163,11 +163,13 @@ validate_block(jay_function *func, jay_block *block, struct regfile *blocks)
           I->src[0].file < NUM_VALIDATE_FILES &&
           jay_channel(I->src[0], 0) == JAY_SENTINEL) {
 
-         /* Lowered shuffles don't have SSA indices, handle as registers */
-         assert(jay_num_values(I->dst) == jay_num_values(I->src[0]));
-
+         /* Lowered shuffles don't have SSA indices, handle as registers. Also
+          * handle unbalanced moves for 16-bit memory loads that clobber the
+          * full 32-bit.
+          */
          jay_foreach_comp(I->dst, c) {
-            *def_reg(rf, I->dst, c) = *def_reg(rf, I->src[0], c);
+            *def_reg(rf, I->dst, c) =
+               c < jay_num_values(I->src[0]) ? *def_reg(rf, I->src[0], c) : 0;
          }
       } else if (I->op == JAY_OPCODE_SWAP) {
          jay_foreach_comp(I->src[0], c) {

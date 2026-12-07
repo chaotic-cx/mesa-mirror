@@ -130,7 +130,7 @@ lower(jay_builder *b, jay_inst *I)
       if (I->type == JAY_TYPE_U64) {
          jay_MOV_IMM64(b, I->dst, jay_sel_active_value(I))->type = JAY_TYPE_U64;
       } else {
-         jay_MOV(b, I->dst, (uint32_t) jay_sel_active_value(I));
+         jay_MOV(b, I->dst, (uint32_t) jay_sel_active_value(I))->type = I->type;
       }
 
       jay_inst *mov = jay_MOV(b, I->dst, I->src[0]);

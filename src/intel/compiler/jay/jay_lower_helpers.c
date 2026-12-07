@@ -209,12 +209,12 @@ pre_ra(jay_function *f)
             jay_builder b = jay_init_builder(f, jay_before_inst(I));
 
             if (jay_is_null(predicate)) {
-               predicate = jay_alloc_def(&b, FLAG, 32, 1);
+               predicate = jay_alloc_def(&b, FLAG, jay_flag_bits(f), 1);
 
-               jay_def helper = jay_alloc_def(&b, UGPR, 32, 1);
-               jay_IS_HELPER(&b, helper);
+               jay_def helper = jay_alloc_def(&b, UGPR, jay_flag_bits(f), 1);
+               jay_IS_HELPER(&b, helper)->type = jay_flag_type(f);
 
-               jay_def ballot = jay_alloc_def(&b, FLAG, 32, 1);
+               jay_def ballot = jay_alloc_def(&b, FLAG, jay_flag_bits(f), 1);
                jay_inst *mov = jay_MOV(&b, jay_null(), 1);
                jay_set_conditional_mod(&b, mov, ballot, GEN_CONDITION_NE);
                mov->zero_inactive = true;
