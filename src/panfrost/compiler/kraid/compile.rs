@@ -36,6 +36,7 @@ fn nir_opts(arch: u8, merge_wg: bool) -> nir_shader_compiler_options {
         lower_bitfield_extract8: true,
         lower_bitfield_extract16: true,
         has_bitfield_select: true,
+        has_uclz: true,
 
         has_rotate8: true,
         has_rotate16: true,
