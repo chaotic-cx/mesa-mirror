@@ -38,12 +38,7 @@ get_cluster_size(nir_intrinsic_instr *intr, unsigned arch_major)
 
    /* Clamp instead of crashing when we have a cluster size that's bigger than
     * the subgroup size. */
-   if (cluster_size > subgroup_size) {
-      debug_warn_once("cluster size exceeds subgroup size");
-      return subgroup_size;
-   }
-
-   return cluster_size;
+   return MIN2(cluster_size, subgroup_size);
 }
 
 static nir_def *
