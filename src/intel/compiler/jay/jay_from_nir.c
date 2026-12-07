@@ -829,16 +829,6 @@ jay_emit_alu(struct nir_to_jay_state *nj, nir_alu_instr *alu)
               JAY_ROUND, nir_alu_src_as_uint(alu->src[1]));
       break;
 
-   case nir_op_extract_u16:
-      jay_CVT(b, JAY_TYPE_U | alu->def.bit_size, dst, src[0], JAY_TYPE_U16,
-              JAY_ROUND, nir_alu_src_as_uint(alu->src[1]));
-      break;
-
-   case nir_op_extract_i16:
-      jay_CVT(b, JAY_TYPE_S | alu->def.bit_size, dst, src[0], JAY_TYPE_S16,
-              JAY_ROUND, nir_alu_src_as_uint(alu->src[1]));
-      break;
-
    default:
       if (nir_op_is_vec(alu->op)) {
          for (unsigned i = 0; i < nir_op_infos[alu->op].num_inputs; i++) {
