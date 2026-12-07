@@ -460,8 +460,8 @@ ac_emit_cp_acquire_mem(struct ac_cmdbuf *cs, enum amd_gfx_level gfx_level,
    } else {
       const bool is_mec = gfx_level >= GFX7 && ip_type == AMD_IP_COMPUTE;
 
-      /* This seems problematic with gfx7 (see #4764) */
-      if (gfx_level != GFX7)
+      /* This seems problematic with GFX6 and GFX7 (see #4764) */
+      if (gfx_level >= GFX8)
          gcr_cntl |= 1u << 31; /* don't sync pfp, i.e. execute the sync in ME */
 
       ac_cmdbuf_begin(cs);
