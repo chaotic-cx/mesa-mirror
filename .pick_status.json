@@ -8264,7 +8264,7 @@
         "description": "nir/shared_vars_to_subgroup: run to-lcssa outside of linearize_write_cfg",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9c8b8dfc16f748fc231833185687210a1db6f9d4",
         "notes": null
