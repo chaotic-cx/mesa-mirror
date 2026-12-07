@@ -60,3 +60,12 @@ dEQP-VK.pipeline.pipeline_library.multisample.conservative_with_full_coverage.ov
 dEQP-VK.pipeline.pipeline_library.multisample.conservative_with_full_coverage.overestimate.samples_16_min_0_5,Fail
 dEQP-VK.pipeline.pipeline_library.multisample.conservative_with_full_coverage.overestimate.samples_16_min_0_75,Fail
 dEQP-VK.pipeline.pipeline_library.multisample.conservative_with_full_coverage.overestimate.samples_16_plain_conservative,Fail
+
+# https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46833
+angle-KHR-GLES3.packed_depth_stencil.clear_buffer.depth24_stencil8,Fail
+angle-KHR-GLES3.packed_depth_stencil.clear_buffer.depth32f_stencil8,Fail
+angle-KHR-GLES3.packed_depth_stencil.verify_partial_attachments.depth24_stencil8,Fail
+angle-KHR-GLES3.packed_depth_stencil.verify_partial_attachments.depth32f_stencil8,Fail
+angle-KHR-GLES3.packed_depth_stencil.verify_read_pixels.depth24_stencil8,Fail
+angle-KHR-GLES3.packed_depth_stencil.verify_read_pixels.depth32f_stencil8,Fail
+
