@@ -1398,6 +1398,11 @@ st_api_query_versions(struct pipe_frontend_screen *fscreen,
                       int *gl_es1_version,
                       int *gl_es2_version)
 {
+   if (!fscreen->screen->caps.graphics) {
+      *gl_core_version = *gl_compat_version = *gl_es1_version = *gl_es2_version = 0;
+      return;
+   }
+
    *gl_core_version = get_version(fscreen->screen, options, API_OPENGL_CORE);
    *gl_compat_version = get_version(fscreen->screen, options, API_OPENGL_COMPAT);
    *gl_es1_version = get_version(fscreen->screen, options, API_OPENGLES);
