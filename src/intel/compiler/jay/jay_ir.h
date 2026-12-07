@@ -1072,12 +1072,9 @@ jay_dst_alignment(jay_shader *shader, const jay_inst *I)
 
    /* As above but for GPRs */
    /* Src2 restrictions: When Src2 is not a scalar, Src2 offset and Dst offset
-    * must be aligned to the same word. Experimentally, mul.s16 as the same
-    * issue on Xe2 hardware, but the sim doesn't know about that.
+    * must be aligned to the same word.
     */
-   if ((jay_type_is_float_or_64(I->type) ||
-        I->op == JAY_OPCODE_MUL ||
-        (I->num_srcs >= 3)) &&
+   if ((jay_type_is_float_or_64(I->type) || I->num_srcs >= 3) &&
        I->dst.file == GPR &&
        (shader->dispatch_width < 32 || !jay_type_is_any_float(I->type))) {
       a = MAX2(a, 2);
@@ -1161,7 +1158,7 @@ jay_src_alignment(jay_shader *shader, const jay_inst *I, unsigned s)
    }
 
    /* As above but for GPRs */
-   if ((jay_type_is_float_or_64(I->type) || I->op == JAY_OPCODE_MUL || s == 2) &&
+   if ((jay_type_is_float_or_64(I->type) || s == 2) &&
        I->src[s].file == GPR &&
        (shader->dispatch_width < 32 || !jay_type_is_any_float(I->type))) {
       a = MAX2(a, 2);
