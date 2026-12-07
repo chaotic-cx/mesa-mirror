@@ -348,10 +348,12 @@ create_gfx_pipeline_state(struct d3d12_context *ctx)
    stream_output_desc.pBufferStrides = strides;
    pso_desc.StreamOutput = stream_output_desc;
 
-   D3D12_BLEND_DESC& blend_state = (D3D12_BLEND_DESC&)pso_desc.BlendState;
-   blend_state = state->blend->desc;
-   if (state->has_float_rtv)
-      blend_state.RenderTarget[0].LogicOpEnable = false;
+   if (!rasterizer_discard) {
+      D3D12_BLEND_DESC& blend_state = (D3D12_BLEND_DESC&)pso_desc.BlendState;
+      blend_state = state->blend->desc;
+      if (state->has_float_rtv)
+         blend_state.RenderTarget[0].LogicOpEnable = false;
+   }
 
    d3d12_depth_stencil_desc_type& depth_stencil = (d3d12_depth_stencil_desc_type&)pso_desc.DepthStencilState;
    depth_stencil = state->zsa->desc;
@@ -381,17 +383,18 @@ create_gfx_pipeline_state(struct d3d12_context *ctx)
 
    pso_desc.PrimitiveTopologyType = topology_type(reduced_prim);
 
-   D3D12_RT_FORMAT_ARRAY& render_targets = (D3D12_RT_FORMAT_ARRAY&)pso_desc.RTVFormats;
-   render_targets.NumRenderTargets = state->num_cbufs;
-   for (unsigned i = 0; i < state->num_cbufs; ++i)
-      render_targets.RTFormats[i] = d3d12_rtv_format(ctx, i);
-   pso_desc.DSVFormat = state->dsv_format;
-
    DXGI_SAMPLE_DESC& samples = (DXGI_SAMPLE_DESC&)pso_desc.SampleDesc;
    samples.Count = state->samples;
-   if (state->num_cbufs || state->dsv_format != DXGI_FORMAT_UNKNOWN) {
-      if (!rasterizer_discard &&
-          !state->zsa->desc.DepthEnable &&
+   if (rasterizer_discard) {
+      /* Leave RTVFormats/DSVFormat cleared when no stream is rasterized. */
+      samples.Count = 1;
+   } else if (state->num_cbufs || state->dsv_format != DXGI_FORMAT_UNKNOWN) {
+      D3D12_RT_FORMAT_ARRAY& render_targets = (D3D12_RT_FORMAT_ARRAY&)pso_desc.RTVFormats;
+      render_targets.NumRenderTargets = state->num_cbufs;
+      for (unsigned i = 0; i < state->num_cbufs; ++i)
+         render_targets.RTFormats[i] = d3d12_rtv_format(ctx, i);
+      pso_desc.DSVFormat = state->dsv_format;
+      if (!state->zsa->desc.DepthEnable &&
           !state->zsa->desc.StencilEnable &&
           !state->rast->desc.MultisampleEnable &&
           state->samples > 1) {
