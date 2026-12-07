@@ -4078,8 +4078,8 @@ register_allocation(Program* program, ra_test_policy policy)
              * Linear VGPRs are spilled in spill_preserved, and the stack pointer is always
              * guaranteed to be preserved.
              */
-            call_clobbered_regs->clear_range(256 + ctx.vgpr_bounds - ctx.num_linear_vgprs,
-                                             256 + ctx.vgpr_bounds);
+            const PhysRegInterval linear_vgprs = get_reg_bounds(ctx, RegType::vgpr, true);
+            call_clobbered_regs->clear_count(linear_vgprs.lo(), linear_vgprs.size);
 
             handle_call(ctx, instr, *call_clobbered_regs, post_vector_splits, parallelcopy,
                         register_file);
