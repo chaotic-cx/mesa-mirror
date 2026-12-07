@@ -238,6 +238,21 @@ static void determine_halti(struct etna_gpu *gpu)
 		info->halti = -1; /* GC7000nanolite / pre-GC2000 except GC880 */
 }
 
+static void determine_num_rts(struct etna_gpu *gpu)
+{
+	struct etna_core_info *info = &gpu->info;
+
+	if (!etna_core_has_feature(info, ETNA_FEATURE_CORE_GPU))
+		return;
+
+	if (info->halti >= 2)
+		info->gpu.num_rts = 8;
+	else if (info->halti >= 0)
+		info->gpu.num_rts = 4;
+	else
+		info->gpu.num_rts = 1;
+}
+
 struct etna_gpu *etna_gpu_new(struct etna_device *dev, unsigned int core)
 {
 	struct etna_gpu *gpu;
@@ -286,6 +301,7 @@ struct etna_gpu *etna_gpu_new(struct etna_device *dev, unsigned int core)
 		etna_core_disable_feature(&gpu->info, ETNA_FEATURE_TEXTURE_ASTC);
 
 	determine_halti(gpu);
+	determine_num_rts(gpu);
 
 	return gpu;
 fail:

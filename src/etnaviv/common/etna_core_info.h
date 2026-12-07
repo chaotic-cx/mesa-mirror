@@ -102,6 +102,7 @@ struct etna_core_gpu_info {
    unsigned max_registers;             /* maximum number of registers */
    unsigned pixel_pipes;               /* available pixel pipes */
    unsigned max_varyings;              /* maximum number of varyings */
+   unsigned num_rts;                   /* number of render targets */
    unsigned num_constants;             /* number of constants */
    unsigned result_window_max_size;    /* maximum size of the vertex shader result window */
    unsigned usc_size;                  /* size of the unified shader cache in KB */

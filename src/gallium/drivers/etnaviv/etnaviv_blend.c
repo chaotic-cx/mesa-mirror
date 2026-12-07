@@ -252,7 +252,7 @@ etna_set_blend_color(struct pipe_context *pctx, const struct pipe_blend_color *b
    struct etna_context *ctx = etna_context(pctx);
    struct etna_screen *screen = etna_screen(pctx->screen);
    struct compiled_blend_color *cs = &ctx->blend_color;
-   const unsigned num_rts = screen->specs.num_rts;
+   const unsigned num_rts = screen->info->gpu.num_rts;
 
    cs->PE_ALPHA_BLEND_COLOR =
       VIVS_PE_ALPHA_BLEND_COLOR_R(float_to_ubyte(bc->color[0])) |
