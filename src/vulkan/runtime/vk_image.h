@@ -451,6 +451,10 @@ VkImageLayout vk_att_ref_stencil_layout(const VkAttachmentReference2 *att_ref,
 VkImageLayout vk_att_desc_stencil_layout(const VkAttachmentDescription2 *att_desc,
                                            bool final);
 
+bool vk_depth_and_stencil_layouts_equal(VkImageLayout depth_layout,
+                                        VkImageLayout stencil_layout);
+VkImageLayout vk_depth_to_depth_stencil_layout(VkImageLayout depth_layout);
+
 #ifdef VK_USE_PLATFORM_ANDROID_KHR
 static inline bool
 vk_image_is_android_native_buffer(struct vk_image *image)

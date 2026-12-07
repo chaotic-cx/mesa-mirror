@@ -1271,3 +1271,27 @@ vk_image_layout_to_usage_flags(VkImageLayout layout,
 
    UNREACHABLE("Invalid image layout.");
 }
+
+bool
+vk_depth_and_stencil_layouts_equal(VkImageLayout depth_layout,
+                                   VkImageLayout stencil_layout)
+{
+   return depth_layout == stencil_layout ||
+          (depth_layout == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL &&
+           stencil_layout == VK_IMAGE_LAYOUT_STENCIL_ATTACHMENT_OPTIMAL) ||
+          (depth_layout == VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL &&
+           stencil_layout == VK_IMAGE_LAYOUT_STENCIL_READ_ONLY_OPTIMAL);
+}
+
+VkImageLayout
+vk_depth_to_depth_stencil_layout(VkImageLayout depth_layout)
+{
+   switch (depth_layout) {
+   case VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL:
+      return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+   case VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL:
+      return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+   default:
+      return depth_layout;
+   }
+}
