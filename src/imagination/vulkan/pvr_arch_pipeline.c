@@ -428,7 +428,8 @@ pvr_preprocess_shader_data(pco_data *data,
                            const void *pCreateInfo,
                            struct vk_pipeline_layout *layout,
                            const struct vk_graphics_pipeline_state *state,
-                           struct usc_mrt_setup *mrt_setup);
+                           struct usc_mrt_setup *mrt_setup,
+                           struct pvr_device *const device);
 
 static void pvr_postprocess_shader_data(pco_data *data,
                                         nir_shader *nir,
@@ -519,7 +520,8 @@ static VkResult pvr_compute_pipeline_compile(
                               pCreateInfo,
                               layout,
                               NULL,
-                              NULL);
+                              NULL,
+                              device);
 
    const struct lower_ycbcr_state ycbcr_state = {
       .set_layout_count = layout->set_count,
@@ -1353,11 +1355,18 @@ static void pvr_alloc_fs_sysvals(pco_data *data, nir_shader *nir)
    assert(BITSET_IS_EMPTY(system_values_read));
 
    data->fs.meta = (pco_range){
-      .start = data->common.shareds,
+      .start = data->common.shareds++,
       .count = 1,
    };
 
-   ++data->common.shareds;
+   if (data->fs.uses.depth_clamp) {
+      data->fs.depth_clamp = (pco_range){
+         .start = data->common.shareds,
+         .count = 2,
+      };
+
+      data->common.shareds += 2;
+   }
 }
 
 static void pvr_alloc_fs_varyings(pco_data *data, nir_shader *nir)
@@ -2091,7 +2100,8 @@ pvr_preprocess_shader_data(pco_data *data,
                            const void *pCreateInfo,
                            struct vk_pipeline_layout *layout,
                            const struct vk_graphics_pipeline_state *state,
-                           struct usc_mrt_setup *mrt_setup)
+                           struct usc_mrt_setup *mrt_setup,
+                           struct pvr_device *const device)
 {
    const VkGraphicsPipelineCreateInfo *pGraphicsCreateInfo = pCreateInfo;
 
@@ -2105,6 +2115,7 @@ pvr_preprocess_shader_data(pco_data *data,
    }
 
    case MESA_SHADER_FRAGMENT: {
+      VkFormat d_format;
       if (pGraphicsCreateInfo->renderPass) {
          VK_FROM_HANDLE(pvr_render_pass, pass, pGraphicsCreateInfo->renderPass);
          const struct pvr_render_subpass *const subpass =
@@ -2117,10 +2128,24 @@ pvr_preprocess_shader_data(pco_data *data,
 
          pvr_init_fs_outputs(data, pass, subpass, hw_subpass);
          pvr_init_fs_input_attachments(data, pass, subpass, hw_subpass);
+
+         if (subpass->depth_stencil_attachment != VK_ATTACHMENT_UNUSED) {
+            d_format =
+               pass->attachments[subpass->depth_stencil_attachment].vk_format;
+         }
+
       } else {
          pvr_init_fs_outputs_mrt(data, state->rp, mrt_setup);
          pvr_init_fs_input_attachments_mrt(data, state->rp, mrt_setup);
+
+         d_format = state->rp->depth_attachment_format;
       }
+
+      data->fs.uses.depth_clamp =
+         vk_format_has_depth(d_format) &&
+         ((vk_format_is_float(d_format) &&
+          device->vk.enabled_features.depthClampZeroOne) ||
+         (state->rs && state->rs->depth_clamp_enable));
 
       pvr_init_fs_blend(data, state->cb);
       pvr_init_fs_tile_buffers(data);
@@ -2653,7 +2678,8 @@ pvr_graphics_pipeline_compile(struct pvr_device *const device,
                                  pCreateInfo,
                                  layout,
                                  state,
-                                 &mrt_setup);
+                                 &mrt_setup,
+                                 device);
 
       const struct lower_ycbcr_state ycbcr_state = {
          .set_layout_count = layout->set_count,

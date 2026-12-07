@@ -131,6 +131,7 @@ static void pvr_physical_device_get_supported_extensions(
       .KHR_copy_commands2 = true,
       .KHR_create_renderpass2 = true,
       .KHR_dedicated_allocation = true,
+      .KHR_depth_clamp_zero_one = true,
       .KHR_depth_stencil_resolve = true,
       .KHR_descriptor_update_template = true,
       .KHR_device_group = true,
@@ -202,6 +203,7 @@ static void pvr_physical_device_get_supported_extensions(
       .EXT_custom_border_color = true,
       .EXT_debug_marker = true,
       .EXT_depth_clamp_zero_one = true,
+      .EXT_depth_clamp_control = true,
       .EXT_depth_clip_enable = true,
       .EXT_device_address_binding_report = true,
       .EXT_device_memory_report = true,
@@ -268,7 +270,7 @@ static void pvr_physical_device_get_supported_features(
       .logicOp = true,
       .multiDrawIndirect = true,
       .drawIndirectFirstInstance = true,
-      .depthClamp = false,
+      .depthClamp = true,
       .depthBiasClamp = true,
       .fillModeNonSolid = false,
       .depthBounds = false,
@@ -361,8 +363,11 @@ static void pvr_physical_device_get_supported_features(
       .shaderOutputLayer = false,
       .subgroupBroadcastDynamicId = true,
 
-      /* VK_EXT_depth_clamp_zero_one */
+      /* VK_EXT_depth_clamp_zero_one / VK_KHR_depth_clamp_zero_one */
       .depthClampZeroOne = true,
+
+      /* VK_EXT_depth_clamp_control */
+      .depthClampControl = true,
 
       /* VK_KHR_index_type_uint8 */
       .indexTypeUint8 = true,

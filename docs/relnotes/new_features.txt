@@ -67,3 +67,6 @@ GL_ARB_texture_gather on etnaviv/HALTI5
 VK_EXT_image_tiling_control on RADV
 GL_ARB_vertex_array_bgra on etnaviv/HALTI0
 GL_EXT_vertex_array_bgra on etnaviv/HALTI0
+VK_KHR_depth_clamp_zero_one on pvr
+depthClamp on pvr
+VK_EXT_depth_clamp_control on pvr

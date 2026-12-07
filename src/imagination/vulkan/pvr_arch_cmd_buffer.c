@@ -6052,6 +6052,50 @@ static VkResult pvr_setup_descriptor_mappings(
       buffer++;
    }
 
+   if (stage == PVR_STAGE_ALLOCATION_FRAGMENT && data->fs.uses.depth_clamp) {
+      /* Clamp to 0..1 by default. */
+      float depth_clamp_range[2] = { 0.0f, 1.0f };
+
+      if (cmd_buffer->vk.dynamic_graphics_state.rs.depth_clamp_enable) {
+         const struct vk_viewport_state *vp =
+            &cmd_buffer->vk.dynamic_graphics_state.vp;
+         assert(vp->viewport_count == 1);
+         const VkViewport *viewport = &vp->viewports[0];
+
+         switch (vp->depth_clamp_mode) {
+         case VK_DEPTH_CLAMP_MODE_VIEWPORT_RANGE_EXT:
+            depth_clamp_range[0] = MIN2(viewport->minDepth, viewport->maxDepth);
+            depth_clamp_range[1] = MAX2(viewport->minDepth, viewport->maxDepth);
+            break;
+
+         case VK_DEPTH_CLAMP_MODE_USER_DEFINED_RANGE_EXT:
+            depth_clamp_range[0] =
+               MIN2(vp->depth_clamp_range.minDepthClamp,
+                    vp->depth_clamp_range.maxDepthClamp);
+            depth_clamp_range[1] =
+               MAX2(vp->depth_clamp_range.minDepthClamp,
+                    vp->depth_clamp_range.maxDepthClamp);
+            break;
+
+         default:
+            UNREACHABLE("");
+         }
+      }
+
+      struct pvr_suballoc_bo *depth_clamp_bo;
+      result = pvr_arch_cmd_buffer_upload_general(cmd_buffer,
+                                                  depth_clamp_range,
+                                                  sizeof(depth_clamp_range),
+                                                  &depth_clamp_bo);
+      if (result != VK_SUCCESS)
+         return result;
+
+      args.buffer[buffer].addr = depth_clamp_bo->dev_addr.addr;
+      args.buffer[buffer].start = data->fs.depth_clamp.start;
+      args.buffer[buffer].count = data->fs.depth_clamp.count;
+      buffer++;
+   }
+
    if (stage == PVR_STAGE_ALLOCATION_FRAGMENT && data->fs.tile_buffers.count) {
       const struct pvr_device_tile_buffer_state *tile_buffer_state =
          &cmd_buffer->device->tile_buffer_state;
@@ -8723,7 +8767,9 @@ static VkResult pvr_validate_draw_state(struct pvr_cmd_buffer *cmd_buffer)
    if (BITSET_TEST(dynamic_state->dirty, MESA_VK_DYNAMIC_CB_BLEND_CONSTANTS) ||
        BITSET_TEST(dynamic_state->dirty, MESA_VK_DYNAMIC_RS_FRONT_FACE) ||
        BITSET_TEST(dynamic_state->dirty,
-                   MESA_VK_DYNAMIC_CB_COLOR_WRITE_ENABLES)) {
+                   MESA_VK_DYNAMIC_CB_COLOR_WRITE_ENABLES) ||
+       BITSET_TEST(dynamic_state->dirty,
+                   MESA_VK_DYNAMIC_VP_DEPTH_CLAMP_RANGE)) {
       state->dirty.fragment_descriptors = true;
    }
 

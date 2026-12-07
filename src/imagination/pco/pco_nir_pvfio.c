@@ -519,7 +519,9 @@ bool pco_nir_lower_sample_mask_out(nir_shader *shader)
 static bool lower_isp_fb(nir_builder *b, struct pfo_state *state)
 {
    nir_shader *shader = b->shader;
-   if ((shader->info.writes_memory || state->fs->z_replicate != ~0u) &&
+
+   if ((shader->info.writes_memory || state->fs->z_replicate != ~0u ||
+        state->fs->uses.depth_clamp) &&
        !state->depth_feedback_src) {
       nir_variable *var_pos = nir_get_variable_with_location(shader,
                                                              nir_var_shader_in,
@@ -530,17 +532,23 @@ static bool lower_isp_fb(nir_builder *b, struct pfo_state *state)
       b->cursor = nir_before_block(
          nir_start_block(nir_shader_get_entrypoint(shader)));
 
+      nir_def *bary =
+         nir_load_barycentric_pixel(b,
+                                    32,
+                                    .interp_mode = INTERP_MODE_NOPERSPECTIVE);
+
       state->depth_feedback_src =
-         nir_load_input(b,
-                        1,
-                        32,
-                        nir_imm_int(b, 0),
-                        .component = 2,
-                        .dest_type = nir_type_float32,
-                        .io_semantics = (nir_io_semantics){
-                           .location = VARYING_SLOT_POS,
-                           .num_slots = 1,
-                        });
+         nir_load_interpolated_input(b,
+                                     1,
+                                     32,
+                                     bary,
+                                     nir_imm_int(b, 0),
+                                     .component = 2,
+                                     .dest_type = nir_type_float32,
+                                     .io_semantics = (nir_io_semantics){
+                                        .location = VARYING_SLOT_POS,
+                                        .num_slots = 1,
+                                     });
    }
 
    /* Insert isp feedback instruction before the first store,
@@ -557,13 +565,23 @@ static bool lower_isp_fb(nir_builder *b, struct pfo_state *state)
 
    nir_def *discard_cond = nir_is_helper_invocation(b, 1);
 
-   /* Drop depth writes and discard cond if early fragment tests. */
+   if (state->depth_feedback_src && state->fs->uses.depth_clamp) {
+      /* Clamp depth. */
+      nir_def *clamp_range = nir_load_depth_clamp_range_pco(b);
+      nir_def *clamp_min = nir_channel(b, clamp_range, 0);
+      nir_def *clamp_max = nir_channel(b, clamp_range, 1);
+
+      state->depth_feedback_src =
+         nir_fclamp(b, state->depth_feedback_src, clamp_min, clamp_max);
+   }
+
+   /* Drop depth writes and discard cond if early fragment tests
+    * (and clamping is disabled).
+    */
    if (shader->info.fs.early_fragment_tests) {
-      state->depth_feedback_src = NULL;
       discard_cond = NULL;
-   } else if (state->depth_feedback_src) {
-      /* Clamp depth to [0..1] */
-      state->depth_feedback_src = nir_fsat(b, state->depth_feedback_src);
+      if (!state->fs->uses.depth_clamp)
+         state->depth_feedback_src = NULL;
    }
 
    if (discard_cond || state->depth_feedback_src) {
