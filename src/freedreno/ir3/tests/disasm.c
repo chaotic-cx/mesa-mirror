@@ -160,6 +160,22 @@ static const struct test {
    INSTR_6XX(63820005_10315030, "mad.f32 r1.y, (neg)c12.x, r1.x, c12.y"),
    INSTR_6XX(62050009_00091000, "mad.u24 r2.y, c0.x, r2.z, r2.y"),
    INSTR_6XX(61828008_00081033, "madsh.m16 r2.x, c12.w, r1.y, r2.x"),
+   /* full-reg mad.u16, from the a530 and a618 VK blobs' umulExtended(): */
+   INSTR_5XX(60044008_0010000c, "mad.u16 r2.x, r3.x, r2.x, r4.x"),
+   INSTR_6XX(6004c00d_000b0000, "mad.u16 r3.y, r0.x, r2.y, r2.w"),
+   /* Not seen in blob output, which uses mad.s16 for 16b and a separate
+    * sub.s for subtraction.  These are the blob disassembler's decodes
+    * (mad.u16.lo for the half form), and the (neg) was confirmed on a530 by
+    * computerator's examples/test-mad-u16-full.sh:
+    */
+   INSTR_6XX(6004c00d_800b0000, "mad.u16 r3.y, r0.x, r2.y, (neg)r2.w"),
+   INSTR_6XX(6004800d_000b0000, "mad.u16 hr3.y, hr0.x, hr2.y, hr2.w"),
+   /* Full-reg mad.s16, not seen in blob output but confirmed on a530 and
+    * a750 with computerator to be the sign-extending version of mad.u16:
+    */
+   INSTR_5XX(6102c009_00060004, "mad.s16 r2.y, r1.x, r1.y, r1.z"),
+   INSTR_6XX(6102c009_00060004, "mad.s16 r2.y, r1.x, r1.y, r1.z"),
+   INSTR_6XX(61028009_00060004, "mad.s16 hr2.y, hr1.x, hr1.y, hr1.z"),
    INSTR_6XX(65900820_100cb008, "(nop3) shlg hr8.x, 8, hr8.x, 12"), /* (nop3) shlg.b16 hr8.x, (r)8, (r)hr8.x, 12; */
    INSTR_6XX(65ae085c_0002a001, "(nop3) shlg hr23.x, hr0.y, hr23.x, hr0.z"), /* not seen in blob */
    INSTR_6XX(65900820_0c0aac05, "(nop3) shlg hr8.x, hc<a0.x + 5>, hr8.x, hc<a0.x + 10>"), /* not seen in blob */

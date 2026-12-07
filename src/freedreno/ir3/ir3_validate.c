@@ -455,6 +455,13 @@ validate_instr(struct ir3_validate_ctx *ctx, struct ir3_instruction *instr)
          validate_assert(ctx, !(instr->dsts[0]->flags & IR3_REG_HALF));
          validate_assert(ctx, !(instr->srcs[0]->flags & IR3_REG_HALF));
          break;
+      case OPC_MAD_U16:
+      case OPC_MAD_S16:
+         /* The DST_CONV field switches the srcs and dst to full together.
+          */
+         validate_assert(ctx, (instr->dsts[0]->flags & IR3_REG_HALF) ==
+                              (instr->srcs[0]->flags & IR3_REG_HALF));
+         break;
       default:
          break;
       }

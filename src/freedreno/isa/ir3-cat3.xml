@@ -242,10 +242,36 @@ SOFTWARE.
 	</encode>
 </bitset>
 
-<bitset name="mad.u16" extends="#instruction-cat3">
+<bitset name="#instruction-cat3-mad-x16" extends="#instruction-cat3">
+	<doc>
+		Unlike most cat3 instructions, where DST_CONV gives the dst the
+		opposite precision of the srcs, for mad.u16 and mad.s16 it widens
+		the whole instruction: the srcs and dst are full regs, with a 32b
+		src3 and add.
+	</doc>
 	<pattern pos="13">0</pattern>  <!-- AL OP -->
+	<derived name="FULL" type="bool">
+		<expr>{DST_CONV}</expr>
+	</derived>
+	<derived name="DST_HALF" type="bool" display="h">
+		<expr>!{DST_CONV}</expr>
+	</derived>
+	<encode>
+		<map name="DST_CONV">!(src->srcs[0]->flags &amp; IR3_REG_HALF)</map>
+	</encode>
+</bitset>
+
+<bitset name="mad.u16" extends="#instruction-cat3-mad-x16">
+	<doc>
+		With DST_CONV,
+
+		  dst = lo16(src1) * lo16(src2) + src3
+
+		(the blob emits it for umulExtended()).  The src1/src2 (neg) bits
+		have no effect there, and (neg) on src3 negates it.  Checked with
+		computerator on a530.
+	</doc>
 	<pattern low="55" high="58">0000</pattern>   <!-- OPC -->
-	<derived name="FULL" expr="#false" type="bool"/>
 </bitset>
 
 <bitset name="madsh.u16" extends="#instruction-cat3">
@@ -254,10 +280,15 @@ SOFTWARE.
 	<derived name="FULL" expr="#true" type="bool"/>
 </bitset>
 
-<bitset name="mad.s16" extends="#instruction-cat3">
-	<pattern pos="13">0</pattern>  <!-- AL OP -->
+<bitset name="mad.s16" extends="#instruction-cat3-mad-x16">
+	<doc>
+		With DST_CONV,
+
+		  dst = sext(lo16(src1)) * sext(lo16(src2)) + src3
+
+		(confirmed on a530 and a750 with computerator).
+	</doc>
 	<pattern low="55" high="58">0010</pattern>   <!-- OPC -->
-	<derived name="FULL" expr="#false" type="bool"/>
 </bitset>
 
 <bitset name="madsh.m16" extends="#instruction-cat3">
