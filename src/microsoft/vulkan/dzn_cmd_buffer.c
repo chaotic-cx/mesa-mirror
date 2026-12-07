@@ -1872,6 +1872,10 @@ dzn_cmd_buffer_set_render_targets(struct dzn_cmd_buffer *cmdbuf)
    D3D12_CPU_DESCRIPTOR_HANDLE zs_handle = { 0 };
    uint32_t color_count = cmdbuf->state.render.attachments.color_count;
 
+   while (color_count > 0 &&
+          !cmdbuf->state.render.attachments.colors[color_count - 1].iview)
+      color_count--;
+
    for (uint32_t i = 0; i < color_count; i++) {
       struct dzn_image_view *iview = cmdbuf->state.render.attachments.colors[i].iview;
 

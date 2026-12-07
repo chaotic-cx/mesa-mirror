@@ -2031,15 +2031,21 @@ dzn_graphics_pipeline_create(struct dzn_device *device,
       view_mask = ri->viewMask;
    }
 
-   if (color_count > 0) {
+   uint32_t rt_count = 0;
+   DXGI_FORMAT rt_fmts[MAX_RTS] = { 0 };
+   for (uint32_t i = 0; i < color_count; i++) {
+      rt_fmts[i] =
+         dzn_image_get_dxgi_format(pdev, color_fmts[i],
+                                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+                                   VK_IMAGE_ASPECT_COLOR_BIT);
+      if (rt_fmts[i] != DXGI_FORMAT_UNKNOWN)
+         rt_count = i + 1;
+   }
+
+   if (rt_count > 0) {
       d3d12_gfx_pipeline_state_stream_new_desc(stream_desc, RENDER_TARGET_FORMATS, struct D3D12_RT_FORMAT_ARRAY, rts);
-      rts->NumRenderTargets = color_count;
-      for (uint32_t i = 0; i < color_count; i++) {
-         rts->RTFormats[i] =
-            dzn_image_get_dxgi_format(pdev, color_fmts[i],
-                                      VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-                                      VK_IMAGE_ASPECT_COLOR_BIT);
-      }
+      rts->NumRenderTargets = rt_count;
+      memcpy(rts->RTFormats, rt_fmts, sizeof(rt_fmts[0]) * rt_count);
    }
 
    if (zs_fmt != VK_FORMAT_UNDEFINED) {
