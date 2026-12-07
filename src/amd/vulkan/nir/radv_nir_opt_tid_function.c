@@ -836,7 +836,7 @@ same_invocations_active(nir_instr *first, nir_instr *second)
  * For bcsel, modify the condition to select the correct source.
  */
 static bool
-opt_alu_of_shuffle_lohi_to_xor(struct fotid_context *ctx, nir_alu_instr *alu)
+opt_alu_of_shuffle_lohi_to_xor(struct fotid_context *ctx, nir_alu_instr *alu, const BITSET_WORD *maybe_active)
 {
    unsigned num_srcs = nir_op_infos[alu->op].num_inputs;
    bool is_commutative = nir_op_infos[alu->op].algebraic_properties & NIR_OP_IS_2SRC_COMMUTATIVE;
@@ -946,7 +946,10 @@ opt_alu_of_shuffle_lohi_to_xor(struct fotid_context *ctx, nir_alu_instr *alu)
       }
    }
 
-   src_mark_used(ctx, &intrin[0]->src[0], def_used);
+   /* The shuffle source can read invocations that
+    * are active but where the final result isn't used.
+    */
+   src_mark_used(ctx, &intrin[0]->src[0], maybe_active);
    nir_def_replace(&alu->def, replace);
    return true;
 }
@@ -986,7 +989,7 @@ opt_fotid_instr(nir_instr *instr, struct fotid_context *ctx, const BITSET_WORD *
       BITSET_WORD *def_used = def_used_invocations(ctx, &alu->def);
       __bitset_and(def_used, def_used, maybe_active, ctx->words_per_def);
 
-      if (opt_alu_of_shuffle_lohi_to_xor(ctx, alu))
+      if (opt_alu_of_shuffle_lohi_to_xor(ctx, alu, maybe_active))
          return true;
 
       switch (alu->op) {
