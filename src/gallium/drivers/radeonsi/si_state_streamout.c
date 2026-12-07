@@ -109,14 +109,6 @@ static void si_set_streamout_targets(struct pipe_context *ctx, unsigned num_targ
       si_mark_atom_dirty(sctx, &sctx->atoms.s.barrier);
    }
 
-   /* TODO: This is a hack that fixes these failures. It shouldn't be necessary.
-    *    spec@ext_transform_feedback@immediate-reuse
-    *    spec@ext_transform_feedback@immediate-reuse-index-buffer
-    *    spec@ext_transform_feedback@immediate-reuse-uniform-buffer
-    */
-   if (sctx->gfx_level >= GFX11 && sctx->gfx_level < GFX12 && old_num_targets)
-      si_flush_gfx_cs(sctx, 0, NULL);
-
    /* Streamout buffers must be bound in 2 places:
     * 1) in VGT by setting the VGT_STRMOUT registers
     * 2) as shader resources
@@ -300,9 +292,12 @@ static void si_emit_streamout_begin(struct si_context *sctx, unsigned index)
                             t[i]->buf_filled_size_offset);
          } else {
             /* Set to 0. */
-            radeon_begin(cs);
-            radeon_set_uconfig_reg(R_031088_GDS_STRMOUT_DWORDS_WRITTEN_0 + i * 4, 0);
-            radeon_end();
+            ac_cmdbuf_begin(&cs->current);
+            ac_cmdbuf_set_ucfg_perfctr_reg(
+               sctx->gfx_level,
+               sctx->is_gfx_queue ? AMD_IP_GFX : AMD_IP_COMPUTE,
+               R_031088_GDS_STRMOUT_DWORDS_WRITTEN_0 + i * 4, 0);
+            ac_cmdbuf_end();
          }
       } else {
          /* Legacy streamout.
