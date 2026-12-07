@@ -8354,7 +8354,7 @@
         "description": "aco: initialize Program::debug.func and debug.private_data",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "639207701d67babf291f3b60b7cc7d855c4f69aa",
         "notes": null
