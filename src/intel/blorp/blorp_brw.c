@@ -39,7 +39,11 @@ blorp_nir_options_brw(struct blorp_context *blorp,
                       mesa_shader_stage stage)
 {
    const struct brw_compiler *compiler = blorp->compiler->brw;
-   return &compiler->nir_options[stage];
+
+   if (stage == MESA_SHADER_FRAGMENT)
+      return &compiler->nir_options_fs_single_prim;
+   else
+      return &compiler->nir_options[stage];
 }
 
 static nir_def *
