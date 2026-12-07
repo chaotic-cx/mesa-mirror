@@ -1882,6 +1882,7 @@ ir3_cat2_int(opc_t opc)
    case OPC_MUL_U24:
    case OPC_MUL_S24:
    case OPC_MULL_U:
+   case OPC_ADDH_U32:
    case OPC_CLZ_S:
    case OPC_ABSNEG_S:
    case OPC_AND_B:

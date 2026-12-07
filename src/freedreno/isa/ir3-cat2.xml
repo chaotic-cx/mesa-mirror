@@ -88,7 +88,9 @@ SOFTWARE.
 	<field name="SRC2_R" pos="51" type="bool" display="(r)"/>
 	<derived name="ZERO" expr="#zero" type="bool" display=""/>
 	<derived name="SRC1_BNOT" expr="#false" type="bool"/>
+	<derived name="SRC1_HI" expr="#false" type="bool"/>
 	<derived name="SRC2_BNOT" expr="#false" type="bool"/>
+	<derived name="SRC2_HI" expr="#false" type="bool"/>
 	<encode>
 		<map name="SAT">!!(src->flags &amp; IR3_INSTR_SAT)</map>
 		<map name="DST_CONV">
@@ -112,6 +114,7 @@ SOFTWARE.
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC1_HI" as="MOD_IS_HI"/>
 		</field>
 	</override>
 	<display>
@@ -123,6 +126,7 @@ SOFTWARE.
 		<param name="SRC1_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC1_HI" as="MOD_IS_HI"/>
 	</field>
 </bitset>
 
@@ -138,11 +142,13 @@ SOFTWARE.
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC1_HI" as="MOD_IS_HI"/>
 		</field>
 		<field name="SRC2" low="16" high="31" type="#multisrc">
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC2_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC2_HI" as="MOD_IS_HI"/>
 		</field>
 	</override>
 	<display>
@@ -152,11 +158,13 @@ SOFTWARE.
 		<param name="SRC1_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC1_HI" as="MOD_IS_HI"/>
 	</field>
 	<field name="SRC2" low="16" high="31" type="#multisrc">
 		<param name="SRC2_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC2_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC2_HI" as="MOD_IS_HI"/>
 	</field>
 	<pattern low="48" high="50">xxx</pattern>  <!-- COND -->
 </bitset>
@@ -172,11 +180,13 @@ SOFTWARE.
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC1_HI" as="MOD_IS_HI"/>
 		</field>
 		<field name="SRC2" low="16" high="31" type="#multisrc">
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC2_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC2_HI" as="MOD_IS_HI"/>
 		</field>
 	</override>
 	<display>
@@ -186,11 +196,13 @@ SOFTWARE.
 		<param name="SRC1_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC1_HI" as="MOD_IS_HI"/>
 	</field>
 	<field name="SRC2" low="16" high="31" type="#multisrc">
 		<param name="SRC2_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC2_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC2_HI" as="MOD_IS_HI"/>
 	</field>
 	<field name="COND" low="48" high="50" type="#cond"/>
 	<encode>
@@ -209,11 +221,13 @@ SOFTWARE.
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC1_HI" as="MOD_IS_HI"/>
 		</field>
 		<field name="SRC2" low="16" high="31" type="#multisrc">
 			<param name="ZERO" as="SRC_R"/>
 			<param name="FULL"/>
 			<param name="SRC2_BNOT" as="MOD_IS_BNOT"/>
+			<param name="SRC2_HI" as="MOD_IS_HI"/>
 		</field>
 	</override>
 	<display>
@@ -224,11 +238,13 @@ SOFTWARE.
 		<param name="SRC1_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC1_HI" as="MOD_IS_HI"/>
 	</field>
 	<field name="SRC2" low="16" high="31" type="#multisrc">
 		<param name="SRC2_R" as="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC2_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC2_HI" as="MOD_IS_HI"/>
 	</field>
 	<pattern low="48" high="49">xx</pattern>  <!-- COND -->
 	<pattern low="53" high="58">111001</pattern>
@@ -480,7 +496,19 @@ SOFTWARE.
 </bitset>
 
 <bitset name="shb" extends="#instruction-cat2-2src">
+	<gen max="699"/>
 	<pattern low="53" high="58">111110</pattern>
+</bitset>
+
+<bitset name="addh.u32" extends="#instruction-cat2-2src">
+	<doc>
+		src1 + the low or, with (high), the high 16b of src2.  The a750 blob
+		uses it to accumulate the partial products of mad32.u16 for the
+		high half of a 32x32 multiply.
+	</doc>
+	<gen min="700"/>  <!-- the a618/a650 blob disassemblers know it too -->
+	<pattern low="53" high="58">111110</pattern>
+	<derived name="SRC2_HI" expr="#true" type="bool"/>
 </bitset>
 
 <bitset name="msad" extends="#instruction-cat2-2src">

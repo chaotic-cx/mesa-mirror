@@ -235,6 +235,7 @@ static void print_token(FILE *file, int type, YYSTYPE value)
 %token <tok> T_OP_SETRM
 %token <tok> T_OP_CBITS_B
 %token <tok> T_OP_SHB
+%token <tok> T_OP_ADDH_U32
 %token <tok> T_OP_MSAD
 
 /* category 3: */
@@ -836,6 +837,7 @@ cat2_opc_2src:     T_OP_ADD_F     { new_instr(OPC_ADD_F); }
 |                  T_OP_MGEN_B    { new_instr(OPC_MGEN_B); }
 |                  T_OP_GETBIT_B  { new_instr(OPC_GETBIT_B); }
 |                  T_OP_SHB       { new_instr(OPC_SHB); }
+|                  T_OP_ADDH_U32  { new_instr(OPC_ADDH_U32); }
 |                  T_OP_MSAD      { new_instr(OPC_MSAD); }
 
 cond:              T_LT           { instr->cat2.condition = IR3_COND_LT; }

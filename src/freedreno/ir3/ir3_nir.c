@@ -847,7 +847,7 @@ ir3_finalize_nir(struct ir3_compiler *compiler,
    nir_lower_idiv_options idiv_options = {
       .allow_fp16 = true,
       /* a8xx umul_high is 5 instructions (mull.u + 3x mad32.u16 +
-       * shb).  rcp was +1 ulp on a690, x2-90 and a830.
+       * addh.u32).  rcp was +1 ulp on a690, x2-90 and a830.
        */
       .fp32_udiv_correction = true,
    };

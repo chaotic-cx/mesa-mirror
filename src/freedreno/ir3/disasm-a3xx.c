@@ -257,6 +257,7 @@ static const struct opc_info {
    OPC(2, OPC_SHB,          shb),
    OPC(2, OPC_MSAD,         msad),
    OPC(2, OPC_FLAT_B,       flat.b),
+   OPC(2, OPC_ADDH_U32,     addh.u32),
 
    /* category 3: */
    OPC(3, OPC_MAD_U16,      mad.u16),

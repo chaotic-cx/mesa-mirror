@@ -150,6 +150,8 @@ static const struct test {
    INSTR_7XX(42930000_04000406, "cmps.u.ge r0.x, (last)r1.z, (last)r0.x"),
 
    INSTR_7XX(429000f5_100600c1, "cmps.u.lt up0.y, r48.y, c1.z"),
+   INSTR_7XX(47d00007_4408040a, "addh.u32 r1.w, (last)r2.z, (last)(high)r2.x"),
+   INSTR_7XX(47d00007_0408040a, "addh.u32 r1.w, (last)r2.z, (last)(low)r2.x"),
    INSTR_7XX(4490000c_10534007, "add.f.mul2.lt r3.x, (neg)r1.w, c20.w"),
 
    /* cat3 */

@@ -173,6 +173,7 @@ typedef enum {
    OPC_SHB             = _OPC(2, 62),
    OPC_MSAD            = _OPC(2, 63),
    OPC_FLAT_B          = _OPC(2, 64),
+   OPC_ADDH_U32        = _OPC(2, 65),
 
    /* category 3: */
    OPC_MAD_U16         = _OPC(3, 0),

@@ -36,8 +36,10 @@ SOFTWARE.
 		<param name="SRC_R"/>
 		<param name="FULL"/>
 		<param name="SRC1_BNOT" as="MOD_IS_BNOT"/>
+		<param name="SRC1_HI" as="MOD_IS_HI"/>
 	</field>
 	<derived name="SRC1_BNOT" expr="#false" type="bool"/>
+	<derived name="SRC1_HI" expr="#false" type="bool"/>
 	<pattern low="16" high="31">xxxxxxxxxxxxxxxx</pattern>
 	<field name="DST" low="32" high="39" type="#reg-gpr"/>
 	<field name="REPEAT" low="40" high="41" type="#rptN"/>
