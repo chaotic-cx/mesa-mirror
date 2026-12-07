@@ -431,7 +431,7 @@ struct threaded_transfer {
    uint8_t *clientptr;
    int clientptr_refcnt;
 
-   struct pipe_transfer *clientptr_upload;
+   struct u_upload_transfer *clientptr_upload;
 };
 
 struct threaded_query {

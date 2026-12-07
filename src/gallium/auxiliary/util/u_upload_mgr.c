@@ -51,6 +51,8 @@ struct u_upload_mgr {
 
    struct pipe_resource *buffer;   /* Upload buffer. */
    struct pipe_transfer *transfer; /* Transfer object for the upload buffer. */
+   struct u_upload_transfer *clientptr_map; /* Reference counted transfer object
+                                             * for client-pointer upload buffer. */
    uint8_t *map;    /* Pointer to the mapped upload buffer. */
    unsigned buffer_size; /* Same as buffer->width0. */
    unsigned offset; /* Aligned offset to the upload buffer, pointing
@@ -159,9 +161,14 @@ upload_unmap_internal(struct u_upload_mgr *upload, bool destroying)
                                      box->x, upload->offset - box->x);
    }
 
-   pipe_buffer_unmap(upload->pipe, upload->transfer);
+   struct pipe_transfer *transfer = upload->clientptr_map ?
+                                    u_upload_transfer_reference(&upload->clientptr_map, NULL) :
+                                    upload->transfer;
+   if (transfer)
+      pipe_buffer_unmap(upload->pipe, transfer);
    upload->transfer = NULL;
    upload->map = NULL;
+   upload->clientptr_map = NULL;
 }
 
 
@@ -389,16 +396,35 @@ u_upload_alloc_clientptr(struct u_upload_mgr *upload,
                   unsigned *out_offset,
                   struct pipe_resource **outbuf,
                   struct pipe_resource **releasebuf,
-                  struct pipe_transfer **transfer_clientptr)
+                  struct u_upload_transfer **clientptr_map)
 {
    uint8_t *ptr = NULL;
 
    u_upload_alloc(upload, 0, size, alignment,
                   out_offset, outbuf, releasebuf,
                   (void**)&ptr);
+   if (unlikely(!ptr)) {
+      *clientptr_map = NULL;
+      return;
+   }
+
    assert(ptr == PIPE_TRANSFER_CLIENT_POINTER);
 
-   *transfer_clientptr = upload->transfer;
+   if (!upload->clientptr_map) {
+      upload->clientptr_map = CALLOC_STRUCT(u_upload_transfer);
+
+      if (unlikely(upload->clientptr_map == NULL)) {
+         *out_offset = ~0;
+         *outbuf = NULL;
+         *clientptr_map = NULL;
+         return;
+      }
+
+      pipe_reference_init(&upload->clientptr_map->reference, 1);
+      upload->clientptr_map->ptrans = upload->transfer;
+   }
+
+   u_upload_transfer_reference(clientptr_map, upload->clientptr_map);
 }
 
 void
@@ -407,12 +433,12 @@ u_upload_alloc_clientptr_ref(struct u_upload_mgr *upload,
                   unsigned alignment,
                   unsigned *out_offset,
                   struct pipe_resource **outbuf,
-                  struct pipe_transfer **transfer_clientptr)
+                  struct u_upload_transfer **clientptr_map)
 {
    struct pipe_resource *pres = NULL;
    struct pipe_resource *releasebuf = NULL;
 
-   u_upload_alloc_clientptr(upload, size, alignment, out_offset, &pres, &releasebuf, transfer_clientptr);
+   u_upload_alloc_clientptr(upload, size, alignment, out_offset, &pres, &releasebuf, clientptr_map);
    pipe_resource_release(upload->pipe, releasebuf);
    pipe_resource_reference(outbuf, pres);
 }

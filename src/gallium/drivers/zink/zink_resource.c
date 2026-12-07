@@ -3906,6 +3906,15 @@ transfer_unmap(struct pipe_context *pctx, struct pipe_transfer *ptrans)
       u_rwlock_rdunlock(&clientptr_heap->short_lived_lock);
    }
 
+   if (trans->clientptr_upload) {
+      struct zink_transfer *upload_transfer =
+         (struct zink_transfer *) u_upload_transfer_reference(&trans->clientptr_upload, NULL);
+
+      if (upload_transfer) {
+         assert(!upload_transfer->base.cpu_storage_mapped && !upload_transfer->base.staging);
+         pipe_buffer_unmap(pctx, &upload_transfer->base.b);
+      }
+   }
    if (trans->staging_res)
       pipe_resource_reference(&trans->staging_res, NULL);
    pipe_resource_reference(&trans->base.b.resource, NULL);
@@ -4217,7 +4226,8 @@ zink_transfer_map_clientptr_range(struct pipe_context *pctx, struct pipe_transfe
       return NULL;
 
    if (trans->clientptr_upload) {
-      uint8_t *ptr = zink_transfer_map_clientptr_range(pctx, trans->clientptr_upload, clientptr_range, size);
+      uint8_t *ptr = zink_transfer_map_clientptr_range(pctx, trans->clientptr_upload->ptrans,
+                                                       clientptr_range, size);
 
       if (!ptr)
          return NULL;
@@ -4284,7 +4294,7 @@ zink_transfer_unmap_clientptr_range(struct pipe_context *pctx, struct pipe_trans
    p_atomic_dec(&trans->clientptr_maps);
 
    if (trans->clientptr_upload) {
-      struct zink_transfer *upload = (struct zink_transfer *)trans->clientptr_upload;
+      struct zink_transfer *upload = (struct zink_transfer *)trans->clientptr_upload->ptrans;
       res = upload->staging_res ? zink_resource(upload->staging_res) :
                                   zink_resource(upload->base.b.resource);
 

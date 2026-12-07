@@ -1039,6 +1039,33 @@ pipe_clientptr_heap_reference(struct pipe_screen *screen,
    *dst = src;
 }
 
+struct u_upload_transfer
+{
+   struct pipe_reference reference;
+   struct pipe_transfer *ptrans;
+};
+
+/**
+ * Release transfer object from u_upload_alloc_clientptr(_ref)
+ *
+ * \return the transfer object to unmap if \param dst is destroyed
+ */
+static inline struct pipe_transfer *
+u_upload_transfer_reference(struct u_upload_transfer **dst, struct u_upload_transfer *src)
+{
+   struct u_upload_transfer *old_dst = *dst;
+   struct pipe_transfer *old_transfer = NULL;
+
+   if (pipe_reference(old_dst ? &old_dst->reference : NULL,
+                      src ? &src->reference : NULL)) {
+      old_transfer = old_dst->ptrans;
+      FREE(old_dst);
+   }
+   *dst = src;
+
+   return old_transfer;
+}
+
 #ifdef __cplusplus
 }
 #endif

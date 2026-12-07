@@ -3271,6 +3271,11 @@ tc_buffer_unmap(struct pipe_context *_pipe, struct pipe_transfer *transfer)
    if (ttrans->staging) {
       was_staging_transfer = true;
 
+      if (ttrans->clientptr_upload) {
+         struct pipe_transfer *upload_transfer = u_upload_transfer_reference(&ttrans->clientptr_upload, NULL);
+         if (upload_transfer) pipe_buffer_unmap(&tc->base, upload_transfer);
+      }
+
       tc_drop_resource_reference(ttrans->staging);
       slab_free(&tc->pool_transfers, ttrans);
    }
@@ -3507,7 +3512,7 @@ tc_transfer_map_clientptr_range(struct pipe_context *_pipe, struct pipe_transfer
          simple_mtx_unlock(&tres->cpu_storage_lock);
       } else if (ttrans->staging) {
          ttrans->clientptr = pipe->transfer_map_clientptr_range(pipe,
-                                                                ttrans->clientptr_upload,
+                                                                ttrans->clientptr_upload->ptrans,
                                                                 clientptr_range,
                                                                 size);
          if (!ttrans->clientptr) {
@@ -3568,7 +3573,7 @@ tc_transfer_unmap_clientptr_range(struct pipe_context *_pipe, struct pipe_transf
                                                                 tc_transfer_unmap_clientptr_range);
 
       if (ttrans->staging) {
-         p->transfer = ttrans->clientptr_upload;
+         p->transfer = ttrans->clientptr_upload->ptrans;
       } else {
          p->transfer = &ttrans->b;
       }

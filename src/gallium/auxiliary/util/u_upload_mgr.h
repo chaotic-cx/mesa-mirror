@@ -39,6 +39,7 @@ struct pipe_context;
 struct pipe_resource;
 struct pipe_transfer;
 struct pipe_clientptr_heap;
+struct u_upload_transfer;
 
 #ifdef __cplusplus
 extern "C" {
@@ -153,10 +154,12 @@ void u_upload_data_ref(struct u_upload_mgr *upload,
                      unsigned *out_offset,
                      struct pipe_resource **outbuf);
 
-/** Same as u_upload_alloc, returning a transfer object for use with map_clientptr_range instead of a pointer
+/**
+ *  Same as u_upload_alloc, returning a client-pointer transfer object
  *
- *  \param upload must be created with u_upload_clone_clientptr
- *  \param transfer_clientptr valid until following upload
+ *  \param upload        Must be created with u_upload_clone_clientptr.
+ *  \param clientptr_map Reference-counted client-pointer enabled transfer object
+ *                       for use with pipe->transfer_map_clientptr_range.
  */
 void
 u_upload_alloc_clientptr(struct u_upload_mgr *upload,
@@ -165,7 +168,7 @@ u_upload_alloc_clientptr(struct u_upload_mgr *upload,
                   unsigned *out_offset,
                   struct pipe_resource **outbuf,
                   struct pipe_resource **releasebuf,
-                  struct pipe_transfer **transfer_clientptr);
+                  struct u_upload_transfer **clientptr_map);
 
 /* same as above, but outbuf gains a ref */
 void
@@ -174,7 +177,7 @@ u_upload_alloc_clientptr_ref(struct u_upload_mgr *upload,
                   unsigned alignment,
                   unsigned *out_offset,
                   struct pipe_resource **outbuf,
-                  struct pipe_transfer **transfer_clientptr);
+                  struct u_upload_transfer **clientptr_map);
 
 #ifdef __cplusplus
 } // extern "C" {
