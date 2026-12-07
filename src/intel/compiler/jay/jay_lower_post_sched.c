@@ -140,7 +140,7 @@ jay_lower_post_sched(jay_shader *shader, uint32_t api, uint32_t float_sizes)
    jay_foreach_function(shader, func) {
       jay_foreach_block(func, block) {
          uint32_t current = cr0;
-         jay_inst *last = NULL;
+         jay_inst *last_int = NULL;
 
          jay_foreach_inst_in_block(block, I) {
             uint32_t required = cr0;
@@ -160,8 +160,9 @@ jay_lower_post_sched(jay_shader *shader, uint32_t api, uint32_t float_sizes)
 
             jay_builder b = jay_init_builder(func, jay_before_inst(I));
 
-            if (intel_needs_workaround(shader->devinfo, 18035690555) && last) {
-               insert_dummy_mov(&b, last, I);
+            if (intel_needs_workaround(shader->devinfo, 18035690555) &&
+                last_int) {
+               insert_dummy_mov(&b, last_int, I);
             }
 
             /* Commute operands to promote instruction compaction */
@@ -175,7 +176,9 @@ jay_lower_post_sched(jay_shader *shader, uint32_t api, uint32_t float_sizes)
                SWAP(I->src[0], I->src[1]);
             }
 
-            last = I;
+            if (jay_inst_exec_pipe(shader->devinfo, I) == GEN_PIPE_INT) {
+               last_int = I;
+            }
          }
 
          /* Restore to global state on block boundaries */
