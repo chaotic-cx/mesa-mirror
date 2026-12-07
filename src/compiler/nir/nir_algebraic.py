@@ -1820,6 +1820,13 @@ class AlgebraicPass(object):
                     xform_defs.append(
                         f"  nir_def *replace_{bits} = nir_u2u{bits}(b, {replace_def});")
                     replace_def = f"replace_{bits}"
+            if xform.search.cond == "only_lower_24_bits_used":
+                xform_defs.append(
+                    f"  nir_def *search_24 = nir_iand_imm(b, {search_def}, 0xffffff);")
+                search_def = "search_24"
+                xform_defs.append(
+                    f"  nir_def *replace_24 = nir_iand_imm(b, {replace_def}, 0xffffff);")
+                replace_def = "replace_24"
             if xform.search.cond == "is_only_used_as_float" or xform.search.cond == "is_only_used_as_float_nsz":
                 zero = "-0.0"
                 if xform.search.cond == "is_only_used_as_float_nsz":

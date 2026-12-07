@@ -2600,8 +2600,26 @@ ssa_def_bits_used(const nir_def *def, unsigned comp, int recur)
             }
          }
 
+         case nir_op_umul_16x16:
+            bits_used |= all_bits & 0xffff;
+            break;
+
+         case nir_op_umul_32x16:
+         case nir_op_imul_32x16:
+            if (src_idx == 0)
+               return all_bits;
+            bits_used |= all_bits & 0xffff;
+            break;
+
          case nir_op_imul24:
          case nir_op_umul24:
+            bits_used |= all_bits & 0xffffff;
+            break;
+
+         case nir_op_umad24:
+         case nir_op_imad24_ir3:
+            if (src_idx == 2)
+               return all_bits;
             bits_used |= all_bits & 0xffffff;
             break;
 

@@ -605,6 +605,16 @@ only_lower_16_bits_used(const nir_alu_instr *instr)
            ~0xffffull) == 0;
 }
 
+static inline bool
+only_lower_24_bits_used(const nir_alu_instr *instr)
+{
+   if (instr->def.num_components > 1)
+      return false;
+
+   return (nir_def_bits_used(nir_get_scalar((nir_def*)&instr->def, 0)) &
+           ~0xffffffull) == 0;
+}
+
 /**
  * Returns true if a NIR ALU src represents a constant integer
  * of either 32 or 64 bits, and the higher word (bit-size / 2)

@@ -857,6 +857,11 @@ optimizations.extend([
    (('iadd', ('iadd(is_used_once)', d, ('ineg(is_used_once)', ('imul(is_used_once)', a, b))), ('imul(is_used_once)', a, c)),
     ('iadd', d, ('imul', a, ('iadd', c, ('ineg', b))))),
 
+   # Drop masks of bits that are never read anyway, like those of 16x16 or
+   # 24x24 multiply arguments.
+   (('iand(only_lower_16_bits_used)', 'a@32', 0xffff), a),
+   (('iand(only_lower_24_bits_used)', 'a@32', 0xffffff), a),
+
    # Comparison simplifications
    (('inot', ('flt(is_used_once)', 'a(is_a_number)', 'b(is_a_number)')), ('fge', a, b)),
    (('inot', ('fge(is_used_once)', 'a(is_a_number)', 'b(is_a_number)')), ('flt', a, b)),
