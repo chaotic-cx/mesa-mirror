@@ -107,6 +107,7 @@ void jay_opt_postra_vectorize(jay_shader *s);
 void jay_schedule(jay_shader *s);
 
 void jay_lower_flags(jay_shader *s);
+void jay_lower_to_16b(jay_shader *s);
 void jay_lower_pre_ra(jay_shader *s);
 void jay_lower_post_ra(jay_shader *s);
 void jay_lower_helpers(jay_shader *s);
