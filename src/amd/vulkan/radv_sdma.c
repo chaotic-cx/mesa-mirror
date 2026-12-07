@@ -681,7 +681,7 @@ radv_sdma_supports_image(const struct radv_cmd_buffer *cmd_buffer, const struct 
    /* GFX10.3 has an issue with the E5B9G9R9 format when DCC is enabled on SDMA, it seems to leave
     * stale data. Fallback to compute to workaround it.
     */
-   if (pdev->info.gfx_level == GFX10_3 && to_image && image->vk.format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 &&
+   if (pdev->info.gfx_level == GFX10_3 && image->vk.format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 &&
        radv_layout_dcc_compressed(device, image, subresource->mipLevel, image_layout, queue_mask))
       return false;
 
