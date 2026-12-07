@@ -119,7 +119,6 @@ srcs_need_rewrite(const struct rc_opcode_info *info)
       return 0;
    }
    switch (info->Opcode) {
-   case RC_OPCODE_DP2:
    case RC_OPCODE_DP2A:
    case RC_OPCODE_DP3:
    case RC_OPCODE_DP4:

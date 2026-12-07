@@ -74,12 +74,6 @@ const struct rc_opcode_info rc_opcodes[MAX_RC_OPCODE] = {
       .IsComponentwise = 1,
    },
    {
-      .Opcode = RC_OPCODE_DP2,
-      .Name = "DP2",
-      .NumSrcRegs = 2,
-      .HasDstReg = 1,
-   },
-   {
       .Opcode = RC_OPCODE_DP2A,
       .Name = "DP2A",
       .NumSrcRegs = 3,
@@ -326,10 +320,6 @@ const struct rc_opcode_info rc_opcodes[MAX_RC_OPCODE] = {
       .Name = "BEGIN_TEX",
    },
    {
-      .Opcode = RC_OPCODE_KILP,
-      .Name = "KILP",
-   },
-   {
       .Opcode = RC_ME_PRED_SEQ,
       .Name = "ME_PRED_SEQ",
       .NumSrcRegs = 1,
@@ -433,8 +423,6 @@ rc_compute_sources_for_writemask(const struct rc_instruction *inst, unsigned int
          break;
       case RC_OPCODE_DP2A:
          srcmasks[2] |= RC_MASK_Z;
-         FALLTHROUGH;
-      case RC_OPCODE_DP2:
          srcmasks[0] |= RC_MASK_XY;
          srcmasks[1] |= RC_MASK_XY;
          break;

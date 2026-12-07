@@ -12,6 +12,7 @@
 #include "compiler/nir/nir_legacy.h"
 #include "compiler/radeon_code.h"
 #include "compiler/radeon_compiler.h"
+#include "compiler/radeon_compiler_util.h"
 #include "compiler/radeon_program.h"
 #include "compiler/radeon_program_constants.h"
 #include "pipe/p_screen.h"
@@ -268,12 +269,12 @@ ntr_rc_tex_sampler(struct ntr_compile *c, struct rc_sub_instruction *inst,
 }
 
 static struct rc_sub_instruction *
-rc_sub_instruction(struct ntr_compile *c, rc_opcode opcode,
-                   const struct rc_dst_register *dst,
-                   rc_saturate_mode saturate,
-                   const struct rc_src_register *src0,
-                   const struct rc_src_register *src1,
-                   const struct rc_src_register *src2)
+ntr_emit_rc_instruction(struct ntr_compile *c, rc_opcode opcode,
+                        const struct rc_dst_register *dst,
+                        rc_saturate_mode saturate,
+                        const struct rc_src_register *src0,
+                        const struct rc_src_register *src1,
+                        const struct rc_src_register *src2)
 {
    const struct rc_opcode_info *opcode_info = rc_get_opcode_info(opcode);
    assert(opcode_info->NumSrcRegs <= 3);
@@ -296,6 +297,11 @@ rc_sub_instruction(struct ntr_compile *c, rc_opcode opcode,
    if (src2)
       inst->SrcReg[2] = *src2;
 
+   if (opcode == RC_OPCODE_CMP && c->s->info.stage == MESA_SHADER_VERTEX &&
+       !c->compiler->Error &&
+       (!c->compiler->is_r500 || rc_inst_has_three_diff_temp_srcs(rc_inst)))
+      UNREACHABLE("Unsupported vertex CMP operands");
+
    return inst;
 }
 
@@ -306,8 +312,8 @@ ntr_emit_alu_op(struct ntr_compile *c, rc_opcode opcode,
                 const struct rc_src_register *src1,
                 const struct rc_src_register *src2)
 {
-   return rc_sub_instruction(c, opcode, &dst.reg, dst.saturate,
-                             src0, src1, src2);
+   return ntr_emit_rc_instruction(c, opcode, &dst.reg, dst.saturate,
+                                  src0, src1, src2);
 }
 
 static inline void
@@ -333,26 +339,25 @@ ntr_emit_alu_op3(struct ntr_compile *c, rc_opcode opcode,
    ntr_emit_alu_op(c, opcode, dst, &src0, &src1, &src2);
 }
 
-#define NTR_OP00(name, op)                                                          \
-   static inline void ntr_##name(struct ntr_compile *c)                             \
-   {                                                                                \
-      rc_sub_instruction(c, op, NULL, RC_SATURATE_NONE, NULL, NULL, NULL);           \
+#define NTR_OP00(name, op)                                                      \
+   static inline void ntr_##name(struct ntr_compile *c)                         \
+   {                                                                            \
+      ntr_emit_rc_instruction(c, op, NULL, RC_SATURATE_NONE, NULL, NULL, NULL); \
    }
 
-#define NTR_OP01(name, op)                                                          \
-   static inline void ntr_##name(struct ntr_compile *c, struct rc_src_register src0)\
-   {                                                                                \
-      rc_sub_instruction(c, op, NULL, RC_SATURATE_NONE, &src0, NULL, NULL);          \
+#define NTR_OP01(name, op)                                                           \
+   static inline void ntr_##name(struct ntr_compile *c, struct rc_src_register src0) \
+   {                                                                                 \
+      ntr_emit_rc_instruction(c, op, NULL, RC_SATURATE_NONE, &src0, NULL, NULL);     \
    }
 
 #define NTR_OP11(name, op)                                                          \
    static inline void ntr_##name(struct ntr_compile *c, struct rc_dst_register dst, \
                                  struct rc_src_register src0)                       \
    {                                                                                \
-      rc_sub_instruction(c, op, &dst, RC_SATURATE_NONE, &src0, NULL, NULL);          \
+      ntr_emit_rc_instruction(c, op, &dst, RC_SATURATE_NONE, &src0, NULL, NULL);    \
    }
 
-NTR_OP00(KILL, RC_OPCODE_KILP)
 NTR_OP00(BGNLOOP, RC_OPCODE_BGNLOOP)
 NTR_OP00(BRK, RC_OPCODE_BRK)
 NTR_OP00(CONT, RC_OPCODE_CONT)
@@ -360,7 +365,7 @@ NTR_OP00(ELSE, RC_OPCODE_ELSE)
 NTR_OP00(ENDIF, RC_OPCODE_ENDIF)
 NTR_OP00(ENDLOOP, RC_OPCODE_ENDLOOP)
 
-NTR_OP01(KILL_IF, RC_OPCODE_KIL)
+NTR_OP01(KILL, RC_OPCODE_KIL)
 NTR_OP01(IF, RC_OPCODE_IF)
 
 NTR_OP11(MOV, RC_OPCODE_MOV)
@@ -929,7 +934,6 @@ ntr_emit_alu(struct ntr_compile *c, nir_alu_instr *instr)
    static const rc_opcode op_map[] = {
       [nir_op_mov] = RC_OPCODE_MOV,
 
-      [nir_op_fdot3_replicated] = RC_OPCODE_DP3,
       [nir_op_fdot4_replicated] = RC_OPCODE_DP4,
       [nir_op_ffract] = RC_OPCODE_FRC,
       [nir_op_fround_even] = RC_OPCODE_ROUND,
@@ -963,13 +967,23 @@ ntr_emit_alu(struct ntr_compile *c, nir_alu_instr *instr)
 
       switch (instr->op) {
       case nir_op_fdot2_replicated:
-         if (c->s->info.stage == MESA_SHADER_FRAGMENT) {
+      case nir_op_fdot3_replicated: {
+         unsigned components = nir_op_infos[instr->op].input_sizes[0];
+         if (c->s->info.stage == MESA_SHADER_VERTEX) {
+            for (unsigned j = 0; j < 2; j++) {
+               for (unsigned chan = components; chan < 4; chan++)
+                  SET_SWZ(src[j].Swizzle, chan, RC_SWIZZLE_ZERO);
+               src[j].Negate &= BITFIELD_MASK(components);
+            }
+            ntr_emit_alu_op2(c, RC_OPCODE_DP4, dst, src[0], src[1]);
+         } else if (components == 2) {
             struct rc_src_register zero = {.Swizzle = RC_SWIZZLE_0000};
             ntr_emit_alu_op3(c, RC_OPCODE_DP2A, dst, src[0], src[1], zero);
          } else {
-            ntr_emit_alu_op2(c, RC_OPCODE_DP2, dst, src[0], src[1]);
+            ntr_emit_alu_op2(c, RC_OPCODE_DP3, dst, src[0], src[1]);
          }
          break;
+      }
 
       case nir_op_fabs:
          /* Try to eliminate */
@@ -1003,6 +1017,8 @@ ntr_emit_alu(struct ntr_compile *c, nir_alu_instr *instr)
          break;
 
       case nir_op_frsq:
+         if (c->s->info.stage == MESA_SHADER_FRAGMENT)
+            src[0] = ntr_abs(src[0]);
          ntr_emit_scalar(c, RC_OPCODE_RSQ, dst, src[0], NULL);
          break;
 
@@ -1251,9 +1267,14 @@ ntr_emit_intrinsic(struct ntr_compile *c, nir_intrinsic_instr *instr)
       ntr_emit_store_output(c, instr);
       break;
 
-   case nir_intrinsic_terminate:
-      ntr_KILL(c);
+   case nir_intrinsic_terminate: {
+      struct rc_src_register neg_one = {
+         .Swizzle = RC_SWIZZLE_1111,
+         .Negate = RC_MASK_XYZW,
+      };
+      ntr_KILL(c, neg_one);
       break;
+   }
 
    case nir_intrinsic_terminate_if: {
       struct rc_src_register cond = ntr_scalar(ntr_get_src(c, instr->src[0]), 0);
@@ -1262,7 +1283,7 @@ ntr_emit_intrinsic(struct ntr_compile *c, nir_intrinsic_instr *instr)
          cond.Swizzle = RC_SWIZZLE_XYZW;
       else
          cond = ntr_negate(cond);
-      ntr_KILL_IF(c, cond);
+      ntr_KILL(c, cond);
       break;
    }
       /* In TGSI we don't actually generate the barycentric coords, and
@@ -1285,7 +1306,7 @@ ntr_emit_intrinsic(struct ntr_compile *c, nir_intrinsic_instr *instr)
       struct rc_src_register src0 = ntr_get_src(c, instr->src[0]);
       /* r500 MDH/MDV takes the form A*B+C; B=-1 encodes as src1 = {1111, negate}. */
       struct rc_src_register src1 = {.Swizzle = RC_SWIZZLE_1111, .Negate = RC_MASK_XYZW};
-      rc_sub_instruction(c, opcode, &dst, RC_SATURATE_NONE, &src0, &src1, NULL);
+      ntr_emit_rc_instruction(c, opcode, &dst, RC_SATURATE_NONE, &src0, &src1, NULL);
       return;
    }
 
@@ -1403,8 +1424,8 @@ ntr_emit_texture(struct ntr_compile *c, nir_tex_instr *instr)
       tex_dst = ntr_writemask(ntr_temp(c), dst.WriteMask);
 
    struct rc_sub_instruction *inst =
-      rc_sub_instruction(c, tex_opcode, &tex_dst, RC_SATURATE_NONE, &s.srcs[0],
-               s.i > 1 ? &s.srcs[1] : NULL, s.i > 2 ? &s.srcs[2] : NULL);
+      ntr_emit_rc_instruction(c, tex_opcode, &tex_dst, RC_SATURATE_NONE, &s.srcs[0],
+                              s.i > 1 ? &s.srcs[1] : NULL, s.i > 2 ? &s.srcs[2] : NULL);
    inst->TexSrcTarget = target;
    ntr_rc_tex_sampler(c, inst, sampler_index, sampler_reladdr);
    inst->TexSwizzle = RC_SWIZZLE_XYZW;

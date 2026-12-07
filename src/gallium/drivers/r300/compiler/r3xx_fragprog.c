@@ -12,7 +12,6 @@
 #include "r500_fragprog.h"
 #include "radeon_compiler_util.h"
 #include "radeon_dataflow.h"
-#include "radeon_program_alu.h"
 #include "radeon_remove_constants.h"
 #include "radeon_variable.h"
 
@@ -110,9 +109,6 @@ r3xx_compile_fragment_program(struct r300_fragment_program_compiler *c)
    bool dbg = c->Base.Debug & RC_DBG_LOG;
 
    /* Lists of instruction transformations. */
-   struct radeon_program_transformation native_rewrite[] = {{&radeonTransformALU, NULL},
-                                                           {NULL, NULL}};
-
    struct radeon_program_transformation opt_presubtract[] = {{&rc_opt_presubtract, NULL},
                                                              {NULL, NULL}};
 
@@ -121,7 +117,6 @@ r3xx_compile_fragment_program(struct r300_fragment_program_compiler *c)
    struct radeon_compiler_pass fs_list[] = {
       /* NAME                     DUMP PREDICATE        FUNCTION                        PARAM */
       {"transform IF",            1,   is_r500,         r500_transform_IF,              NULL},
-      {"native rewrite",          1,   1,               rc_local_transform,             native_rewrite},
       {"unused channels",         1,   opt,             rc_mark_unused_channels,        NULL},
       {"dataflow optimize",       1,   opt,             rc_optimize,                    NULL},
       {"convert rgb<->alpha",     1,   opt,             rc_convert_rgb_alpha,           NULL},

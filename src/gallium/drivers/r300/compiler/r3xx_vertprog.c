@@ -13,7 +13,6 @@
 #include "radeon_compiler_util.h"
 #include "radeon_dataflow.h"
 #include "radeon_program.h"
-#include "radeon_program_alu.h"
 #include "radeon_regalloc.h"
 #include "radeon_remove_constants.h"
 #include "radeon_swizzle.h"
@@ -756,9 +755,6 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
    bool debug = c->Base.Debug & RC_DBG_LOG;
 
    /* Lists of instruction transformations. */
-   struct radeon_program_transformation alu_rewrite[] = {{&r300_transform_vertex_alu, NULL},
-                                                         {NULL, NULL}};
-
    struct radeon_program_transformation resolve_src_conflicts[] = {
       {&transform_source_conflicts, NULL},
       {NULL, NULL}};
@@ -767,7 +763,6 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
    struct radeon_compiler_pass vs_list[] = {
       /* clang-format off */
       /* NAME                        DUMP PREDICATE FUNCTION                      PARAM */
-      {"native rewrite",             1,   1,        rc_local_transform,           alu_rewrite},
       {"unused channels",            1,   opt,      rc_mark_unused_channels,      NULL},
       {"dataflow optimize",          1,   opt,      rc_optimize,                  NULL},
       {"dead constants",             1,   1,        rc_remove_unused_constants,   &c->code->constants_remap_table},

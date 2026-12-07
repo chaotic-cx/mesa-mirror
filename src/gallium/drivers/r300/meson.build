@@ -74,8 +74,6 @@ files_r300 = files(
   'compiler/radeon_pair_regalloc.c',
   'compiler/radeon_pair_schedule.c',
   'compiler/radeon_pair_translate.c',
-  'compiler/radeon_program_alu.c',
-  'compiler/radeon_program_alu.h',
   'compiler/radeon_program.c',
   'compiler/radeon_program_constants.h',
   'compiler/radeon_program.h',

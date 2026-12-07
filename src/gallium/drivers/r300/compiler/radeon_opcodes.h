@@ -43,9 +43,6 @@ typedef enum {
     * dst.c = d src0.c / dy */
    RC_OPCODE_DDY,
 
-   /** scalar instruction: dst = src0.x*src1.x + src0.y*src1.y */
-   RC_OPCODE_DP2,
-
    /** scalar instruction: dst = src0.x*src1.x + src0.y*src1.y + src2.z */
    RC_OPCODE_DP2A,
 
@@ -153,9 +150,6 @@ typedef enum {
     * to indicate the start of a block of texture instructions that
     * can run simultaneously. */
    RC_OPCODE_BEGIN_TEX,
-
-   /** Stop execution of the shader (GLSL discard) */
-   RC_OPCODE_KILP,
 
    /* Vertex shader CF Instructions */
    RC_ME_PRED_SEQ,
