@@ -226,14 +226,14 @@ op('extract_subspan_info', 2, 'u32',
 # from B2. This would traditionally be written r3 = 𝜙(r1, r2).
 #
 # Phis are not allowed to mix files.
-op('phi_src', 1, 'u1 u16 u32', Props.NO_DEST, ['uint32_t index'])
-op('phi_dst', 0, 'u1 u16 u32')
+op('phi_src', 1, 'u1 u8 u16 u32', Props.NO_DEST, ['uint32_t index'])
+op('phi_dst', 0, 'u1 u8 u16 u32')
 
 # Output from a unit test to prevent dead code elimination.
 op('unit_test', 1, 'u32', Props.NO_DEST)
 
 # Produces a unstable indeterminate value. Undef in LLVM parlance.
-op('undef', 0, 'u1 u16 u32')
+op('undef', 0, 'u1 u8 u16 u32')
 
 op('not', 1, 'u1 u16 u32 s16 s32', Props.CMOD)
 
