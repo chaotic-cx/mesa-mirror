@@ -508,7 +508,8 @@ finish_barrier_internal(wait_ctx& ctx, wait_imm& imm, depctr_wait& depctr, Instr
       /* In non-WGP, the L1 (L0 on GFX10+) cache keeps all memory operations in-order for the same
        * workgroup */
       bool has_vmem_events = events & (event_vmem | event_vmem_store);
-      if (has_vmem_events && (is_vmem || is_barrier) && !ctx.program->wgp_mode) {
+      if (has_vmem_events && (is_vmem || is_barrier) && !ctx.program->wgp_mode &&
+          !ctx.program->has_interwg_memory_barrier[storage_idx]) {
          events &= ~(event_vmem | event_vmem_store);
          vm_vsrc |= is_barrier && ctx.gfx_level >= GFX10;
       }

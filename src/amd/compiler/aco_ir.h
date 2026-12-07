@@ -2337,6 +2337,7 @@ public:
    bool needs_wqm = false;               /* there exists a p_wqm instruction */
    bool needs_fp_mode_insertion = false; /* insert_fp_mode should be run */
    bool has_smem_buffer_or_global_loads = false;
+   bool has_interwg_memory_barrier[storage_count] = {};
    bool has_pops_overlapped_waves_wait = false;
    bool has_color_exports = false;
    bool is_prolog = false;
