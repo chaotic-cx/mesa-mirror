@@ -1164,6 +1164,11 @@ jay_src_alignment(jay_shader *shader, const jay_inst *I, unsigned s)
       a = MAX2(a, 2);
    }
 
+   /* As above more generally for conversions */
+   if (jay_type_is_float_or_64(I->type)) {
+      a = MAX2(a, jay_type_size_bits(I->type) / 16);
+   }
+
    /* Forbid "mov.u16 r114, r16.2<4>:u8". Special src0 restrictions. */
    if (jay_type_size_bits(jay_src_type(I, s)) == 8 &&
        jay_type_size_bits(I->type) > 8 &&
@@ -1199,19 +1204,7 @@ jay_src_alignment(jay_shader *shader, const jay_inst *I, unsigned s)
       a = MAX2(a, I->src[s].file == UGPR ? jay_grf_size_B(shader) / 2 : 2);
    }
 
-   /* If the destination is 64-bit, we need the sources to be aligned. Along
-    * with a suitable partitioning, this ensures only the aligned low half of
-    * a strided register is used, preventing invalid assembly like:
-    *
-    *    mov.s64 g40, g42.1<2>:s32
-    *
-    * ..which would violate the rule:
-    *
-    *    Register Regioning patterns where register data bit location of the LSB
-    *    of the channels are changed between source and destination are not
-    *    supported except for broadcast of a scalar.
-    */
-   return MAX2(a, jay_type_size_bits(I->type) / 16);
+   return a;
 }
 
 unsigned jay_simd_split(const jay_shader *s, const jay_inst *I);
