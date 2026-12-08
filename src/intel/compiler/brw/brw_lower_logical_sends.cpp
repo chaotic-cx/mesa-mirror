@@ -2101,18 +2101,20 @@ static inline void
 lower_btd_logical_64bit_send(const brw_builder &bld, brw_inst *inst)
 {
    const intel_device_info *devinfo = bld.shader->devinfo;
-   const brw_builder ubld = bld.exec_all();
-   brw_reg payload = ubld.vgrf(BRW_TYPE_UB, devinfo->grf_size);
+   const unsigned unit = reg_unit(devinfo);
+   brw_reg payload = retype(brw_allocate_vgrf_units(*bld.shader, unit),
+                            BRW_TYPE_UW);
    brw_reg payload2 = brw_reg();
    unsigned ex_mlen = 0;
    brw_reg global_addr = brw_reg();
    uint8_t opcode;
 
-   /* Stack IDs are always in R1 regardless of whether we're coming from a
-    * bindless shader or a regular compute shader.
+   /* Phase 0 is one GRF of packed U16 stack IDs from R1.
+    * Bits 15:14 of each ID are reserved and must be zero.
+    * For SIMD16, only the first 16 entries are valid.
     */
-   brw_reg stack_ids = retype(payload, BRW_TYPE_UW);
-   bld.MOV(stack_ids, retype(brw_vec8_grf(reg_unit(devinfo), 0), BRW_TYPE_UW));
+   const brw_reg stack_ids_r1 = brw_uw8_grf(unit, 0);
+   bld.AND(payload, stack_ids_r1, brw_imm_uw(0x3fff));
 
    switch (inst->opcode) {
    case SHADER_OPCODE_BTD_SPAWN_LOGICAL: {
@@ -2144,7 +2146,7 @@ lower_btd_logical_64bit_send(const brw_builder &bld, brw_inst *inst)
    send->has_side_effects = true;
    send->is_volatile = false;
    send->sfid = GEN_SFID_BINDLESS_THREAD_DISPATCH;
-   send->mlen = devinfo->grf_size / REG_SIZE;
+   send->mlen = unit;
    send->ex_mlen = ex_mlen;
 
    send->combined_desc = brw_btd_64bit_spawn_desc(devinfo, opcode);
