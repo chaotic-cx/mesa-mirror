@@ -16,21 +16,6 @@ struct match {
    uint8_t shift;
 };
 
-static enum pipe_format
-format_for_bitsize(unsigned bitsize)
-{
-   switch (bitsize) {
-   case 8:
-      return PIPE_FORMAT_R8_UINT;
-   case 16:
-      return PIPE_FORMAT_R16_UINT;
-   case 32:
-      return PIPE_FORMAT_R32_UINT;
-   default:
-      UNREACHABLE("should have been lowered");
-   }
-}
-
 static bool
 pass(struct nir_builder *b, nir_intrinsic_instr *intr, void *data)
 {
@@ -46,7 +31,8 @@ pass(struct nir_builder *b, nir_intrinsic_instr *intr, void *data)
    unsigned bitsize = intr->intrinsic == nir_intrinsic_store_global
                          ? nir_src_bit_size(intr->src[0])
                          : intr->def.bit_size;
-   enum pipe_format format = format_for_bitsize(bitsize);
+   enum pipe_format format =
+      util_format_get_array(UTIL_FORMAT_TYPE_UNSIGNED, bitsize, 1, false, true);
    unsigned format_shift = util_logbase2(util_format_get_blocksize(format));
 
    nir_src *orig_offset = nir_get_io_offset_src(intr);
