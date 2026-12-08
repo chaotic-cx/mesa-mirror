@@ -366,7 +366,8 @@ brw_write_shader_relocs(const struct brw_isa_info *isa,
                         unsigned num_values)
 {
    for (unsigned i = 0; i < bin->num_relocs; i++) {
-      assert(bin->relocs[i].offset % 8 == 0);
+      assert(bin->relocs[i].offset %
+             (bin->relocs[i].type == INTEL_SHADER_RELOC_TYPE_U32 ? 4 : 8) == 0);
       void *dst = program + bin->relocs[i].offset;
       for (unsigned j = 0; j < num_values; j++) {
          if (bin->relocs[i].id == values[j].id) {

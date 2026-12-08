@@ -1186,6 +1186,9 @@ cmd_buffer_emit_rt_dispatch_globals(struct anv_cmd_buffer *cmd_buffer,
 #endif
    };
    GENX(RT_DISPATCH_GLOBALS_pack)(&cmd_buffer->batch, rtdg_state.map, &rtdg);
+#if GFX_VERx10 >= 350
+   anv_rt_apply_ksp64_handler(cmd_buffer->device, rtdg_state.map);
+#endif
 
    return rtdg_state;
 }
@@ -1238,6 +1241,9 @@ cmd_buffer_emit_rt_dispatch_globals_indirect(struct anv_cmd_buffer *cmd_buffer,
       .SWStackSize        = rt->scratch.layout.sw_stack_size / 64,
    };
    GENX(RT_DISPATCH_GLOBALS_pack)(&cmd_buffer->batch, rtdg_state.map, &rtdg);
+#if GFX_VERx10 >= 350
+   anv_rt_apply_ksp64_handler(cmd_buffer->device, rtdg_state.map);
+#endif
 
    struct anv_address rtdg_addr =
       anv_cmd_buffer_temporary_state_address(cmd_buffer, rtdg_state);

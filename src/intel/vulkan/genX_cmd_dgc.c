@@ -632,6 +632,9 @@ preprocess_rt_sequences(struct anv_cmd_buffer *cmd_buffer,
       .SWStackSize        = rt_state->scratch.layout.sw_stack_size / 64,
    };
    GENX(RT_DISPATCH_GLOBALS_pack)(&cmd_buffer->batch, rtdg_state.map, &rtdg);
+#if GFX_VERx10 >= 350
+   anv_rt_apply_ksp64_handler(device, rtdg_state.map);
+#endif
 
    const uint32_t cw_state_size =
          4 * (device->physical->uses_efficient_64bit ?

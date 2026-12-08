@@ -1512,6 +1512,40 @@ genX(write_rt_shader_group)(struct anv_device *device,
                             void *output)
 {
 #if GFX_VERx10 >= 125
+
+#if GFX_VERx10 >= 350
+   if (device->physical->uses_efficient_64bit) {
+      uint64_t handle[BRW_RT_SBT_HANDLE_SIZE / sizeof(uint64_t)] = {0};
+
+      for (unsigned i = 0; i < shader_count; i++) {
+         const struct anv_shader *shader =
+            container_of(shaders[i], const struct anv_shader, vk);
+         const mesa_shader_stage stage = shader->vk.stage;
+
+         if (type == VK_RAY_TRACING_SHADER_GROUP_TYPE_PROCEDURAL_HIT_GROUP_KHR &&
+             stage == MESA_SHADER_ANY_HIT)
+            continue; /* Fused into the intersection shader. */
+
+         const unsigned slot = stage == MESA_SHADER_INTERSECTION ||
+                               stage == MESA_SHADER_ANY_HIT;
+         handle[slot] = anv_rt_pack_ksp64(device,
+            shader->replay_kernel.alloc_size ? shader->replay_kernel : shader->kernel,
+            &shader->bin->info);
+      }
+
+      if (type == VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR &&
+          handle[1] == 0) {
+         const struct anv_shader_internal *null_ahs = device->rt_null_ahs;
+
+         handle[1] = anv_rt_pack_ksp64(device, null_ahs->kernel,
+                                       &null_ahs->bin->info);
+      }
+
+      memcpy(output, handle, sizeof(handle));
+      return;
+   }
+#endif
+
    switch (type) {
    case VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR: {
       assert(shader_count == 1);

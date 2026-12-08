@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "brw_eu.h"
+#include "brw_rt.h"
 #include "brw_shader.h"
 #include "brw_cfg.h"
 #include "common/intel_common.h"
@@ -44,7 +45,7 @@ public:
    int generate_code(const brw_shader &s,
                      struct genisa_stats *stats);
    void add_const_data(void *data, unsigned size);
-   void add_resume_sbt(unsigned num_resume_shaders, uint64_t *sbt);
+   void add_resume_sbt(unsigned num_resume_shaders, uint64_t *sbt, bool efficient_64bit);
    const unsigned *get_assembly();
 
 private:
@@ -2458,7 +2459,7 @@ brw_generator::add_const_data(void *data, unsigned size)
 }
 
 void
-brw_generator::add_resume_sbt(unsigned num_resume_shaders, uint64_t *sbt)
+brw_generator::add_resume_sbt(unsigned num_resume_shaders, uint64_t *sbt, bool efficient_64bit)
 {
    assert(brw_shader_stage_is_bindless(stage));
    if (num_resume_shaders > 0) {
@@ -2473,6 +2474,14 @@ brw_generator::add_resume_sbt(unsigned num_resume_shaders, uint64_t *sbt)
             .offset = (uint32_t)offset,
             .delta = (uint32_t)sbt[i],
          });
+         if (efficient_64bit) {
+            append_reloc({
+               .id = BRW_SHADER_RELOC_INSTRUCTION_BASE_ADDR_HIGH,
+               .type = INTEL_SHADER_RELOC_TYPE_U32,
+               .offset = (uint32_t)offset + 4,
+               .delta = 0,
+            });
+         }
       }
    }
 }
@@ -2724,6 +2733,7 @@ brw_to_binary(const brw_to_binary_params *p)
       assert(brw_shader_stage_is_bindless(stage));
       assert(p->resume_shaders != NULL);
 
+      const bool efficient_64bit = first_shader->key->use_efficient_64bit;
       uint64_t *resume_sbt = ralloc_array(p->params->mem_ctx,
                                           uint64_t, p->num_resume_shaders);
       for (unsigned i = 0; i < p->num_resume_shaders; i++) {
@@ -2735,12 +2745,18 @@ brw_to_binary(const brw_to_binary_params *p)
          brw_to_binary_emit_shader(g, p, shader, NULL, suffix);
          assert(shader->start_offset > 0);
 
-         resume_sbt[i] = brw_bsr(p->compiler->devinfo, shader->start_offset,
-                                 shader->dispatch_width, 0,
-                                 shader->info.grf_used);
+         if (efficient_64bit) {
+            resume_sbt[i] = brw_rt_pack_ksp64(
+               shader->start_offset, shader->dispatch_width,
+               intel_register_blocks(p->compiler->devinfo, shader->info.grf_used));
+         } else {
+            resume_sbt[i] = brw_bsr(p->compiler->devinfo, shader->start_offset,
+                                    shader->dispatch_width, 0,
+                                    shader->info.grf_used);
+         }
       }
 
-      g.add_resume_sbt(p->num_resume_shaders, resume_sbt);
+      g.add_resume_sbt(p->num_resume_shaders, resume_sbt, efficient_64bit);
    }
 
    const nir_shader *nir = p->params->nir;

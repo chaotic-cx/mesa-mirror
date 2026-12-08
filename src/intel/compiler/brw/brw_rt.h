@@ -17,6 +17,19 @@ extern "C" {
 /** Vulkan defines shaderGroupHandleSize = 32 */
 #define BRW_RT_SBT_HANDLE_SIZE 32
 
+/* GFX35 KSP64 stores the address in bits 63:6, the SIMD mode in bit 5,
+ * and the register allocation in bits 3:0. Bit 4 is reserved.
+ * For resume records, addr is the offset before relocation.
+ */
+static inline uint64_t
+brw_rt_pack_ksp64(uint64_t addr, unsigned simd_size, unsigned reg_blocks)
+{
+   assert((addr & 63) == 0);
+   assert(simd_size == 16 || simd_size == 32);
+   assert(reg_blocks < 16);
+   return addr | ((simd_size == 32) << 5) | reg_blocks;
+}
+
 /** RT_DISPATCH_GLOBALS size (see gen_rt.xml) */
 #define BRW_RT_DISPATCH_GLOBALS_SIZE 80
 

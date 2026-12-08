@@ -53,6 +53,7 @@
 #include "blorp/blorp.h"
 #include "compiler/brw/brw_compiler.h"
 #include "compiler/brw/brw_rt.h"
+#include "common/intel_common.h"
 #include "ds/intel_driver_ds.h"
 #include "dev/virtio/intel_virtio.h"
 #include "shaders/libintel_shaders.h"
@@ -5617,6 +5618,30 @@ anv_shader_get_pointer(const struct anv_device *device,
    return device->physical->uses_efficient_64bit ?
       (device->physical->va.shader_heap.addr + shader_alloc->offset) :
       shader_alloc->offset;
+}
+
+static inline uint64_t
+anv_rt_pack_ksp64(const struct anv_device *device, struct anv_shader_alloc kernel,
+                  const struct intel_shader_info *info)
+{
+   assert(device->physical->uses_efficient_64bit);
+   return brw_rt_pack_ksp64(anv_shader_get_pointer(device, &kernel),
+                           info->bs.simd_size,
+                           intel_register_blocks(device->info, info->grf_used));
+}
+
+static inline void
+anv_rt_apply_ksp64_handler(const struct anv_device *device, void *globals)
+{
+   if (!device->physical->uses_efficient_64bit)
+      return;
+
+   const struct anv_shader_internal *handler = device->rt_trivial_return;
+   uint64_t ksp =
+      anv_rt_pack_ksp64(device, handler->kernel, &handler->bin->info);
+
+   /* CallStackHandler occupies DW2:3 in RT_DISPATCH_GLOBALS in both modes. */
+   memcpy((uint32_t *)globals + 2, &ksp, sizeof(ksp));
 }
 
 void anv_shader_init_uuid(struct anv_physical_device *device);
