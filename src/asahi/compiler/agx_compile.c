@@ -27,6 +27,7 @@
 #include "nir_builtin_builder.h"
 #include "nir_intrinsics.h"
 #include "nir_intrinsics_indices.h"
+#include "nir_opcodes.h"
 #include "shader_enums.h"
 
 /* Cache-line align shader programs. This matches the prop compiler. */
@@ -2723,17 +2724,8 @@ agx_calc_stats(agx_context *ctx, unsigned size, struct agx2_stats *stats)
    }
 }
 
-static bool
-agx_lower_sincos_filter(const nir_instr *instr, UNUSED const void *_)
-{
-   if (instr->type != nir_instr_type_alu)
-      return false;
-
-   nir_alu_instr *alu = nir_instr_as_alu(instr);
-   return alu->op == nir_op_fsin || alu->op == nir_op_fcos;
-}
-
-/* Sine and cosine are implemented via the sin_pt_1 and sin_pt_2 opcodes for
+/*
+ * Sine and cosine are implemented via the sin_pt_1 and sin_pt_2 opcodes for
  * heavy lifting. sin_pt_2 implements sinc in the first quadrant, expressed in
  * turns (sin (tau x) / x), while sin_pt_1 implements a piecewise sign/offset
  * fixup to transform a quadrant angle [0, 4] to [-1, 1]. The NIR opcode
@@ -2741,11 +2733,13 @@ agx_lower_sincos_filter(const nir_instr *instr, UNUSED const void *_)
  * need to change units from radians to quadrants modulo turns. Cosine is
  * implemented by shifting by one quadrant: cos(x) = sin(x + tau/4).
  */
-
-static nir_def *
-agx_lower_sincos_impl(struct nir_builder *b, nir_instr *instr, UNUSED void *_)
+static bool
+agx_lower_sincos(nir_builder *b, nir_alu_instr *alu, UNUSED void *_)
 {
-   nir_alu_instr *alu = nir_instr_as_alu(instr);
+   if (alu->op != nir_op_fsin && alu->op != nir_op_fcos)
+      return false;
+
+   b->cursor = nir_before_instr(&alu->instr);
    nir_def *x = nir_mov_alu(b, alu->src[0], 1);
    nir_def *turns = nir_fmul_imm(b, x, M_1_PI * 0.5f);
 
@@ -2753,14 +2747,8 @@ agx_lower_sincos_impl(struct nir_builder *b, nir_instr *instr, UNUSED void *_)
       turns = nir_fadd_imm(b, turns, 0.25f);
 
    nir_def *quadrants = nir_fmul_imm(b, nir_ffract(b, turns), 4.0);
-   return nir_fsin_agx(b, quadrants);
-}
-
-static bool
-agx_lower_sincos(nir_shader *shader)
-{
-   return nir_shader_lower_instructions(shader, agx_lower_sincos_filter,
-                                        agx_lower_sincos_impl, NULL);
+   nir_def_replace(&alu->def, nir_fsin_agx(b, quadrants));
+   return true;
 }
 
 static bool
@@ -3563,7 +3551,8 @@ agx_preprocess_nir(nir_shader *nir)
    NIR_PASS(_, nir, nir_lower_alu);
    NIR_PASS(_, nir, nir_lower_load_const_to_scalar);
    NIR_PASS(_, nir, nir_lower_flrp, 16 | 32 | 64, false);
-   NIR_PASS(_, nir, agx_lower_sincos);
+   NIR_PASS(_, nir, nir_shader_alu_pass, agx_lower_sincos,
+            nir_metadata_control_flow, NULL);
    NIR_PASS(_, nir, nir_shader_intrinsics_pass, agx_lower_front_face,
             nir_metadata_control_flow, NULL);
    NIR_PASS(_, nir, agx_nir_lower_subgroups);
