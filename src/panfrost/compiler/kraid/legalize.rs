@@ -541,8 +541,8 @@ impl Function {
             block.map_instrs(|mut instr| {
                 let mut b = SSAInstrBuilder::new(model, &mut self.ssa_alloc);
                 for src_idx in 0..instr.srcs().len() {
-                    legalize_imm_src(&mut b, &mut instr, src_idx);
                     legalize_fixed_non_ssa(&mut b, &mut instr.op, src_idx);
+                    legalize_imm_src(&mut b, &mut instr, src_idx);
                 }
                 legalize_fau_srcs(&mut b, fau, &mut instr);
                 b.push_instr(instr);
