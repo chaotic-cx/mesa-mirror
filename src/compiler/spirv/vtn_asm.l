@@ -30,7 +30,7 @@ extern YYSTYPE vtn_asm_yylval;
   * becomes $$n.  So this differs slightly from the syntax used in the
   * __asm__() statement.
   */
-"$$"[0-9]+                        vtn_asm_yylval.num = strtol(yytext+1, NULL, 10); return T_PARAM_SSA;
+"$$"[0-9]+                        vtn_asm_yylval.num = strtol(yytext+2, NULL, 10); return T_PARAM_SSA;
 "$"[0-9]+                         vtn_asm_yylval.num = strtol(yytext+1, NULL, 10); return T_PARAM_ARG;
 
 [0-9]*                            vtn_asm_yylval.num = strtoul(yytext, NULL, 0);    return T_INT;
