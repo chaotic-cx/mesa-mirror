@@ -236,6 +236,7 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
       if (!radv_htile_enabled(image, subresource->mipLevel))
          return;
 
+      const bool has_hiz = subresource->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT;
       const bool has_z_compression =
          subresource->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT &&
          radv_layout_is_htile_compressed(device, image, subresource->mipLevel, layout, queue_mask);
@@ -258,7 +259,7 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
             radv_decompress_depth_stencil(cmd_buffer, image, &range, NULL);
             radv_describe_barrier_end(cmd_buffer);
          }
-      } else if (!decompress_before) {
+      } else if (!decompress_before && (has_hiz || has_stencil_compression)) {
          /* Decompression does this for us, so we have to do this only if we don't decompress.
           *
           * Reset HTILE after the caller's dispatch or in parallel with it. Certain HTILE fields
