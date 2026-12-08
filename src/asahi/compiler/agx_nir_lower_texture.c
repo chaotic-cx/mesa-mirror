@@ -88,13 +88,9 @@ lower_tex_crawl(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
 
    nir_def *res;
    if (tex->op == nir_texop_txs) {
-      res =
-         libagx_txs(b, ptr, lod, nir_imm_int(b, nr_comps),
-                    nir_imm_bool(b, tex->sampler_dim == GLSL_SAMPLER_DIM_BUF),
-                    nir_imm_bool(b, tex->sampler_dim == GLSL_SAMPLER_DIM_1D),
-                    nir_imm_bool(b, tex->sampler_dim == GLSL_SAMPLER_DIM_2D),
-                    nir_imm_bool(b, tex->sampler_dim == GLSL_SAMPLER_DIM_CUBE),
-                    nir_imm_bool(b, tex->is_array));
+      res = libagx_txs(b, ptr, lod, nir_imm_int(b, nr_comps),
+                       nir_imm_int(b, tex->sampler_dim),
+                       nir_imm_bool(b, tex->is_array));
    } else if (tex->op == nir_texop_query_levels) {
       res = libagx_texture_levels(b, ptr);
    } else {

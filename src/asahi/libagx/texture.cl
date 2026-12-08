@@ -5,13 +5,13 @@
  */
 #include "asahi/lib/agx_abi.h"
 #include "compiler/libcl/libcl.h"
+#include "compiler/shader_enums.h"
 #include "libagx_intrinsics.h"
 #include <agx_pack.h>
 
 uint3
 libagx_txs(constant struct agx_texture_packed *ptr, uint16_t lod,
-           unsigned nr_comps, bool is_buffer, bool is_1d, bool is_2d,
-           bool is_cube, bool is_array)
+           unsigned nr_comps, enum glsl_sampler_dim dim, bool is_array)
 {
    agx_unpack(NULL, ptr, TEXTURE, d);
 
@@ -25,7 +25,7 @@ libagx_txs(constant struct agx_texture_packed *ptr, uint16_t lod,
    /* Buffer textures are lowered to 2D so the original size is irrecoverable.
     * Instead, we stash it in the software-defined section.
     */
-   if (is_buffer)
+   if (dim == GLSL_SAMPLER_DIM_BUF)
       return d.buffer_size_sw;
 
    /* Load standard dimensions */
@@ -37,11 +37,11 @@ libagx_txs(constant struct agx_texture_packed *ptr, uint16_t lod,
     * TODO: Optimize this, since linear 2D arrays aren't needed for APIs and
     * this just gets used internally for blits.
     */
-   if (is_2d && is_array && d.layout == AGX_LAYOUT_LINEAR)
+   if (dim == GLSL_SAMPLER_DIM_2D && is_array && d.layout == AGX_LAYOUT_LINEAR)
       size.z = d.depth_linear;
 
    /* 1D Arrays have their second component as the layer count */
-   if (is_1d && is_array)
+   if (dim == GLSL_SAMPLER_DIM_1D && is_array)
       size.y = size.z;
 
    /* Adjust for LOD, do not adjust array size */
@@ -56,7 +56,7 @@ libagx_txs(constant struct agx_texture_packed *ptr, uint16_t lod,
    /* Cube maps have equal width and height, we save some instructions by only
     * reading one. Dead code elimination will remove the redundant instructions.
     */
-   if (is_cube)
+   if (dim == GLSL_SAMPLER_DIM_CUBE)
       size.y = size.x;
 
    return size;
