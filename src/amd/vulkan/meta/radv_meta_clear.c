@@ -938,6 +938,8 @@ radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image 
                     enum radv_meta_htile_preserve_flags preserve)
 {
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
+   const struct radv_rendering_state *render = &cmd_buffer->state.render;
+
    assert(!(preserve & (RADV_HTILE_DYNAMIC_ZRANGE_PRECISION)));
    assert(preserve != RADV_HTILE_PRESERVE_ALL);
 
@@ -966,7 +968,8 @@ radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image 
    const uint32_t zmask_mask = preserve & RADV_HTILE_PRESERVE_Z_COMPRESSION ? 0 : ~0;
    const uint32_t zrange_mask = preserve & RADV_HTILE_PRESERVE_HIZ_RANGE ? 0 : ~0;
    const uint32_t smem_mask = preserve & RADV_HTILE_PRESERVE_STENCIL_COMPRESSION ? 0 : ~0;
-   const uint32_t vrs_mask = preserve & RADV_HTILE_PRESERVE_VRS ? 0 : ~0;
+   /* If HTILE contains a bound VRS image, preserve it. */
+   const uint32_t vrs_mask = render->active && (!render->has_image_views || render->vrs_att.iview) ? 0 : ~0;
    uint32_t mask = 0;
 
    // clang-format off
@@ -1119,7 +1122,7 @@ radv_fast_clear_depth(struct radv_cmd_buffer *cmd_buffer, const struct radv_imag
    if (sync_info)
       sync_for_clears(cmd_buffer, sync_info, att_id, false, 0, range.layerCount);
 
-   flush_bits = radv_clear_htile_rmw(cmd_buffer, iview->image, &range, clear_word, RADV_HTILE_PRESERVE_VRS);
+   flush_bits = radv_clear_htile_rmw(cmd_buffer, iview->image, &range, clear_word, 0);
 
    if (handle_zs_aspect_hazard && iview->image->planes[0].surface.has_stencil &&
        !(aspects == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT))) {

@@ -483,7 +483,7 @@ radv_decompress_depth_stencil(struct radv_cmd_buffer *cmd_buffer, struct radv_im
          radv_meta_gang_compute_end(cmd_buffer);
    }
 
-   enum radv_meta_htile_preserve_flags preserve = RADV_HTILE_PRESERVE_VRS | RADV_HTILE_DYNAMIC_ZRANGE_PRECISION;
+   enum radv_meta_htile_preserve_flags preserve = RADV_HTILE_DYNAMIC_ZRANGE_PRECISION;
 
    if (use_draw_based_decompression) {
       /* Z/S decompression via DB always sets the compression bits. */
