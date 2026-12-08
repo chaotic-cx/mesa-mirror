@@ -21,6 +21,11 @@ extern "C" {
 struct radeon_surf;
 enum amd_gfx_level;
 
+struct radv_meta_nir_htile_options {
+   bool masked_clear;
+   bool mask_zbase_conditionally;
+};
+
 nir_builder PRINTFLIKE(2, 3) radv_meta_nir_init_shader(mesa_shader_stage stage, const char *name, ...);
 
 nir_shader *radv_meta_nir_build_vs_generate_vertices(bool layered);
@@ -58,7 +63,7 @@ nir_shader *radv_meta_nir_build_blit2d_copy_fragment_shader_depth_stencil(radv_m
 void radv_meta_nir_build_clear_color_shaders(struct nir_shader **out_vs, struct nir_shader **out_fs,
                                              uint32_t frag_output, bool multiview);
 nir_shader *radv_meta_nir_build_clear_depthstencil_vertex_shader(bool multiview);
-nir_shader *radv_meta_nir_build_clear_htile_mask_shader(bool mask_zbase_conditionally, bool full_mask);
+nir_shader *radv_meta_nir_build_clear_htile_mask_shader(struct radv_meta_nir_htile_options options);
 nir_shader *radv_meta_nir_build_clear_dcc_comp_to_single_shader(bool is_msaa);
 
 nir_shader *radv_meta_nir_build_copy_vrs_htile_shader(enum amd_gfx_level gfx_level, uint32_t gb_addr_config,

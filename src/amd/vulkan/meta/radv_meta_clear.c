@@ -817,26 +817,24 @@ emit_render_ds_clear(struct radv_cmd_buffer *cmd_buffer, VkClearDepthStencilValu
 
 struct radv_clear_htile_mask_key {
    enum radv_meta_object_key_type type;
-   bool mask_zbase_conditionally;
-   bool full_mask;
+   struct radv_meta_nir_htile_options options;
 };
 
 static VkResult
 get_clear_htile_mask_pipeline(struct radv_device *device, VkPipeline *pipeline_out, VkPipelineLayout *layout_out,
-                              bool mask_zbase_conditionally, bool full_mask)
+                              struct radv_meta_nir_htile_options options)
 {
    struct radv_clear_htile_mask_key key;
    memset(&key, 0, sizeof(key));
 
    key.type = RADV_META_OBJECT_KEY_CLEAR_HTILE;
-   key.mask_zbase_conditionally = mask_zbase_conditionally;
-   key.full_mask = full_mask;
+   key.options = options;
 
    VkResult result;
 
    const VkPushConstantRange pc_range = {
       .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-      .size = (mask_zbase_conditionally ? 6 : 4) * 4,
+      .size = (options.mask_zbase_conditionally ? 6 : 4) * 4,
    };
 
    result = vk_meta_get_pipeline_layout(&device->vk, &device->meta_state.device, NULL, &pc_range, &key, sizeof(key),
@@ -850,7 +848,7 @@ get_clear_htile_mask_pipeline(struct radv_device *device, VkPipeline *pipeline_o
       return VK_SUCCESS;
    }
 
-   nir_shader *cs = radv_meta_nir_build_clear_htile_mask_shader(mask_zbase_conditionally, full_mask);
+   nir_shader *cs = radv_meta_nir_build_clear_htile_mask_shader(options);
 
    const VkPipelineShaderStageCreateInfo stage_info = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
@@ -886,9 +884,12 @@ clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *im
    VkPipelineLayout layout;
    VkPipeline pipeline;
    VkResult result;
+   const struct radv_meta_nir_htile_options options = {
+      .masked_clear = htile_mask != 0xffffffff,
+      .mask_zbase_conditionally = value_select_cond_va != 0,
+   };
 
-   result =
-      get_clear_htile_mask_pipeline(device, &pipeline, &layout, value_select_cond_va != 0, htile_mask == 0xffffffff);
+   result = get_clear_htile_mask_pipeline(device, &pipeline, &layout, options);
    if (result != VK_SUCCESS) {
       vk_command_buffer_set_error(&cmd_buffer->vk, result);
       return 0;
