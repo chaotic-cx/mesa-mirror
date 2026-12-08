@@ -7834,7 +7834,7 @@
         "description": "lavapipe: reset blend state independent flag after memset",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "2b1711c8fd75600aa7327470fad81c23173a8a6b",
         "notes": null
