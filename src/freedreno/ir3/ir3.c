@@ -405,6 +405,8 @@ ir3_collect_info(struct ir3_shader_variant *v)
 
    bool in_preamble = false;
    bool has_eq = false;
+   bool has_input = false;
+   bool has_ei = false;
 
    /* Track which registers are currently aliases because they shouldn't be
     * included in the GPR footprint.
@@ -471,9 +473,14 @@ ir3_collect_info(struct ir3_shader_variant *v)
                info->ldp_count += components;
          }
 
-         if ((instr->opc == OPC_BARY_F || instr->opc == OPC_FLAT_B) &&
-             (instr->dsts[0]->flags & IR3_REG_EI))
-            info->last_baryf = info->instrs_count;
+         if (instr->opc == OPC_BARY_F || instr->opc == OPC_FLAT_B) {
+            has_input = true;
+
+            if (instr->dsts[0]->flags & IR3_REG_EI) {
+               info->last_baryf = info->instrs_count;
+               has_ei = true;
+            }
+         }
 
          if ((instr->opc == OPC_NOP) && (instr->flags & IR3_INSTR_EQ)) {
             info->last_helper = info->instrs_count;
@@ -548,6 +555,10 @@ ir3_collect_info(struct ir3_shader_variant *v)
          if (instr->opc == OPC_SHPE)
             in_preamble = false;
       }
+   }
+
+   if (has_input && !has_ei) {
+      info->last_baryf = info->instrs_count;
    }
 
    /* for vertex shader, the inputs are loaded into registers before the shader
