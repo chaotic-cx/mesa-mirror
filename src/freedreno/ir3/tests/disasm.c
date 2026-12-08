@@ -154,6 +154,17 @@ static const struct test {
    INSTR_7XX(47d00007_0408040a, "addh.u32 r1.w, (last)r2.z, (last)(low)r2.x"),
    /* From the a660 computerator tests of addh.u32 and cat.u32. */
    INSTR_6XX(47d0000d_40050004, "addh.u32 r3.y, r1.x, (high)r1.y"),
+   /* From the a750 computerator tests of cat.u32. */
+   INSTR_7XX(47f00008_00050004, "cat.u32 r2.x, (low)r1.x, (low)r1.y"),
+   INSTR_7XX(47f0000b_40054004, "cat.u32 r2.w, (high)r1.x, (high)r1.y"),
+   /* From the a750 computerator tests of cat.u32 with half srcs, which the blob calls cat.u16. */
+   INSTR_7XX(47e00008_000a0008, "cat.u16 r2.x, hr2.x, hr2.z"),
+   INSTR_7XX(47e0000b_000b0009, "cat.u16 r2.w, hr2.y, hr2.w"),
+   INSTR_7XX(47e00808_000a0008, "(nop1) cat.u16 r2.x, hr2.x, hr2.z"),
+   INSTR_7XX(47f00808_00050004, "(nop1) cat.u32 r2.x, (low)r1.x, (low)r1.y"),
+   /* From the a660 computerator tests of cat.u32. */
+   INSTR_6XX(47f0000a_00054004, "cat.u32 r2.z, (high)r1.x, (low)r1.y"),
+   INSTR_6XX(47e0000b_000a0009, "cat.u16 r2.w, hr2.y, hr2.z"),
    INSTR_7XX(4490000c_10534007, "add.f.mul2.lt r3.x, (neg)r1.w, c20.w"),
 
    /* cat3 */

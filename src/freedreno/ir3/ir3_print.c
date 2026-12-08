@@ -188,7 +188,11 @@ print_instr_name(struct log_stream *stream, struct ir3_instruction *instr,
                                 type_name(instr->cat1.dst_type));
       }
    } else {
-      mesa_log_stream_printf(stream, "%s", disasm_a3xx_instr_name(instr->opc));
+      /* Like the disassembler, call the half-src form of cat.u32 cat.u16. */
+      if (instr->opc == OPC_CAT_U32 && (instr->srcs[0]->flags & IR3_REG_HALF))
+         mesa_log_stream_printf(stream, "cat.u16");
+      else
+         mesa_log_stream_printf(stream, "%s", disasm_a3xx_instr_name(instr->opc));
       if (instr->flags & IR3_INSTR_3D)
          mesa_log_stream_printf(stream, ".3d");
       if (instr->flags & IR3_INSTR_A)

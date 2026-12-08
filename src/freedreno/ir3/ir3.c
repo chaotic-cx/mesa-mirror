@@ -2220,6 +2220,9 @@ ir3_cat2_src_mods(struct ir3_compiler *compiler, opc_t opc, unsigned src_n)
    case OPC_ADDH_U32:
       return src_n == 1 ? IR3_REG_HI : 0;
 
+   case OPC_CAT_U32:
+      return IR3_REG_HI;
+
    case OPC_AND_B:
    case OPC_OR_B:
    case OPC_XOR_B:

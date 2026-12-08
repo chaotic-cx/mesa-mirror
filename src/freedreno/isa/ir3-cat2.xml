@@ -512,7 +512,50 @@ SOFTWARE.
 </bitset>
 
 <bitset name="msad" extends="#instruction-cat2-2src">
+	<gen max="599"/>
 	<pattern low="53" high="58">111111</pattern>
+</bitset>
+
+<bitset name="cat.u32" extends="#instruction-cat2-2src">
+	<doc>
+		Concatenates the low or, with (high), the high 16b of src1 and
+		src2 into (src1 &lt;&lt; 16) | src2.  With FULL clear, the srcs are
+		half regs (and there are no (high) bits), but the dst is still full
+		without DST_CONV.  The blob calls that form cat.u16.  Both forms
+		were checked on a750 with computerator.
+	</doc>
+	<gen min="600"/>  <!-- checked on a660 with computerator; the a650 blob disassembler knows it too -->
+	<!--
+		Display the half-src form as cat.u16 like the blob.  The FULL form
+		falls through to the #instruction-cat2-2src displays.
+	 -->
+	<override>
+		<expr>
+			!{FULL} &amp;&amp; (({SRC1_R} != 0) || ({SRC2_R} != 0)) &amp;&amp;
+			({REPEAT} == 0)
+		</expr>
+		<display>
+			{SY}{SS}{JP}(nop{NOP}) {UL}cat.u16 {SAT}{EI}{DST_HALF}{DST}, {SRC1}, {SRC2}
+		</display>
+	</override>
+	<override>
+		<expr>!{FULL}</expr>
+		<display>
+			{SY}{SS}{JP}{REPEAT}{UL}cat.u16 {SAT}{EI}{DST_HALF}{DST}, {SRC1}, {SRC2}
+		</display>
+	</override>
+	<pattern low="53" high="58">111111</pattern>
+	<derived name="DST_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC1_HI" type="bool">
+		<expr>{FULL}</expr>
+	</derived>
+	<derived name="SRC2_HI" type="bool">
+		<expr>{FULL}</expr>
+	</derived>
+	<encode>
+		<!-- The dst is full for both forms. -->
+		<map name="DST_CONV">0</map>
+	</encode>
 </bitset>
 
 </isa>

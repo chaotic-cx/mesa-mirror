@@ -448,6 +448,20 @@ validate_instr(struct ir3_validate_ctx *ctx, struct ir3_instruction *instr)
          validate_assert(ctx, !instr->address);
 
       break;
+   case 2:
+      switch (instr->opc) {
+      case OPC_CAT_U32:
+         /* The srcs are both full or (cat.u16) both half, but the dst is
+          * always full.
+          */
+         validate_assert(ctx, !(instr->dsts[0]->flags & IR3_REG_HALF));
+         validate_assert(ctx, (instr->srcs[0]->flags & IR3_REG_HALF) ==
+                              (instr->srcs[1]->flags & IR3_REG_HALF));
+         break;
+      default:
+         break;
+      }
+      break;
    case 3:
       switch (instr->opc) {
       case OPC_MAD_S24:
