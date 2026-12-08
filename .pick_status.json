@@ -3024,7 +3024,7 @@
         "description": "ttn: respect the nir_images_as_deref cap",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9c90ecf37ffab0978a983e49ecec48faebeb181a",
         "notes": null
