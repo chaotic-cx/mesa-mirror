@@ -628,6 +628,9 @@ radv_meta_nir_build_clear_depthstencil_vertex_shader(bool multiview)
 nir_shader *
 radv_meta_nir_build_clear_htile_mask_shader(struct radv_meta_nir_htile_options options)
 {
+   const bool load_htile = options.masked_clear || options.preserve_hiz_of_cleared_tiles_z_encoding ||
+                           options.preserve_hiz_of_cleared_tiles_zs_encoding;
+
    nir_builder b = radv_meta_nir_init_shader(MESA_SHADER_COMPUTE, "meta_clear_htile_mask");
    b.shader->info.workgroup_size[0] = 64;
 
@@ -659,10 +662,23 @@ radv_meta_nir_build_clear_htile_mask_shader(struct radv_meta_nir_htile_options o
       select_value_zbase0 = nir_ine_imm(&b, select_value_zbase0, 0);
    }
 
-   nir_def *load = options.masked_clear ? nir_load_global(&b, 4, 32, va, .align_mul = 16) : nir_imm_zero(&b, 4, 32);
+   nir_def *load = load_htile ? nir_load_global(&b, 4, 32, va, .align_mul = 16) : nir_imm_zero(&b, 4, 32);
 
    if (options.mask_zbase_conditionally)
       clear_value = nir_bcsel(&b, select_value_zbase0, clear_value_zbase0, clear_value);
+
+   if (options.preserve_hiz_of_cleared_tiles_z_encoding || options.preserve_hiz_of_cleared_tiles_zs_encoding) {
+      /* 8x8 tiles are cleared if zmask == 0. Note that is_cleared_tile is a bvec4. */
+      const uint32_t zmask_bits = (ac_htile_dword){.z.zmask = ~0}.dword;
+      const uint32_t hiz_bits = options.preserve_hiz_of_cleared_tiles_z_encoding
+                                   ? (ac_htile_dword){.z.minz = ~0, .z.maxz = ~0}.dword
+                                   : (ac_htile_dword){.zs.zbase = ~0, .zs.zdelta = ~0}.dword;
+      nir_def *is_cleared_tile = nir_ieq_imm(&b, nir_iand_imm(&b, load, zmask_bits), 0);
+
+      /* If zmask is 0 in the loaded value, unset all hiz bits in the clear value and set those bits in inv_mask. */
+      clear_value = nir_bcsel(&b, is_cleared_tile, nir_iand_imm(&b, clear_value, ~hiz_bits), clear_value);
+      inv_mask = nir_bcsel(&b, is_cleared_tile, nir_ior_imm(&b, inv_mask, hiz_bits), inv_mask);
+   }
 
    /* data = (load & ~htile_mask) | (clear_value & htile_mask) */
    nir_def *data = nir_ior(&b, nir_iand(&b, load, inv_mask), clear_value);

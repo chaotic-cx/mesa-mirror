@@ -24,6 +24,8 @@ enum amd_gfx_level;
 struct radv_meta_nir_htile_options {
    bool masked_clear;
    bool mask_zbase_conditionally;
+   bool preserve_hiz_of_cleared_tiles_z_encoding;
+   bool preserve_hiz_of_cleared_tiles_zs_encoding;
 };
 
 nir_builder PRINTFLIKE(2, 3) radv_meta_nir_init_shader(mesa_shader_stage stage, const char *name, ...);

@@ -874,7 +874,8 @@ get_clear_htile_mask_pipeline(struct radv_device *device, VkPipeline *pipeline_o
 
 static uint32_t
 clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, uint64_t offset, uint64_t size,
-                 uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va)
+                 uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va,
+                 bool preserve_cleared_tiles_zrange)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
@@ -884,9 +885,12 @@ clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *im
    VkPipelineLayout layout;
    VkPipeline pipeline;
    VkResult result;
+   const bool tile_stencil_disabled = radv_image_tile_stencil_disabled(device, image);
    const struct radv_meta_nir_htile_options options = {
       .masked_clear = htile_mask != 0xffffffff,
       .mask_zbase_conditionally = value_select_cond_va != 0,
+      .preserve_hiz_of_cleared_tiles_z_encoding = tile_stencil_disabled && preserve_cleared_tiles_zrange,
+      .preserve_hiz_of_cleared_tiles_zs_encoding = !tile_stencil_disabled && preserve_cleared_tiles_zrange,
    };
 
    result = get_clear_htile_mask_pipeline(device, &pipeline, &layout, options);
@@ -924,13 +928,15 @@ clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *im
 
 static uint32_t
 clear_htile(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, uint64_t offset, uint64_t size,
-            uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va)
+            uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va,
+            bool preserve_cleared_tiles_zrange)
 {
-   if (htile_mask == UINT32_MAX && !value_select_cond_va) {
+   if (htile_mask == UINT32_MAX && !value_select_cond_va && !preserve_cleared_tiles_zrange) {
       /* Use a regular memory fill. */
       return radv_fill_image(cmd_buffer, image, offset, size, htile_value);
    } else {
-      return clear_htile_mask(cmd_buffer, image, offset, size, htile_value, htile_mask, value_select_cond_va);
+      return clear_htile_mask(cmd_buffer, image, offset, size, htile_value, htile_mask, value_select_cond_va,
+                              preserve_cleared_tiles_zrange);
    }
 }
 
@@ -1445,6 +1451,8 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
       range->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT && !(flags & RADV_HTILE_PRESERVE_HIZ_RANGE) &&
       flags & RADV_HTILE_DYNAMIC_ZRANGE_PRECISION && radv_image_has_tc_compat_zrange_metadata(device, image) &&
       radv_tc_compat_htile_enabled(image, range->baseMipLevel);
+   const bool preserve_cleared_tiles_zrange =
+      flags & RADV_HTILE_PRESERVE_HIZ_OF_CLEARED_TILES && !(flags & RADV_HTILE_PRESERVE_HIZ_RANGE);
    const uint32_t layer_count = vk_image_subresource_layer_count(&image->vk, range);
    uint32_t level_count = vk_image_subresource_level_count(&image->vk, range);
    uint32_t flush_bits = 0;
@@ -1460,16 +1468,18 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
    if (!htile_mask)
       return 0;
 
-   const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER && (htile_mask != UINT32_MAX || zrange_precision_wa);
+   const bool use_gang = cmd_buffer->qf == RADV_QUEUE_TRANSFER &&
+                         (htile_mask != UINT32_MAX || zrange_precision_wa || preserve_cleared_tiles_zrange);
 
    /* Invalidate the VMEM cache for read-modify-write HTILE clears because HTILE could be cached in VMEM
     * from previous such clears, causing VMEM loads to return stale values. This happens when HTILE bits
     * of depth and stencil are cleared separately - when clearing stencil bits, stale depth bits predating
     * the depth bits clear could be returned from the VMEM cache.
     */
-   cmd_buffer->state.flush_bits |=
-      radv_dst_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                            htile_mask != UINT32_MAX ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image, range);
+   cmd_buffer->state.flush_bits |= radv_dst_access_flush(
+      cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+      htile_mask != UINT32_MAX || preserve_cleared_tiles_zrange ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT : 0, 0, image,
+      range);
 
    if (use_gang && !radv_meta_gang_compute_begin(cmd_buffer))
       return 0;
@@ -1496,7 +1506,8 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
                continue;
 
             flush_bits |= clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
-                                      zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, level) : 0);
+                                      zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, level) : 0,
+                                      preserve_cleared_tiles_zrange);
          }
       }
    } else {
@@ -1504,8 +1515,9 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
       uint64_t htile_offset =
          image->planes[0].surface.meta_offset + image->planes[0].surface.meta_slice_size * range->baseArrayLayer;
 
-      flush_bits = clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
-                               zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, 0) : 0);
+      flush_bits =
+         clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
+                     zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, 0) : 0, preserve_cleared_tiles_zrange);
    }
 
    if (use_gang)

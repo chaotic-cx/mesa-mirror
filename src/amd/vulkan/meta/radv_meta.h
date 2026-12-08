@@ -145,6 +145,12 @@ enum radv_meta_htile_preserve_flags {
    /* Implied when the stencil aspect bit is not set. */
    RADV_HTILE_PRESERVE_STENCIL_COMPRESSION = BITFIELD_BIT(2),
 
+   /* Whether the Z range of cleared tiles should not be changed by HTILE RMW clears.
+    * If HTILE is TC-compatible, expanding the Z range of cleared tiles can flip the clear value
+    * between 0 and 1, as described in ac_descriptors.h.
+    */
+   RADV_HTILE_PRESERVE_HIZ_OF_CLEARED_TILES = BITFIELD_BIT(3),
+
    /* Whether ZRANGE_PRECISION can be dynamic. If not set, it's assumed that ZRANGE_PRECISION == 1.
     * It only affects images where radv_image_has_tc_compat_zrange_metadata is true.
     * Only allowed to be passed to radv_clear_htile_rmw_to_uncompressed.
