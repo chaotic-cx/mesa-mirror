@@ -32,8 +32,7 @@
 #include <fcntl.h>
 #endif
 
-#include <time.h>
-
+#include "os_time.h"
 #include "rand_xor.h"
 
 /* Super fast random number generator.
@@ -85,5 +84,5 @@ s_rand_xorshift128plus(uint64_t seed[2], bool randomised_seed)
 #endif
 
    seed[0] = 0x3bffb83978e24f88;
-   seed[1] = time(NULL);
+   seed[1] = os_time_get_nano();
 }
