@@ -150,7 +150,7 @@ libagx_twiddle_coordinates(ushort2 coord, uint16_t tile_w_px,
 uint64_t
 libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
                            uint4 coord, uint sample_idx,
-                           uint bytes_per_sample_B, bool is_1d, bool is_msaa,
+                           uint bytes_per_sample_B, enum glsl_sampler_dim dim,
                            bool is_layered, bool return_index)
 {
    agx_unpack(NULL, ptr, PBE, d);
@@ -162,11 +162,11 @@ libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
     * buffer path, for 1D arrays.)
     */
    uint total_px;
-   if (is_1d) {
+   if (dim == GLSL_SAMPLER_DIM_1D) {
       total_px = coord.x;
    } else {
       uint aligned_width_px;
-      if (is_msaa) {
+      if (dim == GLSL_SAMPLER_DIM_MS) {
          aligned_width_px = d.aligned_width_msaa_sw;
       } else {
          uint width_px = max(d.width >> d.level, 1u);
@@ -178,10 +178,10 @@ libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
                                     d.tile_height_sw, aligned_width_px);
    }
 
-   uint samples_log2 = is_msaa ? d.sample_count_log2_sw : 0;
+   uint samples_log2 = dim == GLSL_SAMPLER_DIM_MS ? d.sample_count_log2_sw : 0;
 
    if (is_layered) {
-      total_px += coord[is_1d ? 1 : 2] *
+      total_px += coord[dim == GLSL_SAMPLER_DIM_1D ? 1 : 2] *
                   ((d.layer_stride_sw / bytes_per_sample_B) >> samples_log2);
    }
 
@@ -190,7 +190,7 @@ libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
    if (return_index)
       return total_sa;
    else
-      return (d.buffer + (is_msaa ? 0 : d.level_offset_sw)) +
+      return (d.buffer + (dim == GLSL_SAMPLER_DIM_MS ? 0 : d.level_offset_sw)) +
              (uint64_t)total_sa * bytes_per_sample_B;
 }
 
