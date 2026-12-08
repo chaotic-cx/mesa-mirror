@@ -473,7 +473,7 @@ ir3_collect_info(struct ir3_shader_variant *v)
                info->ldp_count += components;
          }
 
-         if (instr->opc == OPC_BARY_F || instr->opc == OPC_FLAT_B) {
+         if (is_input(instr)) {
             has_input = true;
 
             if (instr->dsts[0]->flags & IR3_REG_EI) {
