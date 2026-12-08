@@ -2670,7 +2670,7 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       assert(cs);
       unsigned c = nir_intrinsic_component(intr);
       jay_def raw = nj->payload.cs.local_invocation_ids[c];
-      unsigned count = intr->def.divergent ? s->dispatch_width / 2 : 1;
+      unsigned count = intr->def.divergent ? s->dispatch_width : 1;
       jay_def packed = jay_extract_range(raw, 0, count);
       jay_CVT(b, JAY_TYPE_U32, dst, packed, JAY_TYPE_U16, JAY_ROUND, 0);
       break;
@@ -4462,8 +4462,10 @@ setup_compute_payload(struct nir_to_jay_state *nj, struct payload_builder *p)
       nj->payload.u1 = read_vector_payload(p, UGPR, jay_ugpr_per_grf(nj->s));
 
    u_foreach_bit(axis, nj->s->info.cs.generate_local_id) {
-      nj->payload.cs.local_invocation_ids[axis] =
-         read_vector_payload(p, UGPR, jay_ugpr_per_grf(nj->s));
+      jay_def def = jay_alloc_def(p->b, UGPR, 16, jay_ugpr_per_grf(nj->s) * 2);
+      jay_PRELOAD(p->b, def, p->offsets[UGPR]);
+      p->offsets[UGPR] += jay_ugpr_per_grf(nj->s);
+      nj->payload.cs.local_invocation_ids[axis] = def;
    }
 
    for (unsigned i = 0; i < jay_ugpr_per_grf(nj->s); ++i) {
