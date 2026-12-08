@@ -142,64 +142,6 @@ r500_transform_IF(struct radeon_compiler *c, void *user)
    }
 }
 
-static int
-r500_swizzle_is_native(rc_opcode opcode, struct rc_src_register reg)
-{
-   unsigned int relevant;
-   int i;
-
-   if (opcode == RC_OPCODE_TEX || opcode == RC_OPCODE_TXB || opcode == RC_OPCODE_TXP ||
-       opcode == RC_OPCODE_TXD || opcode == RC_OPCODE_TXL || opcode == RC_OPCODE_KIL) {
-      if (reg.Abs)
-         return 0;
-
-      /* Texture coordinates can be only read from temporary file,
-       * input is just a temporary with varying in it.
-       */
-      if (reg.File != RC_FILE_TEMPORARY && reg.File != RC_FILE_INPUT)
-         return 0;
-
-      if (opcode == RC_OPCODE_KIL && (reg.Swizzle != RC_SWIZZLE_XYZW || reg.Negate != RC_MASK_NONE))
-         return 0;
-
-      for (i = 0; i < 4; ++i) {
-         unsigned int swz = GET_SWZ(reg.Swizzle, i);
-         if (swz == RC_SWIZZLE_UNUSED) {
-            reg.Negate &= ~(1 << i);
-            continue;
-         }
-         if (swz >= 4)
-            return 0;
-      }
-
-      if (reg.Negate)
-         return 0;
-
-      return 1;
-   } else if (opcode == RC_OPCODE_DDX || opcode == RC_OPCODE_DDY) {
-      /* DDX/MDH and DDY/MDV explicitly ignore incoming swizzles;
-       * if it doesn't fit perfectly into a .xyzw case... */
-      if (reg.Swizzle == RC_SWIZZLE_XYZW && !reg.Abs && !reg.Negate)
-         return 1;
-
-      return 0;
-   } else {
-      /* ALU instructions support almost everything */
-      relevant = 0;
-      for (i = 0; i < 3; ++i) {
-         unsigned int swz = GET_SWZ(reg.Swizzle, i);
-         if (swz != RC_SWIZZLE_UNUSED && swz != RC_SWIZZLE_ZERO)
-            relevant |= 1 << i;
-      }
-      if ((reg.Negate & relevant) && ((reg.Negate & relevant) != relevant))
-         return 0;
-
-      return 1;
-   }
-}
-
-const struct rc_swizzle_caps r500_swizzle_caps = {.IsNative = r500_swizzle_is_native};
-
 static char *
 toswiz(int swiz_val)
 {

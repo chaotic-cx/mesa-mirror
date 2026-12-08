@@ -11,7 +11,6 @@
 
 struct radeon_compiler;
 struct rc_instruction;
-struct rc_swizzle_caps;
 struct rc_src_register;
 struct rc_pair_instruction_arg;
 struct rc_pair_instruction_source;

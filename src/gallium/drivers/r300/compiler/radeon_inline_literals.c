@@ -139,7 +139,7 @@ rc_inline_literals(struct radeon_compiler *c, void *user)
 
          src_reg.File = RC_FILE_INLINE;
          src_reg.Index = r300_float;
-         if (!use_literal || !c->SwizzleCaps->IsNative(inst->U.I.Opcode, src_reg)) {
+         if (!use_literal || !rc_swizzle_is_native(c, inst->U.I.Opcode, src_reg)) {
             continue;
          }
          inst->U.I.SrcReg[src_idx] = src_reg;

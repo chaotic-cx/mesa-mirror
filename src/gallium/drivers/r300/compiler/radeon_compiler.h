@@ -20,8 +20,6 @@
 #define RC_MATH_IEEE 0x01
 #define RC_MATH_FF   0x02
 
-struct rc_swizzle_caps;
-
 enum rc_program_type { RC_VERTEX_PROGRAM,
                        RC_FRAGMENT_PROGRAM,
                        RC_NUM_PROGRAM_TYPES };
@@ -76,14 +74,6 @@ struct radeon_compiler {
 
    /* Math compatibility mode, for some PVS opcodes and for multiply by zero rules on R5xx */
    unsigned math_rules : 2;
-
-   /**
-    * Variables used internally, not be touched by callers
-    * of the compiler
-    */
-   /*@{*/
-   const struct rc_swizzle_caps *SwizzleCaps;
-   /*@}*/
 };
 
 void rc_init(struct radeon_compiler *c, const struct rc_regalloc_state *rs);

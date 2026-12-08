@@ -24,7 +24,7 @@ get_swizzle_split(struct radeon_compiler *c, struct rc_src_register src, uint8_t
    }
 
    phases[0] = mask;
-   if (!mask || c->SwizzleCaps->IsNative(RC_OPCODE_MOV, src))
+   if (!mask || rc_swizzle_is_native(c, RC_OPCODE_MOV, src))
       return mask != 0;
 
    /* A native pair leaves one RGB component for a second MOV. Alpha can
@@ -37,7 +37,7 @@ get_swizzle_split(struct radeon_compiler *c, struct rc_src_register src, uint8_t
 
       struct rc_src_register pair = src;
       SET_SWZ(pair.Swizzle, chan, RC_SWIZZLE_UNUSED);
-      if (c->SwizzleCaps->IsNative(RC_OPCODE_MOV, pair)) {
+      if (rc_swizzle_is_native(c, RC_OPCODE_MOV, pair)) {
          phases[0] &= ~bit;
          phases[1] = bit;
          return 2;
@@ -469,7 +469,7 @@ try_splitting_single_channel(struct radeon_compiler *c, struct rc_instruction *i
       for (unsigned src = 0; src < opcode->NumSrcRegs; ++src) {
          struct rc_src_register *reg = &new_inst->U.I.SrcReg[src];
 
-         if (!c->SwizzleCaps->IsNative(new_inst->U.I.Opcode, *reg))
+         if (!rc_swizzle_is_native(c, new_inst->U.I.Opcode, *reg))
             valid_swizzles = false;
       }
 
@@ -582,7 +582,7 @@ rc_dataflow_swizzles(struct radeon_compiler *c, void *user)
        */
       for (src = 0; src < opcode->NumSrcRegs; ++src) {
          struct rc_src_register *reg = &inst->U.I.SrcReg[src];
-         if (c->SwizzleCaps->IsNative(inst->U.I.Opcode, *reg)) {
+         if (rc_swizzle_is_native(c, inst->U.I.Opcode, *reg)) {
             continue;
          }
          if (!c->is_r500 && c->Program.Constants.Count < R300_PFS_NUM_CONST_REGS &&

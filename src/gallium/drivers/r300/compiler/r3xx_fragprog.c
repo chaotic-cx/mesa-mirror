@@ -8,7 +8,6 @@
 #include <stdio.h>
 
 #include "r300_fragprog.h"
-#include "r300_fragprog_swizzle.h"
 #include "r500_fragprog.h"
 #include "radeon_compiler_util.h"
 #include "radeon_dataflow.h"
@@ -134,7 +133,6 @@ r3xx_compile_fragment_program(struct r300_fragment_program_compiler *c)
    /* clang-format on */
 
    c->Base.type = RC_FRAGMENT_PROGRAM;
-   c->Base.SwizzleCaps = c->Base.is_r500 ? &r500_swizzle_caps : &r300_swizzle_caps;
 
    rc_run_compiler(&c->Base, fs_list);
 

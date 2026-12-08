@@ -8,6 +8,7 @@
 #include "r300_fragprog_swizzle.h"
 #include "radeon_compiler.h"
 #include "radeon_dataflow.h"
+#include "radeon_swizzle.h"
 
 #include "util/u_math.h"
 /**
@@ -427,7 +428,7 @@ rc_inst_can_use_presub(struct radeon_compiler *c, struct rc_instruction *inst,
 
    struct rc_src_register test_reg = *replace_reg;
    test_reg.File = RC_FILE_PRESUB;
-   if (!c->SwizzleCaps->IsNative(info->Opcode, test_reg)) {
+   if (!rc_swizzle_is_native(c, info->Opcode, test_reg)) {
       return 0;
    }
 

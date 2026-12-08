@@ -276,7 +276,7 @@ constant_folding(struct radeon_compiler *c, struct rc_instruction *inst)
       }
 
       /* don't make the swizzle worse */
-      if (!c->SwizzleCaps->IsNative(inst->U.I.Opcode, newsrc))
+      if (!rc_swizzle_is_native(c, inst->U.I.Opcode, newsrc))
          continue;
 
       inst->U.I.SrcReg[src] = newsrc;
@@ -436,7 +436,7 @@ is_presub_candidate(struct radeon_compiler *c, struct rc_instruction *inst)
          return 0;
 
       src.File = RC_FILE_PRESUB;
-      if (!c->SwizzleCaps->IsNative(inst->U.I.Opcode, src) &&
+      if (!rc_swizzle_is_native(c, inst->U.I.Opcode, src) &&
           inst->U.I.SrcReg[i].File != RC_FILE_NONE)
          return 0;
    }
@@ -921,7 +921,7 @@ merge_movs_cmp(struct radeon_compiler *c, struct rc_instruction *inst, struct rc
    for (unsigned i = 0; i < 2; i++) {
       if (alu[i]->WriteALUResult || alu[i]->PreSub.Opcode != RC_PRESUB_NONE ||
           alu[i]->Omod != RC_OMOD_MUL_1 ||
-          !c->SwizzleCaps->IsNative(RC_OPCODE_CMP, alu[i]->SrcReg[0]))
+          !rc_swizzle_is_native(c, RC_OPCODE_CMP, alu[i]->SrcReg[0]))
          return false;
 
       /* Keep unselected source components unused. */
@@ -974,7 +974,7 @@ merge_movs(struct radeon_compiler *c, struct rc_instruction *inst, struct rc_ins
          src = cur->U.I.SrcReg[0];
       src.Swizzle = merge_swizzles(cur->U.I.SrcReg[0].Swizzle, inst->U.I.SrcReg[0].Swizzle);
       src.Negate = merge_negates(inst->U.I.SrcReg[0], cur->U.I.SrcReg[0]);
-      if (c->SwizzleCaps->IsNative(RC_OPCODE_MOV, src)) {
+      if (rc_swizzle_is_native(c, RC_OPCODE_MOV, src)) {
          cur->U.I.DstReg.WriteMask |= orig_dst_wmask;
          cur->U.I.SrcReg[0] = src;
          rc_remove_instruction(inst);
@@ -996,7 +996,7 @@ merge_movs(struct radeon_compiler *c, struct rc_instruction *inst, struct rc_ins
       src.Negate = merge_negates(inst->U.I.SrcReg[0], cur->U.I.SrcReg[0]);
       src.Swizzle = merge_swizzles(cur->U.I.SrcReg[0].Swizzle, inst->U.I.SrcReg[0].Swizzle);
 
-      if (c->SwizzleCaps->IsNative(RC_OPCODE_MOV, src)) {
+      if (rc_swizzle_is_native(c, RC_OPCODE_MOV, src)) {
          cur->U.I.DstReg.WriteMask |= orig_dst_wmask;
          cur->U.I.SrcReg[0] = src;
          rc_remove_instruction(inst);
@@ -1019,8 +1019,8 @@ merge_movs(struct radeon_compiler *c, struct rc_instruction *inst, struct rc_ins
 
    src0.Swizzle = fill_swizzle(src0.Swizzle, wmask, RC_SWIZZLE_ZERO);
    src1.Swizzle = fill_swizzle(src1.Swizzle, wmask, RC_SWIZZLE_ZERO);
-   if (!c->SwizzleCaps->IsNative(RC_OPCODE_ADD, src0) ||
-       !c->SwizzleCaps->IsNative(RC_OPCODE_ADD, src1))
+   if (!rc_swizzle_is_native(c, RC_OPCODE_ADD, src0) ||
+       !rc_swizzle_is_native(c, RC_OPCODE_ADD, src1))
       return false;
 
    cur->U.I.DstReg.WriteMask = wmask;
@@ -1072,8 +1072,8 @@ merge_mov_add_mul(struct radeon_compiler *c, struct rc_instruction *inst1,
       unsigned int swz = is_mul ? RC_SWIZZLE_ONE : RC_SWIZZLE_ZERO;
       other_src.Swizzle = fill_swizzle(other_src.Swizzle, wmask, swz);
 
-      if (!c->SwizzleCaps->IsNative(RC_OPCODE_ADD, shared_src) ||
-          !c->SwizzleCaps->IsNative(RC_OPCODE_ADD, other_src))
+      if (!rc_swizzle_is_native(c, RC_OPCODE_ADD, shared_src) ||
+          !rc_swizzle_is_native(c, RC_OPCODE_ADD, other_src))
          return 0;
 
       inst2->U.I.Opcode = inst->U.I.Opcode;
@@ -1102,9 +1102,9 @@ merge_mov_add_mul(struct radeon_compiler *c, struct rc_instruction *inst1,
       src0.Swizzle = fill_swizzle(src0.Swizzle, wmask, RC_SWIZZLE_ONE);
       src1.Swizzle = fill_swizzle(src1.Swizzle, wmask, is_mul ? RC_SWIZZLE_ZERO : RC_SWIZZLE_ONE);
       src2.Swizzle = fill_swizzle(src2.Swizzle, wmask, RC_SWIZZLE_ZERO);
-      if (!c->SwizzleCaps->IsNative(RC_OPCODE_MAD, src0) ||
-          !c->SwizzleCaps->IsNative(RC_OPCODE_MAD, src1) ||
-          !c->SwizzleCaps->IsNative(RC_OPCODE_MAD, src2))
+      if (!rc_swizzle_is_native(c, RC_OPCODE_MAD, src0) ||
+          !rc_swizzle_is_native(c, RC_OPCODE_MAD, src1) ||
+          !rc_swizzle_is_native(c, RC_OPCODE_MAD, src2))
          return 0;
 
       inst2->U.I.Opcode = RC_OPCODE_MAD;
@@ -1193,9 +1193,9 @@ merge_mov_mad(struct radeon_compiler *c, struct rc_instruction *inst1, struct rc
       return false;
    }
 
-   if (!c->SwizzleCaps->IsNative(RC_OPCODE_MAD, src[0]) ||
-       !c->SwizzleCaps->IsNative(RC_OPCODE_MAD, src[1]) ||
-       !c->SwizzleCaps->IsNative(RC_OPCODE_MAD, src[2]))
+   if (!rc_swizzle_is_native(c, RC_OPCODE_MAD, src[0]) ||
+       !rc_swizzle_is_native(c, RC_OPCODE_MAD, src[1]) ||
+       !rc_swizzle_is_native(c, RC_OPCODE_MAD, src[2]))
       return false;
 
    inst2->U.I.Opcode = RC_OPCODE_MAD;
@@ -1421,7 +1421,7 @@ copy_propagate_constant_swizzle(struct radeon_compiler *c, struct rc_instruction
             new_src.Swizzle = new_swizzle;
             if (!new_src.Abs)
                new_src.Negate ^= negate;
-            if (!c->SwizzleCaps->IsNative(cur->U.I.Opcode, new_src))
+            if (!rc_swizzle_is_native(c, cur->U.I.Opcode, new_src))
                continue;
 
             cur->U.I.SrcReg[src] = new_src;

@@ -18,6 +18,7 @@
 #include "radeon_compiler_util.h"
 #include "radeon_dataflow.h"
 #include "radeon_regalloc.h"
+#include "radeon_swizzle.h"
 #include "radeon_variable.h"
 
 static void
@@ -120,7 +121,7 @@ variable_get_class_read_cb(void *userdata, struct rc_instruction *inst,
 
    assert(inst->Type == RC_INSTRUCTION_PAIR);
    /* The opcode is unimportant, we can't have TEX here. */
-   if (!d->c->SwizzleCaps->IsNative(RC_OPCODE_MAD, reg)) {
+   if (!rc_swizzle_is_native(d->c, RC_OPCODE_MAD, reg)) {
       *d->can_change_writemask = 0;
    }
 }

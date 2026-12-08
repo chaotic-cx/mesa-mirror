@@ -15,7 +15,6 @@
 #include "radeon_program.h"
 #include "radeon_regalloc.h"
 #include "radeon_remove_constants.h"
-#include "radeon_swizzle.h"
 
 #include "util/compiler.h"
 
@@ -740,19 +739,6 @@ resolve_source_conflicts(struct radeon_compiler *c, void *user)
       resolve_instruction_source_conflicts(c, inst);
 }
 
-static int
-swizzle_is_native(rc_opcode opcode, struct rc_src_register reg)
-{
-   (void)opcode;
-   (void)reg;
-
-   return 1;
-}
-
-const struct rc_swizzle_caps r300_vertprog_swizzle_caps = {
-   .IsNative = &swizzle_is_native,
-};
-
 void
 r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
 {
@@ -778,7 +764,6 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
    /* clang-format on */
 
    c->Base.type = RC_VERTEX_PROGRAM;
-   c->Base.SwizzleCaps = &r300_vertprog_swizzle_caps;
 
    rc_run_compiler(&c->Base, vs_list);
 
