@@ -4828,6 +4828,8 @@ jay_setup_payload(struct nir_to_jay_state *nj)
 
    const struct intel_push_layout *push_layout = &s->params->push_layout;
    jay_def mask = nj->payload.push_data[push_layout->push_reg_mask_param];
+   jay_def mask_v2i16 = jay_alloc_def(b, UGPR, 16, 2);
+   jay_UNPACK(b, mask_v2i16, mask);
    unsigned simd = b->shader->dispatch_width;
 
    /* To handle robustness, we need to zero some pushed data depending on a
@@ -4843,7 +4845,8 @@ jay_setup_payload(struct nir_to_jay_state *nj)
    u_foreach_bit(r, push_layout->robust_ubo_ranges) {
       unsigned sz_W = push_layout->push_sizes[r] / 4;
 
-      jay_def limit_16B = jay_CVT_u32(b, mask, JAY_TYPE_U8, JAY_ROUND, r);
+      jay_def limit_16B = jay_CVT_u32(b, jay_extract(mask_v2i16, r / 2),
+                                      JAY_TYPE_U8, JAY_ROUND, r % 2);
       jay_def limit_4B = jay_SHL_u32(b, limit_16B, 2);
       jay_def bitmask = jay_BFI1_u32(b, limit_4B, 0);
 
