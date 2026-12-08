@@ -87,7 +87,8 @@ analyze_per_inst(jay_shader *shader, unsigned base_split)
             } else if (x.file == GPR && i >= 0) {
                local.gpr[assumed_stride(shader, I, i)] +=
                   MAX2(size, jay_src_alignment(shader, I, i));
-            } else if (x.file == GPR) {
+            } else if (x.file == GPR && I->op != JAY_OPCODE_UNPACK) {
+               /* Unpack will get coalesced away into the stride-4 region */
                local.gpr[assumed_stride(shader, I, i)] +=
                   MAX2(size, jay_dst_alignment(shader, I));
             }
@@ -495,7 +496,7 @@ jay_partition_grf(jay_shader *shader)
     */
    unsigned counts[3] = { 0 };
    jay_foreach_inst_in_shader(shader, block, I) {
-      if (I->dst.file == GPR) {
+      if (I->dst.file == GPR && I->op != JAY_OPCODE_UNPACK) {
          if (I->type == JAY_TYPE_F16) {
             /* Give fp16 more breathing room given the constraints on it */
             counts[JAY_STRIDE_2] += jay_num_regs(I->dst) * 4;
