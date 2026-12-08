@@ -402,6 +402,7 @@ SOFTWARE.
 </bitset>
 
 <bitset name="mull.u" extends="#instruction-cat2-2src">
+	<!-- modifier bits do nothing on a750. -->
 	<pattern low="53" high="58">110010</pattern>
 </bitset>
 
