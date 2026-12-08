@@ -3084,7 +3084,7 @@
         "description": "noop: finalize_nir is optional",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "fb04e5da97d904ab1dc7e0182bcba77071bbe340",
         "notes": null
