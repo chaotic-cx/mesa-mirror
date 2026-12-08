@@ -91,8 +91,26 @@ hgl_st_framebuffer_validate_textures(struct pipe_frontend_drawable *drawable,
 	if (buffer->width != width || buffer->height != height) {
 		TRACE("validate_textures: size changed: %d, %d -> %d, %d\n",
 			buffer->width, buffer->height, width, height);
-		for (i = 0; i < ST_ATTACHMENT_COUNT; i++)
+
+		/* The front buffer may still be attached to the window. Move it
+		 * aside so it stays alive until a new frame has been presented.
+		 */
+		if (buffer->textures[ST_ATTACHMENT_FRONT_LEFT] != NULL) {
+			if (buffer->stale_front == NULL) {
+				buffer->stale_front =
+					buffer->textures[ST_ATTACHMENT_FRONT_LEFT];
+				buffer->textures[ST_ATTACHMENT_FRONT_LEFT] = NULL;
+			} else {
+				pipe_resource_reference(
+					&buffer->textures[ST_ATTACHMENT_FRONT_LEFT], NULL);
+			}
+		}
+
+		for (i = 0; i < ST_ATTACHMENT_COUNT; i++) {
+			if (i == ST_ATTACHMENT_FRONT_LEFT)
+				continue;
 			pipe_resource_reference(&buffer->textures[i], NULL);
+		}
 	}
 
 	memset(&templat, 0, sizeof(templat));
@@ -242,6 +260,7 @@ hgl_destroy_st_framebuffer(struct hgl_buffer *buffer)
 	int i;
 	for (i = 0; i < ST_ATTACHMENT_COUNT; i++)
 		pipe_resource_reference(&buffer->textures[i], NULL);
+	pipe_resource_reference(&buffer->stale_front, NULL);
 
 	FREE(buffer);
 }

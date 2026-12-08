@@ -46,6 +46,7 @@
 #include "pipe/p_defines.h"
 #include "state_tracker/st_context.h"
 #include "util/u_atomic.h"
+#include "util/u_inlines.h"
 #include "mesa/glapi/glapi/glapi.h"
 
 #include "hgl/hgl_sw_winsys.h"
@@ -242,6 +243,13 @@ haiku_swap_buffers(struct _egl_display *disp, struct _egl_surface *surf)
       screen->flush_frontbuffer(screen, st->pipe, backBuffer, 0, 0,
                                 buffer->winsysContext, 1, NULL);
       std::swap(frontBuffer, backBuffer);
+
+      /* The new frame is on screen now, so the front buffer from before
+       * the resize can finally be released.
+       */
+      if (buffer->stale_front != NULL)
+         pipe_resource_reference(&buffer->stale_front, NULL);
+
       p_atomic_inc(&buffer->base.stamp);
    }
 

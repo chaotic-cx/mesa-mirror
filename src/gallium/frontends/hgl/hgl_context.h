@@ -57,6 +57,11 @@ struct hgl_buffer
 
 	enum pipe_texture_target target;
 	struct pipe_resource* textures[ST_ATTACHMENT_COUNT];
+
+	/* Front buffer that is still attached to the window after a resize.
+	 * Kept alive until a new frame has been presented.
+	 */
+	struct pipe_resource* stale_front;
 };
 
 
