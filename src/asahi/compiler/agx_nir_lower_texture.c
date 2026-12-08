@@ -73,29 +73,22 @@ static bool
 lower_tex_crawl(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
 {
    b->cursor = nir_before_instr(&tex->instr);
-
-   if (tex->op != nir_texop_txs && tex->op != nir_texop_texture_samples &&
-       tex->op != nir_texop_query_levels)
+   if (tex->op != nir_texop_txs && tex->op != nir_texop_query_levels)
       return false;
 
    nir_def *ptr = texture_descriptor_ptr(b, tex);
    unsigned nr_comps = tex->def.num_components;
    assert(nr_comps <= 3);
 
-   nir_def *res;
-   if (tex->op == nir_texop_texture_samples) {
-      res = libagx_texture_samples(b, ptr);
-   } else {
-      nir_def *lod = nir_steal_tex_src(tex, nir_tex_src_lod);
-      lod = lod ? nir_u2u16(b, lod) : nir_imm_intN_t(b, 0, 16);
+   nir_def *lod = nir_steal_tex_src(tex, nir_tex_src_lod);
+   lod = lod ? nir_u2u16(b, lod) : nir_imm_intN_t(b, 0, 16);
 
-      res = libagx_txs(b, ptr, lod, nir_imm_int(b, nr_comps),
-                       nir_imm_int(b, tex->sampler_dim),
-                       nir_imm_bool(b, tex->is_array));
+   nir_def *res = libagx_txs(b, ptr, lod, nir_imm_int(b, nr_comps),
+                             nir_imm_int(b, tex->sampler_dim),
+                             nir_imm_bool(b, tex->is_array));
 
-      if (tex->op == nir_texop_query_levels) {
-         res = nir_channel(b, res, 3);
-      }
+   if (tex->op == nir_texop_query_levels) {
+      res = nir_channel(b, res, 3);
    }
 
    nir_def_replace(&tex->def, nir_trim_vector(b, res, nr_comps));
@@ -198,8 +191,13 @@ lower_regular_texture(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
 {
    b->cursor = nir_before_instr(&tex->instr);
 
-   if (nir_tex_instr_is_query(tex) && tex->op != nir_texop_lod)
+   if (tex->op == nir_texop_texture_samples) {
+      nir_def *ptr = texture_descriptor_ptr(b, tex);
+      nir_def_replace(&tex->def, libagx_texture_samples(b, ptr));
+      return true;
+   } else if (nir_tex_instr_is_query(tex) && tex->op != nir_texop_lod) {
       return false;
+   }
 
    if (tex->sampler_dim == GLSL_SAMPLER_DIM_BUF)
       return lower_buffer_texture(b, tex);
