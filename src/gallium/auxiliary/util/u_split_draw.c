@@ -53,9 +53,14 @@ u_split_draw(const struct pipe_draw_info *info, uint32_t max_verts,
       case MESA_PRIM_TRIANGLES:
          *count = *step = max_verts - (max_verts % 3);
          break;
+      case MESA_PRIM_QUADS:
+         *count = *step = max_verts & ~3;
+         break;
       case MESA_PRIM_TRIANGLE_STRIP:
-         *count = max_verts;
-         *step = max_verts - 2;
+      case MESA_PRIM_QUAD_STRIP:
+         /* Restart on an even vertex to keep the winding order. */
+         *count = max_verts & ~1;
+         *step = *count - 2;
          break;
       default:
          debug_warn_once("unhandled primitive "
