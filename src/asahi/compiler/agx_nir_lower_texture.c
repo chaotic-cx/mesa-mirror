@@ -533,18 +533,13 @@ lower_images(nir_builder *b, nir_intrinsic_instr *intr, UNUSED void *data)
          lower_image_load_robustness(b, intr);
       }
 
-      switch (nir_intrinsic_image_dim(intr)) {
-      case GLSL_SAMPLER_DIM_1D:
+      if (nir_intrinsic_image_dim(intr) == GLSL_SAMPLER_DIM_1D) {
          lower_1d_image(b, intr);
-         return true;
-
-      case GLSL_SAMPLER_DIM_BUF:
+      } else if (nir_intrinsic_image_dim(intr) == GLSL_SAMPLER_DIM_BUF) {
          lower_buffer_image(b, intr);
-         return true;
-
-      default:
-         return true;
       }
+
+      return true;
    }
 
    case nir_intrinsic_bindless_image_size:
