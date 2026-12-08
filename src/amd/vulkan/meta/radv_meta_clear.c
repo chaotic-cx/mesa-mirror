@@ -875,12 +875,14 @@ get_clear_htile_mask_pipeline(struct radv_device *device, VkPipeline *pipeline_o
 }
 
 static uint32_t
-clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, struct radeon_winsys_bo *bo,
-                 uint64_t va, uint64_t size, uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va)
+clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, uint64_t offset, uint64_t size,
+                 uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
+   struct radeon_winsys_bo *bo = image->bindings[0].bo;
    uint64_t block_count = DIV_ROUND_UP(size, 1024);
+   uint64_t va = image->bindings[0].addr + offset;
    VkPipelineLayout layout;
    VkPipeline pipeline;
    VkResult result;
@@ -917,6 +919,18 @@ clear_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *im
    return AC_BARRIER_SYNC_CS | (value_select_cond_va ? AC_BARRIER_PFP_SYNC_ME : 0) |
           radv_src_access_flush(cmd_buffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_WRITE_BIT, 0,
                                 image, NULL);
+}
+
+static uint32_t
+clear_htile(struct radv_cmd_buffer *cmd_buffer, const struct radv_image *image, uint64_t offset, uint64_t size,
+            uint32_t htile_value, uint32_t htile_mask, uint64_t value_select_cond_va)
+{
+   if (htile_mask == UINT32_MAX && !value_select_cond_va) {
+      /* Use a regular memory fill. */
+      return radv_fill_image(cmd_buffer, image, offset, size, htile_value);
+   } else {
+      return clear_htile_mask(cmd_buffer, image, offset, size, htile_value, htile_mask, value_select_cond_va);
+   }
 }
 
 static uint32_t
@@ -1482,15 +1496,8 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
             if (!size)
                continue;
 
-            if (htile_mask == UINT32_MAX && !zrange_precision_wa) {
-               /* Clear the whole HTILE buffer. */
-               flush_bits |= radv_fill_image(cmd_buffer, image, htile_offset, size, value);
-            } else {
-               /* Only clear depth or stencil bytes in the HTILE buffer. */
-               flush_bits |= clear_htile_mask(cmd_buffer, image, image->bindings[0].bo,
-                                              image->bindings[0].addr + htile_offset, size, value, htile_mask,
-                                              zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, level) : 0);
-            }
+            flush_bits |= clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
+                                      zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, level) : 0);
          }
       }
    } else {
@@ -1498,15 +1505,8 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
       uint64_t htile_offset =
          image->planes[0].surface.meta_offset + image->planes[0].surface.meta_slice_size * range->baseArrayLayer;
 
-      if (htile_mask == UINT32_MAX && !zrange_precision_wa) {
-         /* Clear the whole HTILE buffer. */
-         flush_bits = radv_fill_image(cmd_buffer, image, htile_offset, size, value);
-      } else {
-         /* Only clear depth or stencil bytes in the HTILE buffer. */
-         flush_bits =
-            clear_htile_mask(cmd_buffer, image, image->bindings[0].bo, image->bindings[0].addr + htile_offset, size,
-                             value, htile_mask, zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, 0) : 0);
-      }
+      flush_bits = clear_htile(cmd_buffer, image, htile_offset, size, value, htile_mask,
+                               zrange_precision_wa ? radv_get_tc_compat_zrange_va(image, 0) : 0);
    }
 
    if (use_gang)
