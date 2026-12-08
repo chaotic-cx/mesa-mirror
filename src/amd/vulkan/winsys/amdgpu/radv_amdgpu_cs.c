@@ -439,11 +439,12 @@ radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
       return;
    }
 
-   uint64_t ib_size = MAX2(min_size * 4 + 16, cs->base.max_dw * 4 * 2);
+   const uint64_t max_ib_bytes = ROUND_DOWN_TO(~C_3F3_IB_SIZE * 4, ib_alignment);
+   uint64_t ib_bytes = MAX2(min_size * 4 + 16, cs->base.max_dw * 4 * 2);
 
-   ib_size = align(MIN2(ib_size, ~C_3F3_IB_SIZE), ib_alignment);
+   ib_bytes = MIN2(align64(ib_bytes, ib_alignment), max_ib_bytes);
 
-   result = radv_amdgpu_cs_bo_create(cs, ib_size);
+   result = radv_amdgpu_cs_bo_create(cs, ib_bytes);
    if (result != VK_SUCCESS) {
       radv_amdgpu_cs_set_error(cs, VK_ERROR_OUT_OF_DEVICE_MEMORY);
       return;
@@ -473,7 +474,7 @@ radv_amdgpu_cs_grow(struct ac_cmdbuf *_cs, size_t min_size)
    cs->base.buf = (uint32_t *)cs->ib_mapped;
    cs->base.cdw = 0;
    cs->base.reserved_dw = 0;
-   cs->base.max_dw = ib_size / 4 - 4;
+   cs->base.max_dw = ib_bytes / 4 - 4;
    cs->last_cp_dma_header = NULL;
 }
 
