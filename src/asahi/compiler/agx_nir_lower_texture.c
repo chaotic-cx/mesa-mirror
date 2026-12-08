@@ -70,13 +70,9 @@ has_nonzero_lod(nir_tex_instr *tex)
 }
 
 static bool
-lower_tex_crawl(nir_builder *b, nir_instr *instr, UNUSED void *data)
+lower_tex_crawl(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
 {
-   if (instr->type != nir_instr_type_tex)
-      return false;
-
-   nir_tex_instr *tex = nir_instr_as_tex(instr);
-   b->cursor = nir_before_instr(instr);
+   b->cursor = nir_before_instr(&tex->instr);
 
    if (tex->op != nir_texop_txs && tex->op != nir_texop_texture_samples &&
        tex->op != nir_texop_query_levels)
@@ -105,8 +101,7 @@ lower_tex_crawl(nir_builder *b, nir_instr *instr, UNUSED void *data)
       res = libagx_texture_samples(b, ptr);
    }
 
-   nir_def_rewrite_uses(&tex->def, nir_trim_vector(b, res, nr_comps));
-   nir_instr_remove(instr);
+   nir_def_replace(&tex->def, nir_trim_vector(b, res, nr_comps));
    return true;
 }
 
@@ -202,13 +197,9 @@ lower_buffer_texture(nir_builder *b, nir_tex_instr *tex)
  * tex_src_backend1 for array textures by type-converting and clamping.
  */
 static bool
-lower_regular_texture(nir_builder *b, nir_instr *instr, UNUSED void *data)
+lower_regular_texture(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
 {
-   if (instr->type != nir_instr_type_tex)
-      return false;
-
-   nir_tex_instr *tex = nir_instr_as_tex(instr);
-   b->cursor = nir_before_instr(instr);
+   b->cursor = nir_before_instr(&tex->instr);
 
    if (nir_tex_instr_is_query(tex) && tex->op != nir_texop_lod)
       return false;
@@ -743,9 +734,9 @@ agx_nir_lower_texture(nir_shader *s)
     * 16-bit multisample indices) but before lowering queries (as the lowering
     * generates txs for array textures).
     */
-   NIR_PASS(progress, s, nir_shader_instructions_pass, lower_regular_texture,
+   NIR_PASS(progress, s, nir_shader_tex_pass, lower_regular_texture,
             nir_metadata_none, NULL);
-   NIR_PASS(progress, s, nir_shader_instructions_pass, lower_tex_crawl,
+   NIR_PASS(progress, s, nir_shader_tex_pass, lower_tex_crawl,
             nir_metadata_control_flow, NULL);
 
    return progress;
