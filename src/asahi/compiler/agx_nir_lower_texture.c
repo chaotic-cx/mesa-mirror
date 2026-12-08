@@ -425,9 +425,6 @@ image_texel_address(nir_builder *b, nir_intrinsic_instr *intr,
    nir_def *blocksize_B = nir_imm_int(b, util_format_get_blocksize(format));
 
    enum glsl_sampler_dim dim = nir_intrinsic_image_dim(intr);
-   bool layered = nir_intrinsic_image_array(intr) ||
-                  (dim == GLSL_SAMPLER_DIM_CUBE) ||
-                  (dim == GLSL_SAMPLER_DIM_3D);
 
    if (dim == GLSL_SAMPLER_DIM_BUF && return_index) {
       return nir_channel(b, coord, 0);
@@ -436,7 +433,7 @@ image_texel_address(nir_builder *b, nir_intrinsic_instr *intr,
    } else {
       return libagx_image_texel_address(
          b, desc_address, coord, nir_u2u32(b, intr->src[2].ssa), blocksize_B,
-         nir_imm_int(b, dim), nir_imm_bool(b, layered),
+         nir_imm_int(b, dim), nir_imm_bool(b, nir_intrinsic_image_array(intr)),
          nir_imm_bool(b, return_index));
    }
 }

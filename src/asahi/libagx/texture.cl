@@ -151,7 +151,7 @@ uint64_t
 libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
                            uint4 coord, uint sample_idx,
                            uint bytes_per_sample_B, enum glsl_sampler_dim dim,
-                           bool is_layered, bool return_index)
+                           bool is_array, bool return_index)
 {
    agx_unpack(NULL, ptr, PBE, d);
 
@@ -180,7 +180,7 @@ libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
 
    uint samples_log2 = dim == GLSL_SAMPLER_DIM_MS ? d.sample_count_log2_sw : 0;
 
-   if (is_layered) {
+   if (is_array || dim == GLSL_SAMPLER_DIM_CUBE || dim == GLSL_SAMPLER_DIM_3D) {
       total_px += coord[dim == GLSL_SAMPLER_DIM_1D ? 1 : 2] *
                   ((d.layer_stride_sw / bytes_per_sample_B) >> samples_log2);
    }
