@@ -114,7 +114,7 @@ ssa_arg(unsigned n)
 {
    /* Grow the table on-demand: */
    if (n >= state.num_vals) {
-      unsigned new_sz = state.num_vals + 5;
+      unsigned new_sz = n + 5;
       state.vals = rerzalloc(state.dead_ctx, state.vals, nir_def *,
                              state.num_vals, new_sz);
       state.num_vals = new_sz;
