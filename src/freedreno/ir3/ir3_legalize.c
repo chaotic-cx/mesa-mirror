@@ -32,7 +32,14 @@ struct ir3_legalize_ctx {
    struct ir3_shader_variant *so;
    mesa_shader_stage type;
    int max_bary;
-   bool early_input_release;
+
+   /* The block in which varyings will be released using (ei). It's the last
+    * block that contains input instructions that still dominates the end block
+    * as (ei) needs to happen in uniform control flow. If there is no such block
+    * (e.g., the last input happens in control flow), it's NULL and varyings are
+    * implicitly released at the end of the shader.
+    */
+   struct ir3_block *input_release_block;
    bool has_inputs;
    bool has_tex_prefetch;
 };
@@ -710,19 +717,15 @@ legalize_block(struct ir3_legalize_ctx *ctx, struct ir3_block *block)
 
    unsigned input_count = 0;
 
-   foreach_instr (n, &block->instr_list) {
-      if (is_input(n)) {
-         input_count++;
+   if (block == ctx->input_release_block) {
+      foreach_instr (n, &block->instr_list) {
+         if (is_input(n)) {
+            input_count++;
+         }
       }
    }
 
    unsigned inputs_remaining = input_count;
-
-   /* Either inputs are in the first block or we expect inputs to be released
-    * with the end of the program.
-    */
-   assert(input_count == 0 || !ctx->early_input_release ||
-          block == ir3_after_preamble(block->shader));
 
    /* remove all the instructions from the list, we'll be adding
     * them back in as we go
@@ -857,7 +860,7 @@ legalize_block(struct ir3_legalize_ctx *ctx, struct ir3_block *block)
           is_bindless_atomic(n->opc))
          ctx->so->has_ssbo = true;
 
-      if (ctx->early_input_release && is_input(n)) {
+      if (block == ctx->input_release_block && is_input(n)) {
          last_input_needs_ss |= (n->opc == OPC_LDLV);
 
          assert(inputs_remaining > 0);
@@ -899,7 +902,7 @@ legalize_block(struct ir3_legalize_ctx *ctx, struct ir3_block *block)
       last_n = n;
    }
 
-   assert(inputs_remaining == 0 || !ctx->early_input_release);
+   assert(inputs_remaining == 0 || block != ctx->input_release_block);
 
    if (block == ir3_after_preamble(ctx->so->ir) &&
        ctx->has_tex_prefetch && !ctx->has_inputs) {
@@ -2494,6 +2497,9 @@ bool
 ir3_legalize(struct ir3 *ir, struct ir3_shader_variant *so, int *max_bary,
              bool can_speculate_preamble)
 {
+   /* We need dominance to calculate input_release_block. */
+   ir3_calc_dominance(ir);
+
    struct ir3_legalize_ctx *ctx = rzalloc(ir, struct ir3_legalize_ctx);
    bool progress;
 
@@ -2514,13 +2520,14 @@ ir3_legalize(struct ir3 *ir, struct ir3_shader_variant *so, int *max_bary,
    }
 
    /* We may have failed to pull all input loads into the first block.
-    * In such case at the moment we aren't able to find a better place
-    * to for (ei) than the end of the program.
+    * In such cases, we may still be able to release varyings early if the last
+    * input happens in uniform control flow. If not, we release them at the end.
     * a5xx and a6xx do automatically release varying storage at the end.
     */
-   ctx->early_input_release = true;
+   ctx->input_release_block = NULL;
 
    struct ir3_block *start_block = ir3_after_preamble(ir);
+   struct ir3_block *end_block = ir3_end_block(ir);
 
    /* Gather information to determine whether we can enable early preamble.
     */
@@ -2537,8 +2544,12 @@ ir3_legalize(struct ir3 *ir, struct ir3_shader_variant *so, int *max_bary,
       foreach_instr (instr, &block->instr_list) {
          if (is_input(instr)) {
             ctx->has_inputs = true;
-            if (block != start_block) {
-               ctx->early_input_release = false;
+
+            /* (ei) needs to happen in uniform control flow. As a proxy, use the
+             * last block that has inputs that dominates the end block.
+             */
+            if (ir3_block_dominates(block, end_block)) {
+               ctx->input_release_block = block;
             }
          }
 
@@ -2593,7 +2604,8 @@ ir3_legalize(struct ir3 *ir, struct ir3_shader_variant *so, int *max_bary,
       }
    }
 
-   assert(ctx->early_input_release || ctx->compiler->gen >= 5);
+   assert(!ctx->has_inputs || ctx->input_release_block ||
+          ctx->compiler->gen >= 5);
 
    if (ir3_shader_debug & IR3_DBG_EXPANDRPT) {
       dbg_expand_rpt(ir);
