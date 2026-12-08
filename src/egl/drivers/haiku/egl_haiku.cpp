@@ -191,6 +191,12 @@ haiku_destroy_surface(struct _egl_display *disp, struct _egl_surface *surf)
 static void
 update_size(struct hgl_buffer *buffer)
 {
+   /* Pbuffers and other offscreen surfaces have no BitmapHook. Their size
+    * is fixed by the EGL surface attributes.
+    */
+   if (buffer->winsysContext == NULL)
+      return;
+
    uint32_t newWidth, newHeight;
    ((BitmapHook *)buffer->winsysContext)->GetSize(newWidth, newHeight);
    if (buffer->newWidth != newWidth || buffer->newHeight != newHeight) {
