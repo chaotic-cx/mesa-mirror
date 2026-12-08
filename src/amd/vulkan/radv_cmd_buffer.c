@@ -16582,14 +16582,15 @@ radv_CmdSetRayTracingPipelineStackSizeKHR(VkCommandBuffer commandBuffer, uint32_
 }
 
 static uint32_t
-radv_init_htile(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, const VkImageSubresourceRange *range)
+radv_init_htile(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image, const VkImageSubresourceRange *range,
+                enum radv_meta_htile_preserve_flags preserve)
 {
    struct radv_barrier_data barrier = {0};
 
    barrier.layout_transitions.init_mask_ram = 1;
    radv_describe_layout_transition(cmd_buffer, &barrier);
 
-   return radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, range, 0);
+   return radv_clear_htile_rmw_to_uncompressed(cmd_buffer, image, range, preserve);
 }
 
 static uint32_t
@@ -16641,7 +16642,7 @@ radv_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
    } else {
       assert(radv_htile_enabled(image, range->baseMipLevel));
 
-      flush_bits |= radv_init_htile(cmd_buffer, image, range);
+      flush_bits |= radv_init_htile(cmd_buffer, image, range, all_layers ? 0 : RADV_HTILE_DYNAMIC_ZRANGE_PRECISION);
 
       /* Skip redundant operations when the image is already zero-initialized. */
       if (all_layers && src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
