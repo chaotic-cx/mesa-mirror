@@ -159,7 +159,7 @@ static void amdgpu_bo_get_syncobjs(struct amdgpu_winsys *aws, struct amdgpu_wins
    u_foreach_bit(queue_index, bo->fences.valid_fence_mask) {
       struct pipe_fence_handle **fence = get_fence_from_ring(aws, &bo->fences, queue_index);
       if (fence) {
-         if (!amdgpu_fence_wait(*fence, 0, 0)) {
+         if (!amdgpu_fence_is_signalled_fast(*fence)) {
             syncobj[(*num_fences)++] = ((struct amdgpu_fence*)*fence)->syncobj;
          } else {
             amdgpu_fence_reference(fence, NULL);
@@ -170,7 +170,7 @@ static void amdgpu_bo_get_syncobjs(struct amdgpu_winsys *aws, struct amdgpu_wins
    }
 
    if (bo->alt_fence) {
-      if (!amdgpu_fence_wait(bo->alt_fence, 0, 0))
+      if (!amdgpu_fence_is_signalled_fast(bo->alt_fence))
          syncobj[(*num_fences)++] = ((struct amdgpu_fence*)bo->alt_fence)->syncobj;
       else
          amdgpu_fence_reference(&bo->alt_fence, NULL);

@@ -200,12 +200,29 @@ static void amdgpu_fence_signalled(struct pipe_fence_handle *fence)
    util_queue_fence_signal(&afence->submitted);
 }
 
+/* Submission sets the user fence address and sequence number. */
+static bool amdgpu_submitted_fence_is_signalled(struct amdgpu_fence *fence)
+{
+   if (fence->user_fence_cpu_address && *fence->user_fence_cpu_address >= fence->seq_no)
+      fence->signalled = true;
+
+   return fence->signalled;
+}
+
+bool amdgpu_fence_is_signalled_fast(struct pipe_fence_handle *fence)
+{
+   struct amdgpu_fence *afence = (struct amdgpu_fence*)fence;
+
+   return afence->signalled ||
+          (util_queue_fence_is_signalled(&afence->submitted) &&
+           amdgpu_submitted_fence_is_signalled(afence));
+}
+
 bool amdgpu_fence_wait(struct pipe_fence_handle *fence, uint64_t timeout,
                        bool absolute)
 {
    struct amdgpu_fence *afence = (struct amdgpu_fence*)fence;
    int64_t abs_timeout;
-   uint64_t *user_fence_cpu;
 
    if (afence->signalled)
       return true;
@@ -221,17 +238,12 @@ bool amdgpu_fence_wait(struct pipe_fence_handle *fence, uint64_t timeout,
    if (!util_queue_fence_wait_timeout(&afence->submitted, abs_timeout))
       return false;
 
-   user_fence_cpu = afence->user_fence_cpu_address;
-   if (user_fence_cpu) {
-      if (*user_fence_cpu >= afence->seq_no) {
-         afence->signalled = true;
-         return true;
-      }
+   if (amdgpu_submitted_fence_is_signalled(afence))
+      return true;
 
-      /* No timeout, just query: no need for the ioctl. */
-      if (!absolute && !timeout)
-         return false;
-   }
+   /* The user fence already answered the zero-timeout query. */
+   if (!absolute && !timeout && afence->user_fence_cpu_address)
+      return false;
 
    if ((uint64_t)abs_timeout == OS_TIMEOUT_INFINITE)
       abs_timeout = INT64_MAX;
@@ -1144,7 +1156,7 @@ static void amdgpu_cs_add_fence_dependency(struct radeon_cmdbuf *rcs,
       if (!(aws->info.userq_ip_mask & BITFIELD_BIT(acs->ip_type)) ||
           fence->ip_type != acs->ip_type) {
          /* Ignore idle fences. This will only check the user fence in memory. */
-         if (!amdgpu_fence_wait((struct pipe_fence_handle *)fence, 0, false)) {
+         if (!amdgpu_fence_is_signalled_fast((struct pipe_fence_handle *)fence)) {
             add_seq_no_to_list(acs->aws, &csc->seq_no_dependencies,
                                (enum amdgpu_queue_index)fence->queue_index,
                                fence->queue_seq_no);
@@ -1770,7 +1782,7 @@ static void amdgpu_cs_submit_ib(void *job, void *gdata, int thread_index)
          &queue->fences[next_seq_no % AMDGPU_FENCE_RING_SIZE];
 
       if (*oldest_fence) {
-         if (!amdgpu_fence_wait(*oldest_fence, 0, false)) {
+         if (!amdgpu_fence_is_signalled_fast(*oldest_fence)) {
             /* Take the reference because the fence can be released by other threads after we
              * unlock the mutex.
              */
@@ -2055,7 +2067,7 @@ static void amdgpu_cs_submit_ib(void *job, void *gdata, int thread_index)
 
       if (fence) {
          /* If it's idle, don't add it to the list of dependencies. */
-         if (amdgpu_fence_wait(*fence, 0, false))
+         if (amdgpu_fence_is_signalled_fast(*fence))
             amdgpu_fence_reference(fence, NULL);
          else
             add_fence_to_list(&csc->syncobj_dependencies, (struct amdgpu_fence*)*fence, 0);
