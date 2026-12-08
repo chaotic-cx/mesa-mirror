@@ -1695,8 +1695,8 @@ cmd_buffer_trace_rays(struct anv_cmd_buffer *cmd_buffer,
             .KernelStartPointer                =
                anv_shader_get_pointer(device, &device->rt_trampoline->kernel),
             .RegistersPerThread                = intel_register_blocks(device->info, device->rt_trampoline->bin->info.grf_used),
-            .NumberofThreadsinGPGPUThreadGroup = dispatch.threads,
-            .ThreadGroupDispatchSize           = intel_compute_threads_group_dispatch_size_walker_2(dispatch.threads),
+            .NumberofThreadsinGPGPUThreadGroup = threads_per_group,
+            .ThreadGroupDispatchSize           = intel_compute_threads_group_dispatch_size_walker_2(threads_per_group),
             .BTDmode                           = true,
             /* GFX35+: Bspec 73592 (r77799) HSD 14023364992 */
             .ThreadPreemption                  = false,
