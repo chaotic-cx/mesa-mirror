@@ -76,8 +76,6 @@ struct const_remap {
    uint8_t negate[4];
 };
 
-void rc_constants_init(struct rc_constant_list *c);
-void rc_constants_copy(struct rc_constant_list *dst, struct rc_constant_list *src);
 void rc_constants_destroy(struct rc_constant_list *c);
 unsigned rc_constants_add(struct rc_constant_list *c, struct rc_constant *constant);
 unsigned rc_constants_add_state(struct rc_constant_list *c, unsigned state1, unsigned state2);

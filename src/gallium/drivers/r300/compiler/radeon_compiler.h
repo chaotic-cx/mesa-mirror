@@ -52,6 +52,7 @@ enum rc_program_type { RC_VERTEX_PROGRAM,
 struct radeon_compiler {
    linear_ctx *Pool;
    struct rc_program Program;
+   struct const_remap *constants_remap_table;
    const struct rc_regalloc_state *regalloc_state;
    struct util_debug_callback *debug;
    enum rc_program_type type;
@@ -78,6 +79,8 @@ struct radeon_compiler {
 
 void rc_init(struct radeon_compiler *c, const struct rc_regalloc_state *rs);
 void rc_destroy(struct radeon_compiler *c);
+void rc_take_shader_constants(struct radeon_compiler *c, struct rc_constant_list *constants,
+                              struct const_remap **remap_table);
 
 void rc_debug(struct radeon_compiler *c, const char *fmt, ...);
 void rc_error(struct radeon_compiler *c, const char *fmt, ...);

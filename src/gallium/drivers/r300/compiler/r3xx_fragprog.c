@@ -116,7 +116,7 @@ r3xx_compile_fragment_program(struct r300_fragment_program_compiler *c)
       {"dataflow optimize",       1,   opt,             rc_optimize,                    NULL},
       {"convert rgb<->alpha",     1,   opt,             rc_convert_rgb_alpha,           NULL},
       {"inline literals",         1,   is_r500 && opt,  rc_inline_literals,             NULL},
-      {"dead constants",          1,   1,               rc_remove_unused_constants,     &c->code->constants_remap_table},
+      {"dead constants",          1,   1,               rc_remove_unused_constants,     NULL},
       {"dataflow swizzles",       1,   1,               rc_dataflow_swizzles,           NULL},
       {"dataflow presubtract",    1,   opt,             rc_opt_presubtract,              NULL},
       {"merge MOVs",              1,   !is_r500 && opt,  rc_merge_movs,                  NULL},
@@ -135,6 +135,4 @@ r3xx_compile_fragment_program(struct r300_fragment_program_compiler *c)
    c->Base.type = RC_FRAGMENT_PROGRAM;
 
    rc_run_compiler(&c->Base, fs_list);
-
-   rc_constants_copy(&c->code->constants, &c->Base.Program.Constants);
 }

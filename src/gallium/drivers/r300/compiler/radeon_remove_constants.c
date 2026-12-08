@@ -257,15 +257,12 @@ init_constant_remap_state(struct radeon_compiler *c, struct const_remap_state *s
 void
 rc_remove_unused_constants(struct radeon_compiler *c, void *user)
 {
-   struct const_remap **out_remap_table = (struct const_remap **)user;
    struct rc_constant *constants = c->Program.Constants.Constants;
    struct const_remap_state remap_state = {};
    struct const_remap_state *s = &remap_state;
 
-   if (!c->Program.Constants.Count) {
-      *out_remap_table = NULL;
+   if (!c->Program.Constants.Count)
       return;
-   }
 
    init_constant_remap_state(c, s);
 
@@ -379,12 +376,10 @@ rc_remove_unused_constants(struct radeon_compiler *c, void *user)
    if (c->Debug & RC_DBG_LOG)
       rc_constants_print(&c->Program.Constants, s->remap_table);
 
-   if (s->are_externals_remapped) {
-      *out_remap_table = s->remap_table;
-   } else {
-      *out_remap_table = NULL;
+   if (s->are_externals_remapped)
+      c->constants_remap_table = s->remap_table;
+   else
       free(s->remap_table);
-   }
 
    free(s->inv_remap_table);
    free(s->is_used_as_vector);

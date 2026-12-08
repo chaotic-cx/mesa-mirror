@@ -752,7 +752,7 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
       /* NAME                        DUMP PREDICATE FUNCTION                      PARAM */
       {"unused channels",            1,   opt,      rc_mark_unused_channels,      NULL},
       {"dataflow optimize",          1,   opt,      rc_optimize,                  NULL},
-      {"dead constants",             1,   1,        rc_remove_unused_constants,   &c->code->constants_remap_table},
+      {"dead constants",             1,   1,        rc_remove_unused_constants,   NULL},
       /* This pass must be done after optimizations. */
       {"source conflict resolve",    1,   1,        resolve_source_conflicts,     NULL},
       {"register allocation",        1,   opt,      allocate_temporary_registers, NULL},
@@ -769,5 +769,4 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
 
    c->code->InputsRead = c->Base.Program.InputsRead;
    c->code->OutputsWritten = c->Base.Program.OutputsWritten;
-   rc_constants_copy(&c->code->constants, &c->Base.Program.Constants);
 }

@@ -5,6 +5,7 @@
 
 #include "radeon_compiler.h"
 
+#include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,8 +40,32 @@ void
 rc_destroy(struct radeon_compiler *c)
 {
    rc_constants_destroy(&c->Program.Constants);
+   free(c->constants_remap_table);
    linear_free_context(c->Pool);
    free(c->ErrorMsg);
+}
+
+void
+rc_take_shader_constants(struct radeon_compiler *c, struct rc_constant_list *constants,
+                         struct const_remap **remap_table)
+{
+   struct rc_constant_list *src = &c->Program.Constants;
+
+   assert(src->Count <= src->_Reserved);
+   if (!src->Count) {
+      rc_constants_destroy(src);
+   } else if (src->Count < src->_Reserved) {
+      struct rc_constant *data = realloc(src->Constants, src->Count * sizeof(*data));
+      if (data) {
+         src->Constants = data;
+         src->_Reserved = src->Count;
+      }
+   }
+
+   *constants = *src;
+   *src = (struct rc_constant_list){0};
+   *remap_table = c->constants_remap_table;
+   c->constants_remap_table = NULL;
 }
 
 void

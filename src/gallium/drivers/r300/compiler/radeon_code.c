@@ -12,25 +12,6 @@
 #include "radeon_program.h"
 
 void
-rc_constants_init(struct rc_constant_list *c)
-{
-   memset(c, 0, sizeof(*c));
-}
-
-/**
- * Copy a constants structure, assuming that the destination structure
- * is not initialized.
- */
-void
-rc_constants_copy(struct rc_constant_list *dst, struct rc_constant_list *src)
-{
-   dst->Constants = malloc(sizeof(struct rc_constant) * src->Count);
-   memcpy(dst->Constants, src->Constants, sizeof(struct rc_constant) * src->Count);
-   dst->Count = src->Count;
-   dst->_Reserved = src->Count;
-}
-
-void
 rc_constants_destroy(struct rc_constant_list *c)
 {
    free(c->Constants);

@@ -174,6 +174,9 @@ void r300_translate_vertex_shader(struct r300_context *r300,
         goto cleanup;
     }
 
+    rc_take_shader_constants(&compiler.Base, &vs->code.constants,
+                             &vs->code.constants_remap_table);
+
     /* Initialize numbers of constants for each type. */
     vs->externals_count = 0;
     for (i = 0;

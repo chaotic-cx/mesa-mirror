@@ -433,8 +433,6 @@ static void r300_translate_fragment_shader(
             abort();
         }
 
-        free(compiler.code->constants.Constants);
-        free(compiler.code->constants_remap_table);
         rc_destroy(&compiler.Base);
         r300_dummy_fragment_shader(r300, shader);
         return;
@@ -447,6 +445,9 @@ static void r300_translate_fragment_shader(
         r300_dummy_fragment_shader(r300, shader);
         return;
     }
+
+    rc_take_shader_constants(&compiler.Base, &shader->code.constants,
+                             &shader->code.constants_remap_table);
 
     /* Initialize numbers of constants for each type. */
     shader->externals_count = 0;
