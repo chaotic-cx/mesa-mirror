@@ -413,8 +413,6 @@ image_texel_address(nir_builder *b, nir_intrinsic_instr *intr,
    nir_def *desc_address =
       nir_load_from_texture_handle_agx(b, intr->src[0].ssa);
 
-   nir_def *coord = intr->src[1].ssa;
-
    /* For atomics, we always infer the format. We only go down this path with
     * formatless intrinsics when lowering multisampled image stores, but that
     * uses the return_index path that ignores the block size.
@@ -424,18 +422,11 @@ image_texel_address(nir_builder *b, nir_intrinsic_instr *intr,
 
    nir_def *blocksize_B = nir_imm_int(b, util_format_get_blocksize(format));
 
-   enum glsl_sampler_dim dim = nir_intrinsic_image_dim(intr);
-
-   if (dim == GLSL_SAMPLER_DIM_BUF && return_index) {
-      return nir_channel(b, coord, 0);
-   } else if (dim == GLSL_SAMPLER_DIM_BUF) {
-      return libagx_buffer_texel_address(b, desc_address, coord, blocksize_B);
-   } else {
-      return libagx_image_texel_address(
-         b, desc_address, coord, nir_u2u32(b, intr->src[2].ssa), blocksize_B,
-         nir_imm_int(b, dim), nir_imm_bool(b, nir_intrinsic_image_array(intr)),
-         nir_imm_bool(b, return_index));
-   }
+   return libagx_texel_address(b, desc_address, intr->src[1].ssa,
+                               nir_u2u32(b, intr->src[2].ssa), blocksize_B,
+                               nir_imm_int(b, nir_intrinsic_image_dim(intr)),
+                               nir_imm_bool(b, nir_intrinsic_image_array(intr)),
+                               nir_imm_bool(b, return_index));
 }
 
 static void

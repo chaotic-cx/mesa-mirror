@@ -148,12 +148,18 @@ libagx_twiddle_coordinates(ushort2 coord, uint16_t tile_w_px,
 }
 
 uint64_t
-libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
-                           uint4 coord, uint sample_idx,
-                           uint bytes_per_sample_B, enum glsl_sampler_dim dim,
-                           bool is_array, bool return_index)
+libagx_texel_address(constant const struct agx_pbe_packed *ptr, uint4 coord,
+                     uint sample_idx, uint bytes_per_sample_B,
+                     enum glsl_sampler_dim dim, bool is_array,
+                     bool return_index)
 {
    agx_unpack(NULL, ptr, PBE, d);
+
+   if (dim == GLSL_SAMPLER_DIM_BUF) {
+      uint32_t x_el = d.buffer_offset_sw + coord.x;
+      return return_index ? coord.x
+                          : d.buffer + (uint64_t)(x_el * bytes_per_sample_B);
+   }
 
    /* We do not allow atomics on linear 2D or linear 2D arrays, as there are no
     * known use cases. So we're twiddled in this path, unless we're handling a
@@ -192,16 +198,6 @@ libagx_image_texel_address(constant const struct agx_pbe_packed *ptr,
    else
       return (d.buffer + (dim == GLSL_SAMPLER_DIM_MS ? 0 : d.level_offset_sw)) +
              (uint64_t)total_sa * bytes_per_sample_B;
-}
-
-uint64_t
-libagx_buffer_texel_address(constant const struct agx_pbe_packed *ptr,
-                            uint4 coord, uint bytes_per_pixel_B)
-{
-   agx_unpack(NULL, ptr, PBE, d);
-
-   uint32_t x_el = d.buffer_offset_sw + coord.x;
-   return d.buffer + (uint64_t)(x_el * bytes_per_pixel_B);
 }
 
 /* Buffer texture lowerings */
