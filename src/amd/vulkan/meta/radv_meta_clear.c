@@ -957,7 +957,7 @@ radv_get_htile_mask(struct radv_cmd_buffer *cmd_buffer, const struct radv_image 
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_rendering_state *render = &cmd_buffer->state.render;
 
-   assert(!(preserve & (RADV_HTILE_DYNAMIC_ZRANGE_PRECISION)));
+   preserve &= RADV_HTILE_PRESERVE_ALL_FIELDS;
    assert(preserve != RADV_HTILE_PRESERVE_ALL_FIELDS);
 
    /* Only preserve depth/stencil fields when they exist, and don't preserve them when they don't,
@@ -1453,8 +1453,6 @@ radv_clear_htile_rmw(struct radv_cmd_buffer *cmd_buffer, const struct radv_image
     * if zbase is the maximum value because the shader only zeroes it.
     */
    assert(!zrange_precision_wa || (ac_htile_dword){.dword = value}.zs.zbase == 0x3FFF);
-
-   flags &= ~RADV_HTILE_DYNAMIC_ZRANGE_PRECISION;
 
    htile_mask = radv_get_htile_mask(cmd_buffer, image, range->aspectMask, flags);
 
