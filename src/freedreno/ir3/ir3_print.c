@@ -347,14 +347,25 @@ print_ssa_name(struct log_stream *stream, struct ir3_register *reg, bool dst)
 
 static void
 print_reg_name(struct log_stream *stream, struct ir3_instruction *instr,
-               struct ir3_register *reg, bool dest)
+               struct ir3_register *reg, bool dest, unsigned n)
 {
-   if (instr->opc == OPC_MAD32_U16) {
+   if ((instr->opc == OPC_MAD32_U16) && !dest) {
       /* Special case, so far only applies to this one instruction: */
       if (reg->flags & IR3_REG_HI) {
          mesa_log_stream_printf(stream, "(high)");
       } else {
          mesa_log_stream_printf(stream, "(low)");
+      }
+   } else if ((instr->opc == OPC_DP4ACC) && !dest) {
+      if (n == 2) {
+         if (reg->flags & IR3_REG_SNEG)
+            mesa_log_stream_printf(stream, "(neg)");
+      } else {
+         if (reg->flags & IR3_REG_SIGNED) {
+            mesa_log_stream_printf(stream, "(signed)");
+         } else {
+            mesa_log_stream_printf(stream, "(unsigned)");
+         }
       }
    } else if ((reg->flags & (IR3_REG_FABS | IR3_REG_SABS)) &&
        (reg->flags & (IR3_REG_FNEG | IR3_REG_SNEG)))
@@ -512,7 +523,7 @@ print_instr(struct log_stream *stream, struct ir3_instruction *instr, int lvl)
          mesa_log_stream_printf(stream, ", ");
       if (reg->flags & IR3_REG_ALIAS)
          mesa_log_stream_printf(stream, "@");
-      print_reg_name(stream, instr, reg, true);
+      print_reg_name(stream, instr, reg, true, 0);
       first = false;
    }
    foreach_src_n (reg, n, instr) {
@@ -520,7 +531,7 @@ print_instr(struct log_stream *stream, struct ir3_instruction *instr, int lvl)
          mesa_log_stream_printf(stream, ", ");
       if (reg->flags & IR3_REG_FIRST_ALIAS)
          mesa_log_stream_printf(stream, "@{");
-      print_reg_name(stream, instr, reg, false);
+      print_reg_name(stream, instr, reg, false, n);
       if ((reg->flags & IR3_REG_ALIAS) &&
           (n == instr->srcs_count - 1 ||
            ir3_src_is_first_in_group(instr->srcs[n + 1]))) {

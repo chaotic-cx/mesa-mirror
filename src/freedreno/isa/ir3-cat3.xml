@@ -154,12 +154,12 @@ SOFTWARE.
 	<derived name="SRC2_HALF" expr="#multisrc-half" type="bool" display="h"/>
 	<derived name="SRC3_HALF" expr="#multisrc-half" type="bool" display="h"/>
 	<encode>
-		<map name="SRC1_MOD">!!(src->srcs[0]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI))</map>
+		<map name="SRC1_MOD">!!(src->srcs[0]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI | IR3_REG_SIGNED))</map>
 		<map name="SRC1_R">extract_SRC1_R(src)</map>
 		<map name="SRC2_R">extract_SRC2_R(src)</map>
 		<map name="SRC3_R">!!(src->srcs[2]->flags &amp; IR3_REG_R)</map>
-		<map name="SRC2_MOD">!!(src->srcs[1]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI))</map>
-		<map name="SRC3_MOD">!!(src->srcs[2]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI))</map>
+		<map name="SRC2_MOD">!!(src->srcs[1]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI | IR3_REG_SIGNED))</map>
+		<map name="SRC3_MOD">!!(src->srcs[2]->flags &amp; (IR3_REG_FNEG | IR3_REG_SNEG | IR3_REG_BNOT | IR3_REG_HI | IR3_REG_SIGNED))</map>
 		<map name="SRC1">src->srcs[0]</map>
 	</encode>
 </bitset>
@@ -437,54 +437,13 @@ SOFTWARE.
 	<pattern low="55" high="58">1100</pattern>   <!-- OPC -->
 </bitset>
 
-<enum name="#signedness">
-	<value val="0" display=".unsigned"/>
-	<value val="1" display=".mixed"/>
+<enum name="#signed">
+	<value val="0" display="(unsigned)"/>
+	<value val="1" display="(signed)"/>
 </enum>
 
-<enum name="#8bitvec2pack">
-	<value val="0" display=".low"/>
-	<value val="1" display=".high"/>
-</enum>
-
-<bitset name="#instruction-cat3-dp" extends="#instruction-cat3-base">
-	<gen min="600"/>
-
-	<override expr="#cat2-cat3-nop-encoding">
-		<display>
-			{SY}{SS}{JP}(nop{NOP}) {UL}{NAME}{SRC_SIGN}{SRC_PACK} {SAT}{DST}, {SRC1}, {SRC2}, {SRC3_MOD}{SRC3_R}{SRC3}
-		</display>
-		<derived name="NOP" expr="#cat2-cat3-nop-value" type="uint"/>
-	</override>
-	<display>
-		{SY}{SS}{JP}{UL}{NAME}{SRC_SIGN}{SRC_PACK} {SAT}{DST}, {SRC1_R}{SRC1}, {SRC2_R}{SRC2}, {SRC3_MOD}{SRC3_R}{SRC3}
-	</display>
-
-	<derived name="FULL" expr="#true" type="bool"/>
-
-	<field name="SRC1" low="0" high="12" type="#cat3-src">
-		<param name="SRC1_HALF" as="HALF"/>
-	</field>
-	<field name="SRC_SIGN" pos="14" type="#signedness"/>
-
-	<pattern pos="13">1</pattern>
-
-	<field name="SRC3" low="16" high="28" type="#cat3-src">
-		<param name="SRC3_HALF" as="HALF"/>
-	</field>
-	<field name="SRC_PACK" pos="30" type="#8bitvec2pack"/>
-	<field name="SRC3_MOD" pos="31" type="bool" display="(neg)"/>
-	<field name="SAT" pos="42" type="bool" display="(sat)"/>
-
-	<encode>
-		<map name="SRC3">src->srcs[2]</map>
-		<map name="SRC_SIGN">src->cat3.signedness</map>
-		<map name="SRC_PACK">src->cat3.packed</map>
-	</encode>
-</bitset>
-
-<bitset name="dp2acc" extends="#instruction-cat3-dp">
-	<gen max="799"/>
+<bitset name="dp2acc" extends="#instruction-cat3-flex">
+	<gen min="600" max="799"/>
 	<doc>
 		Given:
 			SRC1 is a i8vec2 or u8vec2
@@ -494,19 +453,46 @@ SOFTWARE.
 		Do:
 			DST = dot(SRC1, SRC2) + SRC3
 	</doc>
-
-	<pattern pos="46">0</pattern>
+	<override expr="#cat2-cat3-nop-encoding">
+		<display>
+			{SY}{SS}{JP}(nop{NOP}) {UL}{NAME} {SAT}{DST_HALF}{DST}, {SRC1_MOD}{SRC2_MOD}{SRC1}, {SRC2_MOD}{SRC2_HALF}{SRC2}, {SRC3_MOD}{SRC3}
+		</display>
+		<derived name="NOP" expr="#cat2-cat3-nop-value" type="uint"/>
+	</override>
+	<display>
+		{SY}{SS}{JP}{REPEAT}{UL}{NAME} {SAT}{DST_HALF}{DST}, {SRC1_MOD}{SRC2_MOD}{SRC1_R}{SRC1}, {SRC2_MOD}{SRC2_R}{SRC2_HALF}{SRC2}, {SRC3_MOD}{SRC3_R}{SRC3}
+	</display>
+	<pattern pos="13">1</pattern>  <!-- AL OP -->
+	<pattern pos="46">0</pattern>  <!-- DEST_CONV -->
 	<pattern low="55" high="58">1101</pattern>   <!-- OPC -->
+	<derived name="FULL" expr="#true" type="bool"/>
+	<derived name="DST_CONV" expr="#false" type="bool"/>
+	<derived name="SRC1_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC2_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC3_HALF" expr="#false" type="bool" display="h"/>
+	<field name="SRC1_MOD" pos="14" type="#signed"/>
+	<field name="SRC2_MOD" pos="30" type="#hilo"/>
+	<field name="SRC3_MOD" pos="31" type="bool" display="(neg)"/>
 </bitset>
 
-<bitset name="dp4acc" extends="#instruction-cat3-dp">
+<bitset name="dp4acc" extends="#instruction-cat3-flex">
 	<doc>
 		Same a dp2acc but for vec4 instead of vec2.
 		Corresponds to packed variantes of OpUDotKHR and OpSUDotKHR.
 	</doc>
-
-	<pattern pos="46">1</pattern>
+	<gen min="600"/>
+	<!-- NOTE no rptN if all three srcs are GPR -->
+	<pattern pos="13">1</pattern>  <!-- AL OP -->
+	<pattern pos="46">1</pattern>  <!-- DEST_CONV -->
 	<pattern low="55" high="58">1101</pattern>   <!-- OPC -->
+	<derived name="FULL" expr="#true" type="bool"/>
+	<derived name="DST_CONV" expr="#false" type="bool"/>
+	<derived name="SRC1_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC2_HALF" expr="#false" type="bool" display="h"/>
+	<derived name="SRC3_HALF" expr="#false" type="bool" display="h"/>
+	<field name="SRC1_MOD" pos="14" type="#signed"/>
+	<field name="SRC2_MOD" pos="30" type="#signed"/>
+	<field name="SRC3_MOD" pos="31" type="bool" display="(neg)"/>
 </bitset>
 
 <expr name="#wmm-dest-half">

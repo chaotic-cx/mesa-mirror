@@ -165,6 +165,8 @@ static int parse_reg(const char *str)
 "(neg)"                           return TOKEN(T_NEG);
 "(high)"                          return TOKEN(T_HI);
 "(low)"                           return TOKEN(T_LO);
+"(signed)"                        return TOKEN(T_SIGNED);
+"(unsigned)"                      return TOKEN(T_UNSIGNED);
 "(not)"                           return TOKEN(T_NOT);
 "(abs)"                           return TOKEN(T_ABS);
 "(r)"                             return TOKEN(T_R);
@@ -483,11 +485,6 @@ static int parse_reg(const char *str)
 
 "untyped"                         return TOKEN(T_UNTYPED);
 "typed"                           return TOKEN(T_TYPED);
-
-"unsigned"                        return TOKEN(T_UNSIGNED);
-"mixed"                           return TOKEN(T_MIXED);
-"low"                             return TOKEN(T_LOW);
-"high"                            return TOKEN(T_HIGH);
 
 "1d"                              return TOKEN(T_1D);
 "2d"                              return TOKEN(T_2D);

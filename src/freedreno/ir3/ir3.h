@@ -204,6 +204,10 @@ typedef enum ir3_register_flags {
     * Encoded the same as the (neg) bit.
     */
    IR3_REG_HI = BIT(25),
+
+   /* Some instructions can take either unsigned or signed value for a src.
+    */
+   IR3_REG_SIGNED = BIT(26),
 } ir3_register_flags;
 
 #define IR3_REG_SRC_MODS (IR3_REG_FNEG | IR3_REG_FABS | IR3_REG_SNEG | \
@@ -467,14 +471,6 @@ struct ir3_instruction {
          } condition;
       } cat2;
       struct {
-         enum {
-            IR3_SRC_UNSIGNED = 0,
-            IR3_SRC_MIXED = 1,
-         } signedness;
-         enum {
-            IR3_SRC_PACKED_LOW = 0,
-            IR3_SRC_PACKED_HIGH = 1,
-         } packed;
          bool swapped;
       } cat3;
       struct {
