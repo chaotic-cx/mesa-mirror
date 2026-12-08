@@ -9,7 +9,7 @@
 #include "libagx_intrinsics.h"
 #include <agx_pack.h>
 
-uint3
+uint4
 libagx_txs(constant struct agx_texture_packed *ptr, uint16_t lod,
            unsigned nr_comps, enum glsl_sampler_dim dim, bool is_array)
 {
@@ -26,10 +26,11 @@ libagx_txs(constant struct agx_texture_packed *ptr, uint16_t lod,
     * Instead, we stash it in the software-defined section.
     */
    if (dim == GLSL_SAMPLER_DIM_BUF)
-      return d.buffer_size_sw;
+      return (uint4)(d.buffer_size_sw, 0, 0, 1);
 
    /* Load standard dimensions */
-   uint3 size = (uint3)(d.width, d.height, d.depth);
+   uint nr_levels = d.last_level - d.first_level + 1;
+   uint4 size = (uint4)(d.width, d.height, d.depth, nr_levels);
    lod += d.first_level;
 
    /* Linear 2D arrays are special.
@@ -73,17 +74,6 @@ libagx_texture_samples(constant struct agx_texture_packed *ptr)
 
    /* We may assume the input is multisampled, so just check the samples */
    return (d.samples == AGX_SAMPLE_COUNT_2) ? 2 : 4;
-}
-
-uint
-libagx_texture_levels(constant struct agx_texture_packed *ptr)
-{
-   agx_unpack(NULL, ptr, TEXTURE, d);
-
-   if (d.address == AGX_ZERO_PAGE_ADDRESS)
-      return 0;
-   else
-      return (d.last_level - d.first_level) + 1;
 }
 
 /*

@@ -82,18 +82,20 @@ lower_tex_crawl(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
    unsigned nr_comps = tex->def.num_components;
    assert(nr_comps <= 3);
 
-   nir_def *lod = nir_steal_tex_src(tex, nir_tex_src_lod);
-   lod = lod ? nir_u2u16(b, lod) : nir_imm_intN_t(b, 0, 16);
-
    nir_def *res;
-   if (tex->op == nir_texop_txs) {
+   if (tex->op == nir_texop_texture_samples) {
+      res = libagx_texture_samples(b, ptr);
+   } else {
+      nir_def *lod = nir_steal_tex_src(tex, nir_tex_src_lod);
+      lod = lod ? nir_u2u16(b, lod) : nir_imm_intN_t(b, 0, 16);
+
       res = libagx_txs(b, ptr, lod, nir_imm_int(b, nr_comps),
                        nir_imm_int(b, tex->sampler_dim),
                        nir_imm_bool(b, tex->is_array));
-   } else if (tex->op == nir_texop_query_levels) {
-      res = libagx_texture_levels(b, ptr);
-   } else {
-      res = libagx_texture_samples(b, ptr);
+
+      if (tex->op == nir_texop_query_levels) {
+         res = nir_channel(b, res, 3);
+      }
    }
 
    nir_def_replace(&tex->def, nir_trim_vector(b, res, nr_comps));
