@@ -2248,7 +2248,8 @@ lower_trace_ray_logical_64bit_send(const brw_builder &bld, brw_inst *inst)
                        inst->components_read(RT_LOGICAL_SRC_PAYLOADS));
 
    const unsigned unit = reg_unit(devinfo);
-   const unsigned mlen = unit;
+   /* Each GRF register can hold up to 16 TraceRay Payload entries. */
+   const unsigned mlen = (inst->exec_size / 16) * unit;
 
    brw_send_inst *send = brw_transform_inst_to_send(bld, inst);
    inst = NULL;
