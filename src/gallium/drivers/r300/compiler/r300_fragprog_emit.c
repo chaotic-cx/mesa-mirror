@@ -431,7 +431,7 @@ emit_tex(struct r300_emit_state *emit, struct rc_instruction *inst)
  * machine-readable instructions.
  */
 void
-r300BuildFragmentProgramHwCode(struct radeon_compiler *c, void *user)
+r300BuildFragmentProgramHwCode(struct radeon_compiler *c)
 {
    struct r300_fragment_program_compiler *compiler = (struct r300_fragment_program_compiler *)c;
    struct r300_emit_state emit;

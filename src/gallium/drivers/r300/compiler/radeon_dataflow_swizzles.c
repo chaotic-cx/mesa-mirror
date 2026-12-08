@@ -536,7 +536,7 @@ try_splitting_instruction(struct radeon_compiler *c, struct rc_instruction *inst
 }
 
 void
-rc_dataflow_swizzles(struct radeon_compiler *c, void *user)
+rc_dataflow_swizzles(struct radeon_compiler *c)
 {
    struct rc_instruction *inst;
 

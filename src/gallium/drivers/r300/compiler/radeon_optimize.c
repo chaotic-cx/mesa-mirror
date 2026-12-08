@@ -822,7 +822,7 @@ peephole_mul_omod(struct radeon_compiler *c, struct rc_instruction *inst_mul,
 }
 
 void
-rc_opt_presubtract(struct radeon_compiler *c, void *user)
+rc_opt_presubtract(struct radeon_compiler *c)
 {
    rc_foreach_inst_safe (inst, &c->Program) {
       switch (inst->U.I.Opcode) {
@@ -1492,7 +1492,7 @@ optimize_A0_loads(struct radeon_compiler *c)
 
 /* Run after presubtract folding so merging MOVs does not prevent it. */
 void
-rc_merge_movs(struct radeon_compiler *c, void *user)
+rc_merge_movs(struct radeon_compiler *c)
 {
    rc_foreach_inst_safe (inst, &c->Program) {
       if (inst->U.I.Opcode == RC_OPCODE_MOV && inst->U.I.PreSub.Opcode == RC_PRESUB_NONE)
@@ -1501,7 +1501,7 @@ rc_merge_movs(struct radeon_compiler *c, void *user)
 }
 
 void
-rc_optimize(struct radeon_compiler *c, void *user)
+rc_optimize(struct radeon_compiler *c)
 {
    rc_foreach_inst_safe (inst, &c->Program)
       constant_folding(c, inst);

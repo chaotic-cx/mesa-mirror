@@ -145,7 +145,7 @@ r300_vs_src_dump(uint32_t src)
 }
 
 void
-r300_vertex_program_dump(struct radeon_compiler *compiler, void *user)
+r300_vertex_program_dump(struct radeon_compiler *compiler)
 {
    struct r300_vertex_program_compiler *c = (struct r300_vertex_program_compiler *)compiler;
    struct r300_vertex_program_code *vs = c->code;

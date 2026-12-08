@@ -101,7 +101,7 @@ int rc_if_fail_helper(struct radeon_compiler *c, const char *file, int line, con
  */
 #define rc_assert(c, cond) (!(cond) && rc_if_fail_helper(c, __FILE__, __LINE__, #cond))
 
-void rc_mark_unused_channels(struct radeon_compiler *c, void *user);
+void rc_mark_unused_channels(struct radeon_compiler *c);
 void rc_calculate_inputs_outputs(struct radeon_compiler *c);
 void rc_transform_fragment_face(struct radeon_compiler *c, unsigned face);
 
@@ -130,15 +130,14 @@ struct r300_vertex_program_compiler {
 };
 
 void r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c);
-void rc_vert_fc(struct radeon_compiler *compiler, void *user);
-void r300_vertex_program_dump(struct radeon_compiler *compiler, void *user);
+void rc_vert_fc(struct radeon_compiler *compiler);
+void r300_vertex_program_dump(struct radeon_compiler *compiler);
 
 struct radeon_compiler_pass {
-   const char *name;                                   /* Name of the pass. */
-   int dump;                                           /* Dump the program if Debug == 1? */
-   int predicate;                                      /* Run this pass? */
-   void (*run)(struct radeon_compiler *c, void *user); /* The main entrypoint. */
-   void *user;                                         /* Optional parameter which is passed to the run function. */
+   const char *name;                       /* Name of the pass. */
+   int dump;                               /* Dump the program if Debug == 1? */
+   int predicate;                          /* Run this pass? */
+   void (*run)(struct radeon_compiler *c); /* The main entrypoint. */
 };
 
 struct rc_program_stats {
@@ -161,8 +160,7 @@ struct rc_program_stats {
 void rc_get_stats(struct radeon_compiler *c, struct rc_program_stats *s);
 
 /* Executes a list of compiler passes given in the parameter 'list'. */
-bool rc_run_compiler_passes(struct radeon_compiler *c, struct radeon_compiler_pass *list);
-void rc_run_compiler(struct radeon_compiler *c, struct radeon_compiler_pass *list);
-void rc_validate_final_shader(struct radeon_compiler *c, void *user);
+void rc_run_compiler(struct radeon_compiler *c, const struct radeon_compiler_pass *list);
+void rc_validate_final_shader(struct radeon_compiler *c);
 
 #endif /* RADEON_COMPILER_H */

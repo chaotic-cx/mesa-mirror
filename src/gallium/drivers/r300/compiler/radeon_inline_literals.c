@@ -69,7 +69,7 @@ ieee_754_to_r300_float(float f, unsigned char *r300_float_out)
 }
 
 void
-rc_inline_literals(struct radeon_compiler *c, void *user)
+rc_inline_literals(struct radeon_compiler *c)
 {
    struct rc_instruction *inst;
 

@@ -8,6 +8,6 @@
 
 #include "radeon_compiler.h"
 
-void rc_remove_unused_constants(struct radeon_compiler *c, void *user);
+void rc_remove_unused_constants(struct radeon_compiler *c);
 
 #endif

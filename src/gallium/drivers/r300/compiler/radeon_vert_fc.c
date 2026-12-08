@@ -189,7 +189,7 @@ lower_if(struct rc_instruction *inst, struct vert_fc_state *fc_state)
 }
 
 void
-rc_vert_fc(struct radeon_compiler *c, void *user)
+rc_vert_fc(struct radeon_compiler *c)
 {
    struct rc_instruction *inst;
    struct vert_fc_state fc_state;

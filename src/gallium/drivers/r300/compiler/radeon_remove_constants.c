@@ -255,7 +255,7 @@ init_constant_remap_state(struct radeon_compiler *c, struct const_remap_state *s
 }
 
 void
-rc_remove_unused_constants(struct radeon_compiler *c, void *user)
+rc_remove_unused_constants(struct radeon_compiler *c)
 {
    struct rc_constant *constants = c->Program.Constants.Constants;
    struct const_remap_state remap_state = {};

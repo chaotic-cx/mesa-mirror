@@ -1368,15 +1368,14 @@ is_controlflow(struct rc_instruction *inst)
 }
 
 void
-rc_pair_schedule(struct radeon_compiler *cc, void *user)
+rc_pair_schedule(struct radeon_compiler *cc)
 {
    struct r300_fragment_program_compiler *c = (struct r300_fragment_program_compiler *)cc;
    struct schedule_state s;
    struct rc_instruction *inst = c->Base.Program.Instructions.Next;
-   unsigned int *opt = user;
 
    memset(&s, 0, sizeof(s));
-   s.Opt = *opt;
+   s.Opt = !cc->disable_optimizations;
    s.C = &c->Base;
    util_dynarray_init(&s.PendingTEX, s.C->Pool);
    if (s.C->is_r500) {

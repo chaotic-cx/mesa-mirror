@@ -334,7 +334,7 @@ check_opcode_support(struct r300_fragment_program_compiler *c, struct rc_sub_ins
  * performing no other changes.
  */
 void
-rc_pair_translate(struct radeon_compiler *cc, void *user)
+rc_pair_translate(struct radeon_compiler *cc)
 {
    struct r300_fragment_program_compiler *c = (struct r300_fragment_program_compiler *)cc;
 

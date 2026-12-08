@@ -344,7 +344,7 @@ pad_vertex_program_instructions(struct radeon_compiler *c)
 }
 
 static void
-translate_vertex_program(struct radeon_compiler *c, void *user)
+translate_vertex_program(struct radeon_compiler *c)
 {
    struct r300_vertex_program_compiler *compiler = (struct r300_vertex_program_compiler *)c;
    struct rc_instruction *rci;
@@ -625,7 +625,7 @@ get_reg(struct radeon_compiler *c, struct temporary_allocation *ta, bool *hwtemp
 }
 
 static void
-allocate_temporary_registers(struct radeon_compiler *c, void *user)
+allocate_temporary_registers(struct radeon_compiler *c)
 {
    unsigned int node_count, node_index;
    struct ra_class **node_classes;
@@ -732,7 +732,7 @@ resolve_instruction_source_conflicts(struct radeon_compiler *c, struct rc_instru
 }
 
 static void
-resolve_source_conflicts(struct radeon_compiler *c, void *user)
+resolve_source_conflicts(struct radeon_compiler *c)
 {
    struct rc_instruction *end = &c->Program.Instructions;
    for (struct rc_instruction *inst = end->Next; inst != end; inst = inst->Next)
@@ -747,20 +747,20 @@ r3xx_compile_vertex_program(struct r300_vertex_program_compiler *c)
    bool debug = c->Base.Debug & RC_DBG_LOG;
 
    /* List of compiler passes. */
-   struct radeon_compiler_pass vs_list[] = {
+   const struct radeon_compiler_pass vs_list[] = {
       /* clang-format off */
-      /* NAME                        DUMP PREDICATE FUNCTION                      PARAM */
-      {"unused channels",            1,   opt,      rc_mark_unused_channels,      NULL},
-      {"dataflow optimize",          1,   opt,      rc_optimize,                  NULL},
-      {"dead constants",             1,   1,        rc_remove_unused_constants,   NULL},
+      /* NAME                        DUMP PREDICATE FUNCTION */
+      {"unused channels",            1,   opt,      rc_mark_unused_channels},
+      {"dataflow optimize",          1,   opt,      rc_optimize},
+      {"dead constants",             1,   1,        rc_remove_unused_constants},
       /* This pass must be done after optimizations. */
-      {"source conflict resolve",    1,   1,        resolve_source_conflicts,     NULL},
-      {"register allocation",        1,   opt,      allocate_temporary_registers, NULL},
-      {"lower control flow opcodes", 1,   is_r500,  rc_vert_fc,                   NULL},
-      {"final code validation",      0,   1,        rc_validate_final_shader,     NULL},
-      {"machine code generation",    0,   1,        translate_vertex_program,     NULL},
-      {"dump machine code",          0,   debug,    r300_vertex_program_dump,     NULL},
-      {NULL,                         0,   0,        NULL, NULL}};
+      {"source conflict resolve",    1,   1,        resolve_source_conflicts},
+      {"register allocation",        1,   opt,      allocate_temporary_registers},
+      {"lower control flow opcodes", 1,   is_r500,  rc_vert_fc},
+      {"final code validation",      0,   1,        rc_validate_final_shader},
+      {"machine code generation",    0,   1,        translate_vertex_program},
+      {"dump machine code",          0,   debug,    r300_vertex_program_dump},
+      {NULL,                         0,   0,        NULL}};
    /* clang-format on */
 
    c->Base.type = RC_VERTEX_PROGRAM;

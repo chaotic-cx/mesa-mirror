@@ -341,19 +341,11 @@ do_advanced_regalloc(struct regalloc_state *s)
    ralloc_free(graph);
 }
 
-/**
- * @param user This parameter should be a pointer to an integer value.  If this
- * integer value is zero, then a simple register allocator will be used that
- * only allocates space for input registers (\sa do_regalloc_inputs_only).  If
- * user is non-zero, then the regular register allocator will be used
- * (\sa do_regalloc).
- */
 void
-rc_pair_regalloc(struct radeon_compiler *cc, void *user)
+rc_pair_regalloc(struct radeon_compiler *cc)
 {
    struct r300_fragment_program_compiler *c = (struct r300_fragment_program_compiler *)cc;
    struct regalloc_state s;
-   int *do_full_regalloc = (int *)user;
 
    memset(&s, 0, sizeof(s));
    s.C = cc;
@@ -368,7 +360,7 @@ rc_pair_regalloc(struct radeon_compiler *cc, void *user)
    rc_recompute_ips(s.C);
 
    c->AllocateHwInputs(c, &alloc_input_simple, &s);
-   if (*do_full_regalloc) {
+   if (!cc->disable_optimizations) {
       do_advanced_regalloc(&s);
    } else {
       s.Simple = 1;

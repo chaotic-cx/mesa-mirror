@@ -132,7 +132,7 @@ r500_transform_IF_instr(struct radeon_compiler *c, struct rc_instruction *inst_i
 }
 
 void
-r500_transform_IF(struct radeon_compiler *c, void *user)
+r500_transform_IF(struct radeon_compiler *c)
 {
    struct util_dynarray *var_list = rc_get_variables(c);
 
@@ -246,7 +246,7 @@ to_texop(int val)
 }
 
 void
-r500FragmentProgramDump(struct radeon_compiler *c, void *user)
+r500FragmentProgramDump(struct radeon_compiler *c)
 {
    struct r300_fragment_program_compiler *compiler = (struct r300_fragment_program_compiler *)c;
    struct r500_fragment_program_code *code = &compiler->code->code.r500;

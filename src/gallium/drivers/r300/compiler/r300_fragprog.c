@@ -36,7 +36,7 @@ get_msb(unsigned int bit, unsigned int r400_ext_addr)
 
 /* just some random things... */
 void
-r300FragmentProgramDump(struct radeon_compiler *c, void *user)
+r300FragmentProgramDump(struct radeon_compiler *c)
 {
    struct r300_fragment_program_compiler *compiler = (struct r300_fragment_program_compiler *)c;
    struct r300_fragment_program_code *code = &compiler->code->code.r300;

@@ -57,7 +57,7 @@ rc_pair_update_source_usage(struct rc_pair_instruction *pair)
 }
 
 void
-rc_pair_remove_dead_sources(struct radeon_compiler *c, void *user)
+rc_pair_remove_dead_sources(struct radeon_compiler *c)
 {
    struct rc_instruction *inst;
    for (inst = c->Program.Instructions.Next; inst != &c->Program.Instructions; inst = inst->Next) {

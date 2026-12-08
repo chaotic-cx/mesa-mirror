@@ -11,10 +11,10 @@
 
 #include "radeon_compiler.h"
 
-extern void r500BuildFragmentProgramHwCode(struct radeon_compiler *c, void *user);
+extern void r500BuildFragmentProgramHwCode(struct radeon_compiler *c);
 
-extern void r500FragmentProgramDump(struct radeon_compiler *c, void *user);
+extern void r500FragmentProgramDump(struct radeon_compiler *c);
 
-extern void r500_transform_IF(struct radeon_compiler *c, void *data);
+extern void r500_transform_IF(struct radeon_compiler *c);
 
 #endif

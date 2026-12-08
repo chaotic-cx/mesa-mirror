@@ -125,7 +125,7 @@ rc_if_fail_helper(struct radeon_compiler *c, const char *file, int line, const c
 }
 
 void
-rc_mark_unused_channels(struct radeon_compiler *c, void *user)
+rc_mark_unused_channels(struct radeon_compiler *c)
 {
    unsigned int srcmasks[3];
 
@@ -339,41 +339,33 @@ print_stats(struct radeon_compiler *c)
 
 static const char *shader_name[RC_NUM_PROGRAM_TYPES] = {"Vertex Program", "Fragment Program"};
 
-bool
-rc_run_compiler_passes(struct radeon_compiler *c, struct radeon_compiler_pass *list)
-{
-   for (unsigned i = 0; list[i].name; i++) {
-      if (list[i].predicate) {
-         list[i].run(c, list[i].user);
-
-         if (c->Error)
-            return false;
-
-         if ((c->Debug & RC_DBG_LOG) && list[i].dump) {
-            fprintf(stderr, "%s: after '%s'\n", shader_name[c->type], list[i].name);
-            rc_print_program(&c->Program);
-         }
-      }
-   }
-   return true;
-}
-
-/* Executes a list of compiler passes given in the parameter 'list'. */
 void
-rc_run_compiler(struct radeon_compiler *c, struct radeon_compiler_pass *list)
+rc_run_compiler(struct radeon_compiler *c, const struct radeon_compiler_pass *list)
 {
    if (c->Debug & RC_DBG_LOG) {
       fprintf(stderr, "%s: before compilation\n", shader_name[c->type]);
       rc_print_program(&c->Program);
    }
 
-   if (rc_run_compiler_passes(c, list)) {
-      print_stats(c);
+   for (const struct radeon_compiler_pass *pass = list; pass->name; pass++) {
+      if (!pass->predicate)
+         continue;
+
+      pass->run(c);
+      if (c->Error)
+         return;
+
+      if ((c->Debug & RC_DBG_LOG) && pass->dump) {
+         fprintf(stderr, "%s: after '%s'\n", shader_name[c->type], pass->name);
+         rc_print_program(&c->Program);
+      }
    }
+
+   print_stats(c);
 }
 
 void
-rc_validate_final_shader(struct radeon_compiler *c, void *user)
+rc_validate_final_shader(struct radeon_compiler *c)
 {
    /* Check the number of constants. */
    if (c->Program.Constants.Count > c->max_constants) {
