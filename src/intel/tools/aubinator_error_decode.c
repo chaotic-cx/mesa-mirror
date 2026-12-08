@@ -320,7 +320,12 @@ read_i915_data_file(FILE *file, enum intel_batch_decode_flags batch_flags)
             fprintf(stderr, "ASCII85 decode failed.\n");
             exit(EXIT_FAILURE);
          }
-         assert(num_sections < MAX_SECTIONS);
+         if (num_sections >= MAX_SECTIONS) {
+            free(data);
+            fprintf(stderr, "Too many error-state sections (max %u), truncating\n",
+                    MAX_SECTIONS);
+            break;
+         }
          sections[num_sections].data = data;
          sections[num_sections].dword_count = dword_count;
          num_sections++;
@@ -359,7 +364,11 @@ read_i915_data_file(FILE *file, enum intel_batch_decode_flags batch_flags)
                break;
          }
 
-         assert(num_sections < MAX_SECTIONS);
+         if (num_sections >= MAX_SECTIONS) {
+            fprintf(stderr, "Too many error-state sections (max %u), truncating\n",
+                    MAX_SECTIONS);
+            break;
+         }
          sections[num_sections].buffer_name = b->name;
          sections[num_sections].ring_name = strdup(ring_name);
 
