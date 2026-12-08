@@ -54,17 +54,7 @@
  * - Copies don't have to decompress if the src or dst format is DCC-incompatible. The views could use
  *   only compatible formats and the shader could do format conversion or data reinterpretation with ALU
  *   (both must be bit-exact).
- *
- * TODO - pre-existing TC-compatible HTILE corruption issue:
- * - The HiZ expansion in HTILE is incorrect for partial dst regions because:
- *   1) The Z range is used by TC-compatible HTILE to determine the clear value returned through image loads.
- *   2) The Z range is overwritten by the fixup even for tiles that don't intersect the dst region, which may
- *      have zmask=0 (cleared), and therefore the whole-layer fixup can flip the clear value for those tiles.
- *      Solution: If HTILE is TC-compatible and dst doesn't overwrite all tiles in the subresource and Z isn't
- *      decompressed by a pre-pass, expand the Z range only for the tiles that intersect the dst region and
- *      leave other HTILE dwords alone. This can be done by doing HTILE address computations in the RMW shader.
- * - see if TC-compatible MSAA Z/S image stores are fixed after implementing the above, and see if other
- *   limitations in radv_image_decompress_htile_on_image_stores could be relaxed
+ * - see whether some limitations in radv_image_decompress_htile_on_image_stores could be relaxed
  *
  * Vulkan Notes:
  * - Overlapping dst regions have defined ordering: vkCmdClearAttachments
@@ -1357,14 +1347,7 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
 
       if (cmd_buffer->qf == RADV_QUEUE_GENERAL &&
           is_region_partial_subresource(info->dst_image, region->dst_level, &region->dst_offset, &region->dst_extent)) {
-         /* TODO: Expanding the Z range in HTILE for cleared tiles of TC-compatible HTILE can flip
-          * the clear value between 0 and 1. One solution is to not expand the Z range in HTILE for tiles
-          * that are not affected by this operation in radv_meta_fixup_dst_metadata, which means
-          * the HTILE clear shader must not clear HTILE dwords that don't intersect these regions.
-          *
-          * CTS only reproduces this issue with m10_resolve depth resolve tests. Compute queues have no CTS
-          * tests that reproduce it.
-          */
+         /* TODO: This can be enabled since the addition of RADV_HTILE_PRESERVE_HIZ_OF_CLEARED_TILES. */
          if (radv_image_is_tc_compat_htile(info->dst_image))
             return false;
 

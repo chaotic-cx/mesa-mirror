@@ -282,8 +282,9 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
 
          /* The tiles outside the region may still be compressed, so we must preserve that. */
          if (image_stores_decompress && is_partial_htile_region) {
-            preserve |= (has_z_compression ? RADV_HTILE_PRESERVE_Z_COMPRESSION : 0) |
-                        (has_stencil_compression ? RADV_HTILE_PRESERVE_STENCIL_COMPRESSION : 0);
+            preserve |=
+               (has_z_compression ? RADV_HTILE_PRESERVE_Z_COMPRESSION | RADV_HTILE_PRESERVE_HIZ_OF_CLEARED_TILES : 0) |
+               (has_stencil_compression ? RADV_HTILE_PRESERVE_STENCIL_COMPRESSION : 0);
          }
 
          /* If image stores update HTILE, we must wait before clearing, otherwise image stores
