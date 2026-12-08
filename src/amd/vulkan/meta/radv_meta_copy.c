@@ -273,8 +273,15 @@ radv_meta_fixup_dst_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_ima
           */
          enum radv_meta_htile_preserve_flags preserve = RADV_HTILE_DYNAMIC_ZRANGE_PRECISION;
 
+         /* Each HTILE element represents one 8x8 tile. */
+         const VkOffset2D htile_offset = {ROUND_DOWN_TO(offset->x, 8), ROUND_DOWN_TO(offset->y, 8)};
+         const VkExtent2D htile_extent = {align(offset->x + extent->width, 8), align(offset->y + extent->height, 8)};
+         const bool is_partial_htile_region = htile_offset.x || htile_offset.y ||
+                                              htile_extent.width < mip_extent.width ||
+                                              htile_extent.height < mip_extent.height;
+
          /* The tiles outside the region may still be compressed, so we must preserve that. */
-         if (image_stores_decompress) {
+         if (image_stores_decompress && is_partial_htile_region) {
             preserve |= (has_z_compression ? RADV_HTILE_PRESERVE_Z_COMPRESSION : 0) |
                         (has_stencil_compression ? RADV_HTILE_PRESERVE_STENCIL_COMPRESSION : 0);
          }
