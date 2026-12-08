@@ -2758,11 +2758,8 @@ agx_lower_front_face(struct nir_builder *b, nir_intrinsic_instr *intr,
    if (intr->intrinsic != nir_intrinsic_load_front_face)
       return false;
 
-   nir_def *def = &intr->def;
-   assert(def->bit_size == 1);
-
    b->cursor = nir_before_instr(&intr->instr);
-   nir_def_rewrite_uses(def, nir_inot(b, nir_load_back_face_agx(b, 1)));
+   nir_def_rewrite_uses(&intr->def, nir_inot(b, nir_load_back_face_agx(b, 1)));
    return true;
 }
 
