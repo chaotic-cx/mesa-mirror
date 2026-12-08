@@ -383,9 +383,9 @@ legalize_image_lod(nir_builder *b, nir_intrinsic_instr *intr, UNUSED void *data)
 }
 
 static nir_def *
-txs_for_image(nir_builder *b, nir_intrinsic_instr *intr,
-              unsigned num_components, unsigned bit_size, bool query_samples)
+txs_for_image(nir_builder *b, nir_intrinsic_instr *intr)
 {
+   bool query_samples = intr->intrinsic == nir_intrinsic_bindless_image_samples;
    enum glsl_sampler_dim dim = nir_intrinsic_image_dim(intr);
    nir_def *lod = query_samples ? NULL : intr->src[1].ssa;
    nir_texop op = query_samples ? nir_texop_texture_samples : nir_texop_txs;
@@ -562,11 +562,7 @@ lower_images(nir_builder *b, nir_intrinsic_instr *intr, UNUSED void *data)
 
    case nir_intrinsic_bindless_image_size:
    case nir_intrinsic_bindless_image_samples:
-      nir_def_rewrite_uses(
-         &intr->def,
-         txs_for_image(
-            b, intr, intr->def.num_components, intr->def.bit_size,
-            intr->intrinsic == nir_intrinsic_bindless_image_samples));
+      nir_def_rewrite_uses(&intr->def, txs_for_image(b, intr));
       return true;
 
    case nir_intrinsic_bindless_image_texel_address:
