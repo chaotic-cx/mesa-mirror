@@ -514,6 +514,7 @@ anv_device_init_rt_shaders(struct anv_device *device)
       struct brw_bs_prog_key key;
    } return_key = {
       .name = "rt-trivial-ret",
+      .key.base.use_efficient_64bit = device->physical->uses_efficient_64bit,
    };
    device->rt_trivial_return =
       anv_device_search_for_kernel(device, device->internal_cache,
@@ -595,6 +596,7 @@ anv_device_init_rt_shaders(struct anv_device *device)
       struct brw_bs_prog_key key;
    } null_return_key = {
       .name = "rt-null-ahs",
+      .key.base.use_efficient_64bit = device->physical->uses_efficient_64bit,
    };
    device->rt_null_ahs =
       anv_device_search_for_kernel(device, device->internal_cache,
