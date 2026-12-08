@@ -1347,10 +1347,6 @@ radv_meta_cs_blit_execute(struct radv_cmd_buffer *cmd_buffer, const struct radv_
 
       if (cmd_buffer->qf == RADV_QUEUE_GENERAL &&
           is_region_partial_subresource(info->dst_image, region->dst_level, &region->dst_offset, &region->dst_extent)) {
-         /* TODO: This can be enabled since the addition of RADV_HTILE_PRESERVE_HIZ_OF_CLEARED_TILES. */
-         if (radv_image_is_tc_compat_htile(info->dst_image))
-            return false;
-
          /* GFX12: The HiZ image is cleared by the cs_blit shader for full subresource clears. For partial
           * clears, we use draws, which update HiZ optimally.
           * TODO: use compute for partial clears too
