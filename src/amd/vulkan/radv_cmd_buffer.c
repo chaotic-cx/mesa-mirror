@@ -5191,7 +5191,7 @@ radv_gfx6_emit_fb_color_state(struct radv_cmd_buffer *cmd_buffer, int index, con
 
 static void
 radv_update_zrange_precision(struct radv_cmd_buffer *cmd_buffer, const struct radv_ds_buffer_info *ds,
-                             const struct radv_image_view *iview, bool requires_cond_exec)
+                             const struct radv_image_view *iview, bool requires_cond_exec, bool explicit_value)
 {
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
@@ -5220,6 +5220,8 @@ radv_update_zrange_precision(struct radv_cmd_buffer *cmd_buffer, const struct ra
 
       ac_emit_cp_cond_exec(cmd_buffer->cs->b, pdev->info.gfx_level, va, 3 /* SET_CONTEXT_REG size */,
                            cmd_buffer->state.cond_render.enabled);
+   } else {
+      db_z_info |= S_028040_ZRANGE_PRECISION(explicit_value);
    }
 
    radeon_begin_predicate(cmd_buffer->cs, cmd_buffer->state.cond_render.enabled);
@@ -5445,7 +5447,7 @@ radv_gfx6_emit_fb_ds_state(struct radv_cmd_buffer *cmd_buffer, const struct radv
    radeon_end();
 
    /* Update the ZRANGE_PRECISION value for the TC-compat bug. */
-   radv_update_zrange_precision(cmd_buffer, ds, iview, true);
+   radv_update_zrange_precision(cmd_buffer, ds, iview, true, false);
 }
 
 static void
@@ -5551,11 +5553,10 @@ radv_update_bound_fast_clear_ds(struct radv_cmd_buffer *cmd_buffer, const struct
 
    radeon_end();
 
-   /* Update the ZRANGE_PRECISION value for the TC-compat bug. This is
-    * only needed when clearing Z to 0.0.
-    */
-   if ((aspects & VK_IMAGE_ASPECT_DEPTH_BIT) && ds_clear_value.depth == 0.0) {
-      radv_update_zrange_precision(cmd_buffer, &cmd_buffer->state.render.ds_att.ds, iview, false);
+   /* Update the ZRANGE_PRECISION value for the TC-compat bug. */
+   if (aspects & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      radv_update_zrange_precision(cmd_buffer, &cmd_buffer->state.render.ds_att.ds, iview, false,
+                                   ds_clear_value.depth != 0);
    }
 
    cmd_buffer->cs->b->context_roll = true;
