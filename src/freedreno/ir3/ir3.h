@@ -1083,6 +1083,7 @@ void ir3_collect_info(struct ir3_shader_variant *v);
 void *ir3_alloc(struct ir3 *shader, int sz);
 
 unsigned ir3_get_reg_dependent_max_waves(const struct ir3_compiler *compiler,
+                                         mesa_shader_stage stage,
                                          unsigned reg_count,
                                          bool double_threadsize);
 

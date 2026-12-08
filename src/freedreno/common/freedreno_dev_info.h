@@ -591,6 +591,12 @@ struct fd_dev_info {
 
       /* On a750+ SUBPASS_FENCE also implicitly does CCU_RESOLVE_CLEAN */
       bool subpass_fence_cleans_resolve;
+
+      /* Whether SP_PS_CNTL_1.WAVE_PAIR_MODE can dispatch FS wave pairs two
+       * at a time (A8XX_WAVE_PAIR_ENABLE). The two pairs get registers
+       * together.
+       */
+      bool has_fs_wave_pair_mode;
    } props;
 
 #define FD_QUIRK(info, name) (info)->quirks.name

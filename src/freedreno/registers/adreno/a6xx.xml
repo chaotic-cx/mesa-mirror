@@ -4663,12 +4663,16 @@ by a particular renderpass/blit.
 		<bitfield name="PRIMITIVE_FSR_ENABLE" pos="3" type="boolean"/>
 	</reg32>
 
-	<reg32 offset="0xa9ae" name="SP_PS_CNTL_1" variants="A7XX-" usage="draw">
+	<bitset name="a7xx_sp_ps_cntl_1" inline="yes">
 		<bitfield name="SYSVAL_REGS_COUNT" low="0" high="7" type="uint"/>
 		<bitfield name="DEFER_WAVE_ALLOC_DIS" pos="8" type="boolean"/>
 		<bitfield name="EVICT_BUF_MODE" low="9" high="10"/>
-		<bitfield name="WAVE_PAIR_MODE" low="11" high="12"/>
 		<bitfield name="NUM_TOTAL_VAR" low="13" high="20"/>
+	</bitset>
+
+	<reg32 offset="0xa9ae" name="SP_PS_CNTL_1" variants="A7XX" type="a7xx_sp_ps_cntl_1" usage="draw"/>
+	<reg32 offset="0xa9ae" name="SP_PS_CNTL_1" variants="A8XX-" type="a7xx_sp_ps_cntl_1" usage="draw">
+		<bitfield name="WAVE_PAIR_MODE" low="11" high="12" type="a8xx_wave_pair_mode"/>
 	</reg32>
 
 	<reg32 offset="0xb820" name="HLSQ_LOAD_STATE_GEOM_CMD"/>

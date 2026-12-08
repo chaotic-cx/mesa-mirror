@@ -2708,6 +2708,9 @@ tu6_emit_fs_inputs(struct tu_cs *cs, const struct ir3_shader_variant *fs)
          .sysval_regs_count = sysval_regs,
          .defer_wave_alloc_dis = true,
          .evict_buf_mode = 1,
+         .wave_pair_mode = fs->compiler->info->props.has_fs_wave_pair_mode
+                              ? A8XX_WAVE_PAIR_ENABLE
+                              : A8XX_WAVE_PAIR_DISABLE,
       ));
    }
 

@@ -312,15 +312,26 @@ ir3_get_reg_independent_max_waves(struct ir3_shader_variant *v,
 }
 
 /* Get the maximum number of waves that could be launched limited by reg size.
+ * With A8XX_WAVE_PAIR_ENABLE FS waves get registers two pairs at a time,
+ * so FS can't use the space left over that is smaller than that, unless only
+ * one pair fits at all. Waves of other stages can, so it is not lost.
  */
 unsigned
 ir3_get_reg_dependent_max_waves(const struct ir3_compiler *compiler,
-                                unsigned reg_count, bool double_threadsize)
+                                mesa_shader_stage stage, unsigned reg_count,
+                                bool double_threadsize)
 {
-   return reg_count ? (compiler->reg_size_vec4 /
-                       (reg_count * (double_threadsize ? 2 : 1)) *
-                       compiler->info->wave_granularity)
-                    : compiler->info->max_waves;
+   if (!reg_count)
+      return compiler->info->max_waves;
+
+   unsigned pairs = compiler->reg_size_vec4 /
+                    (reg_count * (double_threadsize ? 2 : 1));
+
+   if (stage == MESA_SHADER_FRAGMENT &&
+       compiler->info->props.has_fs_wave_pair_mode && pairs > 1)
+      pairs = ROUND_DOWN_TO(pairs, 2);
+
+   return pairs * compiler->info->wave_granularity;
 }
 
 /* Get the minimum number of registers a shader must declare, even if it doesn't
@@ -630,7 +641,7 @@ ir3_collect_info(struct ir3_shader_variant *v)
    unsigned reg_independent_max_waves =
       ir3_get_reg_independent_max_waves(v, info->double_threadsize);
    unsigned reg_dependent_max_waves = ir3_get_reg_dependent_max_waves(
-      compiler, regs_count, info->double_threadsize);
+      compiler, v->type, regs_count, info->double_threadsize);
    info->max_waves = MIN2(reg_independent_max_waves, reg_dependent_max_waves);
    assert(info->max_waves <= v->compiler->info->max_waves);
 

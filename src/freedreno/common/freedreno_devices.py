@@ -1434,6 +1434,7 @@ a8xx_base = GPUProps(
         reg_size_vec4 = 96,
         supports_double_threadsize = False,
         has_dual_wave_dispatch = True,
+        has_fs_wave_pair_mode = True,
         round_robin_errata = False,
         max_texel_buffer_range_elements = (1 << 29) - 1,
         max_storage_buffer_range_bytes = (1 << 31) - 1,

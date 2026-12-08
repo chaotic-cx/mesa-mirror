@@ -2555,13 +2555,13 @@ calc_target_full_pressure(struct ir3_shader_variant *v, unsigned pressure,
    unsigned reg_independent_max_waves =
       ir3_get_reg_independent_max_waves(v, double_threadsize);
    unsigned reg_dependent_max_waves = ir3_get_reg_dependent_max_waves(
-      v->compiler, reg_count, double_threadsize);
+      v->compiler, v->type, reg_count, double_threadsize);
    unsigned target_waves =
       MIN2(reg_independent_max_waves, reg_dependent_max_waves);
 
    while (target <= limit / (2 * 4) &&
           ir3_should_double_threadsize(v, target) == double_threadsize &&
-          ir3_get_reg_dependent_max_waves(v->compiler, target,
+          ir3_get_reg_dependent_max_waves(v->compiler, v->type, target,
                                           double_threadsize) >= target_waves)
       target++;
 
