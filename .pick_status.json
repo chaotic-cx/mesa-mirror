@@ -594,7 +594,7 @@
         "description": "anv: Set use_efficient_64bit for rt-trivial-ret and rt-null-ahs",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "812010ea243171e5bb7adf35b71f11f66b513825",
         "notes": null
