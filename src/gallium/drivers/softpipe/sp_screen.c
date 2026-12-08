@@ -26,6 +26,7 @@
  **************************************************************************/
 
 
+#include "compiler/glsl_types.h"
 #include "compiler/nir/nir.h"
 #include "util/u_helpers.h"
 #include "util/u_memory.h"
@@ -399,6 +400,7 @@ softpipe_init_screen_caps(struct softpipe_screen *sp_screen)
 static void
 softpipe_destroy_screen( struct pipe_screen *screen )
 {
+   glsl_type_singleton_decref();
    FREE(screen);
 }
 
@@ -445,6 +447,8 @@ softpipe_create_screen(struct sw_winsys *winsys)
 
    if (!screen)
       return NULL;
+
+   glsl_type_singleton_init_or_ref();
 
    sp_debug = debug_get_option_sp_debug();
 
