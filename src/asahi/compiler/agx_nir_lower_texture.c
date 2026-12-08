@@ -82,9 +82,8 @@ lower_tex_crawl(nir_builder *b, nir_tex_instr *tex, UNUSED void *data)
    unsigned nr_comps = tex->def.num_components;
    assert(nr_comps <= 3);
 
-   int lod_idx = nir_tex_instr_src_index(tex, nir_tex_src_lod);
-   nir_def *lod = lod_idx >= 0 ? nir_u2u16(b, tex->src[lod_idx].src.ssa)
-                               : nir_imm_intN_t(b, 0, 16);
+   nir_def *lod = nir_steal_tex_src(tex, nir_tex_src_lod);
+   lod = lod ? nir_u2u16(b, lod) : nir_imm_intN_t(b, 0, 16);
 
    nir_def *res;
    if (tex->op == nir_texop_txs) {
