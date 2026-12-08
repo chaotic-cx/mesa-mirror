@@ -3044,7 +3044,7 @@
         "description": "ttn: set image dimension and array",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c0afb60258faa66771569b7ce36f6feb591102c9",
         "notes": null
