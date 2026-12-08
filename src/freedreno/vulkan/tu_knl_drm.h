@@ -45,10 +45,4 @@ void msm_submit_add_bind(struct tu_device *device,
                          struct tu_bo *bo, uint64_t bo_offset,
                          uint64_t size);
 
-static inline bool
-fence_before(uint32_t a, uint32_t b)
-{
-   return (int32_t)(a - b) < 0;
-}
-
 #endif

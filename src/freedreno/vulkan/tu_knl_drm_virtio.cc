@@ -406,7 +406,7 @@ tu_wait_fence(struct tu_device *dev,
    struct vdrm_device *vdrm = dev->vdev->vdrm;
    MESA_TRACE_FUNC();
 
-   if (!fence_before(dev->global_bo_map->userspace_fence, fence))
+   if (!tu_fence_before(dev->global_bo_map->userspace_fence, fence))
       return VK_SUCCESS;
 
    if (!timeout_ns)

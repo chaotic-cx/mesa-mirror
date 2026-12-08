@@ -201,6 +201,13 @@ struct tu_zombie_vma {
    uint64_t size;
 };
 
+static inline bool
+tu_fence_before(uint32_t a, uint32_t b)
+{
+   /* Essentially a < b, but handles wrapped values. */
+   return (int32_t)(a - b) < 0;
+}
+
 VkResult
 tu_bo_init_new_explicit_iova(struct tu_device *dev,
                              struct vk_object_base *base,

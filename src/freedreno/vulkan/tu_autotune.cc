@@ -21,6 +21,7 @@
 #include "tu_cs.h"
 #include "tu_device.h"
 #include "tu_image.h"
+#include "tu_knl.h"
 #include "tu_pass.h"
 
 /** Compile-time debug options **/
@@ -69,13 +70,6 @@ constexpr uint64_t
 ticks_to_us(uint64_t ticks)
 {
    return ticks / GPU_TICKS_PER_US;
-}
-
-constexpr bool
-fence_before(uint32_t a, uint32_t b)
-{
-   /* Essentially a < b, but handles wrapped values. */
-   return static_cast<int32_t>(a - b) < 0;
 }
 
 constexpr const char *
@@ -1580,7 +1574,7 @@ tu_autotune::process_entries()
       auto &batch = active_batches.front();
       assert(batch->active);
 
-      if (fence_before(current_fence, batch->fence))
+      if (tu_fence_before(current_fence, batch->fence))
          break; /* Entries are allocated in sequence, next will be newer and
                    also fail so we can just directly break out of the loop. */
 
