@@ -334,6 +334,7 @@ haiku_display_destroy(struct _egl_display *disp)
    hgl_dpy->disp = NULL;
    screen->destroy(screen); // destroy will deallocate object
 
+   disp->DriverDisplay = NULL;
    free(hgl_dpy);
 }
 
