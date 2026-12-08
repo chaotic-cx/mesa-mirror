@@ -16616,6 +16616,8 @@ radv_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
 {
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
+   const bool all_layers =
+      range->baseArrayLayer == 0 && vk_image_subresource_layer_count(&image->vk, range) == image->vk.array_layers;
    uint32_t flush_bits = 0;
 
    /* Transitioning from LAYOUT_UNDEFINED layout not everyone is consistent
@@ -16630,13 +16632,11 @@ radv_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
       flush_bits |= radv_init_hiz(cmd_buffer, image, range);
 
       if (radv_image_has_hiz_metadata(image)) {
-         /* Allow to enable HiZ for this range because all layers are handled in the barrier. */
-         const bool enable_hiz =
-            range->baseArrayLayer == 0 && vk_image_subresource_layer_count(&image->vk, range) == image->vk.array_layers;
-
-         /* Skip redundant operations when the image is already zero-initialized. */
-         if (enable_hiz || src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT)
-            radv_update_hiz_metadata(cmd_buffer, image, range, enable_hiz);
+         /* Allow to enable HiZ for this range because all layers are handled in the barrier.
+          * Skip this when the image is already zero-initialized.
+          */
+         if (all_layers || src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT)
+            radv_update_hiz_metadata(cmd_buffer, image, range, all_layers);
       }
    } else {
       assert(radv_htile_enabled(image, range->baseMipLevel));
@@ -16644,7 +16644,7 @@ radv_init_depth_image_metadata(struct radv_cmd_buffer *cmd_buffer, struct radv_i
       flush_bits |= radv_init_htile(cmd_buffer, image, range);
 
       /* Skip redundant operations when the image is already zero-initialized. */
-      if (src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
+      if (all_layers && src_layout != VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT) {
          VkClearDepthStencilValue value = {0};
 
          radv_set_ds_clear_metadata(cmd_buffer, image, range, value, range->aspectMask);
