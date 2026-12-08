@@ -11,6 +11,7 @@
 #include "r600d.h"
 
 #include <errno.h>
+#include "compiler/glsl_types.h"
 #include "pipe/p_shader_tokens.h"
 #include "util/u_debug.h"
 #include "util/u_endian.h"
@@ -660,6 +661,8 @@ static void r600_destroy_screen(struct pipe_screen* pscreen)
 	}
 
 	r600_destroy_common_screen(&rscreen->b);
+
+	glsl_type_singleton_decref();
 }
 
 static struct pipe_resource *r600_resource_create(struct pipe_screen *screen,
@@ -711,6 +714,8 @@ struct pipe_screen *r600_screen_create(struct radeon_winsys *ws,
 		FREE(rscreen);
 		return NULL;
 	}
+
+	glsl_type_singleton_init_or_ref();
 
 	rscreen->b.b.finalize_nir = r600_finalize_nir;
 
