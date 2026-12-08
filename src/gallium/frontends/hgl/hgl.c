@@ -316,6 +316,11 @@ hgl_get_st_visual(struct st_visual* visual, ulong options)
 
 	assert(visual);
 
+	/* The callers pass uninitialized storage; initialize every field so
+	 * buffer_mask and samples don't contain stack garbage.
+	 */
+	memset(visual, 0, sizeof(*visual));
+
 	// Determine color format
 	if ((options & HGL_INDEX) != 0) {
 		// Index color
