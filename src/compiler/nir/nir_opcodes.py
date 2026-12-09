@@ -358,9 +358,9 @@ for src_t in [tint, tuint, tfloat, tbool]:
                                    dst_t + str(dst_bit_size), src_t, conv_expr)
           elif src_t == tfloat and dst_t in [tint, tuint]:
               # SPIRV specifies that OpConvertFToU and OpConvertFToS are UB if
-              # the input is out of range of the output.  glsl 4.60 just says
-              # "It is undefined to convert a negative floating-point value to
-              # an uint.", but we define the NIR opcodes the SPIRV way.
+              # the converted value is out of range of the output.  glsl 4.60
+              # just says "It is undefined to convert a negative floating-point
+              # value to an uint.", but we define the NIR opcodes the SPIRV way.
               if dst_t == tuint:
                    min = "0.0"
                    # 2^dst_bit_size is a power of 2 and exactly representable
@@ -372,7 +372,7 @@ for src_t in [tint, tuint, tfloat, tbool]:
                    # unlike i_intN_max() which rounds up when converted.
                    max = "{}.0".format(2 ** (dst_bit_size - 1))
               conv_expr = f"""
-                if (isnan(src0) || src0 < {min} || src0 >= {max}) {{
+                if (isnan(src0) || trunc(src0) < {min} || trunc(src0) >= {max}) {{
                    poison = true;
                    dst = 0;
                 }} else {{
