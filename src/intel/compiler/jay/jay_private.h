@@ -41,7 +41,9 @@ void jay_process_nir(const struct intel_device_info *devinfo,
                      const struct jay_compile_params *params,
                      struct jay_fs_perprim_data *fs_perprim,
                      struct intel_shader_info *info);
-unsigned jay_select_simd(const struct intel_device_info *, nir_shader *nir);
+unsigned jay_select_simd(const struct intel_device_info *,
+                         nir_shader *nir,
+                         uint8_t simd_override);
 void jay_process_nir_for_simd(const struct intel_device_info *devinfo,
                               const struct jay_compile_params *params,
                               unsigned simd_width,

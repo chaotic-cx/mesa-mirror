@@ -18,6 +18,8 @@ struct jay_compile_params {
 
    union brw_any_prog_key *key;
 
+   uint8_t simd_override;
+
    uint64_t source_hash;
 
    struct intel_push_layout push_layout;

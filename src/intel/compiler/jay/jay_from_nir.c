@@ -5328,6 +5328,7 @@ jay_compile(const struct intel_device_info *devinfo,
 
    struct intel_shader_info info = {
       .source_hash = params->source_hash,
+      .simd_override = params->simd_override,
       .push_layout = params->push_layout,
 
       /* nir_shader_gather_info() clears this once ray queries are lowered. */
@@ -5354,7 +5355,8 @@ jay_compile(const struct intel_device_info *devinfo,
 
    jay_process_nir(devinfo, params, &fs_perprim, &info);
 
-   unsigned modes = jay_select_simd(devinfo, nir);
+   unsigned modes = jay_select_simd(devinfo, nir,
+                                    params->simd_override);
    if (modes == 0) {
       *params->error_str =
          ralloc_strdup(mem_ctx, "No supported SIMD mode for shader");
