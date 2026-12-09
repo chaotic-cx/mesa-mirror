@@ -12,11 +12,11 @@ nvk-ga106-vkcts-valve:
   variables:
     CI_TRON_TIMEOUT__OVERALL__MINUTES: 90  # usual run time: 75min
 
-nvk-ad106-vkcts-valve:
+nvk-ad107-vkcts-valve:
   extends:
     - .ci-tron-x86_64-test-vk-manual
     - .nvk-vkcts
-    - .nvk-ad106-valve
+    - .nvk-ad107-valve
     - .nvk-valve-manual-rules
   timeout: 60m
   parallel: 2
@@ -36,11 +36,11 @@ nvk-ga106-vkd3d-valve:
     # Random tests fail/crash when trying to run them in parallel
     FDO_CI_CONCURRENT: 1
 
-nvk-ad106-vkd3d-valve:
+nvk-ad107-vkd3d-valve:
   extends:
     - .ci-tron-x86_64-test-vk-manual
     - .nvk-vkcts
-    - .nvk-ad106-valve
+    - .nvk-ad107-valve
     - .nvk-valve-manual-rules
     - .test-vkd3d-proton
   timeout: 15m
