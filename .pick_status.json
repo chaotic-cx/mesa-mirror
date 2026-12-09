@@ -3034,7 +3034,7 @@
         "description": "ttn: set types on image intrinsics",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ce6f66242ad33be84c0a34519f18bdc15c195950",
         "notes": null
