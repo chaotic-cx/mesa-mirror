@@ -4,26 +4,31 @@ PowerVR
 PowerVR is an open source Vulkan driver for Imagination Technologies PowerVR
 GPUs, starting with those based on the Rogue architecture.
 
-The driver is conformant to Vulkan 1.2 on `BXM-4-64
-<https://www.khronos.org/conformance/adopters/conformant-products/vulkan#submission_990>`__
-(36.52.104.182) and `BXS-4-64
-<https://www.khronos.org/conformance/adopters/conformant-products#submission_981>`__,
-but **not yet on other GPUs and Vulkan versions**, so it requires exporting
-``PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1`` to the environment for GPUs that aren't
-conformant to any Vulkan version before running any Vulkan content.
+Which GPUs are conformant to which APIs can be seen from the footnotes in the
+table below.
 
-The following hardware is currently in active development:
+.. note::
+   Support is considered experimental for GPUs that aren't conformant to any
+   Vulkan version and the driver refuses to load by default. Setting
+   PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1 enables it. Experimental support comes
+   with no guarantees: it may be broken, may require a newer kernel driver
+   and/or firmware versions, and may be removed.
 
-========= =========== ============ ============== =======
+The following hardware is supported and currently in active development:
+
+========= =========== ============ ============== =========
 Product   Series      Architecture B.V.N.C        Vulkan
-========= =========== ============ ============== =======
+========= =========== ============ ============== =========
 AXE-1-16M A-Series    Rogue        33.15.11.3     1.2
 AXM-8-256 A-Series    Volcanic     30.3.408.101   N/A
-BXM-4-64  B-Series    Rogue        36.52.104.182  1.2
+BXM-4-64  B-Series    Rogue        36.52.104.182  1.2 [#]_
 BXM-4-64  B-Series    Rogue        36.56.104.183  1.2
 BXM-8-256 B-Series    Volcanic     35.3.408.101   N/A
-BXS-4-64  B-Series    Rogue        36.53.104.796  1.2
-========= =========== ============ ============== =======
+BXS-4-64  B-Series    Rogue        36.53.104.796  1.2 [#]_
+========= =========== ============ ============== =========
+
+.. [#] `BXM-4-64 Vulkan 1.2 submission <https://www.khronos.org/conformance/adopters/conformant-products/vulkan#submission_990>`__
+.. [#] `BXS-4-64 Vulkan 1.2 submission <https://www.khronos.org/conformance/adopters/conformant-products#submission_981>`__
 
 The following hardware is partially supported and not currently
 under active development:
@@ -67,8 +72,9 @@ necessary even for devices sharing the same product name.
 
 Hardware documentation can be found at: https://docs.imgtec.com/
 
-Note: GPUs prior to Series6 do not have the hardware capabilities required to
-support Vulkan and therefore cannot be supported by this driver.
+.. note::
+   GPUs prior to Series6 do not have the hardware capabilities required to
+   support Vulkan and therefore cannot be supported by this driver.
 
 Multi-Architecture support
 --------------------------
