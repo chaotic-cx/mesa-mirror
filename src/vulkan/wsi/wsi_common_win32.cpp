@@ -883,8 +883,12 @@ wsi_win32_queue_present(struct wsi_swapchain *drv_chain,
       dptr += image->sw.bmp_row_pitch;
       ptr += image->base.row_pitches[0];
    }
-   if (!StretchBlt(chain->chain_dc, 0, 0, chain->extent.width, chain->extent.height, image->sw.dc, 0, 0, chain->extent.width, chain->extent.height, SRCCOPY))
-      chain->status = VK_ERROR_MEMORY_MAP_FAILED;
+   /* StretchBlt() fails while the session is locked or disconnected. Ignore
+    * that and drop the frame, as DXGI does for occluded windows, rather than
+    * failing the swapchain for good: vkQueuePresentKHR has no error code for
+    * this.
+    */
+   StretchBlt(chain->chain_dc, 0, 0, chain->extent.width, chain->extent.height, image->sw.dc, 0, 0, chain->extent.width, chain->extent.height, SRCCOPY);
 
    wsi_win32_set_image_idle(chain, image);
 
