@@ -584,7 +584,7 @@
         "description": "pvr: Fix creating a 2D view on 3D image.",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "b461335f64cd004fb20df337c761196123bd54aa",
         "notes": null
