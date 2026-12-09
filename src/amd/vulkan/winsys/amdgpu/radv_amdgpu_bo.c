@@ -982,8 +982,8 @@ error:
 }
 
 static VkResult
-radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priority, struct radeon_winsys_bo **out_bo,
-                              uint64_t *alloc_size)
+radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, enum radeon_bo_flag flags, unsigned priority,
+                              struct radeon_winsys_bo **out_bo, uint64_t *alloc_size)
 {
    struct radv_amdgpu_winsys *ws = radv_amdgpu_winsys(_ws);
    struct radv_amdgpu_winsys_bo *bo;
@@ -993,7 +993,6 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
    struct ac_drm_bo_import_result result;
    struct amdgpu_bo_info info;
    enum radeon_bo_domain initial = 0;
-   enum radeon_bo_flag flags = 0;
    int r;
    VkResult vk_result = VK_SUCCESS;
 
@@ -1029,9 +1028,9 @@ radv_amdgpu_winsys_bo_from_fd(struct radeon_winsys *_ws, int fd, unsigned priori
       flags |= RADEON_FLAG_VM_PAD_1PAGE;
 
    const uint64_t va_size = radv_amdgpu_bo_va_size(ws, result.alloc_size, flags);
+   const uint64_t va_flags = AMDGPU_VA_RANGE_HIGH | (flags & RADEON_FLAG_32BIT ? AMDGPU_VA_RANGE_32_BIT : 0);
 
-   r = ac_drm_va_range_alloc(ws->dev, amdgpu_gpu_va_range_general, va_size, 1 << 20, 0, &va, &va_handle,
-                             AMDGPU_VA_RANGE_HIGH);
+   r = ac_drm_va_range_alloc(ws->dev, amdgpu_gpu_va_range_general, va_size, 1 << 20, 0, &va, &va_handle, va_flags);
    if (r) {
       vk_result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
       goto error_query;

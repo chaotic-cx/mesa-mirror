@@ -47,6 +47,7 @@ VkResult
 radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAllocateInfo,
                   const VkAllocationCallbacks *pAllocator, VkDeviceMemory *pMem, bool is_internal)
 {
+   const struct radv_physical_device *pdev = radv_device_physical(device);
    struct radv_device_memory *mem;
    VkResult result;
    enum radeon_bo_domain domain;
@@ -124,7 +125,9 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
    } else if (import_info) {
       assert(import_info->handleType == VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT ||
              import_info->handleType == VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT);
-      result = radv_bo_from_fd(device, import_info->fd, priority, mem, NULL);
+      flags |= pdev->memory_flags[pAllocateInfo->memoryTypeIndex];
+
+      result = radv_bo_from_fd(device, import_info->fd, flags, priority, mem, NULL);
       if (result != VK_SUCCESS) {
          goto fail;
       }
@@ -153,7 +156,6 @@ radv_alloc_memory(struct radv_device *device, const VkMemoryAllocateInfo *pAlloc
       if (result != VK_SUCCESS)
          goto fail;
    } else {
-      const struct radv_physical_device *pdev = radv_device_physical(device);
       uint64_t alloc_size = align64(pAllocateInfo->allocationSize, 4096);
       uint32_t heap_index;
 

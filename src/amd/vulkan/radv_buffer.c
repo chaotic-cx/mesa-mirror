@@ -346,15 +346,15 @@ radv_bo_virtual_bind(struct radv_device *device, struct vk_object_base *object, 
 }
 
 VkResult
-radv_bo_from_fd(struct radv_device *device, int fd, unsigned priority, struct radv_device_memory *mem,
-                uint64_t *alloc_size)
+radv_bo_from_fd(struct radv_device *device, int fd, enum radeon_bo_flag flags, unsigned priority,
+                struct radv_device_memory *mem, uint64_t *alloc_size)
 {
    struct radv_physical_device *pdev = radv_device_physical(device);
    struct radv_instance *instance = radv_physical_device_instance(pdev);
    struct radeon_winsys *ws = device->ws;
    VkResult result;
 
-   result = ws->buffer_from_fd(ws, fd, priority, &mem->bo, alloc_size);
+   result = ws->buffer_from_fd(ws, fd, flags, priority, &mem->bo, alloc_size);
    if (result != VK_SUCCESS)
       return result;
 
