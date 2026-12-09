@@ -16334,7 +16334,7 @@
         "description": "radv: fix input attachment reads of MSRTSS depth/stencil attachments",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 3,
         "main_sha": null,
         "because_sha": "498240b15c951fa6596e9ec69d2409df5ef5f179",
         "notes": null
