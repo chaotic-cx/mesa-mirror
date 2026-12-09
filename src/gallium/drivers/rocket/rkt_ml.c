@@ -275,7 +275,8 @@ rkt_ml_operation_supported(struct pipe_ml_device *pdevice,
                   !input_tensor->is_signed &&
                   !input2_tensor->is_signed &&
                   !memcmp(input_tensor->dims, input2_tensor->dims,
-                          sizeof(input_tensor->dims));
+                          sizeof(input_tensor->dims)) &&
+                  !operation->add.relu;
       break;
    }
    case PIPE_ML_OPERATION_TYPE_POOLING: {
