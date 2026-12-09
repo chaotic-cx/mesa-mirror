@@ -287,6 +287,7 @@ brw_nir_trace_ray(nir_builder *b,
                   nir_def *bvh_level,
                   nir_def *trace_ray_control,
                   bool synchronous,
+                  bool use_efficient_64bit,
                   const struct intel_device_info *devinfo)
 {
    nir_def *payload_ldw = nir_bfi(b,
@@ -301,6 +302,14 @@ brw_nir_trace_ray(nir_builder *b,
                .memory_semantics = NIR_MEMORY_RELEASE,
                .memory_modes = nir_var_mem_global);
 
+   /* e64 synchronous TraceRay needs the same explicit stack ID used by
+    * software to address the query stack.
+    */
+   if (synchronous && use_efficient_64bit) {
+      payload_ldw = nir_bfi(b, nir_imm_int(b, 0x0fff0000),
+                            brw_load_eu_thread_simd(b, devinfo), payload_ldw);
+   }
+
    return nir_trace_ray_intel(
       b, devinfo->ver >= 35 ? 16 : 32,
       /* Bspec 73321: leave StkAddrMode clear to use the opcode's default
@@ -309,16 +318,20 @@ brw_nir_trace_ray(nir_builder *b,
       globals,
       /* ATSM PRMs, Volume 2d: Command Reference: Structures, Trace Ray Message
        *    "The maximum number of StackIDs can be 2^11 - 1."
-       * Xe2+, Bspec 64643:
-       *    "StackID": The maximum number of StackIDs can be 2^12- 1.
        *
-       * When doing synchronous traversal, the HW implicitly computes the
-       * stack_id using the following formula :
+       * The legacy synchronous stack ID is described as:
        *
        *    EUID[3:0] & THREAD_ID[2:0] & SIMD_LANE_ID[3:0]
        *
-       * Only in the asynchronous case we need to set the stack_id given from
-       * the payload register.
+       * Xe2+, Bspec 64643:
+       *    "StackID": The maximum number of StackIDs can be 2^12 - 1.
+       *
+       * Platform-specific synchronous stack ID formulas are documented in
+       * Bspec 56936 and implemented by brw_load_eu_thread_simd().
+       * In e64 mode, software supplies that ID explicitly above so that
+       * traversal and software stack addressing use the same stack.
+       *
+       * Asynchronous traversal uses the stack ID assigned by BTD.
        */
       synchronous ? payload_ldw :
       nir_bfi(b,
