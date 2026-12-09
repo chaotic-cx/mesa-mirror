@@ -234,6 +234,10 @@ ir3_nir_should_vectorize_mem(unsigned align_mul, unsigned align_offset,
    return true;
 }
 
+/* 8-bit values in ir3 are treated as half-regs containing (undef, low 8 bits).
+ * So, we lower any operations whose results would be affected by the high 8
+ * bits (or ops with a bit count arg, which should be masked to & 7 not & 15).
+ */
 static unsigned
 ir3_lower_bit_size(const nir_instr *instr, UNUSED void *data)
 {
@@ -271,6 +275,7 @@ ir3_lower_bit_size(const nir_instr *instr, UNUSED void *data)
       case nir_op_ushr:
          return alu->def.bit_size == 8 ? 16 : 0;
       case nir_op_bitfield_reverse:
+         /* BFREV.B always operates in 32 bits, even with half-reg src and dst */
          return alu->def.bit_size < 32 ? 32 : 0;
       case nir_op_ieq:
       case nir_op_ige:
@@ -278,6 +283,7 @@ ir3_lower_bit_size(const nir_instr *instr, UNUSED void *data)
       case nir_op_ine:
       case nir_op_uge:
       case nir_op_ult:
+      case nir_op_icsel_eqz:
       case nir_op_bit_count:
       case nir_op_bitz:
       case nir_op_bitnz:
