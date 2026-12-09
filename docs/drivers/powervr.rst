@@ -4,6 +4,8 @@ PowerVR
 PowerVR is an open source Vulkan driver for Imagination Technologies PowerVR
 GPUs, starting with those based on the Rogue architecture.
 
+Support for OpenGL ES is provided via Zink.
+
 Which GPUs are conformant to which APIs can be seen from the footnotes in the
 table below.
 
@@ -16,16 +18,16 @@ table below.
 
 The following hardware is supported and currently in active development:
 
-========= =========== ============ ============== =========
-Product   Series      Architecture B.V.N.C        Vulkan
-========= =========== ============ ============== =========
-AXE-1-16M A-Series    Rogue        33.15.11.3     1.2
-AXM-8-256 A-Series    Volcanic     30.3.408.101   N/A
-BXM-4-64  B-Series    Rogue        36.52.104.182  1.2 [#]_
-BXM-4-64  B-Series    Rogue        36.56.104.183  1.2
-BXM-8-256 B-Series    Volcanic     35.3.408.101   N/A
-BXS-4-64  B-Series    Rogue        36.53.104.796  1.2 [#]_
-========= =========== ============ ============== =========
+========= =========== ============ ============== ========= =========
+Product   Series      Architecture B.V.N.C        Vulkan    OpenGL ES
+========= =========== ============ ============== ========= =========
+AXE-1-16M A-Series    Rogue        33.15.11.3     1.2       3.1
+AXM-8-256 A-Series    Volcanic     30.3.408.101   N/A       N/A
+BXM-4-64  B-Series    Rogue        36.52.104.182  1.2 [#]_  3.1
+BXM-4-64  B-Series    Rogue        36.56.104.183  1.2       3.1
+BXM-8-256 B-Series    Volcanic     35.3.408.101   N/A       N/A
+BXS-4-64  B-Series    Rogue        36.53.104.796  1.2 [#]_  3.1
+========= =========== ============ ============== ========= =========
 
 .. [#] `BXM-4-64 Vulkan 1.2 submission <https://www.khronos.org/conformance/adopters/conformant-products/vulkan#submission_990>`__
 .. [#] `BXS-4-64 Vulkan 1.2 submission <https://www.khronos.org/conformance/adopters/conformant-products#submission_981>`__
@@ -33,11 +35,11 @@ BXS-4-64  B-Series    Rogue        36.53.104.796  1.2 [#]_
 The following hardware is partially supported and not currently
 under active development:
 
-========= =========== ============ ============== =======
-Product   Series      Architecture B.V.N.C        Vulkan
-========= =========== ============ ============== =======
-GX6250    Series 6XT  Rogue        4.40.2.51      1.2
-========= =========== ============ ============== =======
+========= =========== ============ ============== ======= =========
+Product   Series      Architecture B.V.N.C        Vulkan  OpenGL ES
+========= =========== ============ ============== ======= =========
+GX6250    Series 6XT  Rogue        4.40.2.51      1.2     3.1
+========= =========== ============ ============== ======= =========
 
 Various core-specific features and workarounds are likely to be unimplemented
 for this hardware. Some very simple Vulkan applications may run unhindered, but
