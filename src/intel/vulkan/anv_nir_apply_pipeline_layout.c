@@ -514,7 +514,12 @@ build_load_descriptor_mem_from_res_index(nir_builder *b,
 {
    struct res_index_defs res = unpack_res_index(b, res_index);
 
-   if (state->pdevice->info.has_lsc || !state->is_device_bindable) {
+   /* In e64 the descriptor view only covers the application heap.
+    * Use the per set address to also handle pushed descriptors in the internal
+    * heap.
+    */
+   if (!state->pdevice->uses_efficient_64bit &&
+       (state->pdevice->info.has_lsc || !state->is_device_bindable)) {
       nir_def *offset32 = nir_iadd_imm(
          b,
          nir_iadd(b,
