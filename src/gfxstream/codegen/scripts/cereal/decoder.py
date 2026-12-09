@@ -581,7 +581,7 @@ def emit_global_state_wrapped_decoding_with_context(typeInfo, api, cgen):
 
 ## Custom decoding definitions##################################################
 def decode_vkFlushMappedMemoryRanges(typeInfo: VulkanTypeInfo, api, cgen):
-    emit_decode_parameters(typeInfo, api, cgen)
+    emit_decode_parameters(typeInfo, api, cgen, globalWrapped=True)
 
     cgen.beginIf("!m_state->usingDirectMapping()")
     cgen.stmt("// This is to deal with a deficiency in the encoder,");
@@ -628,7 +628,7 @@ def decode_vkFlushMappedMemoryRanges(typeInfo: VulkanTypeInfo, api, cgen):
     cgen.endFor()
     cgen.endIf()
 
-    emit_dispatch_call(api, cgen)
+    emit_global_state_wrapped_call(api, cgen, False)
     emit_decode_parameters_writeback(typeInfo, api, cgen)
     emit_decode_return_writeback(api, cgen)
     emit_decode_finish(api, cgen)
@@ -637,8 +637,8 @@ def decode_vkFlushMappedMemoryRanges(typeInfo: VulkanTypeInfo, api, cgen):
     emit_seqno_incr(api, cgen)
 
 def decode_vkInvalidateMappedMemoryRanges(typeInfo, api, cgen):
-    emit_decode_parameters(typeInfo, api, cgen)
-    emit_dispatch_call(api, cgen)
+    emit_decode_parameters(typeInfo, api, cgen, globalWrapped=True)
+    emit_global_state_wrapped_call(api, cgen, False)
     emit_decode_parameters_writeback(typeInfo, api, cgen)
     emit_decode_return_writeback(api, cgen)
 
@@ -822,6 +822,7 @@ custom_decodes = {
     "vkDestroyFramebuffer" : emit_global_state_wrapped_decoding,
     "vkCreateEvent" : emit_global_state_wrapped_decoding,
     "vkDestroyEvent" : emit_global_state_wrapped_decoding,
+    "vkGetEventStatus" : emit_global_state_wrapped_decoding,
     "vkSetEvent" : emit_global_state_wrapped_decoding,
     "vkResetEvent" : emit_global_state_wrapped_decoding,
     "vkCmdBeginRenderPass" : emit_global_state_wrapped_decoding,
@@ -845,7 +846,9 @@ custom_decodes = {
     "vkImportSemaphoreFdKHR" : emit_global_state_wrapped_decoding,
     "vkDestroySemaphore" : emit_global_state_wrapped_decoding,
     "vkSignalSemaphore" : emit_global_state_wrapped_decoding,
+    "vkSignalSemaphoreKHR" : emit_global_state_wrapped_decoding,
     "vkWaitSemaphores" : emit_global_state_wrapped_decoding,
+    "vkWaitSemaphoresKHR" : emit_global_state_wrapped_decoding,
 
     # Fences
     "vkCreateFence" : emit_global_state_wrapped_decoding,
