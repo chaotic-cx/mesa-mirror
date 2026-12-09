@@ -127,7 +127,7 @@ etna_ml_calculate_tiling_v8(struct etna_screen *screen, const struct etna_operat
       output_height *= 2;
    }
 
-   tile_width = MIN2(output_width, 64);
+   tile_width = DIV_ROUND_UP(output_width, DIV_ROUND_UP(output_width, 64));
    interleave_mode = calc_interleave_mode(tile_width, operation->weight_height);
 
    tile_height = nn_input_buffer_depth * interleave_mode - operation->weight_height + 1;
