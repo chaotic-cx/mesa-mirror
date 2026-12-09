@@ -869,7 +869,7 @@ void PVR_PER_ARCH(CmdBeginTransformFeedbackEXT)(
 
       unsigned j = i - firstCounterBuffer;
 
-      if (pCounterBuffers[j] != VK_NULL_HANDLE) {
+      if (pCounterBuffers && pCounterBuffers[j] != VK_NULL_HANDLE) {
          VK_FROM_HANDLE(pvr_buffer, buffer, pCounterBuffers[j]);
          uint64_t offset = pCounterBufferOffsets ? pCounterBufferOffsets[j] : 0;
 
@@ -917,7 +917,7 @@ void PVR_PER_ARCH(CmdEndTransformFeedbackEXT)(
 
       unsigned j = i - firstCounterBuffer;
 
-      if (pCounterBuffers[j] != VK_NULL_HANDLE) {
+      if (pCounterBuffers && pCounterBuffers[j] != VK_NULL_HANDLE) {
          VK_FROM_HANDLE(pvr_buffer, buffer, pCounterBuffers[j]);
          uint64_t offset = pCounterBufferOffsets ? pCounterBufferOffsets[j] : 0;
 
