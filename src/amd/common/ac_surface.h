@@ -551,6 +551,7 @@ bool ac_surface_override_offset_stride(const struct radeon_info *info, struct ra
 struct ac_modifier_options {
 	bool dcc; /* Whether to allow DCC. */
 	bool dcc_retile; /* Whether to allow use of a DCC retile map. */
+	bool wa_hide_bit31; /* Whether to apply workaround to hide modifiers with bit 31 set. */
 };
 
 bool ac_is_modifier_supported(const struct radeon_info *info,

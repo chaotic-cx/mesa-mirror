@@ -701,6 +701,10 @@ bool ac_is_modifier_supported(const struct radeon_info *info,
    if (modifier == DRM_FORMAT_MOD_LINEAR)
       return true;
 
+   /* Apply workaround to hide modifiers with bit 31 set. */
+   if (options->wa_hide_bit31 && (modifier & BITFIELD64_BIT(31)))
+      return false;
+
    /* Tiling doesn't work with the 422 (SUBSAMPLED) formats. */
    if (util_format_is_subsampled_422(format))
       return false;
