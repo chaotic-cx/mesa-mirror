@@ -126,6 +126,7 @@ static const nir_shader_compiler_options ir3_base_options = {
    .lower_fmod = true,
    .lower_fdiv = true,
    .lower_isign = true,
+   .lower_find_lsb = true,
    .lower_ifind_msb = true,
    .lower_ufind_msb = true,
    .lower_mul_high = true,

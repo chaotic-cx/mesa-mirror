@@ -1083,10 +1083,6 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
    case nir_op_ifind_msb_rev:
       dst = ir3_CLZ_S_rpt(b, dst_sz, src[0], 0);
       break;
-   case nir_op_find_lsb:
-      dst = ir3_BFREV_B_rpt(b, dst_sz, src[0], 0);
-      dst = ir3_CLZ_B_rpt(b, dst_sz, dst, 0);
-      break;
    case nir_op_bitfield_reverse:
       dst = ir3_BFREV_B_rpt(b, dst_sz, src[0], 0);
       break;
