@@ -1670,10 +1670,10 @@ static void si_bind_dsa_state(struct pipe_context *ctx, void *state)
       sctx->dirty_shaders_mask |= BITFIELD_BIT(MESA_SHADER_FRAGMENT);
    }
 
-   if (sctx->occlusion_query_mode == SI_OCCLUSION_QUERY_MODE_PRECISE_BOOLEAN &&
-       (old_dsa->depth_enabled != dsa->depth_enabled ||
-        old_dsa->depth_write_enabled != dsa->depth_write_enabled ||
-        old_dsa->gfx12_force_stencil_valid != dsa->gfx12_force_stencil_valid))
+   if (old_dsa->gfx12_force_stencil_valid != dsa->gfx12_force_stencil_valid ||
+       (sctx->occlusion_query_mode == SI_OCCLUSION_QUERY_MODE_PRECISE_BOOLEAN &&
+        (old_dsa->depth_enabled != dsa->depth_enabled ||
+         old_dsa->depth_write_enabled != dsa->depth_write_enabled)))
       si_mark_atom_dirty(sctx, &sctx->atoms.s.db_render_state);
 
    if (sctx->screen->dpbb_allowed && ((old_dsa->depth_enabled != dsa->depth_enabled ||
