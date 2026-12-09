@@ -124,7 +124,8 @@ VkResult PVR_PER_ARCH(CreateImageView)(VkDevice _device,
    info.format = pCreateInfo->format;
    info.layer_size = plane->layer_size;
 
-   if (image->vk.create_flags & VK_IMAGE_CREATE_2D_VIEW_COMPATIBLE_BIT_EXT) {
+   if (image->vk.create_flags & VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT ||
+       image->vk.create_flags & VK_IMAGE_CREATE_2D_VIEW_COMPATIBLE_BIT_EXT) {
       info.offset = 0;
       info.z_slice = iview->vk.base_array_layer;
    } else if (image->vk.image_type == VK_IMAGE_TYPE_3D
