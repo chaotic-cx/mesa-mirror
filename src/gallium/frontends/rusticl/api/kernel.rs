@@ -434,6 +434,13 @@ fn set_kernel_arg(
                     return Err(CL_INVALID_SAMPLER);
                 }
             }
+            // CL_INVALID_MEM_OBJECT if arg_value is NULL and it must point to a valid memory
+            // object. Unlike buffers, image arguments can't be NULL.
+            KernelArgType::Image | KernelArgType::RWImage | KernelArgType::Texture => {
+                if arg_value.is_null() {
+                    return Err(CL_INVALID_MEM_OBJECT);
+                }
+            }
             _ => {}
         };
 
@@ -468,7 +475,8 @@ fn set_kernel_arg(
             KernelArgType::MemLocal if !arg.dead => KernelArgValue::LocalMem(arg_size),
             KernelArgType::Image | KernelArgType::RWImage | KernelArgType::Texture if !arg.dead => {
                 let img: *const cl_mem = arg_value.cast();
-                // SAFETY: for image args arg_value pointers to a cl_mem object.
+                // SAFETY: for image args arg_value points to a cl_mem object and was
+                // checked for NULL above.
                 let img = Image::arc_from_raw(unsafe { *img })?;
 
                 // CL_INVALID_ARG_VALUE if the argument is an image declared with the read_only
