@@ -269,9 +269,13 @@ rkt_ml_operation_supported(struct pipe_ml_device *pdevice,
    case PIPE_ML_OPERATION_TYPE_ADD: {
       struct pipe_tensor *input_tensor = operation->input_tensors[0];
       struct pipe_tensor *input2_tensor = operation->input_tensors[1];
+      struct pipe_tensor *output_tensor = operation->output_tensors[0];
 
       supported = input_tensor->data == NULL &&
                   input2_tensor->data == NULL &&
+                  input_tensor->type_size == 1 &&
+                  input2_tensor->type_size == 1 &&
+                  output_tensor->type_size == 1 &&
                   !input_tensor->is_signed &&
                   !input2_tensor->is_signed &&
                   !memcmp(input_tensor->dims, input2_tensor->dims,
