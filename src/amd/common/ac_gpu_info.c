@@ -1339,7 +1339,7 @@ void ac_fill_hw_info(struct radeon_info *info, const struct drm_amdgpu_info_devi
 
          for (unsigned se = 0; se < info->max_se; se++) {
             if (!(BITFIELD_BIT(se) & enabled_se_mask))
-               info->enabled_rb_mask &= ~(BITFIELD_MASK(num_rb_per_se) << (se * num_rb_per_se));
+               info->enabled_rb_mask &= ~BITFIELD64_RANGE(se * num_rb_per_se, num_rb_per_se);
          }
       }
    } else {
