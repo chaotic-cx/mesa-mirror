@@ -1,5 +1,5 @@
 [wrap-file]
-directory = npu-model-zoo-20261123-processed-inputs
-source_url = https://gitlab.freedesktop.org/tomeu/npu-model-zoo/-/archive/20261123-processed-inputs/npu-model-zoo-20261123-processed-inputs.tar.gz
-source_filename = npu-model-zoo-20261123-processed-inputs.tar.gz
-source_hash = 4e97677a2382e272ec6a98bf4abe9397b90818616dbc57245b6f38083a27ac53
+directory = npu-model-zoo-20261209-hyzeacr
+source_url = https://gitlab.freedesktop.org/tomeu/npu-model-zoo/-/archive/20261209-hyzeacr/npu-model-zoo-20261209-hyzeacr.tar.gz
+source_filename = npu-model-zoo-20261209-hyzeacr.tar.gz
+source_hash = 1e2c322d072eeaa2ca1b70a0a6fe4aaaa0b004bb1214f0ae87a3d9bbac483fbd
