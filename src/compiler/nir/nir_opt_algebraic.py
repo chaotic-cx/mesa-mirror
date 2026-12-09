@@ -2835,6 +2835,12 @@ optimizations.extend([
     ('ufind_msb', ('iand', 'value', ('ineg', 'value'))),
     'options->lower_find_lsb'),
 
+   # Widen before reversing, so that the lowest bit lands in bit 31.  (64-bit
+   # values were handled above.)
+   (('find_lsb', 'value'),
+    ('ufind_msb_rev', ('bitfield_reverse', ('u2u32', 'value'))),
+    'options->lower_find_lsb && options->has_find_msb_rev && !options->lower_bitfield_reverse'),
+
    (('find_lsb', 'value'),
     ('ufind_msb', ('u2u32', ('iand', 'value', ('ineg', 'value')))),
     'options->lower_find_lsb'),
