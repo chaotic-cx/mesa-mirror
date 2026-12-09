@@ -3094,7 +3094,7 @@
         "description": "noop: check correct screen",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a0b2e43927651f7104921458d93253c00cc62cc8",
         "notes": null
