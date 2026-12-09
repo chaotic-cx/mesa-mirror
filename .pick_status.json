@@ -20704,7 +20704,7 @@
         "description": "freedreno/a5xx: partition the colour cache for the part's SP cores",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 2,
         "main_sha": null,
         "because_sha": "224b26728296b09ad7a21dddf8a358c8cb2db2b2",
         "notes": null
