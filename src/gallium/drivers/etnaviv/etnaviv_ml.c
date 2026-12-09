@@ -747,7 +747,10 @@ etna_ml_operation_supported(struct pipe_ml_device *pdevice,
          break;
       }
       case PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED: {
-         supported = operation->input_tensors[0]->dims[3] < 1280;
+         struct pipe_tensor *weight_tensor = operation->fcon.weight_tensor;
+
+         supported = operation->input_tensors[0]->dims[3] < 1280 &&
+                     tensor_quantization_supported(weight_tensor);
          break;
       }
       case PIPE_ML_OPERATION_TYPE_TRANSPOSE: {
