@@ -1849,7 +1849,7 @@ radv_queue_submit_normal(struct radv_queue *queue, struct vk_queue_submit *submi
          /* Follower needs to be before the gang leader because the last CS must match the queue's IP type. */
          if (ace_cs) {
             device->ws->cs_unchain(ace_cs->b);
-            if (!chainable_ace || !device->ws->cs_chain(chainable_ace, ace_cs->b, false)) {
+            if (!chainable_ace || cs->hw_ip == AMD_IP_SDMA || !device->ws->cs_chain(chainable_ace, ace_cs->b, false)) {
                cs_array[num_submitted_cs++] = ace_cs->b;
 
                /* Prevent chaining the gang leader when the follower couldn't be chained.
