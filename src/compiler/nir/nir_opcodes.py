@@ -1478,7 +1478,7 @@ binop("amul", tint, _2src_commutative + associative, "src0 * src1")
 # multiplication (imul) on Freedreno backend..
 opcode("imadsh_mix16_ir3", 0, tint32,
        [0, 0, 0], [tint32, tint32, tint32], False, "", """
-dst = (((int32_t)(((uint32_t)src0 & 0x0000ffff) << 16) * (src1 & 0xffff0000)) >> 16) + src2;
+dst = (((uint32_t)src0 & 0xffff) * ((uint32_t)src1 >> 16) << 16) + src2;
 """)
 
 # ir3-specific instruction that maps directly to ir3 mad.s24.
