@@ -120,6 +120,9 @@ LAYOUTS = {
         "asymmetric_quantize_inputs": (3, "bool"),
         "quantized_bias_type": (4, "int8"),
     },
+    "ReducerOptions": {
+        "keep_dims": (0, "bool"),
+    },
     "SoftmaxOptions": {
         "beta": (0, "float32"),
     },
@@ -196,6 +199,7 @@ UNIONS = {
         17: "ReshapeOptions",
         21: "MulOptions",
         22: "PadOptions",
+        27: "ReducerOptions",
         28: "SubOptions",
         29: "DivOptions",
         32: "StridedSliceOptions",
