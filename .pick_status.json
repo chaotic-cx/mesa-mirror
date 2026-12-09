@@ -20714,7 +20714,7 @@
         "description": "freedreno/a5xx: program the highest bank bit of the part",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 2,
         "main_sha": null,
         "because_sha": "07e1233c61578bb3467d9212a7fab136b1cbe23b",
         "notes": null
