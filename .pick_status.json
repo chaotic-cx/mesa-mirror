@@ -6004,7 +6004,7 @@
         "description": "nir: don't poison float to int conversions just below the minimum",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "dcf3bd4046148fc838a7dcfb941e26f6ae3ecd72",
         "notes": null
