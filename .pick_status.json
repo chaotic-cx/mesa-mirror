@@ -20694,7 +20694,7 @@
         "description": "freedreno/a5xx: write the part's SP_DBG_ECO_CNTL",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 2,
         "main_sha": null,
         "because_sha": "07e1233c61578bb3467d9212a7fab136b1cbe23b",
         "notes": null
