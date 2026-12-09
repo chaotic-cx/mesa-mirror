@@ -9,6 +9,7 @@ OPT_BOOL(vs_fetch_always_opencode, false,
          "Always open code vertex fetches (less efficient, purely for testing)")
 OPT_BOOL(no_infinite_interp, false, "Kill PS with infinite interp coeff")
 OPT_BOOL(clamp_div_by_zero, false, "Clamp div by zero (x / 0 becomes FLT_MAX instead of NaN)")
+OPT_BOOL(hide_modifiers_bit31, false, "Hide DRM format modifiers with bit 31 set to work around a Chromium bug")
 OPT_BOOL(vrs2x2, false, "Enable 2x2 coarse shading for non-GUI elements")
 OPT_BOOL(mediump, false, "Use 16-bit IO for mediump.")
 /* for Maya */

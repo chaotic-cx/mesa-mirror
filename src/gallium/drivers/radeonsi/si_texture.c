@@ -1649,6 +1649,7 @@ static void si_query_dmabuf_modifiers(struct pipe_screen *screen,
           * resource flushes, but the app has no way to promise doing
           * flushes with modifiers. */
          .dcc_retile = !(sscreen->debug_flags & DBG(NO_DCC)),
+         .wa_hide_bit31 = sscreen->options.hide_modifiers_bit31,
       }, format, &ac_mod_count,  max ? modifiers : NULL);
    if (max && external_only) {
       for (unsigned i = 0; i < ac_mod_count; ++i)
