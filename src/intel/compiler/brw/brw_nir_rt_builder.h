@@ -260,6 +260,10 @@ brw_nir_btd_retire(nir_builder *b)
     * that aren't getting correctly DCE'd, the dead payload writes from the
     * application itself could introduce a subtle WaW hazard.
     */
+   nir_barrier(b, .memory_scope = SCOPE_WORKGROUP,
+               .memory_semantics = NIR_MEMORY_RELEASE,
+               .memory_modes = nir_var_mem_global);
+
    nir_btd_retire_intel(b);
 }
 
