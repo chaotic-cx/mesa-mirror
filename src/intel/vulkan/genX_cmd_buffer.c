@@ -3623,7 +3623,10 @@ genX(flush_binding_mode)(struct anv_cmd_buffer *cmd_buffer,
          UPDATE_PUSH(push->legacy.sets[i].samplers_offset,
                      anv_address_physical(cmd_buffer->device->info, set->desc_sampler_addr) -
                      anv_physical_device_get_dynamic_state_pool_va(cmd_buffer->device->physical)->addr);
-         for (uint32_t j = 0; j < set->layout->vk.dynamic_descriptor_count; j++) {
+         for (uint32_t j = 0;
+              j < set->layout->vk.dynamic_descriptor_count &&
+              (dyn_set_offset + j) < ARRAY_SIZE(push->legacy.dynamic_offsets);
+              j++) {
             UPDATE_PUSH(push->legacy.dynamic_offsets[dyn_set_offset + j],
                         bind_state->dynamic_offsets[i].offsets[j]);
          }
