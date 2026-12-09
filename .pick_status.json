@@ -6164,7 +6164,7 @@
         "description": "spirv: allow QuadDerivativesKHR outside of fragment shaders",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "312d0784c515f0f1d9954f050c9f284b4cf92a67",
         "notes": null
