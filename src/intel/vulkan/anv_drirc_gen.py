@@ -136,6 +136,9 @@ def declare_options(android_version):
         B("anv_enable_push_pointer_promotion", False,
           "Promote 64bit pointers in push constants to pushed buffers (3DSTATE_CONSTANT*)",
           c_name="enable_push_pointer_promotion"),
+        B("anv_scale_uncompressed_to_bc_copy_offset", False,
+          "Enable scaling of uncompressed to BC copy offset",
+          c_name="scale_uncompressed_to_bc_copy_offset"),
 
         # Workaround command emission
         B("anv_barrier_post_untyped_clear_shader", False,
