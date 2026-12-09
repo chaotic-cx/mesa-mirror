@@ -21,7 +21,7 @@ The following hardware is supported and currently in active development:
 ========= =========== ============ ============== ========= =========
 Product   Series      Architecture B.V.N.C        Vulkan    OpenGL ES
 ========= =========== ============ ============== ========= =========
-AXE-1-16M A-Series    Rogue        33.15.11.3     1.2       3.1
+AXE-1-16M A-Series    Rogue        33.15.11.3     1.2 [#]_  3.1
 AXM-8-256 A-Series    Volcanic     30.3.408.101   N/A       N/A
 BXM-4-64  B-Series    Rogue        36.52.104.182  1.2 [#]_  3.1
 BXM-4-64  B-Series    Rogue        36.56.104.183  1.2       3.1
@@ -29,6 +29,7 @@ BXM-8-256 B-Series    Volcanic     35.3.408.101   N/A       N/A
 BXS-4-64  B-Series    Rogue        36.53.104.796  1.2 [#]_  3.1
 ========= =========== ============ ============== ========= =========
 
+.. [#] `AXE-1-16M Vulkan 1.0 submission <https://www.khronos.org/conformance/adopters/conformant-products/vulkan#submission_767>`__
 .. [#] `BXM-4-64 Vulkan 1.2 submission <https://www.khronos.org/conformance/adopters/conformant-products/vulkan#submission_990>`__
 .. [#] `BXS-4-64 Vulkan 1.2 submission <https://www.khronos.org/conformance/adopters/conformant-products#submission_981>`__
 
