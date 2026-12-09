@@ -5,6 +5,7 @@
  */
 
 #include "nir_builder.h"
+#include "nir_format_convert.h"
 
 #include "ac_nir.h"
 #include "si_shader_internal.h"
@@ -144,53 +145,6 @@ load_vs_input_from_blit_sgpr(nir_builder *b, unsigned input_index,
 }
 
 /**
- * Convert an 11- or 10-bit unsigned floating point number to an f32.
- *
- * The input exponent is expected to be biased analogous to IEEE-754, i.e. by
- * 2^(exp_bits-1) - 1 (as defined in OpenGL and other graphics APIs).
- */
-static nir_def *
-ufN_to_float(nir_builder *b, nir_def *src, unsigned exp_bits, unsigned mant_bits)
-{
-   assert(src->bit_size == 32);
-
-   nir_def *mantissa = nir_iand_imm(b, src, (1 << mant_bits) - 1);
-
-   /* Converting normal numbers is just a shift + correcting the exponent bias */
-   unsigned normal_shift = 23 - mant_bits;
-   unsigned bias_shift = 127 - ((1 << (exp_bits - 1)) - 1);
-
-   nir_def *shifted = nir_ishl_imm(b, src, normal_shift);
-   nir_def *normal = nir_iadd_imm(b, shifted, bias_shift << 23);
-
-   /* Converting nan/inf numbers is the same, but with a different exponent update */
-   nir_def *naninf = nir_ior_imm(b, normal, 0xff << 23);
-
-   /* Converting denormals is the complex case: determine the leading zeros of the
-    * mantissa to obtain the correct shift for the mantissa and exponent correction.
-    */
-   nir_def *ctlz = nir_uclz(b, mantissa);
-   /* Shift such that the leading 1 ends up as the LSB of the exponent field. */
-   nir_def *denormal = nir_ishl(b, mantissa, nir_iadd_imm(b, ctlz, -8));
-
-   unsigned denormal_exp = bias_shift + (32 - mant_bits) - 1;
-   nir_def *tmp = nir_isub_imm(b, denormal_exp, ctlz);
-   denormal = nir_iadd(b, denormal, nir_ishl_imm(b, tmp, 23));
-
-   /* Select the final result. */
-   nir_def *cond = nir_uge_imm(b, src, ((1ULL << exp_bits) - 1) << mant_bits);
-   nir_def *result = nir_bcsel(b, cond, naninf, normal);
-
-   cond = nir_uge_imm(b, src, 1ULL << mant_bits);
-   result = nir_bcsel(b, cond, result, denormal);
-
-   cond = nir_ine_imm(b, src, 0);
-   result = nir_bcsel(b, cond, result, nir_imm_int(b, 0));
-
-   return result;
-}
-
-/**
  * Generate a fully general open coded buffer format fetch with all required
  * fixups suitable for vertex fetch, using non-format buffer loads.
  *
@@ -295,14 +249,11 @@ opencoded_load_format(nir_builder *b, nir_def *rsrc, nir_def *vindex,
       }
       case AC_FETCH_FORMAT_FIXED: {
          /* 10_11_11_FLOAT */
-         nir_def *data = loads[0];
-         nir_def *red = nir_iand_imm(b, data, 2047);
-         nir_def *green = nir_iand_imm(b, nir_ushr_imm(b, data, 11), 2047);
-         nir_def *blue = nir_ushr_imm(b, data, 22);
+         nir_def *data = nir_format_unpack_11f11f10f(b, loads[0]);
 
-         loads[0] = ufN_to_float(b, red, 5, 6);
-         loads[1] = ufN_to_float(b, green, 5, 6);
-         loads[2] = ufN_to_float(b, blue, 5, 5);
+         loads[0] = nir_channel(b, data, 0);
+         loads[1] = nir_channel(b, data, 1);
+         loads[2] = nir_channel(b, data, 2);
 
          num_channels = 3;
          log_size = 2;
