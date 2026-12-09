@@ -1668,7 +1668,11 @@ radv_enc_ctx(struct radv_cmd_buffer *cmd_buffer, const VkVideoEncodeInfoKHR *inf
    } else if (is_av1)
       offset += RENCODE_AV1_SDB_FRAME_CONTEXT_SIZE;
 
+   offset = align(offset, ENC_ALIGNMENT);
+
    for (i = 0; i < max_ref_slot_idx + 1; i++) {
+      assert((offset & (ENC_ALIGNMENT - 1)) == 0);
+
       RADEON_ENC_CS(offset);
       offset += luma_size;
       RADEON_ENC_CS(offset);
@@ -3754,6 +3758,8 @@ radv_video_get_enc_dpb_image(struct radv_device *device, const struct VkVideoPro
          image->size += colloc_bytes;
       if (is_av1)
          image->size += RENCODE_AV1_SDB_FRAME_CONTEXT_SIZE;
+
+      image->size = align(image->size, ENC_ALIGNMENT);
    }
 
    for (unsigned i = 0; i < num_reconstructed_pictures; i++) {
