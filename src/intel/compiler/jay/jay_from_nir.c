@@ -2610,21 +2610,11 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       jay_IS_HELPER(b, dst);
       break;
 
-   case nir_intrinsic_ddx:
-   case nir_intrinsic_ddx_coarse:
-      jay_emit_derivative(b, dst, intr, JAY_QUAD_SWIZZLE_XXXX,
-                          JAY_QUAD_SWIZZLE_YYYY);
-      break;
    case nir_intrinsic_ddx_fine:
       jay_emit_derivative(b, dst, intr, JAY_QUAD_SWIZZLE_XXZZ,
                           JAY_QUAD_SWIZZLE_YYWW);
       break;
 
-   case nir_intrinsic_ddy:
-   case nir_intrinsic_ddy_coarse:
-      jay_emit_derivative(b, dst, intr, JAY_QUAD_SWIZZLE_XXXX,
-                          JAY_QUAD_SWIZZLE_ZZZZ);
-      break;
    case nir_intrinsic_ddy_fine:
       jay_emit_derivative(b, dst, intr, JAY_QUAD_SWIZZLE_XYXY,
                           JAY_QUAD_SWIZZLE_ZWZW);

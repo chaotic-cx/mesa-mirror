@@ -2815,6 +2815,7 @@ brw_preprocess_nir(const struct brw_compiler *compiler, nir_shader *nir,
 
       .lower_quad_vote = jay,
       .lower_vote_bool_eq = jay,
+      .lower_coarse_derivs = jay,
    };
    OPT(nir_lower_subgroups, &subgroups_options);
 
