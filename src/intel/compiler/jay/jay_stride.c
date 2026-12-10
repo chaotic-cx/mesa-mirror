@@ -97,8 +97,7 @@ jay_dst_stride_minmax(jay_shader *shader, jay_inst *I, bool do_max)
    }
 
    if (I->op == JAY_OPCODE_EXPAND_QUAD ||
-       I->op == JAY_OPCODE_OFFSET_PACKED_PIXEL_COORDS ||
-       I->op == JAY_OPCODE_QUAD_SWIZZLE) {
+       I->op == JAY_OPCODE_OFFSET_PACKED_PIXEL_COORDS) {
       return JAY_STRIDE_4;
    }
 
