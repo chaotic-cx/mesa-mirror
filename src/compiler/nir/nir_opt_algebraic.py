@@ -4282,6 +4282,13 @@ late_optimizations.extend([
    (('inot', ('bitz', a, b)), ('bitnz', a, b)),
    (('bitnz', ('inot', a), b), ('bitz', a, b)),
    (('bitz', ('inot', a), b), ('bitnz', a, b)),
+
+   (('ine', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('ult', ('inot', b), a), when('b < 0 && a->bit_size > 1'), TestStatus.UNSUPPORTED),
+   (('ieq', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('uge', ('inot', b), a), when('b < 0 && a->bit_size > 1'), TestStatus.UNSUPPORTED),
+   (('ine', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ine', ('extract_u8', a, 1), 0), '!options->lower_extract_byte'),
+   (('ieq', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ieq', ('extract_u8', a, 1), 0), '!options->lower_extract_byte'),
+   (('ine', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ine', ('extract_u8', a, 2), 0), '!options->lower_extract_byte'),
+   (('ieq', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ieq', ('extract_u8', a, 2), 0), '!options->lower_extract_byte'),
 ])
 
 late_optimizations += [
