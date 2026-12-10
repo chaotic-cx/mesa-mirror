@@ -2498,6 +2498,16 @@ ssa_def_bits_used(const nir_def *def, unsigned comp, int recur)
             }
          }
 
+         case nir_op_insert_u8:
+         case nir_op_insert_u16: {
+            if (src_idx == 0) {
+               bits_used |= use_alu->op == nir_op_insert_u8 ? 0xff : 0xffff;
+               break;
+            } else {
+               return all_bits;
+            }
+         }
+
          case nir_op_ishl:
          case nir_op_ishr:
          case nir_op_ushr: {
