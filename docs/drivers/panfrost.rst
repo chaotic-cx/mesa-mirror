@@ -55,7 +55,7 @@ The following hardware is currently supported:
      - 3.1
      -
      - 3.0
-   * - G310, G610
+   * - G310, G610, G710
      - Valhall (v10)
      - 3.1 [*]_
      - 3.1
