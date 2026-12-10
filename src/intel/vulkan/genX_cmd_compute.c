@@ -1031,27 +1031,35 @@ genX(cmd_buffer_ray_query_globals)(struct anv_cmd_buffer *cmd_buffer)
 #if GFX_VERx10 >= 125
    struct anv_device *device = cmd_buffer->device;
 
+   const bool sync_stacks_4k = brw_rt_uses_4k_sync_stacks(
+      GFX_VER, device->physical->uses_efficient_64bit);
+   const uint32_t num_globals = sync_stacks_4k ? 1 : 2;
    const uint32_t globals_stride = align(4 * GENX(RT_DISPATCH_GLOBALS_length), 64);
    struct anv_state state =
       anv_cmd_buffer_alloc_temporary_state(cmd_buffer,
-                                           2 * globals_stride,
+                                           num_globals * globals_stride,
                                            BRW_RT_DISPATCH_GLOBALS_ALIGN);
    uint32_t stack_ids_per_dss =
       brw_rt_ray_queries_stack_ids_per_dss(device->info);
 
    uint8_t idx = anv_get_ray_query_bo_index(cmd_buffer);
 
-   for (uint32_t i = 0; i < 2; i++) {
+   for (uint32_t i = 0; i < num_globals; i++) {
       const struct GENX(RT_DISPATCH_GLOBALS) rtdg = {
          .MemBaseAddress = (struct anv_address) {
             /* The ray query HW computes offsets from the top of the buffer, so
              * let the address at the end of the buffer.
              */
             .bo = device->ray_query_bo[idx],
-            .offset = (i + 1) * (device->ray_query_bo[idx]->size / 2),
+            .offset = sync_stacks_4k ?
+               device->ray_query_bo[idx]->size :
+               ((i + 1) * (device->ray_query_bo[idx]->size / 2)),
          },
          .AsyncRTStackSize = BRW_RT_SIZEOF_RAY_QUERY / 64,
          .NumDSSRTStacks = stack_ids_per_dss,
+#if GFX_VER >= 30
+         .SyncNumDSSRTStacks = sync_stacks_4k ? BRW_RT_SIMD32_SYNC_STACK_COUNT : 0,
+#endif
          .MaxBVHLevels = BRW_RT_MAX_BVH_LEVELS,
          .Flags = RT_DEPTH_TEST_LESS_EQUAL,
          .ResumeShaderTable = (struct anv_address) {

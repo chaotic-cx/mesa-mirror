@@ -24,6 +24,7 @@ struct lowering_state {
 
    struct brw_nir_rt_globals_defs globals;
    nir_def *trace_globals;
+   nir_def *stack_id_4k;
 };
 
 struct brw_ray_query {
@@ -268,10 +269,14 @@ lower_ray_query_intrinsic(nir_builder *b,
       get_ray_query_shadow_addr(b, deref, state, &ctrl_level_deref);
    const bool sector_layout =
       brw_rt_uses_sector_layout(state->devinfo, state->key->use_efficient_64bit);
-   nir_def *hw_stack_id = brw_nir_rt_sync_stack_id(b, state->devinfo);
+   nir_def *hw_stack_id = state->stack_id_4k ?
+      state->stack_id_4k : brw_nir_rt_sync_stack_id(b, state->devinfo);
+   nir_def *hw_stack_count = state->stack_id_4k ?
+      nir_imm_int(b, BRW_RT_SIMD32_SYNC_STACK_COUNT) :
+      state->globals.num_dss_rt_stacks;
    const struct brw_nir_rt_stack hw_stack_addr =
       brw_nir_rt_sync_stack_addr(b, state->globals.base_mem_addr,
-                                 state->globals.num_dss_rt_stacks,
+                                 hw_stack_count,
                                  state->devinfo, sector_layout, hw_stack_id);
    const struct brw_nir_rt_stack shadow_stack = { shadow_stack_addr, false };
    const struct brw_nir_rt_stack stack_addr =
@@ -346,9 +351,9 @@ lower_ray_query_intrinsic(nir_builder *b,
             copy_query(b, hw_stack_addr, shadow_stack);
 
          nir_def *return_status =
-            brw_nir_trace_ray(b, state->trace_globals,
-                              level, ctrl, true, state->key->use_efficient_64bit,
-                              state->devinfo);
+            brw_nir_trace_ray_with_stack_id(b, state->trace_globals, level, ctrl,
+               true, state->key->use_efficient_64bit, state->devinfo,
+               state->stack_id_4k);
 
          if (state->devinfo->ver >= 20) {
             /* On Xe2+ we get a return value from the trace message, the
@@ -607,15 +612,27 @@ lower_ray_query_impl(nir_function_impl *impl, struct lowering_state *state)
       align(4 * RT_DISPATCH_GLOBALS_length(state->devinfo), 64);
    nir_def *globals_base = nir_load_ray_query_global_intel(b);
    nir_def *lane = nir_load_subgroup_invocation(b);
-
-   /* Software selects the stack region per SIMD16 half, but TraceRay
-    * requires a uniform globals address.
-    */
    state->trace_globals = globals_base;
-   nir_def *addr_globals = nir_bcsel(b,
-      nir_iand(b, nir_ige_imm(b, lane, 16), nir_ieq_imm(b, load_subgroup_size(b), 32)),
-      nir_iadd_imm(b, globals_base, globals_stride),
-      globals_base);
+   nir_def *addr_globals = globals_base;
+
+   if (brw_rt_uses_4k_sync_stacks(state->devinfo->ver, state->key->use_efficient_64bit)) {
+      /* All stages sharing the query buffer must use the same stack address
+       * mapping, even if they dispatch at SIMD16.
+       * Lane bit 4 selects the upper half of the 4K IDs in each XeCore.
+       */
+      state->stack_id_4k =
+         nir_bfi(b, nir_imm_int(b, BRW_RT_SIMD32_SYNC_STACK_ID_BIT),
+                 nir_ushr_imm(b, lane, 4),
+                 brw_nir_rt_sync_stack_id(b, state->devinfo));
+   } else {
+      /* Software selects the stack region per SIMD16 half, but TraceRay
+       * requires a uniform globals address.
+       */
+      addr_globals = nir_bcsel(b,
+         nir_iand(b, nir_ige_imm(b, lane, 16), nir_ieq_imm(b, load_subgroup_size(b), 32)),
+         nir_iadd_imm(b, globals_base, globals_stride),
+         globals_base);
+   }
 
    brw_nir_rt_load_globals_addr(b, &state->globals, addr_globals, state->devinfo);
 

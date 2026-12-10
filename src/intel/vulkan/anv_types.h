@@ -122,8 +122,8 @@ enum anv_shader_binding_mode {
 struct anv_drv_push_data {
    /** Ray query globals
     *
-    * Pointer to a couple of RT_DISPATCH_GLOBALS structures (see
-    * genX(cmd_buffer_ray_query_globals))
+    * Pointer to one RT_DISPATCH_GLOBALS record in e64 mode, or one per
+    * SIMD16 half otherwise.
     */
    uint64_t ray_query_globals;
 

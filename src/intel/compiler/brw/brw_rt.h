@@ -33,12 +33,17 @@ brw_rt_pack_ksp64(uint64_t addr, unsigned simd_size, unsigned reg_blocks)
 /** RT_DISPATCH_GLOBALS size (see gen_rt.xml) */
 #define BRW_RT_DISPATCH_GLOBALS_SIZE 80
 
-/** RT_DISPATCH_GLOBALS alignment
- *
- * Use 256B to make sure we can access the pair of RT_DISPATCH_GLOBALS without
- * 64bit math.
- */
+/** Keep the first two RT_DISPATCH_GLOBALS records in one aligned 256B block. */
 #define BRW_RT_DISPATCH_GLOBALS_ALIGN 256
+
+#define BRW_RT_SIMD32_SYNC_STACK_ID_BIT (1 << 11)
+#define BRW_RT_SIMD32_SYNC_STACK_COUNT (2 * BRW_RT_SIMD32_SYNC_STACK_ID_BIT)
+
+static inline bool
+brw_rt_uses_4k_sync_stacks(unsigned ver, bool use_efficient_64bit)
+{
+   return ver >= 35 && use_efficient_64bit;
+}
 
 /** Offset after the RT dispatch globals at which "push" constants live */
 #define BRW_RT_PUSH_CONST_OFFSET 128
