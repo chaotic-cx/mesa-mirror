@@ -2499,11 +2499,7 @@ impl<'a> ShaderFromNir<'a> {
                 }
                 self.set_dst(&intrin.def, dst);
             }
-            nir_intrinsic_ddx
-            | nir_intrinsic_ddx_coarse
-            | nir_intrinsic_ddx_fine => {
-                // TODO: Real coarse derivatives
-
+            nir_intrinsic_ddx | nir_intrinsic_ddx_fine => {
                 assert!(intrin.def.bit_size() == 32);
                 let ftype = FloatType::F32;
 
@@ -2561,11 +2557,7 @@ impl<'a> ShaderFromNir<'a> {
 
                 self.set_dst(&intrin.def, dst.into());
             }
-            nir_intrinsic_ddy
-            | nir_intrinsic_ddy_coarse
-            | nir_intrinsic_ddy_fine => {
-                // TODO: Real coarse derivatives
-
+            nir_intrinsic_ddy | nir_intrinsic_ddy_fine => {
                 assert!(intrin.def.bit_size() == 32);
                 let ftype = FloatType::F32;
                 let dst = b.alloc_ssa(RegFile::GPR);
