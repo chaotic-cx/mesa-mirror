@@ -388,7 +388,7 @@ radv_va_validation_update_page(struct radv_device *device, uint64_t va, uint64_t
       return;
 
    struct radv_physical_device *pdev = radv_device_physical(device);
-   assert(!(((va >> 32) & ~pdev->info.address32_hi) >> (RADV_VA_VALIDATION_BITS - 32)));
+   assert(!(((va >> 32) & (uint64_t)(uint32_t)(~pdev->info.address32_hi)) >> (RADV_VA_VALIDATION_BITS - 32)));
 
    uint64_t start = (va & BITFIELD64_MASK(RADV_VA_VALIDATION_BITS)) / RADV_VA_VALIDATION_GRANULARITY_BYTES;
    uint64_t end = start + size / RADV_VA_VALIDATION_GRANULARITY_BYTES;
