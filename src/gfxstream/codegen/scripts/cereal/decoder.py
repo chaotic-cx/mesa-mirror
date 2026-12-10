@@ -825,6 +825,8 @@ custom_decodes = {
     "vkGetEventStatus" : emit_global_state_wrapped_decoding,
     "vkSetEvent" : emit_global_state_wrapped_decoding,
     "vkResetEvent" : emit_global_state_wrapped_decoding,
+    "vkCreateQueryPool" : emit_global_state_wrapped_decoding,
+    "vkDestroyQueryPool" : emit_global_state_wrapped_decoding,
     "vkCmdBeginRenderPass" : emit_global_state_wrapped_decoding,
     "vkCmdBeginRenderPass2" : emit_global_state_wrapped_decoding,
     "vkCmdBeginRenderPass2KHR" : emit_global_state_wrapped_decoding,
