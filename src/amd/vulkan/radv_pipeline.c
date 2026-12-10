@@ -790,6 +790,56 @@ vk_shader_module_finish(void *_module)
    vk_object_base_finish(&module->base);
 }
 
+static VkSamplerCreateInfo *
+radv_copy_sampler_create_info(const VkSamplerCreateInfo *sampler, void *mem_ctx)
+{
+   VkSamplerCreateInfo *new_sampler;
+
+   new_sampler = ralloc_size(mem_ctx, sizeof(VkSamplerCreateInfo));
+   if (!new_sampler)
+      return NULL;
+
+   memcpy(new_sampler, sampler, sizeof(*sampler));
+   new_sampler->pNext = NULL;
+
+   vk_foreach_struct_const (sType, ext, sampler->pNext) {
+      size_t size = 0;
+
+      switch (sType) {
+      case VK_STRUCTURE_TYPE_SAMPLER_BORDER_COLOR_COMPONENT_MAPPING_CREATE_INFO_EXT:
+         size = sizeof(VkSamplerBorderColorComponentMappingCreateInfoEXT);
+         break;
+      case VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT:
+         size = sizeof(VkSamplerCustomBorderColorCreateInfoEXT);
+         break;
+      case VK_STRUCTURE_TYPE_SAMPLER_REDUCTION_MODE_CREATE_INFO:
+         size = sizeof(VkSamplerReductionModeCreateInfo);
+         break;
+      case VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO:
+         size = sizeof(VkSamplerYcbcrConversionInfo);
+         break;
+      case VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_INDEX_CREATE_INFO_EXT:
+         size = sizeof(VkSamplerCustomBorderColorIndexCreateInfoEXT);
+         break;
+      default:
+         break;
+      }
+
+      if (!size)
+         continue;
+
+      VkBaseOutStructure *new_ext = ralloc_size(mem_ctx, size);
+      if (!new_ext)
+         return NULL;
+
+      memcpy(new_ext, ext, size);
+      new_ext->pNext = (VkBaseOutStructure *)new_sampler->pNext;
+      new_sampler->pNext = new_ext;
+   }
+
+   return new_sampler;
+}
+
 VkShaderDescriptorSetAndBindingMappingInfoEXT *
 radv_copy_descriptor_heap_mapping_info(const VkShaderDescriptorSetAndBindingMappingInfoEXT *mapping, void *mem_ctx)
 {
@@ -807,7 +857,41 @@ radv_copy_descriptor_heap_mapping_info(const VkShaderDescriptorSetAndBindingMapp
    if (!new_mapping->pMappings)
       return NULL;
 
-   memcpy((void *)new_mapping->pMappings, mapping->pMappings, mappings_size);
+   VkDescriptorSetAndBindingMappingEXT *new_mappings = (void *)new_mapping->pMappings;
+
+   memcpy(new_mappings, mapping->pMappings, mappings_size);
+
+   for (uint32_t i = 0; i < mapping->mappingCount; i++) {
+#define COPY_EMBEDDED_SAMPLER(field)                                                                                   \
+   if (new_mappings[i].sourceData.field.pEmbeddedSampler) {                                                            \
+      new_mappings[i].sourceData.field.pEmbeddedSampler =                                                              \
+         radv_copy_sampler_create_info(new_mappings[i].sourceData.field.pEmbeddedSampler, mem_ctx);                    \
+      if (!new_mappings[i].sourceData.field.pEmbeddedSampler)                                                          \
+         return NULL;                                                                                                  \
+   }
+
+      switch (new_mappings[i].source) {
+      case VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT:
+         COPY_EMBEDDED_SAMPLER(constantOffset);
+         break;
+      case VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_PUSH_INDEX_EXT:
+         COPY_EMBEDDED_SAMPLER(pushIndex);
+         break;
+      case VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_INDIRECT_INDEX_EXT:
+         COPY_EMBEDDED_SAMPLER(indirectIndex);
+         break;
+      case VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_INDIRECT_INDEX_ARRAY_EXT:
+         COPY_EMBEDDED_SAMPLER(indirectIndexArray);
+         break;
+      case VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_SHADER_RECORD_INDEX_EXT:
+         COPY_EMBEDDED_SAMPLER(shaderRecordIndex);
+         break;
+      default:
+         break;
+      }
+
+#undef COPY_EMBEDDED_SAMPLER
+   }
 
    return new_mapping;
 }
