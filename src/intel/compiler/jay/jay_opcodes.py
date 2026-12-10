@@ -139,7 +139,7 @@ op('ror', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD)
 op('shl', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD | Props.NEGATE0)
 op('shr', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD | Props.NEGATE0)
 
-op('quad_swizzle', 1, 'u1 u32', 0, ['enum jay_quad_swizzle swizzle'])
+op('quad_swizzle', 1, 'u1 u16 u32', 0, ['enum jay_quad_swizzle swizzle'])
 op('quad_swap', 1, 'u16 u32', 0, ['enum jay_quad_swap direction'])
 op('sync', 1, 'u32', Props.NO_DEST, ['enum tgl_sync_function op'])
 op('schedule_barrier', 0, None, Props.NO_DEST)

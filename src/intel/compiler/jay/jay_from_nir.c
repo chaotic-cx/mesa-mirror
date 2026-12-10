@@ -1090,8 +1090,8 @@ jay_emit_derivative(jay_builder *b,
    jay_def v0 = jay_alloc_def(b, tmpfile, 32, tmp_nr);
    jay_def v1 = jay_alloc_def(b, tmpfile, 32, tmp_nr);
 
-   jay_QUAD_SWIZZLE(b, v0, val, swz0);
-   jay_QUAD_SWIZZLE(b, v1, val, swz1);
+   jay_QUAD_SWIZZLE(b, JAY_TYPE_U32, v0, val, swz0);
+   jay_QUAD_SWIZZLE(b, JAY_TYPE_U32, v1, val, swz1);
    jay_ADD(b, JAY_TYPE_F32, dst, v1, jay_negate(v0));
 }
 
@@ -3055,7 +3055,8 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
    }
 
    case nir_intrinsic_quad_broadcast:
-      jay_QUAD_SWIZZLE(b, dst, nj_src(b, intr->src[0]),
+      jay_QUAD_SWIZZLE(b, jay_type(JAY_TYPE_U, intr->def.bit_size), dst,
+                       nj_src(b, intr->src[0]),
                        JAY_QUAD_SWIZZLE_XXXX + nir_src_as_uint(intr->src[1]));
       break;
 
