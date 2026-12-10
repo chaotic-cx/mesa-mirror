@@ -22,6 +22,7 @@ class Opcode:
     _2src_commutative: bool
     no_mask: bool
     split_src: bool
+    shuffle: bool
     extra_struct: list[tuple[str, str]]
 
 
@@ -40,6 +41,7 @@ class Props(enum.IntEnum):
     NO_DEST = SIDE_EFFECTS | NO_DEST_
     NO_MASK = 1 << 9
     SPLIT_SRC = 1 << 10
+    SHUFFLE = 1 << 11
 
 
 _opcodes: dict[str, Opcode] = {}
@@ -65,6 +67,7 @@ def op(name: str, num_srcs: int, types: str | None = None,
                             bool(props & Props.COMMUTATIVE),
                             bool(props & Props.NO_MASK),
                             bool(props & Props.SPLIT_SRC),
+                            bool(props & Props.SHUFFLE),
                             extra_struct_)
 
 
@@ -139,10 +142,10 @@ op('ror', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD)
 op('shl', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD | Props.NEGATE0)
 op('shr', 2, 'u32 u64 u16 s16 s32 s64', Props.CMOD | Props.NEGATE0)
 
-op('quad_broadcast', 1, 'u1 u16 u32', 0, ['unsigned index'])
-op('quad_left', 1, 'u1 u16 u32', 0)
-op('quad_right', 1, 'u1 u16 u32', 0)
-op('quad_swap', 1, 'u16 u32', 0, ['enum jay_quad_swap direction'])
+op('quad_broadcast', 1, 'u1 u16 u32', Props.SHUFFLE, ['unsigned index'])
+op('quad_left', 1, 'u1 u16 u32', Props.SHUFFLE)
+op('quad_right', 1, 'u1 u16 u32', Props.SHUFFLE)
+op('quad_swap', 1, 'u16 u32', Props.SHUFFLE, ['enum jay_quad_swap direction'])
 op('sync', 1, 'u32', Props.NO_DEST, ['enum tgl_sync_function op'])
 op('schedule_barrier', 0, None, Props.NO_DEST)
 op('check_tdr', 0, None, Props.NO_DEST)
@@ -243,19 +246,19 @@ op('not', 1, 'u1 u16 u32 s16 s32', Props.CMOD)
 op('mov_imm64', 0, 'u64', 0, ['uint64_t imm'])
 
 # Indirect move. src0=data, src1=offset in bytes. Clobbers an address reg.
-op('shuffle', 2, 'u1 u8 u16 u32', Props.SPLIT_SRC)
+op('shuffle', 2, 'u1 u8 u16 u32', Props.SPLIT_SRC | Props.SHUFFLE)
 
 # Indirect move directly from the register file. src0=data vector. src1=offset
 # in bytes inside the register file (as an address register).
-op('mov_indirect', 2, 'u8 u16 u32', Props.SPLIT_SRC)
+op('mov_indirect', 2, 'u8 u16 u32', Props.SPLIT_SRC | Props.SHUFFLE)
 
 # Move indexed. src0=data (one GPR within one GRF), src1=a0 window (a0.0 or
 # a0.8) holding per-channel subregister byte offsets. The register base is
 # supplied as the src1 immediate at codegen.
-op('movi', 2, 'u32', Props.SPLIT_SRC)
+op('movi', 2, 'u32', Props.SPLIT_SRC | Props.SHUFFLE)
 
 # Shuffle with a constant lane index.
-op('broadcast_imm', 1, 'u1 u16 u32', 0, ['unsigned lane'])
+op('broadcast_imm', 1, 'u1 u16 u32', Props.SHUFFLE, ['unsigned lane'])
 
 # Follows hardware source order: C B A.  Data is already packed u32 slots
 # by NIR, types are used when making the gen_inst.
