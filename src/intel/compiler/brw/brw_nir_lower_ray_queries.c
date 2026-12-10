@@ -23,7 +23,7 @@ struct lowering_state {
    uint32_t n_queries;
 
    struct brw_nir_rt_globals_defs globals;
-   nir_def *rq_globals;
+   nir_def *trace_globals;
 };
 
 struct brw_ray_query {
@@ -268,10 +268,11 @@ lower_ray_query_intrinsic(nir_builder *b,
       get_ray_query_shadow_addr(b, deref, state, &ctrl_level_deref);
    const bool sector_layout =
       brw_rt_uses_sector_layout(state->devinfo, state->key->use_efficient_64bit);
+   nir_def *hw_stack_id = brw_nir_rt_sync_stack_id(b, state->devinfo);
    const struct brw_nir_rt_stack hw_stack_addr =
       brw_nir_rt_sync_stack_addr(b, state->globals.base_mem_addr,
                                  state->globals.num_dss_rt_stacks,
-                                 state->devinfo, sector_layout);
+                                 state->devinfo, sector_layout, hw_stack_id);
    const struct brw_nir_rt_stack shadow_stack = { shadow_stack_addr, false };
    const struct brw_nir_rt_stack stack_addr =
       shadow_stack_addr ? shadow_stack : hw_stack_addr;
@@ -344,11 +345,8 @@ lower_ray_query_intrinsic(nir_builder *b,
          if (shadow_stack_addr)
             copy_query(b, hw_stack_addr, shadow_stack);
 
-         /* Do not use state->rq_globals, we want a uniform value for the
-          * tracing call.
-          */
          nir_def *return_status =
-            brw_nir_trace_ray(b, nir_load_ray_query_global_intel(b),
+            brw_nir_trace_ray(b, state->trace_globals,
                               level, ctrl, true, state->key->use_efficient_64bit,
                               state->devinfo);
 
@@ -605,21 +603,21 @@ lower_ray_query_impl(nir_function_impl *impl, struct lowering_state *state)
    nir_builder _b, *b = &_b;
    _b = nir_builder_at(nir_before_impl(impl));
 
-   nir_def *rq_globals_base = nir_load_ray_query_global_intel(b);
+   const unsigned globals_stride =
+      align(4 * RT_DISPATCH_GLOBALS_length(state->devinfo), 64);
+   nir_def *globals_base = nir_load_ray_query_global_intel(b);
+   nir_def *lane = nir_load_subgroup_invocation(b);
 
-   /* Use a different global for each 16lanes groups (only in SIMD32). */
-   state->rq_globals = nir_bcsel(
-      b,
-      nir_iand(b,
-               nir_ige_imm(b, nir_load_subgroup_invocation(b), 16),
-               nir_ieq_imm(b, load_subgroup_size(b), 32)),
-      nir_iadd_imm(
-         b, rq_globals_base,
-         align(4 * RT_DISPATCH_GLOBALS_length(state->devinfo), 64)),
-      rq_globals_base);
+   /* Software selects the stack region per SIMD16 half, but TraceRay
+    * requires a uniform globals address.
+    */
+   state->trace_globals = globals_base;
+   nir_def *addr_globals = nir_bcsel(b,
+      nir_iand(b, nir_ige_imm(b, lane, 16), nir_ieq_imm(b, load_subgroup_size(b), 32)),
+      nir_iadd_imm(b, globals_base, globals_stride),
+      globals_base);
 
-   brw_nir_rt_load_globals_addr(b, &state->globals, state->rq_globals,
-                                state->devinfo);
+   brw_nir_rt_load_globals_addr(b, &state->globals, addr_globals, state->devinfo);
 
    nir_foreach_block_safe(block, impl) {
       nir_foreach_instr_safe(instr, block) {

@@ -1031,9 +1031,10 @@ genX(cmd_buffer_ray_query_globals)(struct anv_cmd_buffer *cmd_buffer)
 #if GFX_VERx10 >= 125
    struct anv_device *device = cmd_buffer->device;
 
+   const uint32_t globals_stride = align(4 * GENX(RT_DISPATCH_GLOBALS_length), 64);
    struct anv_state state =
       anv_cmd_buffer_alloc_temporary_state(cmd_buffer,
-                                           2 * align(BRW_RT_DISPATCH_GLOBALS_SIZE, 64),
+                                           2 * globals_stride,
                                            BRW_RT_DISPATCH_GLOBALS_ALIGN);
    uint32_t stack_ids_per_dss =
       brw_rt_ray_queries_stack_ids_per_dss(device->info);
@@ -1059,7 +1060,7 @@ genX(cmd_buffer_ray_query_globals)(struct anv_cmd_buffer *cmd_buffer)
       };
       GENX(RT_DISPATCH_GLOBALS_pack)(
          &cmd_buffer->batch,
-         state.map + i * align(4 * GENX(RT_DISPATCH_GLOBALS_length), 64),
+         state.map + i * globals_stride,
          &rtdg);
    }
 

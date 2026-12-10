@@ -282,13 +282,14 @@ brw_nir_btd_return(struct nir_builder *b)
 }
 
 static inline nir_def *
-brw_nir_trace_ray(nir_builder *b,
+brw_nir_trace_ray_with_stack_id(nir_builder *b,
                   nir_def *globals,
                   nir_def *bvh_level,
                   nir_def *trace_ray_control,
                   bool synchronous,
                   bool use_efficient_64bit,
-                  const struct intel_device_info *devinfo)
+                  const struct intel_device_info *devinfo,
+                  nir_def *sync_stack_id)
 {
    nir_def *payload_ldw = nir_bfi(b,
                                   nir_imm_int(b, INTEL_MASK(10, 8)),
@@ -306,8 +307,10 @@ brw_nir_trace_ray(nir_builder *b,
     * software to address the query stack.
     */
    if (synchronous && use_efficient_64bit) {
+      if (!sync_stack_id)
+         sync_stack_id = brw_load_eu_thread_simd(b, devinfo);
       payload_ldw = nir_bfi(b, nir_imm_int(b, 0x0fff0000),
-                            brw_load_eu_thread_simd(b, devinfo), payload_ldw);
+                            sync_stack_id, payload_ldw);
    }
 
    return nir_trace_ray_intel(
@@ -339,6 +342,17 @@ brw_nir_trace_ray(nir_builder *b,
               nir_u2u32(b, nir_load_btd_stack_id_intel(b)),
               payload_ldw),
       .synchronous = synchronous);
+}
+
+static inline nir_def *
+brw_nir_trace_ray(nir_builder *b, nir_def *globals, nir_def *bvh_level,
+                  nir_def *trace_ray_control, bool synchronous,
+                  bool use_efficient_64bit,
+                  const struct intel_device_info *devinfo)
+{
+   return brw_nir_trace_ray_with_stack_id(b, globals, bvh_level,
+                                          trace_ray_control, synchronous,
+                                          use_efficient_64bit, devinfo, NULL);
 }
 
 static inline void
@@ -382,7 +396,7 @@ brw_nir_rt_sync_stack_addr(nir_builder *b,
                            nir_def *base_mem_addr,
                            nir_def *num_dss_rt_stacks,
                            const struct intel_device_info *devinfo,
-                           bool sector_layout)
+                           bool sector_layout, nir_def *id)
 {
    /* Bspec 47547 (Xe) and 56936 (Xe2+) say:
     *    For Ray queries (Synchronous Ray Tracing), the formula is similar but
@@ -398,7 +412,6 @@ brw_nir_rt_sync_stack_addr(nir_builder *b,
     * However, on HSD 14020275151 it's clarified that the HW uses
     * NUM_SYNC_STACKID_PER_DSS instead.
     */
-   nir_def *id = brw_nir_rt_sync_stack_id(b, devinfo);
    nir_def *end_id = sector_layout ?
       nir_iadd_imm(b, nir_iand_imm(b, id, -BRW_RT_STACK_GROUP_SIZE),
                    BRW_RT_STACK_GROUP_SIZE) :
