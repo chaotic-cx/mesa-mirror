@@ -1245,6 +1245,39 @@ static void _pco_print_shader_info(pco_print_state *state, pco_shader *shader)
 }
 
 /**
+ * \brief Print PCO shader compile times.
+ *
+ * \param[in] state Print state.
+ * \param[in] shader PCO shader.
+ */
+static void _pco_print_shader_compile_times(pco_print_state *state,
+                                            pco_shader *shader)
+{
+   static const char *timed_section_names[] = {
+      [PCO_PROF_TIME_PREPROCESS_NIR] = "preprocess_nir",
+      [PCO_PROF_TIME_LINK_NIR] = "link_nir",
+      [PCO_PROF_TIME_REV_LINK_NIR] = "rev_link_nir",
+      [PCO_PROF_TIME_LOWER_NIR] = "lower_nir",
+      [PCO_PROF_TIME_POSTPROCESS_NIR] = "postprocess_nir",
+      [PCO_PROF_TIME_TRANS_NIR] = "trans_nir",
+      [PCO_PROF_TIME_PROCESS_IR] = "process_ir",
+      [PCO_PROF_TIME_ENCODE_IR] = "encode_ir"
+   };
+   STATIC_ASSERT(ARRAY_SIZE(timed_section_names) == _PCO_PROF_TIME_COUNT);
+
+   pco_printf(state, "Shader compile times in microseconds:\n");
+
+   ++state->indent;
+   for (unsigned i = 0; i < _PCO_PROF_TIME_COUNT; ++i) {
+      pco_printfi(state,
+                  "pco_%s(): %" PRId64 "\n",
+                  timed_section_names[i],
+                  shader->data.common.compile_times[i]);
+   }
+   --state->indent;
+}
+
+/**
  * \brief Print PCO shader stats.
  *
  * \param[in] shader PCO state.
@@ -1266,6 +1299,8 @@ void pco_print_shader_stats(pco_shader *shader, FILE *fp)
    pvr_stats_fprintf(fp,
                      _mesa_shader_stage_to_abbrev(shader->nir->info.stage),
                      &stats);
+
+   _pco_print_shader_compile_times(&state, shader);
 }
 
 /**

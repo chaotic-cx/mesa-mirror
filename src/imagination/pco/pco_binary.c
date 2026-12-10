@@ -14,6 +14,7 @@
 #include "pco_internal.h"
 #include "pco_isa.h"
 #include "pco_map.h"
+#include "util/os_time.h"
 #include "util/u_dynarray.h"
 
 #include <assert.h>
@@ -111,6 +112,8 @@ static unsigned pco_encode_igrp(struct util_dynarray *buf, pco_igrp *igrp)
  */
 void pco_encode_ir(pco_ctx *ctx, pco_shader *shader)
 {
+   const int64_t start_time = os_time_get();
+
    assert(shader->is_grouped);
 
    util_dynarray_init(&shader->binary, shader);
@@ -129,6 +132,9 @@ void pco_encode_ir(pco_ctx *ctx, pco_shader *shader)
          }
       }
    }
+
+   shader->data.common.compile_times[PCO_PROF_TIME_ENCODE_IR] =
+      os_time_get() - start_time;
 
    if (pco_should_print_binary(shader))
       pco_print_binary(shader, stdout, "after encoding");

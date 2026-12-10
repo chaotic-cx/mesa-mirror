@@ -19,6 +19,7 @@
 #include "util/bitset.h"
 #include "util/list.h"
 #include "util/macros.h"
+#include "util/os_time.h"
 #include "util/ralloc.h"
 
 #include <assert.h>
@@ -4579,6 +4580,8 @@ static pco_block *trans_cf_nodes(trans_ctx *tctx,
 pco_shader *
 pco_trans_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data, void *mem_ctx)
 {
+   const int64_t start_time = os_time_get();
+
    pco_shader *shader = pco_shader_create(ctx, nir, mem_ctx);
 
    if (data)
@@ -4598,6 +4601,9 @@ pco_trans_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data, void *mem_ctx)
    nir_foreach_function_with_impl (func, impl, nir) {
       trans_func(&tctx, impl);
    }
+
+   shader->data.common.compile_times[PCO_PROF_TIME_TRANS_NIR] =
+      os_time_get() - start_time;
 
    if (pco_should_print_shader(shader))
       pco_print_shader(shader, stdout, "before passes");

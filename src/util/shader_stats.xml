@@ -250,6 +250,7 @@
          <stat name="Main inst group count">Number of main instruction groups</stat>
          <stat name="Bitwise inst group count">Number of bitwise instruction groups</stat>
          <stat name="Control inst group count">Number of control instruction groups</stat>
+         <stat name="Compile time" display="compile time us">Shader compile time in microseconds</stat>
       </isa>
    </family>
 

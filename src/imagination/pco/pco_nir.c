@@ -16,6 +16,7 @@
 #include "pco.h"
 #include "pco_internal.h"
 #include "pvr_limits.h"
+#include "util/os_time.h"
 
 #include <stdio.h>
 
@@ -594,6 +595,8 @@ static bool check_mem_writes(nir_builder *b,
  */
 void pco_preprocess_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
 {
+   const int64_t start_time = os_time_get();
+
    bool internal = nir->info.internal;
 
    if (nir->info.stage == MESA_SHADER_FRAGMENT)
@@ -741,6 +744,9 @@ void pco_preprocess_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
 
    pco_nir_opt(ctx, nir, data, true);
 
+   data->common.compile_times[PCO_PROF_TIME_PREPROCESS_NIR] =
+      os_time_get() - start_time;
+
    if (pco_should_print_nir(nir)) {
       puts("after pco_preprocess_nir:");
       nir_print_shader(nir, stdout);
@@ -767,6 +773,8 @@ void pco_link_nir(pco_ctx *ctx,
                   pco_data *producer_data,
                   pco_data *consumer_data)
 {
+   const int64_t start_time = os_time_get();
+
    pco_nir_link_multiview(producer, consumer, consumer_data);
    pco_nir_link_clip_cull_vars(producer, consumer);
 
@@ -816,6 +824,13 @@ void pco_link_nir(pco_ctx *ctx,
    NIR_PASS(_, producer, nir_opt_combine_stores, nir_var_shader_out);
    NIR_PASS(_, consumer, nir_opt_vectorize_io_vars, nir_var_shader_in);
 
+   const int64_t elapsed_time = os_time_get() - start_time;
+   /* Add on the elapsed time, as one shader stage can end up being both a
+    * consumer and a producer.
+    */
+   producer_data->common.compile_times[PCO_PROF_TIME_LINK_NIR] += elapsed_time;
+   consumer_data->common.compile_times[PCO_PROF_TIME_LINK_NIR] += elapsed_time;
+
    if (pco_should_print_nir(producer)) {
       puts("producer after pco_link_nir:");
       nir_print_shader(producer, stdout);
@@ -834,9 +849,17 @@ void pco_link_nir(pco_ctx *ctx,
  * \param[in] ctx PCO compiler context.
  * \param[in,out] producer NIR producer shader.
  * \param[in,out] consumer NIR consumer shader.
+ * \param[in,out] producer_data Producer shader data.
+ * \param[in,out] consumer_data Consumer shader data.
  */
-void pco_rev_link_nir(pco_ctx *ctx, nir_shader *producer, nir_shader *consumer)
+void pco_rev_link_nir(pco_ctx *ctx,
+                      nir_shader *producer,
+                      nir_shader *consumer,
+                      pco_data *producer_data,
+                      pco_data *consumer_data)
 {
+   const int64_t start_time = os_time_get();
+
    /* Propagate back/adjust the interpolation qualifiers. */
    nir_foreach_shader_in_variable (in_var, consumer) {
       if (in_var->data.location == VARYING_SLOT_POS ||
@@ -854,6 +877,15 @@ void pco_rev_link_nir(pco_ctx *ctx, nir_shader *producer, nir_shader *consumer)
          break;
       }
    }
+
+   const int64_t elapsed_time = os_time_get() - start_time;
+   /* Add on the elapsed time, as one shader stage can end up being both a
+    * producer and a consumer.
+    */
+   consumer_data->common.compile_times[PCO_PROF_TIME_REV_LINK_NIR] +=
+      elapsed_time;
+   producer_data->common.compile_times[PCO_PROF_TIME_REV_LINK_NIR] +=
+      elapsed_time;
 
    if (pco_should_print_nir(producer)) {
       puts("producer after pco_rev_link_nir:");
@@ -938,6 +970,8 @@ nir_remove_non_entrypoints_or_preamble(nir_shader *nir)
  */
 void pco_lower_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
 {
+   const int64_t start_time = os_time_get();
+
    bool internal = nir->info.internal;
 
    if (nir->info.stage == MESA_SHADER_VERTEX && nir->xfb_info)
@@ -1178,6 +1212,9 @@ void pco_lower_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
 
    pco_nir_opt(ctx, nir, data, true);
 
+   data->common.compile_times[PCO_PROF_TIME_LOWER_NIR] =
+      os_time_get() - start_time;
+
    if (pco_should_print_nir(nir)) {
       puts("after pco_lower_nir:");
       nir_print_shader(nir, stdout);
@@ -1236,6 +1273,8 @@ remat_load_const(nir_builder *b, nir_instr *instr, UNUSED void *cb_data)
  */
 void pco_postprocess_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
 {
+   const int64_t start_time = os_time_get();
+
    bool internal = nir->info.internal;
 
    nir_move_options move_options = nir_move_const_undef | nir_move_copies |
@@ -1300,6 +1339,9 @@ void pco_postprocess_nir(pco_ctx *ctx, nir_shader *nir, pco_data *data)
    nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
 
    gather_data(nir, data);
+
+   data->common.compile_times[PCO_PROF_TIME_POSTPROCESS_NIR] =
+      os_time_get() - start_time;
 
    if (pco_should_print_nir(nir)) {
       puts("after pco_postprocess_nir:");

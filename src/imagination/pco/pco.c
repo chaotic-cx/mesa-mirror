@@ -367,6 +367,10 @@ struct pvr_stats pco_get_pvr_stats(pco_shader *shader)
       }
    }
 
+   int64_t total_shader_time = 0;
+   for (unsigned i = 0; i < _PCO_PROF_TIME_COUNT; ++i)
+      total_shader_time += shader->data.common.compile_times[i];
+
    return (struct pvr_stats){
       .isa = PVR_STAT_ROGUE,
       .rogue = (struct rogue_stats) {
@@ -380,6 +384,7 @@ struct pvr_stats pco_get_pvr_stats(pco_shader *shader)
          .main_inst_group_count = main_count,
          .bitwise_inst_group_count = bitwise_count,
          .control_inst_group_count = control_count,
+         .compile_time_us = total_shader_time,
       },
    };
 }

@@ -12,6 +12,7 @@
 
 #include "pco.h"
 #include "pco_internal.h"
+#include "util/os_time.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -25,6 +26,8 @@
 void pco_process_ir(pco_ctx *ctx, pco_shader *shader)
 {
    pco_validate_shader(shader, "before passes");
+
+   const int64_t start_time = os_time_get();
 
    PCO_PASS(_, shader, pco_const_imms);
    PCO_PASS(_, shader, pco_opt);
@@ -58,6 +61,9 @@ void pco_process_ir(pco_ctx *ctx, pco_shader *shader)
    PCO_PASS(_, shader, pco_post_ra_legalize);
    PCO_PASS(_, shader, pco_end);
    PCO_PASS(_, shader, pco_group_instrs);
+
+   shader->data.common.compile_times[PCO_PROF_TIME_PROCESS_IR] =
+      os_time_get() - start_time;
 
    pco_validate_shader(shader, "after passes");
 
