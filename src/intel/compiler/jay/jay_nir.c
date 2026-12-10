@@ -1262,6 +1262,12 @@ jay_select_simd(const struct intel_device_info *devinfo, nir_shader *nir,
    return modes;
 }
 
+static bool
+scalarize_bcsel_filter(const nir_instr *instr, const void *data)
+{
+   return nir_instr_as_alu(instr)->op == nir_op_bcsel;
+}
+
 /**
  * Finish processing the cloned NIR for the given SIMD width.
  */
@@ -1344,6 +1350,10 @@ jay_process_nir_for_simd(const struct intel_device_info *devinfo,
    }
 
    JAY_NIR_PASS(nir_opt_constant_folding);
+   /* Constant folding through a bcsel of constants can create a vector
+    * bcsel, which NIR->Jay cannot translate.
+    */
+   JAY_NIR_PASS(nir_lower_alu_to_scalar, scalarize_bcsel_filter, NULL);
    JAY_NIR_PASS(nir_lower_load_const_to_scalar);
    JAY_NIR_PASS(nir_lower_all_phis_to_scalar);
    JAY_NIR_PASS(nir_opt_copy_prop);
