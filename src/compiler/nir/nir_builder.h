@@ -2457,6 +2457,12 @@ nir_inverse_ballot_imm(nir_builder *build, uint64_t imm, unsigned bit_size)
    return nir_inverse_ballot(build, nir_imm_intN_t(build, imm, bit_size));
 }
 
+static inline nir_def *
+nir_quad_broadcast_imm(nir_builder *build, nir_def *x, uint32_t y)
+{
+   return nir_quad_broadcast(build, x, nir_imm_int(build, y));
+}
+
 nir_def *
 nir_build_frag_coord(nir_builder *b, unsigned num_components);
 

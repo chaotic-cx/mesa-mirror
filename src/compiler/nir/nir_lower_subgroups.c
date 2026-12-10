@@ -1063,8 +1063,7 @@ lower_dynamic_quad_broadcast(nir_builder *b, nir_intrinsic_instr *intrin)
    nir_def *dst = NULL;
 
    for (unsigned i = 0; i < 4; ++i) {
-      nir_def *qbcst = nir_quad_broadcast(b, intrin->src[0].ssa,
-                                          nir_imm_int(b, i));
+      nir_def *qbcst = nir_quad_broadcast_imm(b, intrin->src[0].ssa, i);
 
       if (i)
          dst = nir_bcsel(b, nir_ieq_imm(b, intrin->src[1].ssa, i),
