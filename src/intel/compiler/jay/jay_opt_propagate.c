@@ -227,7 +227,7 @@ propagate_forwards(jay_function *f)
                   (jay_type_size_bits(jay_src_type(I, s)) ==
                       jay_type_size_bits(def->type) &&
                    def->type == I->type &&
-                   !jay_is_shuffle_like(I))) &&
+                   !jay_opcode_infos[I->op].shuffle)) &&
                  !(jay_is_imm(def->src[0]) &&
                    jay_type_size_bits(jay_src_type(I, s)) == 8))) {
 

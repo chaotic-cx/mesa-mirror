@@ -52,7 +52,7 @@ restrict_mixed_strides(jay_shader *shader, jay_inst *I, unsigned s)
           jay_type_size_bits(I->type) == 64 ||
           (I->op == JAY_OPCODE_MUL_32X16 || I->op == JAY_OPCODE_MUL_32) ||
           (jay_is_send_like(I) || I->op == JAY_OPCODE_DPAS) ||
-          jay_is_shuffle_like(I) ||
+          jay_opcode_infos[I->op].shuffle ||
           (I->op == JAY_OPCODE_CVT &&
            jay_cvt_src_type(I) == JAY_TYPE_F16 &&
            !jay_type_is_any_float(I->type)) ||
@@ -172,7 +172,7 @@ jay_src_stride_minmax(jay_shader *shader, jay_inst *I, unsigned s,
     * Shuffles could theoretically support regioning but it would be nontrivial
     * and probably pointless most of the time.
     */
-   if (jay_is_send_like(I) || jay_is_shuffle_like(I)) {
+   if (jay_is_send_like(I) || jay_opcode_infos[I->op].shuffle) {
       return min;
    }
 

@@ -755,7 +755,7 @@ pick_regs_from_block(jay_ra_state *ra,
     *
     * SIMD splitting ray queries has a similar issue due to our late fixup.
     */
-   bool may_tie = !jay_is_shuffle_like(I) &&
+   bool may_tie = !jay_opcode_infos[I->op].shuffle &&
                   !(I->op == JAY_OPCODE_SEND &&
                     jay_send_sfid(I) == GEN_SFID_RAY_TRACE_ACCELERATOR &&
                     I->simd_split);
