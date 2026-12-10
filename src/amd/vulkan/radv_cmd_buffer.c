@@ -8557,9 +8557,12 @@ radv_BeginCommandBuffer(VkCommandBuffer commandBuffer, const VkCommandBufferBegi
          return VK_ERROR_OUT_OF_DEVICE_MEMORY;
       }
 
-      radv_emit_clear_data(cmd_buffer,
-                           cmd_buffer->qf == RADV_QUEUE_COMPUTE ? V_371_MICRO_ENGINE : V_371_PREFETCH_PARSER,
-                           cmd_buffer->eop_fence_va, 8);
+      /* Clear the EOP fence in ME, not PFP. When the same cmdbuf is executed simultaneously while a
+       * previous execution is still in flight, PFP can run ahead and reset the fence to 0 while ME
+       * is still waiting for the expected value in the previous execution. Clearing in ME avoids
+       * this sync hazard and GPU hangs.
+       */
+      radv_emit_clear_data(cmd_buffer, V_371_MICRO_ENGINE, cmd_buffer->eop_fence_va, 8);
 
       /* See ac_emit_cp_release_mem for when eop_bug_va is needed. */
       if (pdev->info.gfx_level >= GFX7 && pdev->info.gfx_level <= GFX9 && cmd_buffer->qf == RADV_QUEUE_GENERAL) {
