@@ -3575,8 +3575,14 @@ tu6_emit_rast(struct tu_cs *cs,
 
    tu_cs_emit_regs(cs, VPC_RAST_CNTL(CHIP, polygon_mode));
 
+   enum a6xx_polygon_mode pc_polygon_mode = polygon_mode;
+   if (CHIP == A8XX && pc_polygon_mode == POLYMODE6_TRIANGLES &&
+       FD_QUIRK(cs->device->physical_device->info,
+                QCTDD11454083_indexed_draw_degenerate_prims))
+      pc_polygon_mode = POLYMODE6_LINES;
+
    tu_cs_emit_regs(cs,
-                   PC_DGEN_RAST_CNTL(CHIP, polygon_mode));
+                   PC_DGEN_RAST_CNTL(CHIP, pc_polygon_mode));
 
    if (CHIP >= A8XX)
       tu_cs_emit_regs(cs, GRAS_RAST_CNTL(CHIP, polygon_mode));

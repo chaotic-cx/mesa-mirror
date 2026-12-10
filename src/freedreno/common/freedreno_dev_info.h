@@ -665,6 +665,17 @@ struct fd_dev_info {
        * predt/predf and prede).
        */
       bool QCTDD11183148_alias_pred : 1;
+      /* On A830 indexed draws with a lot of degenerate primitives (triangles or
+       * lines where two indices are equal) can cause a GPC fault: it happens
+       * once about 32768 of such primitives are processed without the
+       * WFI in between, while earlier draws are still being
+       * rasterized and no visibility stream is used. The count accumulates
+       * over draws and instances, and indirect draws are affected too.
+       *
+       * The fault happens only when HW itself discards such primitives early.
+       * The workaround is needed only with KGSL.
+       */
+      bool QCTDD11454083_indexed_draw_degenerate_prims : 1;
       /* Whether r8g8 UBWC fast-clear work correctly. */
       bool QCTDD12766770_r8g8_fc_alignment : 1;
       /* When there is a main shader with single ALU instruction

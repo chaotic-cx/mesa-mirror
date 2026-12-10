@@ -57,6 +57,7 @@ quirk_names = {
     "QCTDD11147232": "alias_mova",
     "QCTDD11168486": "ep_ldc_k_sync",
     "QCTDD11183148": "alias_pred",
+    "QCTDD11454083": "indexed_draw_degenerate_prims",
     "QCTDD12766770": "r8g8_fc_alignment",
     "QCTDD13523866": "dummy_alu",
 }
