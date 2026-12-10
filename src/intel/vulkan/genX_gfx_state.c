@@ -664,7 +664,7 @@ calculate_tile_dimensions(const struct anv_device *device,
    /* Keep TBIMR disabled until HSDs 14024498401, 14022484703 and 14020415808
     * are implemented.
     */
-   if (device->info->verx10 > 30)
+   if (device->info->verx10 >= 350)
       return false;
 
    /* Perform a rough calculation of the tile cache footprint of the
