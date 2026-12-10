@@ -7,22 +7,11 @@ static ResourceTracker* sResourceTracker = nullptr;
 static uint32_t sFeatureBits = 0;
 static constexpr uint32_t kWatchdogBufferMax = 1'000;
 
-#ifdef VK_USE_PLATFORM_ANDROID_KHR
-#include <cutils/properties.h>
-#endif
-
 class VkEncoder::Impl {
    public:
-    Impl(gfxstream::guest::IOStream* stream) : m_stream(stream), m_logEncodes(false) {
+    Impl(gfxstream::guest::IOStream* stream) : m_stream(stream) {
         if (!sResourceTracker) sResourceTracker = ResourceTracker::get();
         m_stream.incStreamRef();
-#ifdef VK_USE_PLATFORM_ANDROID_KHR
-        const char* emuVkLogEncodesPropName = "qemu.vk.log";
-        char encodeProp[PROPERTY_VALUE_MAX];
-        if (property_get(emuVkLogEncodesPropName, encodeProp, nullptr) > 0) {
-            m_logEncodes = atoi(encodeProp) > 0;
-        }
-#endif
         sFeatureBits = m_stream.getFeatureBits();
     }
 
@@ -33,10 +22,6 @@ class VkEncoder::Impl {
     BumpPool* pool() { return &m_pool; }
     ResourceTracker* resources() { return ResourceTracker::get(); }
     Validation* validation() { return &m_validation; }
-
-    void log(const char* text) {
-        if (!m_logEncodes) return;
-    }
 
     void flush() {
         lock();
@@ -58,7 +43,6 @@ class VkEncoder::Impl {
     BumpPool m_pool;
 
     Validation m_validation;
-    bool m_logEncodes;
     std::atomic_flag mLock = ATOMIC_FLAG_INIT;
 };
 
