@@ -757,7 +757,9 @@ panfrost_batch_submit(struct panfrost_context *ctx,
    if (ret)
       mesa_loge("panfrost_batch_submit failed: %d\n", ret);
 
-   if (pan_device(ctx->base.screen)->arch >= 10)
+   if (pan_device(ctx->base.screen)->arch >= 10 &&
+       (u_trace_has_points(&batch->trace) ||
+        u_trace_should_process(&ctx->trace_context)))
       u_trace_flush(&batch->trace, NULL, U_TRACE_FRAME_UNKNOWN, false);
 
    /* We must reset the damage info of our render targets here even
