@@ -1058,6 +1058,16 @@ vec_find_msb(nir_builder *b, nir_def *value)
 }
 
 static nir_def *
+lower_coarse_deriv_to_quad(nir_builder *b, nir_intrinsic_instr *intrin)
+{
+   bool is_x = intrin->intrinsic == nir_intrinsic_ddx ||
+               intrin->intrinsic == nir_intrinsic_ddx_coarse;
+   nir_def *x0 = nir_quad_broadcast_imm(b, intrin->src[0].ssa, 0);
+   nir_def *x1 = nir_quad_broadcast_imm(b, intrin->src[0].ssa, is_x ? 1 : 2);
+   return nir_fsub(b, x1, x0);
+}
+
+static nir_def *
 lower_dynamic_quad_broadcast(nir_builder *b, nir_intrinsic_instr *intrin)
 {
    nir_def *dst = NULL;
@@ -1361,6 +1371,18 @@ lower_subgroups_instr(nir_builder *b, nir_instr *instr, void *_options)
    case nir_intrinsic_shuffle_up_intel:
    case nir_intrinsic_shuffle_down_intel:
       return lower_intel_shuffle(b, intrin);
+
+   case nir_intrinsic_ddx:
+   case nir_intrinsic_ddy:
+      if (b->shader->options->coarse_ddx && options->lower_coarse_derivs)
+         return lower_coarse_deriv_to_quad(b, intrin);
+      break;
+
+   case nir_intrinsic_ddx_coarse:
+   case nir_intrinsic_ddy_coarse:
+      if (options->lower_coarse_derivs)
+         return lower_coarse_deriv_to_quad(b, intrin);
+      break;
 
    case nir_intrinsic_quad_broadcast: {
       bool is_dynamic = !nir_src_is_const(intrin->src[1]);
