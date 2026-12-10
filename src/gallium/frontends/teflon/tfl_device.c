@@ -73,6 +73,8 @@ struct teflon_subgraph {
 
    unsigned *output_tensors;
    unsigned output_count;
+
+   bool needs_recompile;
 };
 
 static void
@@ -1317,7 +1319,9 @@ partition_invoke(TfLiteContext *tf_context, TfLiteNode *node)
    struct pipe_context *context = delegate->screen->context_create(delegate->screen, NULL, PIPE_CONTEXT_COMPUTE_ONLY);
    long start = 0, end = 0;
 
-   if (update_partition_shapes(delegate, tf_context, tsubgraph)) {
+   tsubgraph->needs_recompile |=
+      update_partition_shapes(delegate, tf_context, tsubgraph);
+   if (tsubgraph->needs_recompile) {
       struct pipe_ml_subgraph *updated =
          create_subgraph(delegate, tf_context, tsubgraph->nodes,
                          tsubgraph->output_tensors, tsubgraph->output_count,
@@ -1331,6 +1335,7 @@ partition_invoke(TfLiteContext *tf_context, TfLiteNode *node)
       subgraph->device->ml_subgraph_destroy(subgraph->device, subgraph);
       tsubgraph->base = updated;
       subgraph = updated;
+      tsubgraph->needs_recompile = false;
    }
 
    if (unlikely(debug_get_option_debug_teflon() & TEFLON_DEBUG_VERBOSE)) {
