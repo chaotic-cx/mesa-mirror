@@ -4784,7 +4784,7 @@
         "description": "radv: fix copying embedded samplers from mapping info with GPL",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7da95418a54a3ccbbffefb6bab48de9637523d4b",
         "notes": null
