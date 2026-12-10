@@ -5294,7 +5294,7 @@
         "description": "radv: clear the EOP fence in ME to fix random GPU hangs",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ed9f7accae4a61ce5bfaf5a0491767829709a105",
         "notes": null
