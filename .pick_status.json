@@ -584,7 +584,7 @@
         "description": "anv: add missing CS stall for indirect data before secondary command buffers",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "e013e2006d4bb5fe66b7a1d303ba1e90642ff16c",
         "notes": null
