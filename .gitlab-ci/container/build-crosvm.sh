@@ -16,7 +16,7 @@ section_start crosvm "Building crosvm"
 git config --global user.email "mesa@example.com"
 git config --global user.name "Mesa CI"
 
-CROSVM_VERSION=f58c8e685f3f21d733861a080a0857acafd0da56
+CROSVM_VERSION=0235d7317f16e00c5d1b7bae3574f5e95cf31b1d
 git clone --single-branch -b main --no-checkout https://chromium.googlesource.com/crosvm/crosvm /platform/crosvm
 pushd /platform/crosvm
 git checkout "$CROSVM_VERSION"
