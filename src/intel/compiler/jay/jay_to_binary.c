@@ -343,8 +343,6 @@ quad_swizzle(const struct intel_device_info *devinfo,
       [JAY_QUAD_SWIZZLE_WWWW] = { { 4, 4, 0 }, 3 },
       [JAY_QUAD_SWIZZLE_XXZZ] = { { 2, 2, 0 }, 0 },
       [JAY_QUAD_SWIZZLE_YYWW] = { { 2, 2, 0 }, 1 },
-      [JAY_QUAD_SWIZZLE_XYXY] = { { 0, 2, 1 }, 0 },
-      [JAY_QUAD_SWIZZLE_ZWZW] = { { 0, 2, 1 }, 2 },
    };
 
    enum jay_quad_swizzle swizzle = jay_quad_swizzle_swizzle(I);
@@ -560,14 +558,6 @@ emit(struct jay_codegen *jc,
    }
 
    case JAY_OPCODE_QUAD_SWIZZLE:
-      /* Quad swizzle can get split down to SIMD4 even on Xe2 where we don't
-       * have NibCtrl, but those cases use NoMask so it doesn't matter.
-       */
-      if (gen->chan_offset % 8) {
-         assert(gen->no_mask);
-         gen->chan_offset = 0;
-      }
-
       gen->src[0] = quad_swizzle(jc->devinfo, gen->src[0], I);
       break;
 

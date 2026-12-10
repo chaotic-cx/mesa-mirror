@@ -52,13 +52,6 @@ operand_width(const jay_shader *shader, jay_def def, enum jay_type type)
 static unsigned
 max_simd_width(const jay_shader *shader, const jay_inst *I)
 {
-   /* Only certain "complex" quad swizzles require splitting down to SIMD4 */
-   if (I->op == JAY_OPCODE_QUAD_SWIZZLE &&
-       (jay_quad_swizzle_swizzle(I) == JAY_QUAD_SWIZZLE_XYXY ||
-        jay_quad_swizzle_swizzle(I) == JAY_QUAD_SWIZZLE_ZWZW)) {
-      return 4;
-   }
-
    /* Quad swaps take either 2 or 4 instructions depending on the direction */
    if (I->op == JAY_OPCODE_QUAD_SWAP) {
       unsigned base = jay_simd_width_logical(shader, I);

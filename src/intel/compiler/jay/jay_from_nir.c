@@ -1066,32 +1066,18 @@ jay_emit_barrier(struct nir_to_jay_state *nj, nir_intrinsic_instr *intrin)
 }
 
 static void
-jay_emit_derivative(jay_builder *b,
-                    jay_def dst,
-                    nir_intrinsic_instr *intr,
-                    enum jay_quad_swizzle swz0,
-                    enum jay_quad_swizzle swz1)
+jay_emit_ddx_fine(jay_builder *b, jay_def dst, nir_intrinsic_instr *intr)
 {
    assert(intr->def.bit_size == 32 && "todo");
    jay_def val = nj_src(b, intr->src[0]);
+   jay_def v0 = val, v1 = val;
 
    /* Keep x - x for NaNs and Infs. */
-   if (jay_is_uniform(val)) {
-      jay_ADD(b, JAY_TYPE_F32, dst, val, jay_negate(val));
-      return;
+   if (!jay_is_uniform(val)) {
+      v0 = jay_QUAD_SWIZZLE_u32(b, val, JAY_QUAD_SWIZZLE_XXZZ);
+      v1 = jay_QUAD_SWIZZLE_u32(b, val, JAY_QUAD_SWIZZLE_YYWW);
    }
 
-   /* dFdyfine gets split down to SIMD4 which requires UGPR vector temporaries
-    * for correctness (to get NoMask in non-uniform control flow).
-    */
-   bool split = swz0 == JAY_QUAD_SWIZZLE_XYXY;
-   enum jay_file tmpfile = split ? UGPR : GPR;
-   unsigned tmp_nr = split ? jay_ugpr_per_gpr(b->shader) : 1;
-   jay_def v0 = jay_alloc_def(b, tmpfile, 32, tmp_nr);
-   jay_def v1 = jay_alloc_def(b, tmpfile, 32, tmp_nr);
-
-   jay_QUAD_SWIZZLE(b, JAY_TYPE_U32, v0, val, swz0);
-   jay_QUAD_SWIZZLE(b, JAY_TYPE_U32, v1, val, swz1);
    jay_ADD(b, JAY_TYPE_F32, dst, v1, jay_negate(v0));
 }
 
@@ -2611,13 +2597,7 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       break;
 
    case nir_intrinsic_ddx_fine:
-      jay_emit_derivative(b, dst, intr, JAY_QUAD_SWIZZLE_XXZZ,
-                          JAY_QUAD_SWIZZLE_YYWW);
-      break;
-
-   case nir_intrinsic_ddy_fine:
-      jay_emit_derivative(b, dst, intr, JAY_QUAD_SWIZZLE_XYXY,
-                          JAY_QUAD_SWIZZLE_ZWZW);
+      jay_emit_ddx_fine(b, dst, intr);
       break;
 
    case nir_intrinsic_first_invocation:

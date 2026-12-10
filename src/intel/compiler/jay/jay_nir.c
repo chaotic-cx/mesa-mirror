@@ -215,6 +215,21 @@ jay_nir_lower_simd(nir_builder *b, nir_intrinsic_instr *intr, void *simd_)
       nir_def_replace(&intr->def, nir_imm_int(b, simd_width));
       return true;
 
+   case nir_intrinsic_ddy_fine: {
+      nir_def *data = intr->src[0].ssa;
+      nir_def *difference =
+         nir_fadd(b, nir_quad_swap_vertical(b, data), nir_fneg(b, data));
+
+      /* The sign is wrong in half the lanes, fix it up */
+      if (!nir_def_all_uses_ignore_sign_bit(&intr->def)) {
+         nir_def *odd = nir_inverse_ballot_imm(b, 0xcccccccc, flag_width);
+         difference = nir_bcsel(b, odd, nir_fneg(b, difference), difference);
+      }
+
+      nir_def_replace(&intr->def, difference);
+      break;
+   }
+
    case nir_intrinsic_load_subgroup_id:
       /* If the whole workgroup fits in one thread, load_subgroup_id is 0. */
       if (!b->shader->info.workgroup_size_variable &&

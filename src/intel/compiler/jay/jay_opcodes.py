@@ -293,7 +293,7 @@ OPCODES = _opcodes
 
 ENUMS: 'Mapping[str, tuple[str, list[str]]]' = {
     'jay_quad_swizzle': ('JAY_QUAD_SWIZZLE', ['xxxx', 'yyyy', 'zzzz', 'wwww',
-                                              'xyxy', 'zwzw', 'xxzz', 'yyww']),
+                                              'xxzz', 'yyww']),
     'jay_quad_swap': ('JAY_QUAD_SWAP', ['_', 'horizontal', 'vertical', 'diagonal']),
     'jay_rounding_mode': ('JAY', ['round', 'rne', 'ru', 'rd', 'rtz']),
     'jay_math': ('JAY_MATH', ['_', 'inv', 'log', 'exp', 'sqrt', 'rsq', 'sin', 'cos']),
