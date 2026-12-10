@@ -229,8 +229,10 @@ handle_constant_store(void *mem_ctx, struct var_info *info,
       info->constant_data = rzalloc_size(mem_ctx, var_size);
    }
 
+   /* Booleans are special cased to be 32bit. */
+   const unsigned comp_size = bit_size == 1 ? 4 : (bit_size / 8);
    const unsigned offset = nir_deref_instr_get_const_offset(deref, size_align);
-   if (offset >= info->constant_data_size)
+   if (((uint64_t)offset + num_components * comp_size) > info->constant_data_size)
       return;
 
    write_mask &= nir_component_mask(num_components);
