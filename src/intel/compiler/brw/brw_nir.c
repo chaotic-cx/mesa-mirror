@@ -2813,8 +2813,6 @@ brw_preprocess_nir(const struct brw_compiler *compiler, nir_shader *nir,
        */
       .lower_read_first_invocation = jay,
 
-      /* TODO: jay supports quad broadcast and should(?) do swaphorizontal */
-      .lower_quad = jay,
       .lower_quad_vote = jay,
       .lower_vote_bool_eq = jay,
    };
