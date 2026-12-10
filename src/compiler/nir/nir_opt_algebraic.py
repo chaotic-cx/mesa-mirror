@@ -203,7 +203,18 @@ optimizations = [
    (('fltu', a, b), ('inot', ('fge', a, b))),
    (('fneo', 0.0, a), ('flt', 0.0, ('fabs', a))),
    (('fequ', 0.0, a), ('inot', ('flt', 0.0, ('fabs', a)))),
+   (('extract_u8', a, b),
+    ('iand', ('ushr', a, ('imul', b, 8)), 0xff)),
+   (('extract_u16', a, b),
+    ('iand', ('ushr', a, ('imul', b, 16)), 0xffff)),
 
+   # Shift the field to the top of the value, then arithmetic-shift it back down.
+   (('extract_i8', a, b),
+    ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -8), ('imul', b, 8))),
+     ('iadd', get_bit_size(a), -8))),
+   (('extract_i16', a, 'b'),
+    ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -16), ('imul', b, 16))),
+     ('iadd', get_bit_size(a), -16))),
 
    (('imul', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->lower_bitops'),
    (('imul24_relaxed', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->lower_bitops'),
@@ -1266,7 +1277,7 @@ optimizations.extend([
    (('fsat', ('bcsel(is_used_once)', a, b, '#c')), ('bcsel', a, ('fsat', b), ('fsat', c))),
    (('fsat', ('bcsel(is_used_once)', a, '#b', c)), ('bcsel', a, ('fsat', b), ('fsat', c))),
 
-   (('extract_u8', ('imin', ('imax', a, 0), 0xff), 0), ('imin', ('imax', a, 0), 0xff)),
+   (('iand', ('imin', ('imax', a, 0), 0xff), 0xff), ('imin', ('imax', a, 0), 0xff)),
 
    # The ior versions are exact because fmin and fmax will always pick a
    # non-NaN value, if one exists.  Therefore (a < NaN) || (a < c) == a <
@@ -1474,12 +1485,6 @@ for op in ['iand', 'ior', 'ixor']:
         (('u2u8', (op, ('u2u16', ('u2u8', 'a@16')), ('u2u16', ('u2u8', 'b@16')))), ('u2u8', (op, a, b))),
         (('u2u8', (op, ('u2u16', ('u2u8', 'a@32')), ('u2u16', ('u2u8', 'b@32')))), ('u2u8', (op, a, b))),
 
-        # Undistribute extract from a logic op
-        ((op, ('extract_i8', a, '#b'), ('extract_i8', c, b)), ('extract_i8', (op, a, c), b)),
-        ((op, ('extract_u8', a, '#b'), ('extract_u8', c, b)), ('extract_u8', (op, a, c), b)),
-        ((op, ('extract_i16', a, '#b'), ('extract_i16', c, b)), ('extract_i16', (op, a, c), b)),
-        ((op, ('extract_u16', a, '#b'), ('extract_u16', c, b)), ('extract_u16', (op, a, c), b)),
-
         # Undistribute shifts from a logic op
         ((op, ('ushr(is_used_once)', a, '#b'), ('ushr', c, b)), ('ushr', (op, a, c), b)),
         ((op, ('ishr(is_used_once)', a, '#b'), ('ishr', c, b)), ('ishr', (op, a, c), b)),
@@ -1557,11 +1562,6 @@ optimizations.extend([
     (('ushr', a, ('ishl(is_used_once)', ('iand', b, 3), '#c(uint)')),
      ('ushr', a, ('ishl', b, c)),
      when('c == (util_logbase2(a->bit_size) - 2)')),
-
-    (('ishr', ('ishl', ('extract_u8', a, b), '#c(uint)'), c), ('extract_u8', a, b), when('c < (a->bit_size - 8)')),
-    (('ishr', ('ishl', ('extract_i8', a, b), '#c(uint)'), c), ('extract_i8', a, b), when('c <= (a->bit_size - 8)')),
-    (('ishr', ('ishl', ('extract_u16', a, b), '#c(uint)'), c), ('extract_u16', a, b), when('c < (a->bit_size - 16)')),
-    (('ishr', ('ishl', ('extract_i16', a, b), '#c(uint)'), c), ('extract_i16', a, b), when('c <= (a->bit_size - 16)')),
 ])
 
 optimizations.extend([
@@ -1956,15 +1956,15 @@ optimizations.extend([
    (('uror@32', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b))), '!options->has_rotate32'),
    (('uror@64', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b)))),
 
-   (('bitfield_select', 0xff000000, ('ishl', 'b@32', 24), ('ushr', a, 8)), ('shfr', b, a, 8), 'options->has_shfr32'),
-   (('bitfield_select', 0xffff0000, ('ishl', 'b@32', 16), ('extract_u16', a, 1)), ('shfr', b, a, 16), 'options->has_shfr32'),
-   (('bitfield_select', 0xffffff00, ('ishl', 'b@32', 8), ('extract_u8', a, 3)), ('shfr', b, a, 24), 'options->has_shfr32'),
-   (('bitfield_select', 0x00ffffff, ('ushr', a, 8), ('ishl', 'b@32', 24)), ('shfr', b, a, 8), 'options->has_shfr32'),
-   (('bitfield_select', 0x0000ffff, ('extract_u16', a, 1), ('ishl', 'b@32', 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
-   (('bitfield_select', 0x000000ff, ('extract_u8', a, 3), ('ishl', 'b@32', 8)), ('shfr', b, a, 24), 'options->has_shfr32'),
-   (('ior', ('ishl', 'b@32', 24), ('ushr', a, 8)), ('shfr', b, a, 8), 'options->has_shfr32'),
-   (('ior', ('ishl', 'b@32', 16), ('extract_u16', a, 1)), ('shfr', b, a, 16), 'options->has_shfr32'),
-   (('ior', ('ishl', 'b@32', 8), ('extract_u8', a, 3)), ('shfr', b, a, 24), 'options->has_shfr32'),
+   (('bitfield_select', 0xff000000, ('ishl', 'b@32', 24), ('ushr', a, 8)),  ('shfr', b, a, 8),  'options->has_shfr32'),
+   (('bitfield_select', 0xffff0000, ('ishl', 'b@32', 16), ('ushr', a, 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
+   (('bitfield_select', 0xffffff00, ('ishl', 'b@32', 8),  ('ushr', a, 24)), ('shfr', b, a, 24), 'options->has_shfr32'),
+   (('bitfield_select', 0x00ffffff, ('ushr', a, 8),  ('ishl', 'b@32', 24)), ('shfr', b, a, 8),  'options->has_shfr32'),
+   (('bitfield_select', 0x0000ffff, ('ushr', a, 16), ('ishl', 'b@32', 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
+   (('bitfield_select', 0x000000ff, ('ushr', a, 24), ('ishl', 'b@32', 8)),  ('shfr', b, a, 24), 'options->has_shfr32'),
+   (('ior', ('ishl', 'b@32', 24), ('ushr', a, 8)),  ('shfr', b, a, 8),  'options->has_shfr32'),
+   (('ior', ('ishl', 'b@32', 16), ('ushr', a, 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
+   (('ior', ('ishl', 'b@32', 8),  ('ushr', a, 24)), ('shfr', b, a, 24), 'options->has_shfr32'),
    (('bcsel', ('ieq', ('iand', c, 0x1f), 0), a, ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c))), ('shfr', b, a, c), 'options->has_shfr32'),
    (('bcsel', ('ine', ('iand', c, 0x1f), 0), ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c)), a), ('shfr', b, a, c), 'options->has_shfr32'),
    (('ior', ('ishl', 'a@32', ('ineg', b)), ('ushr@32', a, b)), ('shfr', a, a, b), 'options->has_shfr32 && !options->has_rotate32'),
@@ -2270,88 +2270,10 @@ optimizations.extend([
              ('ieq', ('unpack_32_2x16_split_y', a), '#c')),
     ('ieq', a, ('pack_32_2x16_split', b, c))),
 
-   # Byte extraction
-   (('ushr', 'a@16',  8), ('extract_u8', a, 1), '!options->lower_extract_byte'),
-   (('ushr', 'a@32', 24), ('extract_u8', a, 3), '!options->lower_extract_byte'),
-   (('ushr', 'a@64', 56), ('extract_u8', a, 7), '!options->lower_extract_byte'),
-   (('ishr', 'a@16',  8), ('extract_i8', a, 1), '!options->lower_extract_byte'),
-   (('ishr', 'a@32', 24), ('extract_i8', a, 3), '!options->lower_extract_byte'),
-   (('ishr', 'a@64', 56), ('extract_i8', a, 7), '!options->lower_extract_byte'),
-   (('iand', 0xff, a), ('extract_u8', a, 0), '!options->lower_extract_byte'),
-   (('ishr', ('iand',  a, '#b(uint)'), '#c(uint)'), ('extract_u8', a, ('ushr', c, 3)), '!options->lower_extract_byte',
-     when('c < (a->bit_size - 8) && (c % 8) == 0 && b == (0xffull << c)'), TestStatus.UNSUPPORTED),
+   (('u2u8', ('iand', a, 0xff)), ('u2u8', a)),
 
-   # Common pattern in many Vulkan CTS tests that read 8-bit integers from a
-   # storage buffer.
-   (('u2u8', ('extract_u16', a, 1)), ('u2u8', ('extract_u8', a, 2)), '!options->lower_extract_byte'),
-   (('u2u8', ('ushr', a, 8)), ('u2u8', ('extract_u8', a, 1)), '!options->lower_extract_byte'),
-
-   # Common pattern after lowering 8-bit integers to 16-bit.
-   (('i2i16', ('u2u8', ('extract_u8', a, b))), ('u2u16', ('extract_i8', a, b))),
-   (('u2u16', ('u2u8', ('extract_u8', a, b))), ('u2u16', ('extract_u8', a, b))),
-
-   (('ubfe', a,  0, 8), ('extract_u8', a, 0), '!options->lower_extract_byte'),
-   (('ubfe', a,  8, 8), ('extract_u8', a, 1), '!options->lower_extract_byte'),
-   (('ubfe', a, 16, 8), ('extract_u8', a, 2), '!options->lower_extract_byte'),
-   (('ubfe', a, 24, 8), ('extract_u8', a, 3), '!options->lower_extract_byte'),
-   (('ibfe', a,  0, 8), ('extract_i8', a, 0), '!options->lower_extract_byte'),
-   (('ibfe', a,  8, 8), ('extract_i8', a, 1), '!options->lower_extract_byte'),
-   (('ibfe', a, 16, 8), ('extract_i8', a, 2), '!options->lower_extract_byte'),
-   (('ibfe', a, 24, 8), ('extract_i8', a, 3), '!options->lower_extract_byte'),
-
-   (('extract_u8', ('extract_i8', a, b), 0), ('extract_u8', a, b)),
-   (('extract_u8', ('extract_u8', a, b), 0), ('extract_u8', a, b)),
-
-   # The extract_X8(a & 0xff) patterns aren't included because the iand will
-   # already be converted to extract_u8.
-   (('extract_i8', ('iand', a, 0x0000ff00), 1), ('extract_i8', a, 1)),
-   (('extract_i8', ('iand', a, 0x00ff0000), 2), ('extract_i8', a, 2)),
-   (('extract_i8', ('iand', a, 0xff000000), 3), ('extract_i8', a, 3)),
-
-   (('extract_u8', ('iand', a, 0x0000ff00), 1), ('extract_u8', a, 1)),
-   (('extract_u8', ('iand', a, 0x00ff0000), 2), ('extract_u8', a, 2)),
-   (('extract_u8', ('iand', a, 0xff000000), 3), ('extract_u8', a, 3)),
-
-   (('ior', ('bcsel', ('ieq', ('iand', a, 0x00000080), 0), 0, ~0xff), ('extract_u8', a, 0)), ('extract_i8', a, 0)),
-   (('ior', ('bcsel', ('ieq', ('iand', a, 0x00008000), 0), 0, ~0xff), ('extract_u8', a, 1)), ('extract_i8', a, 1)),
-   (('ior', ('bcsel', ('ieq', ('iand', a, 0x00800000), 0), 0, ~0xff), ('extract_u8', a, 2)), ('extract_i8', a, 2)),
-   (('ior', ('bcsel', ('ige',          'a@32',         0), 0, ~0xff), ('extract_u8', a, 3)), ('extract_i8', a, 3)),
-   (('ior', ('bcsel', ('ine', ('iand', a, 0x00000080), 0), ~0xff, 0), ('extract_u8', a, 0)), ('extract_i8', a, 0)),
-   (('ior', ('bcsel', ('ine', ('iand', a, 0x00008000), 0), ~0xff, 0), ('extract_u8', a, 1)), ('extract_i8', a, 1)),
-   (('ior', ('bcsel', ('ine', ('iand', a, 0x00800000), 0), ~0xff, 0), ('extract_u8', a, 2)), ('extract_i8', a, 2)),
-   (('ior', ('bcsel', ('ilt',          'a@32',         0), ~0xff, 0), ('extract_u8', a, 3)), ('extract_i8', a, 3)),
-
-   (('extract_i8', ('extract_i16', a, 1), 0), ('extract_i8', a, 2)),
-   (('extract_i8', ('extract_i16', a, 1), 1), ('extract_i8', a, 3)),
-   (('extract_i8', ('extract_u16', a, 1), 0), ('extract_i8', a, 2)),
-   (('extract_i8', ('extract_u16', a, 1), 1), ('extract_i8', a, 3)),
-   (('extract_u8', ('extract_i16', a, 1), 0), ('extract_u8', a, 2)),
-   (('extract_u8', ('extract_i16', a, 1), 1), ('extract_u8', a, 3)),
-   (('extract_u8', ('extract_u16', a, 1), 0), ('extract_u8', a, 2)),
-   (('extract_u8', ('extract_u16', a, 1), 1), ('extract_u8', a, 3)),
-
-   (('iand', ('extract_u8',  a, 0), '#b'), ('iand', a, ('iand', b, 0x00ff))),
-   (('iand', ('extract_u16', a, 0), '#b'), ('iand', a, ('iand', b, 0xffff))),
-
-   (('ieq', ('iand', ('extract_u8',  a, '#b'), '#c'), 0), ('ieq', ('iand', a, ('ishl', ('iand', c, 0x00ff), ('imul', b,  8))), 0)),
-   (('ine', ('iand', ('extract_u8',  a, '#b'), '#c'), 0), ('ine', ('iand', a, ('ishl', ('iand', c, 0x00ff), ('imul', b,  8))), 0)),
-   (('ieq', ('iand', ('extract_u16(is_used_once)', a, '#b'), '#c'), 0), ('ieq', ('iand', a, ('ishl', ('iand', c, 0xffff), ('imul', b, 16))), 0)),
-   (('ine', ('iand', ('extract_u16(is_used_once)', a, '#b'), '#c'), 0), ('ine', ('iand', a, ('ishl', ('iand', c, 0xffff), ('imul', b, 16))), 0)),
-
-    # Word extraction
-   (('ushr', ('ishl', 'a@32', 16), 16), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('ushr', 'a@32', 16), ('extract_u16', a, 1), '!options->lower_extract_word'),
-   (('ishr', ('ishl', 'a@32', 16), 16), ('extract_i16', a, 0), '!options->lower_extract_word'),
-   (('ishr', 'a@32', 16), ('extract_i16', a, 1), '!options->lower_extract_word'),
-   (('iand', 0xffff, a), ('extract_u16', a, 0), '!options->lower_extract_word'),
-
-   (('ubfe', a,  0, 16), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('ubfe', a, 16, 16), ('extract_u16', a, 1), '!options->lower_extract_word'),
-   (('ibfe', a,  0, 16), ('extract_i16', a, 0), '!options->lower_extract_word'),
-   (('ibfe', a, 16, 16), ('extract_i16', a, 1), '!options->lower_extract_word'),
-
-   (('u2u32', ('unpack_32_2x16_split_x', a)), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('u2u32', ('unpack_32_2x16_split_y', a)), ('extract_u16', a, 1), '!options->lower_extract_word'),
+   (('u2u32', ('u2u8', 'a@32')),  ('iand', a, 0xff)),
+   (('u2u32', ('u2u16', 'a@32')), ('iand', a, 0xffff)),
 
    # Packing a u8vec4 to write to an SSBO.
    (('ior', ('ishl', ('u2u32', 'a@8'), 24), ('ior', ('ishl', ('u2u32', 'b@8'), 16), ('ior', ('ishl', ('u2u32', 'c@8'), 8), ('u2u32', 'd@8')))),
@@ -2372,24 +2294,6 @@ optimizations.extend([
    (('ior', ('u2u16', ('unpack_32_4x8.z', a)), ('ishl', ('u2u16', ('unpack_32_4x8.w', a)), 8)),
     ('unpack_32_2x16_split_y', a), '!options->lower_unpack_32_2x16_split'),
 
-   # Prefer 16bit unpack/extract because it's easier to vectorize
-   (('i2i16', ('unpack_32_4x8(xz_components_unused).y', a)), ('extract_i8', ('unpack_32_2x16.x', a), 1), '!options->lower_extract_byte'),
-   (('i2i16', ('unpack_32_4x8(xz_components_unused).w', a)), ('extract_i8', ('unpack_32_2x16.y', a), 1), '!options->lower_extract_byte'),
-
-   (('extract_u16', ('extract_i16', a, b), 0), ('extract_u16', a, b)),
-   (('extract_u16', ('extract_u16', a, b), 0), ('extract_u16', a, b)),
-
-   # Downcast followed by upcast
-   (('u2u32', ('u2u8', 'a@32')), ('extract_u8', a, 0), '!options->lower_extract_byte'),
-   (('i2i32', ('u2u8', 'a@32')), ('extract_i8', a, 0), '!options->lower_extract_byte'),
-   (('u2u32', ('u2u16', 'a@32')), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('i2i32', ('u2u16', 'a@32')), ('extract_i16', a, 0), '!options->lower_extract_word'),
-
-   # The extract_X16(a & 0xff) patterns aren't included because the iand will
-   # already be converted to extract_u8.
-   (('extract_i16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), '!options->lower_extract_byte'), # extract_u8 is correct
-   (('extract_u16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), '!options->lower_extract_byte'),
-
    # Lower pack/unpack
    (('pack_64_2x32_split', a, b), ('ior', ('u2u64', a), ('ishl', ('u2u64', b), 32)), 'options->lower_pack_64_2x32_split'),
    (('pack_32_2x16_split', a, b), ('ior', ('u2u32', a), ('ishl', ('u2u32', b), 16)), 'options->lower_pack_32_2x16_split || options->lower_pack_split'),
@@ -2408,8 +2312,7 @@ optimizations.extend([
    (('unpack_32_2x16_split_y', ('iand', a, 0xffff0000)), ('unpack_32_2x16_split_y', a)),
    (('unpack_64_2x32_split_y', ('iand', a, 0xffffffff00000000)), ('unpack_64_2x32_split_y', a)),
 
-   (('unpack_32_2x16_split_x', ('extract_u16', a, 0)), ('unpack_32_2x16_split_x', a)),
-   (('unpack_32_2x16_split_x', ('extract_u16', a, 1)), ('unpack_32_2x16_split_y', a)),
+   (('unpack_32_2x16_split_x', ('ushr', a, 16)), ('unpack_32_2x16_split_y', a)),
 
    # Optimize half packing
    (('ishl', ('pack_half_2x16', ('vec2', a, 0)), 16), ('pack_half_2x16', ('vec2', 0, a))),
@@ -2422,11 +2325,9 @@ optimizations.extend([
 
    (('ishl', ('pack_half_2x16_split', a, 0), 16), ('pack_half_2x16_split', 0, a)),
    (('ushr', ('pack_half_2x16_split', 0, a), 16), ('pack_half_2x16_split', a, 0)),
-   (('extract_u16', ('pack_half_2x16_split', 0, a), 1), ('pack_half_2x16_split', a, 0)),
 
    (('ishl', ('pack_half_2x16_rtz_split', a, 0), 16), ('pack_half_2x16_rtz_split', 0, a)),
    (('ushr', ('pack_half_2x16_rtz_split', 0, a), 16), ('pack_half_2x16_rtz_split', a, 0)),
-   (('extract_u16', ('pack_half_2x16_rtz_split', 0, a), 1), ('pack_half_2x16_rtz_split', a, 0)),
 
    (('iadd', ('pack_half_2x16_split', a, 0), ('pack_half_2x16_split', 0, b)), ('pack_half_2x16_split', a, b)),
    (('ior',  ('pack_half_2x16_split', a, 0), ('pack_half_2x16_split', 0, b)), ('pack_half_2x16_split', a, b)),
@@ -2450,17 +2351,8 @@ optimizations.extend([
    # 0x0f << 3 == 0x78, so that's already the maximum possible value.
    (('umin', ('ishl', ('iand', a, 0xf), 3), 0x78), ('ishl', ('iand', a, 0xf), 3)),
 
-   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 0), ('i2i', a)),
-   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 1), ('i2i', b)),
-   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 2), ('i2i', c)),
-   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 3), ('i2i', d)),
-   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 0), ('u2u', a)),
-   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 1), ('u2u', b)),
-   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 2), ('u2u', c)),
-   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 3), ('u2u', d)),
-
-   (('unpack_32_2x16', ('extract_u16', a, 0)), ('vec2', ('unpack_32_2x16.x', a), 0)),
-   (('unpack_32_2x16', ('extract_u16', a, 1)), ('vec2', ('unpack_32_2x16.y', a), 0)),
+   (('unpack_32_2x16', ('iand', a, 0xffff)), ('vec2', ('unpack_32_2x16.x', a), 0)),
+   (('unpack_32_2x16', ('ushr', a, 16)), ('vec2', ('unpack_32_2x16.y', a), 0)),
 
    # Reduce intermediate precision with int64.
    (('u2u32', ('iadd(is_used_once)', 'a@64', b)),
@@ -2492,17 +2384,6 @@ optimizations.extend([
    (('u2u16', ('ushr', ('ior', ('ishl', a, 16), ('u2u32', 'b@8')), 16)), ('u2u16', a)),
    (('u2u16', ('ushr', ('ior', ('ishl', a, 16), ('u2u32', 'b@16')), 16)), ('u2u16', a)),
 ])
-
-# After the extract patterns above trigger, there will be patterns like those below.
-for extract_op, bit_size in (('extract_u8', 8), ('extract_i8', 8), ('extract_u16', 16), ('extract_i16', 16)):
-   optimizations.extend([
-      ((extract_op, ('ushr', a, '#b(uint)'), '#c(uint)'), (extract_op, a, ('iadd', c, ('udiv', b, bit_size))),
-       when(f'b % {bit_size} == 0 && c * {bit_size} + b < a->bit_size')),
-      ((extract_op, ('ishr', a, '#b(uint)'), '#c(uint)'), (extract_op, a, ('iadd', c, ('udiv', b, bit_size))),
-       when(f'b % {bit_size} == 0 && c * {bit_size} + b < a->bit_size')),
-      ((extract_op, ('ishl', a, '#b(uint)'), '#c(uint)'), (extract_op, a, ('isub', c, ('udiv', b, bit_size))),
-       when(f'b % {bit_size} == 0 && (int64_t)(c * {bit_size} - b) >= 0')),
-   ])
 
 for op, repl in [('ieq', 'ieq'), ('ine', 'ine'),
                  ('ult', 'ult'), ('ilt', 'ult'),
@@ -2620,9 +2501,8 @@ optimizations.extend([
    (('find_lsb', ('bitfield_reverse', 'a@32')), ('ufind_msb_rev', a), 'options->has_find_msb_rev'),
    (('ufind_msb_rev', ('bitfield_reverse', 'a@32')), ('find_lsb', a), '!options->lower_find_lsb'),
 
-   (('ifind_msb', ('extract_u8', a, b)),  ('ufind_msb', ('extract_u8', a, b))),
-   (('ifind_msb', ('extract_u16', a, b)), ('ufind_msb', ('extract_u16', a, b))),
-   (('ifind_msb', ('imax', a, 1)),        ('ufind_msb', ('imax', a, 1))),
+   (('ifind_msb', ('iand', a, '#b(uint)')), ('ufind_msb', ('iand', a, b)), when('b <= u_intN_max(a->bit_size)')),
+   (('ifind_msb', ('imax', a, '#b(int)')),  ('ufind_msb', ('imax', a, b)), when('b >= 0')),
 
    (('fmul', ('bcsel(is_used_once)', c, -1.0, 1.0), b), ('bcsel', c, ('fneg', b), ('fcanonicalize', b))),
    (('fmul', ('bcsel(is_used_once)', c, 1.0, -1.0), b), ('bcsel', c, ('fcanonicalize', b), ('fneg', b))),
@@ -2813,7 +2693,7 @@ optimizations.extend([
    (('ieq', ('iand(is_used_once)', ('ushr', a, '#b'), '#c'), 0), ('ieq', ('iand', a, ('ishl', c, b)), 0)),
    (('ieq', ('iand(is_used_once)', ('ishl', a, '#b'), '#c'), 0), ('ieq', ('iand', a, ('ushr', c, b)), 0)),
 
-   (('ibfe', ('iadd', -128, ('extract_u8', a, b)), 0, 9), ('iadd', -128, ('extract_u8', a, b))),
+   (('ibfe', ('iadd', -128, ('iand', a, 0xff)), 0, 9), ('iadd', -128, ('iand', a, 0xff))),
 
    (('ifind_msb', 'value'),
     ('ufind_msb', ('ixor', 'value', ('ishr', 'value', 31))),
@@ -2865,26 +2745,6 @@ optimizations.extend([
    (('find_lsb', 'value'),
     ('ufind_msb', ('u2u32', ('iand', 'value', ('ineg', 'value')))),
     'options->lower_find_lsb'),
-
-   # Shift the field to the top of the value, then arithmetic-shift it back
-   # down.
-   (('extract_i8', a, 'b@32'),
-    ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -8), ('imul', b, 8))),
-     ('iadd', get_bit_size(a), -8)),
-    'options->lower_extract_byte'),
-
-   (('extract_u8', a, 'b@32'),
-    ('iand', ('ushr', a, ('imul', b, 8)), 0xff),
-    'options->lower_extract_byte'),
-
-   (('extract_i16', a, 'b@32'),
-    ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -16), ('imul', b, 16))),
-     ('iadd', get_bit_size(a), -16)),
-    'options->lower_extract_word'),
-
-   (('extract_u16', a, 'b@32'),
-    ('iand', ('ushr', a, ('imul', b, 16)), 0xffff),
-    'options->lower_extract_word'),
 
     (('pack_unorm_2x16', 'v'),
      ('ior',
@@ -2966,23 +2826,6 @@ optimizations.extend([
                                            127.0))),
      'options->lower_unpack_snorm_4x8'),
 
-    # f2u32(fmul(unpack_*norm_*)). These are exact replacements.
-    # 0x37800080 = 1.0 / 65535.0
-    # 0x3b808081 = 1.0 / 255.0
-    # 0x38000100 = 1.0 / 32767.0
-    # 0x3c010204 = 1.0 / 127.0
-    (('f2u32', ('fmul', ('fmul', ('u2f32', ('extract_u16', 'a@32', b)), 0x37800080), 65535.0)),
-     ('extract_u8', a, b),
-     '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
-    (('f2u32', ('fmul', ('fmul', ('u2f32', ('extract_u8', 'a@32', b)), 0x3b808081), 255.0)),
-     ('extract_u8', a, b)),
-    (('f2u32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', ('extract_i16', 'a@32', b)), 0x38000100))), 32767.0)),
-     ('imax', ('extract_i16', a, b), -32767),
-     '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
-    (('f2u32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', ('extract_i8', 'a@32', b)), 0x3c010204))), 127.0)),
-     ('imax', ('extract_i8', a, b), -127),
-     '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
-
    (('pack_half_2x16_split', 'a@32', 'b@32'),
     ('ior', ('ishl', ('u2u32', ('f2f16', b)), 16), ('u2u32', ('f2f16', a))),
     'options->lower_pack_split'),
@@ -3051,6 +2894,42 @@ optimizations.extend([
     ('umin', 1, ('usub_sat', ('iadd', ('vec2', a, c), 1), ('vec2', b, d))),
     'options->vectorize_vec2_16bit && !options->lower_usub_sat'),
 ])
+
+# f2u32(fmul(unpack_*norm_*)). These are exact replacements.
+# 0x37800080 = 1.0 / 65535.0
+# 0x3b808081 = 1.0 / 255.0
+# 0x38000100 = 1.0 / 32767.0
+# 0x3c010204 = 1.0 / 127.0
+for src in [('iand', 'a@32', 0xffff), ('ubfe', a, b, 16), ('ushr', 'a@32', 16)]:
+   optimizations += [
+      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x37800080), 65535.0)),
+        src, '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+   ]
+
+for src in [('iand', 'a@32', 0xff), ('ubfe', a, b, 8), ('ushr', 'a@32', 24)]:
+   optimizations += [
+      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x37800080), 65535.0)),
+        src, '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x3b808081), 255.0)),
+        src),
+   ]
+
+for src in [('ibfe', a, b, 16), ('ishr', 'a@32', 16)]:
+   optimizations += [
+      (('f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x38000100))), 32767.0)),
+       ('imax', src, -32767),
+       '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+   ]
+
+for src in [('ibfe', a, b, 8), ('ishr', 'a@32', 24)]:
+   optimizations += [
+      (('f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x38000100))), 32767.0)),
+       ('imax', src, -32767),
+       '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+      (('f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x3c010204))), 127.0)),
+        ('imax', src, -127),
+        '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+   ]
 
 for bit_size in [8, 16, 32, 64]:
    cond = '!options->lower_uadd_sat'
@@ -3353,42 +3232,6 @@ optimizations += [
     'true', TestStatus.UNSUPPORTED),
 ]
 
-# Some operations such as iadd have the property that the bottom N bits of the
-# output only depends on the bottom N bits of each of the inputs so we can
-# remove casts
-for N in [16, 32]:
-    for M in [8, 16]:
-        if M >= N:
-            continue
-
-        aN = 'a@' + str(N)
-        u2uM = 'u2u{0}'.format(M)
-
-        for x in ['u', 'i']:
-            x2xN = '{0}2{0}{1}'.format(x, N)
-            extract_xM = 'extract_{0}{1}'.format(x, M)
-
-            x2xN_M_bits = '{0}(only_lower_{1}_bits_used)'.format(x2xN, M)
-            extract_xM_M_bits = \
-                '{0}(only_lower_{1}_bits_used)'.format(extract_xM, M)
-            optimizations += [
-                ((x2xN_M_bits, (u2uM, aN)), a),
-                ((extract_xM_M_bits, aN, 0), a),
-            ]
-
-            bcsel_M_bits = 'bcsel(only_lower_{0}_bits_used)'.format(M)
-            optimizations += [
-                ((bcsel_M_bits, c, (x2xN, (u2uM, aN)), b), ('bcsel', c, a, b)),
-                ((bcsel_M_bits, c, (extract_xM, aN, 0), b), ('bcsel', c, a, b)),
-            ]
-
-            for op in ['iadd', 'imul', 'iand', 'ior', 'ixor']:
-                op_M_bits = '{0}(only_lower_{1}_bits_used)'.format(op, M)
-                optimizations += [
-                    ((op_M_bits, (x2xN, (u2uM, aN)), b), (op, a, b)),
-                    ((op_M_bits, (extract_xM, aN, 0), b), (op, a, b)),
-                ]
-
 # Match some manual extract_u8's seen in llama.cpp
 for shift in [0, 8, 16, 24]:
     mask = ('iand', 'a@32', 0x0f0f0f0f)
@@ -3522,12 +3365,6 @@ for or_op in ['ior', 'ixor', 'iadd']:
        # Only bitfield_select can be used for the non constant case, because it doesn't shift.
        ((or_op, ('iand', a, b), ('iand', ('inot', a), c)), ('bitfield_select', a, b, c), 'options->has_bitfield_select'),
 
-       # extracts are special iands
-       ((or_op, ('extract_u8', a, 0), ('iand', b, ~0xff)), ('bitfield_select', 0xff, a, b), 'options->has_bitfield_select'),
-       ((or_op, ('extract_u16', a, 0), ('iand', b, ~0xffff)), ('bitfield_select', 0xffff, a, b), 'options->has_bitfield_select'),
-       ((f'{or_op}@32', ('extract_u8', a, 0), ('iand', b, ~0xff)), ('bfi', 0xff, a, b), 'options->has_bfi'),
-       ((f'{or_op}@32', ('extract_u16', a, 0), ('iand', b, ~0xffff)), ('bfi', 0xffff, a, b), 'options->has_bfi'),
-
        ((or_op, ('iand', '#a(uint)', b), ('iand', '#c(uint)', d)), ('bitfield_select', a, b, d), 'options->has_bitfield_select',
         when('(a ^ c) == u_uintN_max(b->bit_size)')),
        ((f'{or_op}@32', ('iand', '#a(uint)', b), ('iand', '#c(uint)', d)), ('bfi', a, b, d), 'options->has_bfi',
@@ -3556,8 +3393,16 @@ optimizations += [
 def vkd3d_proton_msad():
    pattern = None
    for i in range(4):
-      ref = ('extract_u8', 'a@32', i)
-      src = ('extract_u8', 'b@32', i)
+      if i == 0:
+         ref = ('iand', 'a@32', 0xff)
+         src = ('iand', 'b@32', 0xff)
+      elif i < 3:
+         ref = ('ubfe', a, i * 8, 8)
+         src = ('ubfe', b, i * 8, 8)
+      else:
+         ref = ('ushr', a, 24)
+         src = ('ushr', b, 24)
+
       sad = ('iabs', ('iadd', ref, ('ineg', src)))
       msad = ('bcsel', ('ieq', ref, 0), 0, sad)
       if pattern == None:
@@ -4248,10 +4093,120 @@ late_optimizations.extend([
    (('bcsel', True, a, b), a),
    (('bcsel', False, a, b), b),
 
+   # CSE the shift when ubfe uses the same offset as ushr.
+   (('bcsel', a, ('ubfe(is_used_once)', b, c, '#d'), ('ushr', b, c)), ('bcsel', a, ('iand', ('ushr', b, c), ('bfm', d, 0)), ('ushr', b, c))),
+   (('bcsel', a, ('ushr', b, c), ('ubfe(is_used_once)', b, c, '#d')), ('bcsel', a, ('ushr', b, c), ('iand', ('ushr', b, c), ('bfm', d, 0)))),
+
    (('extract_i8', ('extract_i8', a, b), 0), ('extract_i8', a, b)),
    (('extract_i8', ('extract_u8', a, b), 0), ('extract_i8', a, b)),
    (('extract_u8', ('extract_i8', a, b), 0), ('extract_u8', a, b)),
    (('extract_u8', ('extract_u8', a, b), 0), ('extract_u8', a, b)),
+
+   # Byte extraction
+   (('ushr', 'a@16',  8), ('extract_u8', a, 1), '!options->lower_extract_byte'),
+   (('ushr', 'a@32', 24), ('extract_u8', a, 3), '!options->lower_extract_byte'),
+   (('ushr', 'a@64', 56), ('extract_u8', a, 7), '!options->lower_extract_byte && ((options->lower_int64_options & nir_lower_extract64) == 0)'),
+   (('ishr', 'a@16',  8), ('extract_i8', a, 1), '!options->lower_extract_byte'),
+   (('ishr', 'a@32', 24), ('extract_i8', a, 3), '!options->lower_extract_byte'),
+   (('ishr', 'a@64', 56), ('extract_i8', a, 7), '!options->lower_extract_byte && ((options->lower_int64_options & nir_lower_extract64) == 0)'),
+   (('iand', 0xff, a), ('extract_u8', a, 0), '!options->lower_extract_byte',
+     when('a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0)')),
+   (('ishr', ('iand',  a, '#b(uint)'), '#c(uint)'), ('extract_u8', a, ('ushr', c, 3)), '!options->lower_extract_byte',
+     when('c < (a->bit_size - 8) && (c % 8) == 0 && b == (0xffull << c) && (a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0))'),
+     TestStatus.UNSUPPORTED),
+
+   # Common pattern in many Vulkan CTS tests that read 8-bit integers from a
+   # storage buffer.
+   (('u2u8', ('extract_u16', a, 1)), ('u2u8', ('extract_u8', a, 2)), '!options->lower_extract_byte'),
+   (('u2u8', ('ushr', a, 8)), ('u2u8', ('extract_u8', a, 1)), '!options->lower_extract_byte',
+     when('a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0)')),
+
+   (('ubfe', a,  0, 8), ('extract_u8', a, 0), '!options->lower_extract_byte'),
+   (('ubfe', a,  8, 8), ('extract_u8', a, 1), '!options->lower_extract_byte'),
+   (('ubfe', a, 16, 8), ('extract_u8', a, 2), '!options->lower_extract_byte'),
+   (('ubfe', a, 24, 8), ('extract_u8', a, 3), '!options->lower_extract_byte'),
+   (('ibfe', a,  0, 8), ('extract_i8', a, 0), '!options->lower_extract_byte'),
+   (('ibfe', a,  8, 8), ('extract_i8', a, 1), '!options->lower_extract_byte'),
+   (('ibfe', a, 16, 8), ('extract_i8', a, 2), '!options->lower_extract_byte'),
+   (('ibfe', a, 24, 8), ('extract_i8', a, 3), '!options->lower_extract_byte'),
+
+   # The extract_X8(a & 0xff) patterns aren't included because the iand will
+   # already be converted to extract_u8.
+   (('extract_i8', ('iand', a, 0x0000ff00), 1), ('extract_i8', a, 1)),
+   (('extract_i8', ('iand', a, 0x00ff0000), 2), ('extract_i8', a, 2)),
+   (('extract_i8', ('iand', a, 0xff000000), 3), ('extract_i8', a, 3)),
+
+   (('extract_u8', ('iand', a, 0x0000ff00), 1), ('extract_u8', a, 1)),
+   (('extract_u8', ('iand', a, 0x00ff0000), 2), ('extract_u8', a, 2)),
+   (('extract_u8', ('iand', a, 0xff000000), 3), ('extract_u8', a, 3)),
+
+   (('ior', ('bcsel', ('ieq', ('iand', a, 0x00000080), 0), 0, ~0xff), ('extract_u8', a, 0)), ('extract_i8', a, 0)),
+   (('ior', ('bcsel', ('ieq', ('iand', a, 0x00008000), 0), 0, ~0xff), ('extract_u8', a, 1)), ('extract_i8', a, 1)),
+   (('ior', ('bcsel', ('ieq', ('iand', a, 0x00800000), 0), 0, ~0xff), ('extract_u8', a, 2)), ('extract_i8', a, 2)),
+   (('ior', ('bcsel', ('ige',          'a@32',         0), 0, ~0xff), ('extract_u8', a, 3)), ('extract_i8', a, 3)),
+   (('ior', ('bcsel', ('ine', ('iand', a, 0x00000080), 0), ~0xff, 0), ('extract_u8', a, 0)), ('extract_i8', a, 0)),
+   (('ior', ('bcsel', ('ine', ('iand', a, 0x00008000), 0), ~0xff, 0), ('extract_u8', a, 1)), ('extract_i8', a, 1)),
+   (('ior', ('bcsel', ('ine', ('iand', a, 0x00800000), 0), ~0xff, 0), ('extract_u8', a, 2)), ('extract_i8', a, 2)),
+   (('ior', ('bcsel', ('ilt',          'a@32',         0), ~0xff, 0), ('extract_u8', a, 3)), ('extract_i8', a, 3)),
+
+   (('extract_i8', ('extract_i16', a, 1), 0), ('extract_i8', a, 2)),
+   (('extract_i8', ('extract_i16', a, 1), 1), ('extract_i8', a, 3)),
+   (('extract_i8', ('extract_u16', a, 1), 0), ('extract_i8', a, 2)),
+   (('extract_i8', ('extract_u16', a, 1), 1), ('extract_i8', a, 3)),
+   (('extract_u8', ('extract_i16', a, 1), 0), ('extract_u8', a, 2)),
+   (('extract_u8', ('extract_i16', a, 1), 1), ('extract_u8', a, 3)),
+   (('extract_u8', ('extract_u16', a, 1), 0), ('extract_u8', a, 2)),
+   (('extract_u8', ('extract_u16', a, 1), 1), ('extract_u8', a, 3)),
+
+   # Word extraction
+   (('ushr', ('ishl', 'a@32', 16), 16), ('extract_u16', a, 0), '!options->lower_extract_word'),
+   (('ushr', 'a@32', 16), ('extract_u16', a, 1), '!options->lower_extract_word'),
+   (('ishr', ('ishl', 'a@32', 16), 16), ('extract_i16', a, 0), '!options->lower_extract_word'),
+   (('ishr', 'a@32', 16), ('extract_i16', a, 1), '!options->lower_extract_word'),
+   (('iand', 0xffff, a), ('extract_u16', a, 0), '!options->lower_extract_word',
+    when('a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0)')),
+
+   (('ubfe', a,  0, 16), ('extract_u16', a, 0), '!options->lower_extract_word'),
+   (('ubfe', a, 16, 16), ('extract_u16', a, 1), '!options->lower_extract_word'),
+   (('ibfe', a,  0, 16), ('extract_i16', a, 0), '!options->lower_extract_word'),
+   (('ibfe', a, 16, 16), ('extract_i16', a, 1), '!options->lower_extract_word'),
+
+   (('u2u32', ('unpack_32_2x16_split_x', a)), ('extract_u16', a, 0), '!options->lower_extract_word'),
+   (('u2u32', ('unpack_32_2x16_split_y', a)), ('extract_u16', a, 1), '!options->lower_extract_word'),
+
+   (('ishr', ('ishl', ('extract_u8', a, b), '#c(uint)'), c), ('extract_u8', a, b), when('c < (a->bit_size - 8)')),
+   (('ishr', ('ishl', ('extract_i8', a, b), '#c(uint)'), c), ('extract_i8', a, b), when('c <= (a->bit_size - 8)')),
+   (('ishr', ('ishl', ('extract_u16', a, b), '#c(uint)'), c), ('extract_u16', a, b), when('c < (a->bit_size - 16)')),
+   (('ishr', ('ishl', ('extract_i16', a, b), '#c(uint)'), c), ('extract_i16', a, b), when('c <= (a->bit_size - 16)')),
+
+   (('extract_u16', ('extract_i16', a, b), 0), ('extract_u16', a, b)),
+   (('extract_u16', ('extract_u16', a, b), 0), ('extract_u16', a, b)),
+
+   # Downcast followed by upcast
+   (('u2u32', ('u2u8', 'a@32')), ('extract_u8', a, 0), '!options->lower_extract_byte'),
+   (('i2i32', ('u2u8', 'a@32')), ('extract_i8', a, 0), '!options->lower_extract_byte'),
+   (('u2u16', ('u2u8', 'a@16')), ('extract_u8', a, 0), '!options->lower_extract_byte'),
+   (('i2i16', ('u2u8', 'a@16')), ('extract_i8', a, 0), '!options->lower_extract_byte'),
+   (('u2u32', ('u2u16', 'a@32')), ('extract_u16', a, 0), '!options->lower_extract_word'),
+   (('i2i32', ('u2u16', 'a@32')), ('extract_i16', a, 0), '!options->lower_extract_word'),
+
+   # The extract_X16(a & 0xff) patterns aren't included because the iand will
+   # already be converted to extract_u8.
+   (('extract_i16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), '!options->lower_extract_byte'), # extract_u8 is correct
+   (('extract_u16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), '!options->lower_extract_byte'),
+
+   # Prefer 16bit unpack/extract because it's easier to vectorize
+   (('i2i16', ('unpack_32_4x8(xz_components_unused).y', a)), ('extract_i8', ('unpack_32_2x16.x', a), 1), '!options->lower_extract_byte'),
+   (('i2i16', ('unpack_32_4x8(xz_components_unused).w', a)), ('extract_i8', ('unpack_32_2x16.y', a), 1), '!options->lower_extract_byte'),
+
+   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 0), ('i2i', a)),
+   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 1), ('i2i', b)),
+   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 2), ('i2i', c)),
+   (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 3), ('i2i', d)),
+   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 0), ('u2u', a)),
+   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 1), ('u2u', b)),
+   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 2), ('u2u', c)),
+   (('extract_u8', ('pack_32_4x8_split', a, b, c, d), 3), ('u2u', d)),
 
    # open coded bit test
    (('ine', ('iand', a, '#b(is_pos_power_of_two)'), 0), ('bitnz', a, ('find_lsb', b)), 'options->has_bit_test'),
@@ -4297,24 +4252,52 @@ late_optimizations += [
    (('fcanonicalize', a), ('fmul', a, 1.0), '!options->has_fcanonicalize'),
 ]
 
-# A few more extract cases we'd rather leave late
+# After the extract patterns above trigger, there will be patterns like those below.
+for extract_op, bit_size in (('extract_u8', 8), ('extract_i8', 8), ('extract_u16', 16), ('extract_i16', 16)):
+   late_optimizations.extend([
+      ((extract_op, ('ushr', a, '#b(uint)'), '#c(uint)'), (extract_op, a, ('iadd', c, ('udiv', b, bit_size))),
+       when(f'b % {bit_size} == 0 && c * {bit_size} + b < a->bit_size')),
+      ((extract_op, ('ishr', a, '#b(uint)'), '#c(uint)'), (extract_op, a, ('iadd', c, ('udiv', b, bit_size))),
+       when(f'b % {bit_size} == 0 && c * {bit_size} + b < a->bit_size')),
+      ((extract_op, ('ishl', a, '#b(uint)'), '#c(uint)'), (extract_op, a, ('isub', c, ('udiv', b, bit_size))),
+       when(f'b % {bit_size} == 0 && (int64_t)(c * {bit_size} - b) >= 0')),
+   ])
+
+# Some operations such as iadd have the property that the bottom N bits of the
+# output only depends on the bottom N bits of each of the inputs so we can
+# remove casts
 for N in [16, 32]:
-    aN = 'a@{0}'.format(N)
-    u2uM = 'u2u{0}'.format(M)
+    for M in [8, 16]:
+        if M >= N:
+            continue
 
-    for x in ['u', 'i']:
-        x2xN = '{0}2{0}{1}'.format(x, N)
-        extract_x8 = 'extract_{0}8'.format(x)
-        extract_x16 = 'extract_{0}16'.format(x)
+        aN = 'a@' + str(N)
+        u2uM = 'u2u{0}'.format(M)
 
-        late_optimizations.extend([
-            ((x2xN, ('u2u8', aN)), (extract_x8, a, 0), '!options->lower_extract_byte'),
-        ])
+        for x in ['u', 'i']:
+            x2xN = '{0}2{0}{1}'.format(x, N)
+            extract_xM = 'extract_{0}{1}'.format(x, M)
 
-        if N > 16:
-            late_optimizations.extend([
-                ((x2xN, ('u2u16', aN)), (extract_x16, a, 0), '!options->lower_extract_word'),
-            ])
+            x2xN_M_bits = '{0}(only_lower_{1}_bits_used)'.format(x2xN, M)
+            extract_xM_M_bits = \
+                '{0}(only_lower_{1}_bits_used)'.format(extract_xM, M)
+            late_optimizations += [
+                ((x2xN_M_bits, (u2uM, aN)), a),
+                ((extract_xM_M_bits, aN, 0), a),
+            ]
+
+            bcsel_M_bits = 'bcsel(only_lower_{0}_bits_used)'.format(M)
+            late_optimizations += [
+                ((bcsel_M_bits, c, (x2xN, (u2uM, aN)), b), ('bcsel', c, a, b)),
+                ((bcsel_M_bits, c, (extract_xM, aN, 0), b), ('bcsel', c, a, b)),
+            ]
+
+            for op in ['iadd', 'isub', 'imul', 'iand', 'ior', 'ixor']:
+                op_M_bits = '{0}(only_lower_{1}_bits_used)'.format(op, M)
+                late_optimizations += [
+                    ((op_M_bits, (x2xN, (u2uM, aN)), b), (op, a, b)),
+                    ((op_M_bits, (extract_xM, aN, 0), b), (op, a, b)),
+                ]
 
 late_optimizations += [
    # Byte insertion
