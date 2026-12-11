@@ -246,7 +246,7 @@ zink-nvk-ad107-valve:
   timeout: 15m
   extends:
     - .zink-nvk-test-valve
-    - .zink-nvk-manual-rules
+    - .zink-nvk-rules
     - .nvk-ad107-valve
     - .zink-nvk-test-minimal-warnings  # TODO: To be removed when the `errored - disabling channel` errors are addressed
   variables:
