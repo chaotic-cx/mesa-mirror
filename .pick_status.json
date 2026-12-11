@@ -4734,7 +4734,7 @@
         "description": "pvr: advertise support for transformFeedbackQueries",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "b61ae0073c1846094d4e35ea080be96bdb4a5fde",
         "notes": null
