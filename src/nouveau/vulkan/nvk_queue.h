@@ -32,8 +32,7 @@ struct nvk_queue_heap_state {
 
 struct nvk_queue_slm_state {
    struct nvkmd_mem *mem;
-   uint32_t bytes_per_warp;
-   uint32_t bytes_per_tpc;
+   uint64_t size;
 };
 
 struct nvk_queue {

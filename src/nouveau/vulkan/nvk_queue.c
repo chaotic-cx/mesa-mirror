@@ -232,21 +232,15 @@ nvk_queue_slm_state_update(struct nvk_queue *queue,
     */
    bytes_per_tpc = align64(bytes_per_tpc, 0x8000);
 
-   /* bytes_per_mp only ever increases so we can check this
-    * and exit early in the common case.
-    *
-    * Also, we only care about bytes_per_mp and not bytes_per_warp because
-    * they are integer multiples of each other.
-    */
-   if (likely(bytes_per_tpc <= qss->bytes_per_tpc))
-      return VK_SUCCESS;
-
    uint64_t size = bytes_per_tpc * pdev->info.tpc_count;
 
    /* The hardware seems to require this alignment for
     * NV9097_SET_SHADER_LOCAL_MEMORY_D_SIZE_LOWER.
     */
    size = align64(size, 0x20000);
+
+   if (likely(size <= qss->size))
+      return VK_SUCCESS;
 
    struct nvkmd_mem *mem;
    VkResult result = nvkmd_dev_alloc_mem(dev->nvkmd, &dev->vk.base, size, 0,
@@ -257,8 +251,7 @@ nvk_queue_slm_state_update(struct nvk_queue *queue,
    if (qss->mem)
       nvkmd_mem_unref(qss->mem);
    qss->mem = mem;
-   qss->bytes_per_warp = bytes_per_warp;
-   qss->bytes_per_tpc = bytes_per_tpc;
+   qss->size = size;
 
    uint32_t push_data[64];
    struct nv_push push;
@@ -269,8 +262,8 @@ nvk_queue_slm_state_update(struct nvk_queue *queue,
    if (qss->mem) {
       const uint64_t slm_addr = qss->mem->va->addr;
       const uint64_t slm_size = qss->mem->size_B;
-      const uint64_t slm_per_warp = qss->bytes_per_warp;
-      const uint64_t slm_per_tpc = qss->bytes_per_tpc;
+      const uint64_t slm_per_warp = bytes_per_warp;
+      const uint64_t slm_per_tpc = bytes_per_tpc;
       assert(!(slm_per_tpc & 0x7fff));
 
       if (queue->engines & NVKMD_ENGINE_COMPUTE) {
