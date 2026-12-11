@@ -4614,7 +4614,7 @@
         "description": "glx/apple: Add an environment switch to turn off the OS workarounds",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "f71656c6cd9d1a4fbf7ac840418785245b490107",
         "notes": null

@@ -78,6 +78,27 @@ surface_notify_handler(Display * dpy, unsigned int uid, int kind)
    }
 }
 
+static bool os_workarounds_enabled;
+
+static void
+os_workarounds_init(void)
+{
+   os_workarounds_enabled = getenv("APPLEGL_DISABLE_OS_WORKAROUNDS") == NULL;
+}
+
+/* The workarounds for OS bugs have no upper OS version bound.  Setting APPLEGL_DISABLE_OS_WORKAROUNDS in the
+ * environment turns them off.  This lets us test and validate newer OS versions without the workarounds.
+ */
+bool
+apple_glx_os_workarounds_enabled(void)
+{
+   static pthread_once_t once = PTHREAD_ONCE_INIT;
+
+   pthread_once(&once, os_workarounds_init);
+
+   return os_workarounds_enabled;
+}
+
 xp_client_id
 apple_glx_get_client_id(void)
 {
