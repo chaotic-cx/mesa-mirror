@@ -46,19 +46,20 @@ lower_rt_intrinsics_impl(nir_function_impl *impl,
    struct brw_nir_rt_mem_ray_defs world_ray_in = {};
    struct brw_nir_rt_mem_ray_defs object_ray_in = {};
    struct brw_nir_rt_mem_hit_defs hit_in = {};
+   const bool sector_layout = brw_rt_uses_sector_layout(devinfo, key->use_efficient_64bit);
    switch (stage) {
    case MESA_SHADER_ANY_HIT:
    case MESA_SHADER_CLOSEST_HIT:
    case MESA_SHADER_INTERSECTION:
       brw_nir_rt_load_mem_hit(b, &hit_in,
-                              stage == MESA_SHADER_CLOSEST_HIT, devinfo);
+                              stage == MESA_SHADER_CLOSEST_HIT, devinfo, sector_layout);
       brw_nir_rt_load_mem_ray(b, &object_ray_in,
-                              BRW_RT_BVH_LEVEL_OBJECT, devinfo);
+                              BRW_RT_BVH_LEVEL_OBJECT, devinfo, sector_layout);
       FALLTHROUGH;
 
    case MESA_SHADER_MISS:
       brw_nir_rt_load_mem_ray(b, &world_ray_in,
-                              BRW_RT_BVH_LEVEL_WORLD, devinfo);
+                              BRW_RT_BVH_LEVEL_WORLD, devinfo, sector_layout);
       break;
 
    default:

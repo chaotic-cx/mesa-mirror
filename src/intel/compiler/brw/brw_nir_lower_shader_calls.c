@@ -230,7 +230,8 @@ lower_shader_trace_ray(nir_builder *b, nir_intrinsic_instr *call, void *data)
       ray_defs.miss_sr_ptr = miss_sbt_addr;
    }
 
-   brw_nir_rt_store_mem_ray(b, &ray_defs, BRW_RT_BVH_LEVEL_WORLD, devinfo);
+   brw_nir_rt_store_mem_ray(b, &ray_defs, BRW_RT_BVH_LEVEL_WORLD, devinfo,
+      brw_rt_uses_sector_layout(devinfo, state->key->base.use_efficient_64bit));
 
    brw_nir_trace_ray(b,
                      nir_load_btd_global_arg_addr_intel(b),
@@ -358,7 +359,8 @@ brw_nir_create_null_ahs_shader(const struct brw_compiler *compiler,
    b->cursor = nir_before_block(nir_start_block(impl));
 
    struct brw_nir_rt_mem_hit_defs hit_in = {};
-   brw_nir_rt_load_mem_hit(b, &hit_in, false, compiler->devinfo);
+   brw_nir_rt_load_mem_hit(b, &hit_in, false, compiler->devinfo,
+      brw_rt_uses_sector_layout(compiler->devinfo, key->base.use_efficient_64bit));
    nir_def *ray_level = hit_in.bvh_level;
    nir_def *ray_op = nir_imm_int(b, GEN_RT_TRACE_RAY_COMMIT);
    brw_nir_trace_ray(b,

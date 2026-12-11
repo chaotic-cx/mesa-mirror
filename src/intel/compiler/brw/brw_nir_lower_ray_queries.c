@@ -206,15 +206,34 @@ update_trace_ctrl_level(nir_builder *b,
 }
 
 static void
-copy_query(nir_builder *b, nir_def *dst, nir_def *src)
+copy_query(nir_builder *b, struct brw_nir_rt_stack dst,
+           struct brw_nir_rt_stack src)
 {
-   brw_nir_memcpy_global(b, dst, 64, src, 64,
-                         BRW_RT_SIZEOF_RAY_QUERY);
+   if (!src.sector_layout && !dst.sector_layout) {
+      brw_nir_memcpy_global(b, dst.base, 64, src.base, 64,
+                            BRW_RT_SIZEOF_RAY_QUERY);
+      return;
+   }
+
+   for (unsigned level = 0; level < BRW_RT_MAX_BVH_LEVELS; level++) {
+      brw_nir_memcpy_global(b,
+         brw_nir_rt_mem_hit_addr_from_addr(b, dst, level == 0), 32,
+         brw_nir_rt_mem_hit_addr_from_addr(b, src, level == 0), 32,
+         BRW_RT_SIZEOF_HIT_INFO);
+      brw_nir_memcpy_global(b,
+         brw_nir_rt_mem_ray_addr(b, dst, level), 64,
+         brw_nir_rt_mem_ray_addr(b, src, level), 64, BRW_RT_SIZEOF_RAY);
+
+      brw_nir_memcpy_global(b,
+         nir_iadd_imm(b, dst.base, brw_rt_stack_short_offset(dst.sector_layout, level)), 32,
+         nir_iadd_imm(b, src.base, brw_rt_stack_short_offset(src.sector_layout, level)), 32,
+         BRW_RT_SIZEOF_TRAV_STACK);
+   }
 }
 
 
 static void
-handle_terminate_on_first_hit(nir_builder *b, nir_def *stack_addr,
+handle_terminate_on_first_hit(nir_builder *b, struct brw_nir_rt_stack stack_addr,
                               nir_deref_instr *ctrl_level_deref,
                               nir_def *ctrl, nir_def *level,
                               struct lowering_state *state)
@@ -247,11 +266,15 @@ lower_ray_query_intrinsic(nir_builder *b,
    nir_deref_instr *ctrl_level_deref;
    nir_def *shadow_stack_addr =
       get_ray_query_shadow_addr(b, deref, state, &ctrl_level_deref);
-   nir_def *hw_stack_addr =
+   const bool sector_layout =
+      brw_rt_uses_sector_layout(state->devinfo, state->key->use_efficient_64bit);
+   const struct brw_nir_rt_stack hw_stack_addr =
       brw_nir_rt_sync_stack_addr(b, state->globals.base_mem_addr,
                                  state->globals.num_dss_rt_stacks,
-                                 state->devinfo);
-   nir_def *stack_addr = shadow_stack_addr ? shadow_stack_addr : hw_stack_addr;
+                                 state->devinfo, sector_layout);
+   const struct brw_nir_rt_stack shadow_stack = { shadow_stack_addr, false };
+   const struct brw_nir_rt_stack stack_addr =
+      shadow_stack_addr ? shadow_stack : hw_stack_addr;
    mesa_shader_stage stage = b->shader->info.stage;
 
    switch (intrin->intrinsic) {
@@ -319,7 +342,7 @@ lower_ray_query_intrinsic(nir_builder *b,
             brw_nir_rt_query_mark_done(b, stack_addr);
 
          if (shadow_stack_addr)
-            copy_query(b, hw_stack_addr, shadow_stack_addr);
+            copy_query(b, hw_stack_addr, shadow_stack);
 
          /* Do not use state->rq_globals, we want a uniform value for the
           * tracing call.
@@ -358,7 +381,7 @@ lower_ray_query_intrinsic(nir_builder *b,
          }
 
          if (shadow_stack_addr)
-            copy_query(b, shadow_stack_addr, hw_stack_addr);
+            copy_query(b, shadow_stack, hw_stack_addr);
       }
       nir_push_else(b, NULL);
       {

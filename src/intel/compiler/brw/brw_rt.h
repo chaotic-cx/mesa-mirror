@@ -193,6 +193,46 @@ struct brw_rt_raygen_trampoline_params {
    ALIGN_POT(BRW_RT_OFFSETOF_HIT_ATTRIB_DATA + \
              (BRW_RT_SIZEOF_HIT_ATTRIB_DATA * 2), 64)
 
+/* Bspec 56936: the sector-friendly layout interleaves four HW stacks. */
+#define BRW_RT_STACK_GROUP_SIZE 4
+#define BRW_RT_STACK_SECTOR_LANE_STRIDE 128
+#define BRW_RT_STACK_SECTOR_LEVEL_STRIDE \
+   (BRW_RT_STACK_GROUP_SIZE * BRW_RT_STACK_SECTOR_LANE_STRIDE)
+
+static inline unsigned
+brw_rt_stack_hit_offset(bool sector_layout, bool committed)
+{
+   return committed ? 0 :
+      (sector_layout ? BRW_RT_STACK_SECTOR_LEVEL_STRIDE : BRW_RT_SIZEOF_HIT_INFO);
+}
+
+static inline unsigned
+brw_rt_stack_ray_offset(bool sector_layout, enum brw_rt_bvh_level level)
+{
+   return 2 * BRW_RT_SIZEOF_HIT_INFO + level *
+      (sector_layout ? BRW_RT_STACK_SECTOR_LEVEL_STRIDE : BRW_RT_SIZEOF_RAY);
+}
+
+static inline unsigned
+brw_rt_stack_short_offset(bool sector_layout, enum brw_rt_bvh_level level)
+{
+   if (sector_layout)
+      return level * BRW_RT_STACK_SECTOR_LEVEL_STRIDE + BRW_RT_SIZEOF_HIT_INFO;
+
+   return 2 * BRW_RT_SIZEOF_HIT_INFO + BRW_RT_MAX_BVH_LEVELS * BRW_RT_SIZEOF_RAY +
+      level * BRW_RT_SIZEOF_TRAV_STACK;
+}
+
+static inline bool
+brw_rt_uses_sector_layout(const struct intel_device_info *devinfo,
+                         bool efficient_64bit)
+{
+   /* RT_CTRL::Enable 256B sector friendly HW stack layout defaults to this
+    * layout on e64 enabled.
+    */
+   return efficient_64bit;
+}
+
 static inline void
 brw_rt_compute_scratch_layout(struct brw_rt_scratch_layout *layout,
                               const struct intel_device_info *devinfo,
@@ -212,7 +252,10 @@ brw_rt_compute_scratch_layout(struct brw_rt_scratch_layout *layout,
     */
    size += BRW_RT_SIZEOF_HOTZONE * num_stack_ids;
 
-   /* Next, we place the HW ray stacks */
+   /* Next, we place the HW ray stacks.
+    * The sector layout groups four stacks but uses the same total size,
+    * including the SW hit attributes.
+    */
    assert(size % 64 == 0); /* Cache-line aligned */
    assert(size < UINT32_MAX);
    layout->ray_stack_start = size;
