@@ -338,8 +338,7 @@ lower_ray_query_intrinsic(nir_builder *b,
           */
          nir_def *return_status =
             brw_nir_trace_ray(b, nir_load_ray_query_global_intel(b),
-                              level, ctrl, true,
-                              state->key->use_efficient_64bit, state->devinfo);
+                              level, ctrl, true, state->devinfo);
 
          if (state->devinfo->ver >= 20) {
             /* On Xe2+ we get a return value from the trace message, the
