@@ -2231,7 +2231,7 @@ static void pvr_clear_attachments(struct pvr_cmd_buffer *cmd_buffer,
                 pass->hw_setup->render_count > 0);
          hw_render = pvr_arch_pass_info_get_hw_render(
             &cmd_buffer->state.render_pass_info,
-            0);
+            sub_cmd->hw_render_idx);
 
          /* TODO: verify that the hw_render if is_render_init is true is
           * exclusive to a non dynamic rendering path.
