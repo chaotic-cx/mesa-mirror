@@ -20,6 +20,9 @@
 #include "nv_push_clc3c0.h"
 #include "nv_push_clc397.h"
 
+/* Arbitrary limit. 4 GiB is hopefully enough */
+#define NVK_MAX_SLM_AREA_SIZE (4UL << 30)
+
 static VkResult
 nvk_queue_push(struct nvk_queue *queue, const struct nv_push *push);
 
@@ -197,18 +200,34 @@ nvk_queue_heap_state_bind_dev_heaps(struct nvk_queue *queue,
    return VK_SUCCESS;
 }
 
-static void
-nvk_queue_slm_state_init(struct nvk_queue_slm_state *qss)
+static VkResult
+nvk_queue_slm_state_init(struct nvk_device *dev, struct nvk_queue_slm_state *qss)
 {
    memset(qss, 0, sizeof(*qss));
+
+   return nvk_mem_arena_init(dev, &qss->arena, NVKMD_MEM_LOCAL,
+                             /* map_flags */ 0, /* contiguous */ true,
+                             NVK_MAX_SLM_AREA_SIZE);
 }
 
 static void
 nvk_queue_slm_state_finish(struct nvk_device *dev,
                            struct nvk_queue_slm_state *qss)
 {
-   if (qss->mem)
-      nvkmd_mem_unref(qss->mem);
+   nvk_mem_arena_finish(dev, &qss->arena);
+}
+
+static VkResult
+nvk_queue_slm_state_grow_locked(struct nvk_device *dev,
+                                struct nvk_queue_slm_state *qss,
+                                const uint64_t min_size)
+{
+   while (nvk_mem_arena_size_B(&qss->arena) < min_size) {
+      VkResult res = nvk_mem_arena_grow_locked(dev, &qss->arena, NULL, NULL);
+      if (res != VK_SUCCESS)
+         return res;
+   }
+   return VK_SUCCESS;
 }
 
 static VkResult
@@ -242,15 +261,17 @@ nvk_queue_slm_state_update(struct nvk_queue *queue,
    if (likely(size <= qss->size))
       return VK_SUCCESS;
 
-   struct nvkmd_mem *mem;
-   VkResult result = nvkmd_dev_alloc_mem(dev->nvkmd, &dev->vk.base, size, 0,
-                                         NVKMD_MEM_LOCAL, &mem);
+   if (size > NVK_MAX_SLM_AREA_SIZE)
+      return vk_errorf(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY,
+                       "Exhausted shader local memory VA allocation");
+
+   simple_mtx_lock(&qss->arena.mutex);
+   VkResult result = nvk_queue_slm_state_grow_locked(dev, qss, size);
+   simple_mtx_unlock(&qss->arena.mutex);
+
    if (result != VK_SUCCESS)
       return result;
 
-   if (qss->mem)
-      nvkmd_mem_unref(qss->mem);
-   qss->mem = mem;
    qss->size = size;
 
    uint32_t push_data[64];
@@ -259,9 +280,9 @@ nvk_queue_slm_state_update(struct nvk_queue *queue,
                 nvk_queue_subchannels_from_engines(queue->engines));
    struct nv_push *p = &push;
 
-   if (qss->mem) {
-      const uint64_t slm_addr = qss->mem->va->addr;
-      const uint64_t slm_size = qss->mem->size_B;
+   if (size) {
+      const uint64_t slm_addr = nvk_contiguous_mem_arena_base_address(&qss->arena);
+      const uint64_t slm_size = size;
       const uint64_t slm_per_warp = bytes_per_warp;
       const uint64_t slm_per_tpc = bytes_per_tpc;
       assert(!(slm_per_tpc & 0x7fff));
@@ -607,7 +628,10 @@ nvk_queue_create(struct nvk_device *dev,
       goto fail_alloc;
 
    nvk_queue_heap_state_init(&queue->heap_state);
-   nvk_queue_slm_state_init(&queue->slm_state);
+
+   result = nvk_queue_slm_state_init(dev, &queue->slm_state);
+   if (result != VK_SUCCESS)
+      goto fail_init;
 
    queue->engines =
       nvk_queue_engines_from_queue_flags(queue_family->queue_flags);
@@ -619,7 +643,7 @@ nvk_queue_create(struct nvk_device *dev,
       result = nvkmd_dev_create_ctx(dev->nvkmd, &dev->vk.base,
                                     queue->engines, &queue->exec_ctx);
       if (result != VK_SUCCESS)
-         goto fail_init;
+         goto fail_slm;
 
       result = nvkmd_dev_alloc_mem(dev->nvkmd, &dev->vk.base,
                                    4096, 0, NVKMD_MEM_LOCAL,
@@ -664,8 +688,9 @@ fail_draw_cb0:
 fail_exec_ctx:
    if (queue->exec_ctx != NULL)
       nvkmd_ctx_destroy(queue->exec_ctx);
-fail_init:
+fail_slm:
    nvk_queue_slm_state_finish(dev, &queue->slm_state);
+fail_init:
    nvk_queue_heap_state_finish(dev, &queue->heap_state);
    vk_queue_finish(&queue->vk);
 fail_alloc:

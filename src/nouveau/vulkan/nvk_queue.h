@@ -5,6 +5,7 @@
 #ifndef NVK_QUEUE_H
 #define NVK_QUEUE_H 1
 
+#include "nvk_mem_arena.h"
 #include "nvk_mem_stream.h"
 #include "nv_push.h"
 
@@ -31,7 +32,13 @@ struct nvk_queue_heap_state {
 };
 
 struct nvk_queue_slm_state {
-   struct nvkmd_mem *mem;
+   struct nvk_mem_arena arena;
+
+   /*
+    * Total byte size declared to hardware
+    *
+    * May be less than nvk_mem_arena_size_B(&qss->arena)
+    */
    uint64_t size;
 };
 
