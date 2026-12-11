@@ -77,7 +77,7 @@ extern CGError CGSGetWindowBounds(uint32_t cid, uint32_t wid, CGRect *bounds);
 void
 apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj context_obj)
 {
-   if (__builtin_available(macOS 26.0, *)) {
+   if (__builtin_available(macOS 26.0, *) && apple_glx_os_workarounds_enabled()) {
       xp_client_id cid = apple_glx_get_client_id();
       CGRect bounds, window_bounds;
 
