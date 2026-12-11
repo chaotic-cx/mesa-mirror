@@ -134,6 +134,7 @@ nvk_reset_cmd_buffer(struct vk_command_buffer *vk_cmd_buffer,
    util_dynarray_clear(&cmd->copy_memory_indirect_temps);
 
    memset(&cmd->state, 0, sizeof(cmd->state));
+   cmd->max_slm_per_warp_size = 0;
 }
 
 VkQueueFlags
@@ -436,6 +437,8 @@ nvk_CmdExecuteCommands(VkCommandBuffer commandBuffer,
        */
       util_dynarray_append_dynarray(&cmd->pushes, &other->pushes);
 
+      cmd->max_slm_per_warp_size =
+         MAX2(cmd->max_slm_per_warp_size, other->max_slm_per_warp_size);
       cmd->prev_subc = nvk_cmd_buffer_last_subchannel(other);
    }
 
@@ -902,7 +905,6 @@ nvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd,
                      struct vk_shader ** const shaders)
 {
    struct nvk_cmd_buffer *cmd = container_of(vk_cmd, struct nvk_cmd_buffer, vk);
-   struct nvk_device *dev = nvk_cmd_buffer_device(cmd);
 
    for (uint32_t i = 0; i < stage_count; i++) {
       struct nvk_shader *shader =
@@ -910,7 +912,7 @@ nvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd,
 
       if (shader != NULL) {
          uint32_t size = nak_shader_info_slm_bytes_per_warp(&shader->info);
-         nvk_device_ensure_slm(dev, size);
+         cmd->max_slm_per_warp_size = MAX2(cmd->max_slm_per_warp_size, size);
       }
 
       if (stages[i] == MESA_SHADER_COMPUTE ||

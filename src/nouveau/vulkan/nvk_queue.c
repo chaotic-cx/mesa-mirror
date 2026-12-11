@@ -217,10 +217,13 @@ nvk_queue_slm_state_finish(struct nvk_device *dev,
 
 static VkResult
 nvk_queue_slm_state_update(struct nvk_queue *queue,
-                           struct nvk_queue_slm_state *qss)
+                           struct nvk_queue_slm_state *qss,
+                           uint32_t max_bytes_per_warp)
 {
    struct nvk_device *dev = nvk_queue_device(queue);
    const struct nvk_physical_device *pdev = nvk_device_physical(dev);
+
+   nvk_device_ensure_slm(dev, max_bytes_per_warp);
 
    struct nvkmd_mem *mem;
    uint32_t bytes_per_warp, bytes_per_tpc;
@@ -407,7 +410,13 @@ nvk_queue_submit_exec(struct nvk_queue *queue,
       nvk_heap_flush_maps(dev, &dev->shader_heap);
       assert(dev->event_heap.arena.mem_flags & NVKMD_MEM_COHERENT);
 
-      result = nvk_queue_slm_state_update(queue, &queue->slm_state);
+      uint32_t max_slm = 0;
+      for (unsigned i = 0; i < submit->command_buffer_count; i++) {
+         struct nvk_cmd_buffer *cmd =
+            container_of(submit->command_buffers[i], struct nvk_cmd_buffer, vk);
+         max_slm = MAX2(max_slm, cmd->max_slm_per_warp_size);
+      }
+      result = nvk_queue_slm_state_update(queue, &queue->slm_state, max_slm);
       if (result != VK_SUCCESS)
          return result;
 

@@ -296,6 +296,8 @@ struct nvk_cmd_buffer {
       struct nvk_video_state video;
    } state;
 
+   uint32_t max_slm_per_warp_size;
+
    /** List of nvk_cmd_mem
     *
     * This list exists entirely for ownership tracking.  Everything in here
