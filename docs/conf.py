@@ -157,6 +157,7 @@ linkcheck_allowed_redirects = {
     'https://dri.freedesktop.org/': 'https://dri.freedesktop.org/wiki/',
     'https://gitlab.freedesktop.org/': 'https://gitlab.freedesktop.org/explore/groups',
     'https://www.sphinx-doc.org/': 'https://www.sphinx-doc.org/en/master/',
+    'https://ci-tron.dev': 'https://docs.ci-tron.dev/',
 
     # Pages that requires authentication
     'https://gitlab.freedesktop.org/admin/runners': 'https://gitlab.freedesktop.org/users/sign_in',
