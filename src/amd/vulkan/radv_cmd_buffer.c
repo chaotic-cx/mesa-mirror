@@ -6720,7 +6720,8 @@ static bool
 radv_is_dual_src_enabled(const struct radv_dynamic_state *dynamic_state)
 {
    /* Dual-source blending must be ignored if blending isn't enabled for MRT0. */
-   return dynamic_state->blend_eq.mrt0_is_dual_src && !!(dynamic_state->color_blend_enable & 1u);
+   return !dynamic_state->vk.cb.logic_op_enable && dynamic_state->blend_eq.mrt0_is_dual_src &&
+          !!(dynamic_state->color_blend_enable & 1u);
 }
 
 static struct radv_shader_part *
@@ -13783,7 +13784,8 @@ radv_emit_cb_render_state(struct radv_cmd_buffer *cmd_buffer)
          continue;
       }
 
-      if (!((d->color_blend_enable >> i) & 0x1u)) {
+      /* Blending of all attachments is treated as disabled if logic op is enabled. */
+      if (d->vk.cb.logic_op_enable || !((d->color_blend_enable >> i) & 0x1u)) {
          sx_mrt_blend_opt[i] |= S_028760_COLOR_COMB_FCN(V_028760_OPT_COMB_BLEND_DISABLED) |
                                 S_028760_ALPHA_COMB_FCN(V_028760_OPT_COMB_BLEND_DISABLED);
          continue;
@@ -14215,7 +14217,8 @@ radv_validate_dynamic_states(struct radv_cmd_buffer *cmd_buffer, uint64_t dynami
 
    if (dynamic_states &
        (RADV_DYNAMIC_COLOR_WRITE_MASK | RADV_DYNAMIC_COLOR_BLEND_ENABLE | RADV_DYNAMIC_ALPHA_TO_COVERAGE_ENABLE |
-        RADV_DYNAMIC_COLOR_BLEND_EQUATION | RADV_DYNAMIC_ALPHA_TO_ONE_ENABLE | RADV_DYNAMIC_COLOR_ATTACHMENT_MAP))
+        RADV_DYNAMIC_COLOR_BLEND_EQUATION | RADV_DYNAMIC_ALPHA_TO_ONE_ENABLE | RADV_DYNAMIC_COLOR_ATTACHMENT_MAP |
+        RADV_DYNAMIC_LOGIC_OP_ENABLE))
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY_PS_EPILOG_SHADER;
 }
 
