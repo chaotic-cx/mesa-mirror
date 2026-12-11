@@ -1073,6 +1073,26 @@ ethosu_ml_subgraph_serialize(struct pipe_ml_device *pdevice,
 }
 
 static bool
+create_coefs_resource(struct ethosu_subgraph *subgraph,
+                      struct pipe_context *pcontext, const uint8_t *coefs)
+{
+   subgraph->coefs_rsrc = pipe_buffer_create(pcontext->screen, 0,
+                                             PIPE_USAGE_DEFAULT,
+                                             subgraph->coefs_used);
+   if (!subgraph->coefs_rsrc) {
+      mesa_loge("ethosu: failed to allocate coefficients BO "
+                "(size=%u)",
+                subgraph->coefs_used);
+      return false;
+   }
+
+   pipe_buffer_write(pcontext, subgraph->coefs_rsrc, 0,
+                     subgraph->coefs_used, coefs);
+
+   return true;
+}
+
+static bool
 prepare_for_submission(struct ethosu_subgraph *subgraph,
                        struct pipe_context *pcontext)
 {
@@ -1106,22 +1126,15 @@ prepare_for_submission(struct ethosu_subgraph *subgraph,
 
    DBG("subgraph->coefs_used %d\n", subgraph->coefs_used);
    if (subgraph->coefs_used > 0) {
-      subgraph->coefs_rsrc = pipe_buffer_create(pcontext->screen, 0,
-                                                PIPE_USAGE_DEFAULT,
-                                                subgraph->coefs_used);
       if (!subgraph->coefs_rsrc) {
-         mesa_loge("ethosu: failed to allocate coefficients BO "
-                   "(size=%u)",
-                   subgraph->coefs_used);
-         subgraph->failed = true;
-         return false;
+         if (!create_coefs_resource(subgraph, pcontext, subgraph->coefs)) {
+            subgraph->failed = true;
+            return false;
+         }
+
+         free(subgraph->coefs);
+         subgraph->coefs = NULL;
       }
-
-      pipe_buffer_write(pcontext, subgraph->coefs_rsrc, 0,
-                        subgraph->coefs_used, subgraph->coefs);
-
-      free(subgraph->coefs);
-      subgraph->coefs = NULL;
 
       if (DBG_ENABLED(ETHOSU_DBG_DUMP_BOS)) {
          struct pipe_transfer *transfer_in;
@@ -1232,15 +1245,12 @@ ethosu_ml_subgraph_deserialize(struct pipe_context *pcontext,
    data += cmdstream_size;
 
    subgraph->coefs_used = coefs_size;
-   if (coefs_size > 0) {
-      subgraph->coefs = malloc(coefs_size);
-      if (!subgraph->coefs) {
-         free(subgraph->cmdstream);
-         util_dynarray_fini(&subgraph->tensors);
-         free(subgraph);
-         return NULL;
-      }
-      memcpy(subgraph->coefs, data, coefs_size);
+   if (coefs_size > 0 &&
+       !create_coefs_resource(subgraph, pcontext, data)) {
+      free(subgraph->cmdstream);
+      util_dynarray_fini(&subgraph->tensors);
+      free(subgraph);
+      return NULL;
    }
 
    subgraph->io_used = io_size;
