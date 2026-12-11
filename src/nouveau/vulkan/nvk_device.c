@@ -25,101 +25,6 @@
 #include "clb197.h"
 #include "clc397.h"
 
-static void
-nvk_slm_area_init(struct nvk_slm_area *area)
-{
-   memset(area, 0, sizeof(*area));
-   simple_mtx_init(&area->mutex, mtx_plain);
-}
-
-static void
-nvk_slm_area_finish(struct nvk_slm_area *area)
-{
-   simple_mtx_destroy(&area->mutex);
-   if (area->mem)
-      nvkmd_mem_unref(area->mem);
-}
-
-struct nvkmd_mem *
-nvk_slm_area_get_mem_ref(struct nvk_slm_area *area,
-                         uint32_t *bytes_per_warp_out,
-                         uint32_t *bytes_per_tpc_out)
-{
-   simple_mtx_lock(&area->mutex);
-   struct nvkmd_mem *mem = area->mem;
-   if (mem)
-      nvkmd_mem_ref(mem);
-   *bytes_per_warp_out = area->bytes_per_warp;
-   *bytes_per_tpc_out = area->bytes_per_tpc;
-   simple_mtx_unlock(&area->mutex);
-
-   return mem;
-}
-
-static VkResult
-nvk_slm_area_ensure(struct nvk_device *dev,
-                    struct nvk_slm_area *area,
-                    uint32_t bytes_per_warp)
-{
-   const struct nvk_physical_device *pdev = nvk_device_physical(dev);
-   VkResult result;
-
-   /* The hardware seems to require this alignment for
-    * NV9097_SET_SHADER_LOCAL_MEMORY_E_DEFAULT_SIZE_PER_WARP
-    */
-   bytes_per_warp = align64(bytes_per_warp, 0x200);
-
-   uint64_t bytes_per_mp = bytes_per_warp * pdev->info.max_warps_per_mp;
-   uint64_t bytes_per_tpc = bytes_per_mp * pdev->info.mp_per_tpc;
-
-   /* The hardware seems to require this alignment for
-    * NVA0C0_SET_SHADER_LOCAL_MEMORY_NON_THROTTLED_A_SIZE_LOWER.
-    */
-   bytes_per_tpc = align64(bytes_per_tpc, 0x8000);
-
-   /* nvk_slm_area::bytes_per_mp only ever increases so we can check this
-    * outside the lock and exit early in the common case.  We only need to
-    * take the lock if we're actually going to resize.
-    *
-    * Also, we only care about bytes_per_mp and not bytes_per_warp because
-    * they are integer multiples of each other.
-    */
-   if (likely(bytes_per_tpc <= area->bytes_per_tpc))
-      return VK_SUCCESS;
-
-   uint64_t size = bytes_per_tpc * pdev->info.tpc_count;
-
-   /* The hardware seems to require this alignment for
-    * NV9097_SET_SHADER_LOCAL_MEMORY_D_SIZE_LOWER.
-    */
-   size = align64(size, 0x20000);
-
-   struct nvkmd_mem *mem;
-   result = nvkmd_dev_alloc_mem(dev->nvkmd, &dev->vk.base, size, 0,
-                                NVKMD_MEM_LOCAL, &mem);
-   if (result != VK_SUCCESS)
-      return result;
-
-   struct nvkmd_mem *unref_mem;
-   simple_mtx_lock(&area->mutex);
-   if (bytes_per_tpc <= area->bytes_per_tpc) {
-      /* We lost the race, throw away our BO */
-      assert(area->bytes_per_warp >= bytes_per_warp);
-      unref_mem = mem;
-   } else {
-      unref_mem = area->mem;
-      area->mem = mem;
-      area->bytes_per_warp = bytes_per_warp;
-      area->bytes_per_tpc = bytes_per_tpc;
-   }
-   simple_mtx_unlock(&area->mutex);
-
-   if (unref_mem)
-      nvkmd_mem_unref(unref_mem);
-
-   return VK_SUCCESS;
-}
-
 static VkResult
 nvk_init_printf(struct nvk_device *dev)
 {
@@ -336,8 +241,6 @@ nvk_CreateDevice(VkPhysicalDevice physicalDevice,
             goto fail_event_heap;
       }
 
-      nvk_slm_area_init(&dev->slm);
-
       if (pdev->info.cls_eng3d >= FERMI_A &&
           pdev->info.cls_eng3d < MAXWELL_A) {
          /* max size is 256k */
@@ -345,7 +248,7 @@ nvk_CreateDevice(VkPhysicalDevice physicalDevice,
                                       256 * 1024, 0, NVKMD_MEM_LOCAL,
                                       &dev->vab_memory);
          if (result != VK_SUCCESS)
-            goto fail_slm;
+            goto fail_vab;
       }
 
       for (unsigned i = 0; i < pCreateInfo->queueCreateInfoCount; i++) {
@@ -391,8 +294,7 @@ fail_queues:
    }
    if (dev->vab_memory)
       nvkmd_mem_unref(dev->vab_memory);
-fail_slm:
-   nvk_slm_area_finish(&dev->slm);
+fail_vab:
    if (pdev->info.cls_eng3d < MAXWELL_B)
       nvk_heap_finish(dev, &dev->qmd_heap);
 fail_event_heap:
@@ -457,7 +359,6 @@ nvk_DestroyDevice(VkDevice _device, const VkAllocationCallbacks *pAllocator)
       /* Idle the upload queue before we tear down heaps */
       nvk_upload_queue_sync(dev, &dev->upload);
 
-      nvk_slm_area_finish(&dev->slm);
       if (pdev->info.cls_eng3d < MAXWELL_B)
          nvk_heap_finish(dev, &dev->qmd_heap);
       nvk_heap_finish(dev, &dev->event_heap);
@@ -472,12 +373,4 @@ nvk_DestroyDevice(VkDevice _device, const VkAllocationCallbacks *pAllocator)
 
    vk_device_finish(&dev->vk);
    vk_free(&dev->vk.alloc, dev);
-}
-
-VkResult
-nvk_device_ensure_slm(struct nvk_device *dev,
-                      uint32_t bytes_per_warp)
-{
-   return nvk_slm_area_ensure(dev, &dev->slm,
-                              bytes_per_warp);
 }

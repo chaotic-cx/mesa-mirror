@@ -26,18 +26,6 @@ enum nvk_dispatch_table {
    NVK_DISPATCH_TABLE_COUNT,
 };
 
-struct nvk_slm_area {
-   simple_mtx_t mutex;
-   struct nvkmd_mem *mem;
-   uint32_t bytes_per_warp;
-   uint32_t bytes_per_tpc;
-};
-
-struct nvkmd_mem *
-nvk_slm_area_get_mem_ref(struct nvk_slm_area *area,
-                         uint32_t *bytes_per_warp_out,
-                         uint32_t *bytes_per_mp_out);
-
 struct nvk_device {
    struct vk_device vk;
 
@@ -52,7 +40,6 @@ struct nvk_device {
    struct nvk_heap shader_heap;
    struct nvk_heap event_heap;
    struct nvk_heap qmd_heap;
-   struct nvk_slm_area slm;
    struct nvkmd_mem *vab_memory;
 
    struct u_printf_ctx printf;
@@ -65,9 +52,6 @@ struct nvk_device {
 };
 
 VK_DEFINE_HANDLE_CASTS(nvk_device, vk.base, VkDevice, VK_OBJECT_TYPE_DEVICE)
-
-VkResult nvk_device_ensure_slm(struct nvk_device *dev,
-                               uint32_t bytes_per_warp);
 
 static inline const struct nvk_physical_device *
 nvk_device_physical(const struct nvk_device *dev)

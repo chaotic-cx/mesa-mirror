@@ -201,10 +201,6 @@ static void
 nvk_queue_slm_state_init(struct nvk_queue_slm_state *qss)
 {
    memset(qss, 0, sizeof(*qss));
-
-   /* Set something bogus to force it to flush on the first set */
-   qss->bytes_per_warp = -1;
-   qss->bytes_per_tpc = -1;
 }
 
 static void
@@ -218,24 +214,45 @@ nvk_queue_slm_state_finish(struct nvk_device *dev,
 static VkResult
 nvk_queue_slm_state_update(struct nvk_queue *queue,
                            struct nvk_queue_slm_state *qss,
-                           uint32_t max_bytes_per_warp)
+                           uint32_t bytes_per_warp)
 {
    struct nvk_device *dev = nvk_queue_device(queue);
    const struct nvk_physical_device *pdev = nvk_device_physical(dev);
 
-   nvk_device_ensure_slm(dev, max_bytes_per_warp);
+   /* The hardware seems to require this alignment for
+    * NV9097_SET_SHADER_LOCAL_MEMORY_E_DEFAULT_SIZE_PER_WARP
+    */
+   bytes_per_warp = align64(bytes_per_warp, 0x200);
+
+   uint64_t bytes_per_mp = bytes_per_warp * pdev->info.max_warps_per_mp;
+   uint64_t bytes_per_tpc = bytes_per_mp * pdev->info.mp_per_tpc;
+
+   /* The hardware seems to require this alignment for
+    * NVA0C0_SET_SHADER_LOCAL_MEMORY_NON_THROTTLED_A_SIZE_LOWER.
+    */
+   bytes_per_tpc = align64(bytes_per_tpc, 0x8000);
+
+   /* bytes_per_mp only ever increases so we can check this
+    * and exit early in the common case.
+    *
+    * Also, we only care about bytes_per_mp and not bytes_per_warp because
+    * they are integer multiples of each other.
+    */
+   if (likely(bytes_per_tpc <= qss->bytes_per_tpc))
+      return VK_SUCCESS;
+
+   uint64_t size = bytes_per_tpc * pdev->info.tpc_count;
+
+   /* The hardware seems to require this alignment for
+    * NV9097_SET_SHADER_LOCAL_MEMORY_D_SIZE_LOWER.
+    */
+   size = align64(size, 0x20000);
 
    struct nvkmd_mem *mem;
-   uint32_t bytes_per_warp, bytes_per_tpc;
-   mem = nvk_slm_area_get_mem_ref(&dev->slm, &bytes_per_warp, &bytes_per_tpc);
-   if (qss->mem == mem &&
-       qss->bytes_per_warp == bytes_per_warp &&
-       qss->bytes_per_tpc == bytes_per_tpc) {
-      /* No change */
-      if (mem)
-         nvkmd_mem_unref(mem);
-      return VK_SUCCESS;
-   }
+   VkResult result = nvkmd_dev_alloc_mem(dev->nvkmd, &dev->vk.base, size, 0,
+                                         NVKMD_MEM_LOCAL, &mem);
+   if (result != VK_SUCCESS)
+      return result;
 
    if (qss->mem)
       nvkmd_mem_unref(qss->mem);
