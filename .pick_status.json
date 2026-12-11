@@ -5284,7 +5284,7 @@
         "description": "pvr: use the correct hw render info when clearing attachments",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "da0739b4e4edf8de008b507b0f81416395a408ce",
         "notes": null
