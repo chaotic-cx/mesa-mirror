@@ -43,7 +43,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define APPLEDRINAME "Apple-DRI"
 
 #define APPLE_DRI_MAJOR_VERSION	1       /* current version numbers */
-#define APPLE_DRI_MINOR_VERSION	0
+#define APPLE_DRI_MINOR_VERSION	1
 #define APPLE_DRI_PATCH_VERSION	0
 
 typedef struct _AppleDRIQueryVersion
@@ -173,6 +173,38 @@ typedef struct _AppleDRINotify
 } xAppleDRINotifyEvent;
 #define sz_xAppleDRINotifyEvent	32
 
+typedef struct _AppleDRISelectSurfaceShape
+{
+   CARD8 reqType;               /* always DRIReqCode */
+   CARD8 driReqType;            /* always X_AppleDRISelectSurfaceShape */
+   CARD16 length B16;           /* 2 */
+   BOOL enable;                 /* xTrue: send shape events for the surfaces of this client.  The server sends the
+                                 * region of every surface at once, also when the events are on already. */
+   CARD8 pad1;
+   CARD16 pad2 B16;
+} xAppleDRISelectSurfaceShapeReq;
+#define sz_xAppleDRISelectSurfaceShapeReq	8
+
+typedef struct _AppleDRISurfaceShape
+{
+   BYTE type;                   /* always eventBase + AppleDRISurfaceNotify */
+   BYTE kind;                   /* always AppleDRISurfaceNotifyShape */
+   CARD16 sequenceNumber B16;
+   CARD16 first B16;            /* index of box 0 of this event in the region */
+   CARD16 count B16;            /* boxes in the region, or AppleDRISurfaceShapeUnknown */
+   CARD16 width B16;            /* surface width, as the server sets the surface bounds */
+   CARD16 height B16;           /* surface height */
+   CARD32 arg B32;              /* surface uid, at the same offset as in xAppleDRINotifyEvent */
+   INT16 x1_0 B16;              /* box first */
+   INT16 y1_0 B16;
+   INT16 x2_0 B16;
+   INT16 y2_0 B16;
+   INT16 x1_1 B16;              /* box first + 1, zero when first + 1 >= count */
+   INT16 y1_1 B16;
+   INT16 x2_1 B16;
+   INT16 y2_1 B16;
+} xAppleDRISurfaceShapeEvent;
+#define sz_xAppleDRISurfaceShapeEvent	32
 
 typedef struct
 {

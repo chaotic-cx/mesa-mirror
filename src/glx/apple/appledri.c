@@ -42,7 +42,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "appledristr.h"
 #include <X11/extensions/Xext.h>
 #include <X11/extensions/extutil.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
 static XExtensionInfo _appledri_info_data;
 static XExtensionInfo *appledri_info = &_appledri_info_data;
@@ -80,18 +84,206 @@ XEXT_GENERATE_FIND_DISPLAY(find_display, appledri_info,
                            &appledri_extension_hooks,
                            AppleDRINumberEvents, NULL)
 
-     static XEXT_GENERATE_CLOSE_DISPLAY(close_display, appledri_info)
+/* The state of shape events for one display, in XExtDisplayInfo.data.  Xlib holds the display lock in wire_to_event,
+ * and the other users take it, so the state needs no other lock.
+ */
+struct shape_state
+{
+   bool enabled;                /* the server sends shape events */
+   bool resend;                 /* a region was lost, see shape_resend_hint */
+   bool resent;                 /* last_resend is set */
+   uint64_t last_resend;        /* monotonic time of the last resend, in ns */
 
-     static void (*surface_notify_handler) (Display *dpy, unsigned int uid,
-                                            int kind);
+   bool open;                   /* a run is open */
+   unsigned int uid, count, width, height, received;
+   short boxes[AppleDRISurfaceShapeMaxBoxes * 4];
+};
 
-     void *XAppleDRISetSurfaceNotifyHandler(void (*fun) (Display *dpy,
-                                                         unsigned int uid,
-                                                         int kind))
+struct shape_region
+{
+   unsigned int uid, width, height;
+   int nboxes;                  /* -1 for an unknown region */
+   const short *boxes;
+};
+
+_Static_assert(sizeof(xAppleDRISurfaceShapeEvent) == sz_xAppleDRISurfaceShapeEvent,
+               "xAppleDRISurfaceShapeEvent must fill an xEvent");
+
+/* Set when a region may be lost.  XAppleDRIResendSurfaceShape reads it without the display lock, so the common case
+ * costs one load.  A thread that has no display can set it.  Only XAppleDRIResendSurfaceShape clears it.
+ */
+static bool shape_resend_hint;
+
+static void
+shape_set_resend(struct shape_state *st)
+{
+   if (st != NULL)
+      st->resend = true;
+   __atomic_store_n(&shape_resend_hint, true, __ATOMIC_RELEASE);
+}
+
+static void (*surface_notify_handler) (Display *dpy, unsigned int uid, int kind);
+
+static Bool (*surface_shape_handler) (Display *dpy, unsigned int uid, unsigned int width, unsigned int height,
+                                      int nboxes, const short *boxes);
+
+static int
+close_display(Display *dpy, XExtCodes *codes)
+{
+   XExtDisplayInfo *info = XextFindDisplay(appledri_info, dpy);
+
+   (void) codes;
+
+   if (info != NULL) {
+      free(info->data);
+      info->data = NULL;
+   }
+
+   return XextRemoveDisplay(appledri_info, dpy);
+}
+
+void *
+XAppleDRISetSurfaceNotifyHandler(void (*fun) (Display *dpy, unsigned int uid, int kind))
 {
    void *old = surface_notify_handler;
    surface_notify_handler = fun;
    return old;
+}
+
+void *
+XAppleDRISetSurfaceShapeHandler(Bool (*fun) (Display *dpy, unsigned int uid, unsigned int width,
+                                             unsigned int height, int nboxes, const short *boxes))
+{
+   void *old = surface_shape_handler;
+   surface_shape_handler = fun;
+   return old;
+}
+
+/* Close the open run and give an unknown region for its uid.  Return the number of regions in out.  The server sends
+ * each region only once, so the client must ask for the lost region again.
+ */
+static int
+shape_drop(struct shape_state *st, struct shape_region *out)
+{
+   if (!st->open)
+      return 0;
+
+   st->open = false;
+   shape_set_resend(st);
+
+   out->uid = st->uid;
+   out->width = st->width;
+   out->height = st->height;
+   out->nboxes = -1;
+   out->boxes = NULL;
+   return 1;
+}
+
+/* Check a box before it goes into the array.  Return false for a bad box. */
+static bool
+shape_add_box(struct shape_state *st, int x1, int y1, int x2, int y2)
+{
+   short *box;
+
+   if (x1 < 0 || x1 >= x2 || x2 > (int) st->width || y1 < 0 || y1 >= y2 || y2 > (int) st->height)
+      return false;
+
+   box = &st->boxes[st->received * 4];
+   box[0] = x1;
+   box[1] = y1;
+   box[2] = x2;
+   box[3] = y2;
+   st->received++;
+   return true;
+}
+
+/* Add one shape event to the run.  Return the number of regions in out (0, 1 or 2): an unknown region for each run
+ * that the event drops, and the region that the event completes.  It calls no Xlib function, so a test can call it.
+ */
+static int
+shape_add(struct shape_state *st, const xAppleDRISurfaceShapeEvent *ev, struct shape_region out[2])
+{
+   unsigned int count = ev->count, width = ev->width, height = ev->height;
+   int n = 0;
+
+   if (ev->first == 0) {
+      n = shape_drop(st, &out[0]);
+
+      if (count == AppleDRISurfaceShapeUnknown || count > AppleDRISurfaceShapeMaxBoxes ||
+          width == 0 || width > AppleDRISurfaceShapeMaxSize ||
+          height == 0 || height > AppleDRISurfaceShapeMaxSize) {
+         out[n].uid = ev->arg;
+         out[n].width = width;
+         out[n].height = height;
+         out[n].nboxes = -1;
+         out[n].boxes = NULL;
+         return n + 1;
+      }
+
+      st->open = true;
+      st->uid = ev->arg;
+      st->count = count;
+      st->width = width;
+      st->height = height;
+      st->received = 0;
+   }
+   else if (!st->open) {
+      /* The rest of a dropped run. */
+      return 0;
+   }
+   else if (ev->arg != st->uid || count != st->count || width != st->width || height != st->height ||
+            ev->first != st->received) {
+      return shape_drop(st, &out[0]);
+   }
+
+   if (st->received < st->count && !shape_add_box(st, ev->x1_0, ev->y1_0, ev->x2_0, ev->y2_0))
+      return n + shape_drop(st, &out[n]);
+
+   if (st->received < st->count && !shape_add_box(st, ev->x1_1, ev->y1_1, ev->x2_1, ev->y2_1))
+      return n + shape_drop(st, &out[n]);
+
+   if (st->received == st->count) {
+      st->open = false;
+      out[n].uid = st->uid;
+      out[n].width = st->width;
+      out[n].height = st->height;
+      out[n].nboxes = (int) st->count;
+      out[n].boxes = st->boxes;
+      n++;
+   }
+
+   return n;
+}
+
+/* Return true if a resend is due at the monotonic time now (in ns), and record it.  The limit of one resend each
+ * second keeps a server that sends regions for unknown surfaces from causing a request on each GL call.
+ */
+static bool
+shape_resend_due(struct shape_state *st, uint64_t now)
+{
+   if (!st->enabled || !st->resend)
+      return false;
+
+   if (st->resent && now - st->last_resend < 1000000000ull)
+      return false;
+
+   st->resend = false;
+   st->resent = true;
+   st->last_resend = now;
+   return true;
+}
+
+static void
+shape_deliver(Display *dpy, struct shape_state *st, const struct shape_region *regions, int n)
+{
+   int i;
+
+   for (i = 0; i < n; i++) {
+      if (surface_shape_handler != NULL &&
+          !(*surface_shape_handler) (dpy, regions[i].uid, regions[i].width, regions[i].height,
+                                     regions[i].nboxes, regions[i].boxes))
+         shape_set_resend(st);
+   }
 }
 
 static Bool
@@ -99,12 +291,33 @@ wire_to_event(Display *dpy, XEvent *re, xEvent *event)
 {
    XExtDisplayInfo *info = find_display(dpy);
    xAppleDRINotifyEvent *sevent;
+   struct shape_state *st;
+   struct shape_region regions[2];
+   int n;
 
    AppleDRICheckExtension(dpy, info, False);
+
+   st = (struct shape_state *) info->data;
 
    switch ((event->u.u.type & 0x7f) - info->codes->first_event) {
    case AppleDRISurfaceNotify:
       sevent = (xAppleDRINotifyEvent *) event;
+
+      if (sevent->kind == AppleDRISurfaceNotifyShape) {
+         /* Ignore shape events that the client did not ask for. */
+         if (st != NULL && st->enabled) {
+            n = shape_add(st, (const xAppleDRISurfaceShapeEvent *) event, regions);
+            shape_deliver(dpy, st, regions, n);
+         }
+         return False;
+      }
+
+      /* The server sends a run with no other event in it. */
+      if (st != NULL) {
+         n = shape_drop(st, regions);
+         shape_deliver(dpy, st, regions, n);
+      }
+
       if (surface_notify_handler != NULL) {
          (*surface_notify_handler) (dpy, (unsigned int) sevent->arg,
                                     (int) sevent->kind);
@@ -287,6 +500,96 @@ XAppleDRIDestroySurface(Display *dpy, int screen, Drawable drawable)
    SyncHandle();
    TRACE("DestroySurface... return True");
    return True;
+}
+
+Bool
+XAppleDRISelectSurfaceShape(Display *dpy, Bool enable)
+{
+   XExtDisplayInfo *info = find_display(dpy);
+   xAppleDRISelectSurfaceShapeReq *req;
+   struct shape_state *st;
+
+   TRACE("SelectSurfaceShape...");
+   AppleDRICheckExtension(dpy, info, False);
+
+   LockDisplay(dpy);
+   st = (struct shape_state *) info->data;
+   if (st == NULL && enable) {
+      st = calloc(1, sizeof(*st));
+      if (st == NULL) {
+         UnlockDisplay(dpy);
+         SyncHandle();
+         TRACE("SelectSurfaceShape... return False");
+         return False;
+      }
+      info->data = (XPointer) st;
+   }
+   if (st != NULL) {
+      st->enabled = enable;
+      if (!enable)
+         st->open = false;
+   }
+   GetReq(AppleDRISelectSurfaceShape, req);
+   req->reqType = info->codes->major_opcode;
+   req->driReqType = X_AppleDRISelectSurfaceShape;
+   req->enable = enable ? xTrue : xFalse;
+   UnlockDisplay(dpy);
+   SyncHandle();
+   TRACE("SelectSurfaceShape... return True");
+   return True;
+}
+
+void
+XAppleDRIRequestSurfaceShapeResend(void)
+{
+   __atomic_store_n(&shape_resend_hint, true, __ATOMIC_RELEASE);
+}
+
+void
+XAppleDRIResendSurfaceShape(Display *dpy)
+{
+   XExtDisplayInfo *info;
+   xAppleDRISelectSurfaceShapeReq *req;
+   struct shape_state *st;
+   struct timespec now;
+
+   if (!__atomic_load_n(&shape_resend_hint, __ATOMIC_ACQUIRE))
+      return;
+
+   info = find_display(dpy);
+   if (!XextHasExtension(info))
+      return;
+
+   LockDisplay(dpy);
+   st = (struct shape_state *) info->data;
+   if (st == NULL || !st->enabled) {
+      UnlockDisplay(dpy);
+      return;
+   }
+
+   /* Clear the hint before the flag is read, so that a loss that comes later sets it again. */
+   if (__atomic_exchange_n(&shape_resend_hint, false, __ATOMIC_ACQ_REL))
+      st->resend = true;
+
+   if (!st->resend) {
+      UnlockDisplay(dpy);
+      return;
+   }
+
+   if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
+       !shape_resend_due(st, (uint64_t) now.tv_sec * 1000000000ull + (uint64_t) now.tv_nsec)) {
+      /* Keep the hint, so that the resend happens when it is due. */
+      shape_set_resend(st);
+      UnlockDisplay(dpy);
+      return;
+   }
+   GetReq(AppleDRISelectSurfaceShape, req);
+   req->reqType = info->codes->major_opcode;
+   req->driReqType = X_AppleDRISelectSurfaceShape;
+   req->enable = xTrue;
+   UnlockDisplay(dpy);
+   SyncHandle();
+   TRACE("ResendSurfaceShape");
 }
 
 Bool

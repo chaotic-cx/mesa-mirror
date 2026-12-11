@@ -51,6 +51,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define X_AppleDRISwapBuffers                   6
 #define X_AppleDRICreatePixmap                  7
 #define X_AppleDRIDestroyPixmap                 8
+#define X_AppleDRISelectSurfaceShape            9
 
 /* Requests up to and including 18 were used in a previous version */
 
@@ -69,6 +70,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Kinds of SurfaceNotify events: */
 #define AppleDRISurfaceNotifyChanged	0
 #define AppleDRISurfaceNotifyDestroyed	1
+#define AppleDRISurfaceNotifyShape	2
+
+/* Limits of the region in a run of shape events */
+#define AppleDRISurfaceShapeMaxBoxes	1024
+#define AppleDRISurfaceShapeMaxSize	32767
+#define AppleDRISurfaceShapeUnknown	0xffff
 
 #ifndef _APPLEDRI_SERVER_
 
@@ -118,6 +125,31 @@ Bool XAppleDRICreatePixmap(Display * dpy, int screen, Drawable drawable,
                            size_t * size, char *bufname, size_t bufnamesize);
 
 Bool XAppleDRIDestroyPixmap(Display * dpy, Pixmap pixmap);
+
+/* Turn shape events on or off for the surfaces of this client.  The server sends the region of every surface of the
+ * client each time the request turns them on, also when they are on already.  The client uses that to ask again for
+ * lost regions.
+ */
+Bool XAppleDRISelectSurfaceShape(Display * dpy, Bool enable);
+
+/* nboxes is -1 for an unknown region.  boxes holds nboxes groups of x1, y1, x2, y2 relative to the surface origin,
+ * y down, with x2 and y2 exclusive.  The handler runs with the display lock held.  It returns False for a region that
+ * it did not keep.
+ */
+void *XAppleDRISetSurfaceShapeHandler(Bool (*fun) (Display * dpy, unsigned int uid,
+                                                   unsigned int width, unsigned int height,
+                                                   int nboxes, const short *boxes));
+
+/* Ask the server again for the regions of all surfaces after a region was lost.  It sends the request of
+ * XAppleDRISelectSurfaceShape with enable true, at most once each second.  Call it without the display lock.  It
+ * costs one atomic load when no region is lost.
+ */
+void XAppleDRIResendSurfaceShape(Display * dpy);
+
+/* Note that a region was lost, so that the next XAppleDRIResendSurfaceShape asks again.  Any thread can call it, with
+ * or without the display lock.
+ */
+void XAppleDRIRequestSurfaceShapeResend(void);
 
 _XFUNCPROTOEND
 #endif /* _APPLEDRI_SERVER_ */
