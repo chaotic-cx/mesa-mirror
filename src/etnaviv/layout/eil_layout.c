@@ -302,6 +302,9 @@ eil_layout_init(const struct etna_core_info *info, struct eil_layout *layout,
       depth = u_minify(depth, 1);
    }
 
+   if (size > UINT32_MAX)
+      return false;
+
    layout->size_B = size;
 
    return true;

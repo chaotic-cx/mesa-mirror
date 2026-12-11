@@ -455,6 +455,30 @@ TEST(Layout, ArrayAndDepth)
    EXPECT_EQ(layout.size_B, 4096u + 2u * 256u);
 }
 
+TEST(Layout, SizeMustFitIn32Bits)
+{
+   struct etna_core_info info = make_core_info(blt_single);
+   struct eil_layout_init_info init =
+      make_init(16384, 16384, 1, PIPE_FORMAT_R8G8B8A8_UNORM, EIL_USAGE_SAMPLED, EIL_TILING_LINEAR);
+   struct eil_layout layout;
+   const uint64_t layer_size_B = 16384ull * 16384ull * 4ull;
+
+   init.array_size = 3;
+   ASSERT_TRUE(eil_layout_init(&info, &layout, &init));
+   EXPECT_EQ(layout.size_B, 3 * layer_size_B);
+
+   init.array_size = 4;
+   EXPECT_FALSE(eil_layout_init(&info, &layout, &init));
+
+   init.array_size = 1;
+   init.depth_px = 3;
+   ASSERT_TRUE(eil_layout_init(&info, &layout, &init));
+   EXPECT_EQ(layout.size_B, 3 * layer_size_B);
+
+   init.depth_px = 4;
+   EXPECT_FALSE(eil_layout_init(&info, &layout, &init));
+}
+
 TEST(Layout, ImportedRowStride)
 {
    struct etna_core_info info = make_core_info(blt_single);
