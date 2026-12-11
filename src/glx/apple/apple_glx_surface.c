@@ -64,8 +64,8 @@ update_viewport_and_scissor(Display * dpy, GLXDrawable drawable)
  * SkyLight on macOS 26 and later places the layer of an OpenGL surface at the bottom of the window each time
  * CGLUpdateContext() binds the surface.  It skips a set of the same bounds after that.  A move of one pixel and
  * back makes SkyLight place the layer from the real bounds.  The moves change nothing when SkyLight already places
- * the layer correctly.  Call this after xp_update_gl_context().  A call after xp_attach_gl_context() blanks the layer.
- * The move also blanks the layer until the next flush, so the function flushes the drawable.
+ * the layer correctly.  Call this after xp_update_gl_context() and after xp_attach_gl_context().  The move blanks
+ * the layer until the next flush, so the function flushes the drawable.
  */
 /* These CoreGraphics functions are not public API, so no header declares them.  The workaround for the macOS 26 bug
  * needs them.
@@ -118,6 +118,9 @@ surface_make_current(struct apple_glx_context *ac,
       fprintf(stderr, "error: xp_attach_gl_context returned: %d\n", error);
       return true;
    }
+
+   /* Each bind places the layer at the window bottom, and a child window can get no change notification after it. */
+   apple_glx_surface_fix_position(s, ac->context_obj);
 
 
    if (!ac->made_current) {
