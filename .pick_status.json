@@ -1774,7 +1774,7 @@
         "description": "nir/opt_shrink_vectors: keep phi components read by if conditions",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "94eff7ccd86658603155261c2fd59491786e7047",
         "notes": null
