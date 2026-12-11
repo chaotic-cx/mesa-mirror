@@ -33,6 +33,7 @@
 #include "apple_glx.h"
 #include "appledri.h"
 #include "apple_glx_drawable.h"
+#include "apple_glx_surface_mask.h"
 #include "apple_cgl.h"
 
 static bool surface_make_current(struct apple_glx_context *ac,
@@ -100,19 +101,34 @@ apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj 
    }
 }
 
+void
+apple_glx_surface_update_context(const struct apple_glx_surface *s, CGLContextObj context_obj, bool in_handler)
+{
+   void *token = apple_glx_surface_mask_begin();
+
+   xp_update_gl_context(context_obj);
+   apple_glx_surface_mask_end(s->uid, token, in_handler);
+
+   /* Mask the layer before the flush in apple_glx_surface_fix_position() shows the frame. */
+   apple_glx_surface_fix_position(s, context_obj);
+}
+
 static bool
 surface_make_current(struct apple_glx_context *ac,
                      struct apple_glx_drawable *d)
 {
    struct apple_glx_surface *s = &d->types.surface;
    xp_error error;
+   void *token;
 
    assert(APPLE_GLX_DRAWABLE_SURFACE == d->type);
 
    apple_glx_log_debug("%s: ac->context_obj %p s->surface_id %u",
                        __func__, (void *) ac->context_obj, s->surface_id);
 
+   token = apple_glx_surface_mask_begin();
    error = xp_attach_gl_context(ac->context_obj, s->surface_id);
+   apple_glx_surface_mask_end(s->uid, token, false);
 
    if (error) {
       fprintf(stderr, "error: xp_attach_gl_context returned: %d\n", error);
@@ -144,6 +160,8 @@ surface_destroy(Display * dpy, struct apple_glx_drawable *d)
    struct apple_glx_surface *s = &d->types.surface;
 
    apple_glx_log_debug("%s: s->surface_id %u", __func__, s->surface_id);
+
+   apple_glx_surface_mask_forget(s->uid);
 
    xp_error error = xp_destroy_surface(s->surface_id);
 
@@ -188,6 +206,8 @@ create_surface(Display * dpy, int screen, struct apple_glx_drawable *d)
 
    if (XAppleDRICreateSurface(dpy, screen, d->drawable, id, key, &s->uid)) {
       xp_error error;
+
+      apple_glx_surface_mask_register(s->uid);
 
       error = xp_import_surface(key, &s->surface_id);
 

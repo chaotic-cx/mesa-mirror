@@ -42,7 +42,7 @@
 xp_client_id apple_glx_get_client_id(void);
 bool apple_glx_os_workarounds_enabled(void);
 bool apple_init_glx(Display * dpy);
-void apple_glx_swap_buffers(void *ptr);
+void apple_glx_swap_buffers(Display * dpy, void *ptr);
 void apple_glx_waitx(Display * dpy, void *ptr);
 int apple_get_dri_event_base(void);
 

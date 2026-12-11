@@ -1,0 +1,40 @@
+/*
+ * Copyright (c) 2026 Apple Inc.
+ * SPDX-License-Identifier: MIT
+ */
+
+#ifndef APPLE_GLX_SURFACE_MASK_H
+#define APPLE_GLX_SURFACE_MASK_H
+
+#include <stdbool.h>
+
+/* Workaround for a macOS 26 bug.  See https://github.com/XQuartz/XQuartz/issues/505
+ *
+ * SkyLight on macOS 26 and later does not apply the shape of an OpenGL surface to its layer, so the surface covers the
+ * X11 children of its window.  The layer is in this process, so libGL masks it with the visible region that the X
+ * server sends.
+ */
+
+/* Return true and turn the mask on when the macOS release needs it.  Else the other functions do nothing. */
+bool apple_glx_surface_mask_enable(void);
+
+/* Create the entry of a new surface. */
+void apple_glx_surface_mask_register(unsigned int uid);
+
+/* Keep the visible region of a surface and mask its layer.  nboxes is -1 for an unknown region.  Return false when
+ * the region was not kept.
+ */
+bool apple_glx_surface_mask_set_shape(unsigned int uid, unsigned int width, unsigned int height, int nboxes,
+                                      const short *boxes);
+
+/* Remove the entry and the pending region of a surface. */
+void apple_glx_surface_mask_forget(unsigned int uid);
+
+/* Put begin before and end after each call that binds a surface, on the same thread.  end finds the layer of the
+ * surface and masks it.  No Xlib call can come between them.  Set in_handler when the caller holds the display lock:
+ * end then masks later, on another thread.
+ */
+void *apple_glx_surface_mask_begin(void);
+void apple_glx_surface_mask_end(unsigned int uid, void *token, bool in_handler);
+
+#endif

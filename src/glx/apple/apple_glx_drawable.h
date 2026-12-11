@@ -200,6 +200,11 @@ void apple_glx_surface_destroy(unsigned int uid);
  */
 void apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj context_obj);
 
+/* Call xp_update_gl_context(), mask the surface layer with the visible region of the window, and call
+ * apple_glx_surface_fix_position().  Set in_handler when the caller holds the display lock: the mask is then set later.
+ */
+void apple_glx_surface_update_context(const struct apple_glx_surface *s, CGLContextObj context_obj, bool in_handler);
+
 /* Pbuffers */
 
 /* Returns true if an error occurred. */

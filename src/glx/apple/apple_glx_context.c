@@ -314,6 +314,9 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    CGLError cglerr;
    bool same_drawable = false;
 
+   if (dpy != NULL)
+      XAppleDRIResendSurfaceShape(dpy);
+
 #if 0
    apple_glx_log_debug("%s: oldac %p ac %p drawable 0x%lx",
                         __func__, (void *) oldac, (void *) ac, drawable);
@@ -569,9 +572,11 @@ apple_glx_context_surface_changed(unsigned int uid, pthread_t caller)
             apple_glx_log_debug("caller is the same thread for uid %u",
                                  uid);
 
-            xp_update_gl_context(ac->context_obj);
-            /* Workaround for a macOS 26 bug.  See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523 */
-            apple_glx_surface_fix_position(&ac->drawable->types.surface, ac->context_obj);
+            /* Workarounds for macOS 26 bugs: SkyLight moves the surface to the window bottom after an update
+             * (https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523) and ignores the shape of the surface
+             * (https://github.com/XQuartz/XQuartz/issues/505).
+             */
+            apple_glx_surface_update_context(&ac->drawable->types.surface, ac->context_obj, true);
          }
          else {
             ac->need_update = true;
@@ -590,6 +595,9 @@ apple_glx_context_update(Display * dpy, void *ptr)
 {
    struct apple_glx_context *ac = ptr;
 
+   if (dpy != NULL)
+      XAppleDRIResendSurfaceShape(dpy);
+
    if (NULL == ac->drawable && None != ac->last_surface_window) {
       bool failed;
 
@@ -604,10 +612,14 @@ apple_glx_context_update(Display * dpy, void *ptr)
    }
 
    if (ac->need_update) {
-      xp_update_gl_context(ac->context_obj);
-      /* Workaround for a macOS 26 bug.  See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523 */
+      /* Workarounds for macOS 26 bugs: SkyLight moves the surface to the window bottom after an update
+       * (https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523) and ignores the shape of the surface
+       * (https://github.com/XQuartz/XQuartz/issues/505).
+       */
       if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type)
-         apple_glx_surface_fix_position(&ac->drawable->types.surface, ac->context_obj);
+         apple_glx_surface_update_context(&ac->drawable->types.surface, ac->context_obj, false);
+      else
+         xp_update_gl_context(ac->context_obj);
       ac->need_update = false;
 
       apple_glx_log_debug("%s: updating context %p", __func__, ptr);

@@ -33,8 +33,13 @@ files_libappleglx = files(
 dep_xplugin = null_dep
 dep_coregraphics = null_dep
 if with_dri_platform == 'apple'
+  # Only Darwin enables the Objective-C compiler, and src/glx/meson.build configures this directory on every platform.
+  files_libappleglx += files(
+    'apple_glx_surface_mask.h',
+    'apple_glx_surface_mask.m',
+  )
   dep_xplugin = meson.get_compiler('c').find_library('Xplugin')
-  dep_coregraphics = dependency('appleframeworks', modules : ['CoreGraphics'])
+  dep_coregraphics = dependency('appleframeworks', modules : ['CoreGraphics', 'Foundation', 'QuartzCore'])
 endif
 
 libappleglx = static_library(
@@ -42,6 +47,7 @@ libappleglx = static_library(
   [files_libappleglx, main_dispatch_h],
   include_directories: [inc_mesa, inc_glx, inc_src, inc_include, inc_glapi, inc_gallium, inc_loader],
   c_args: ['-DGL_SILENCE_DEPRECATION'],
+  objc_args: ['-DGL_SILENCE_DEPRECATION'],
   dependencies: [dep_xext, dep_xplugin, dep_coregraphics],
   gnu_symbol_visibility : 'hidden',
   build_by_default: false,
