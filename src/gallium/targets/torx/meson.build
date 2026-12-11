@@ -25,7 +25,7 @@ libtorx = shared_library(
 
 if with_tests
   torx_targets_dir = meson.current_source_dir()
-  torx_ml_devices = ['ethosu-65-256-98304', 'ethosu-85-256-2097152']
+  torx_ml_devices = ['ethosu-65-256-98304', 'ethosu-85-256-2097152', 'ethosu-85-256-8245248']
   torx_tests_dir = meson.current_build_dir() / 'tests'
 
   torx_abi_check = custom_target(
