@@ -269,6 +269,15 @@ struct nak_shader_info {
 };
 #pragma GCC diagnostic pop
 
+/* Combined slm and crs size per warp */
+static inline uint32_t
+nak_shader_info_slm_bytes_per_warp(const struct nak_shader_info* info)
+{
+   assert(info->slm_size < (1 << 24));
+   assert(info->crs_size <= (1 << 20));
+   return info->slm_size * 32 + info->crs_size;
+}
+
 struct nak_shader_bin {
    struct nak_shader_info info;
 

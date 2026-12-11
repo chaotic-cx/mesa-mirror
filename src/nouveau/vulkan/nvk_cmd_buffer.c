@@ -909,8 +909,8 @@ nvk_cmd_bind_shaders(struct vk_command_buffer *vk_cmd,
          container_of(shaders[i], struct nvk_shader, vk);
 
       if (shader != NULL) {
-         nvk_device_ensure_slm(dev, shader->info.slm_size,
-                                    shader->info.crs_size);
+         uint32_t size = nak_shader_info_slm_bytes_per_warp(&shader->info);
+         nvk_device_ensure_slm(dev, size);
       }
 
       if (stages[i] == MESA_SHADER_COMPUTE ||

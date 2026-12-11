@@ -378,8 +378,8 @@ nvk_cmd_dispatch_with_root(struct nvk_cmd_buffer *cmd,
    }
 
    if (shader != NULL) {
-      nvk_device_ensure_slm(dev, shader->info.slm_size,
-                                 shader->info.crs_size);
+      uint32_t size = nak_shader_info_slm_bytes_per_warp(&shader->info);
+      nvk_device_ensure_slm(dev, size);
    }
 
    struct nv_push *p = nvk_cmd_buffer_push(cmd, 8);
