@@ -21,7 +21,7 @@ following those rules:
 
    -  `Firefox ESR <https://whattrainisitnow.com/release/?version=esr>`__:
       `Minimum Supported Rust Version:
-      <https://firefox-source-docs.mozilla.org/writing-rust-code/update-policy.html#schedule>`__
+      <https://source.firefox.dev/docs/writing-rust-code/update-policy.html#schedule>`__
 
    -  latest `Linux Kernel Rust requirement
       <https://docs.kernel.org/process/changes.html#current-minimal-requirements>`__
