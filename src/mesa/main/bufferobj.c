@@ -320,7 +320,7 @@ bufferobj_data(struct gl_context *ctx,
           *
           * If the buffer is mapped, we can't discard it.
           *
-          * PIPE_MAP_DIRECTLY supresses implicit buffer range
+          * PIPE_MAP_DIRECTLY suppresses implicit buffer range
           * invalidation.
           */
          pipe->buffer_subdata(pipe, obj->buffer,
@@ -525,7 +525,7 @@ _mesa_bufferobj_map_range(struct gl_context *ctx,
    }
 
    /* Sometimes games do silly things like MapBufferRange(UNSYNC|DISCARD_RANGE)
-    * In this case, the the UNSYNC is a bit redundant, but the games rely
+    * In this case, the UNSYNC is a bit redundant, but the games rely
     * on the driver rebinding/replacing the backing storage rather than
     * going down the UNSYNC path (ie. honoring DISCARD_x first before UNSYNC).
     */
@@ -5444,7 +5444,7 @@ _mesa_NamedBufferPageCommitmentARB(GLuint buffer, GLintptr offset,
 
    bufferObj = _mesa_lookup_bufferobj(ctx, buffer);
    if (!bufferObj || bufferObj == &DummyBufferObject) {
-      /* Note: the extension spec is not clear about the excpected error value. */
+      /* Note: the extension spec is not clear about the expected error value. */
       _mesa_error(ctx, GL_INVALID_VALUE,
                   "glNamedBufferPageCommitmentARB(name = %u) invalid object",
                   buffer);
