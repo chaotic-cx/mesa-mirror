@@ -28,6 +28,7 @@
 */
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -73,11 +74,18 @@ enum
    MAX_ATTR = 60
 };
 
-CGLError
-apple_visual_create_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * mode,
+enum apple_visual_accel
+{
+   ACCEL_AUTO,                  /* Let CGL choose any renderer. */
+   ACCEL_HARDWARE,              /* kCGLPFAAccelerated */
+   ACCEL_SOFTWARE               /* kCGLRendererGenericFloatID */
+};
+
+static CGLError
+apple_visual_choose_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * mode,
                           int major_version, int minor_version, int profile_mask,
                           bool * double_buffered, bool * uses_stereo,
-                          bool offscreen)
+                          bool offscreen, enum apple_visual_accel accel)
 {
    CGLPixelFormatAttribute attr[MAX_ATTR];
    int numattr = 0;
@@ -93,20 +101,21 @@ apple_visual_create_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * m
    *pfobj = NULL;
 
    if (offscreen) {
-      apple_glx_log_debug("offscreen rendering enabled.  Using kCGLPFAOffScreen");
-
       attr[numattr++] = kCGLPFAOffScreen;
    }
-   else if (debug_get_bool_option("LIBGL_ALWAYS_SOFTWARE", false)) {
+
+   switch (accel) {
+   case ACCEL_SOFTWARE:
       apple_glx_log_debug("Software rendering requested.  Using kCGLRendererGenericFloatID.");
       attr[numattr++] = kCGLPFARendererID;
       attr[numattr++] = kCGLRendererGenericFloatID;
-   }
-   else if (debug_get_bool_option("LIBGL_ALLOW_SOFTWARE", false)) {
-      apple_glx_log_debug("Software rendering is not being excluded.  Not using kCGLPFAAccelerated.");
-   }
-   else {
+      break;
+   case ACCEL_HARDWARE:
       attr[numattr++] = kCGLPFAAccelerated;
+      break;
+   case ACCEL_AUTO:
+      apple_glx_log_debug("Software rendering is not being excluded.  Not using kCGLPFAAccelerated.");
+      break;
    }
 
    /*
@@ -208,4 +217,69 @@ apple_visual_create_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * m
    }
 
    return kCGLNoError;
+}
+
+/* CGLSetOffScreen rejects some renderers that CGLChoosePixelFormat accepts for an offscreen pixel format.  Return true
+ * if a context made from pfobj accepts an offscreen buffer.
+ */
+static bool
+apple_visual_offscreen_works(CGLPixelFormatObj pfobj)
+{
+   static uint32_t pixel;
+   CGLContextObj ctx = NULL;
+   bool works = false;
+
+   if (kCGLNoError == apple_cgl.create_context(pfobj, NULL, &ctx)) {
+      works = (kCGLNoError == apple_cgl.set_off_screen(ctx, 1, 1, sizeof(pixel), &pixel));
+      apple_cgl.destroy_context(ctx);
+   }
+
+   return works;
+}
+
+CGLError
+apple_visual_create_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * mode,
+                          int major_version, int minor_version, int profile_mask,
+                          bool * double_buffered, bool * uses_stereo,
+                          bool offscreen)
+{
+   enum apple_visual_accel accel;
+   CGLError error;
+
+   if (debug_get_bool_option("LIBGL_ALWAYS_SOFTWARE", false)) {
+      accel = ACCEL_SOFTWARE;
+   }
+   else if (debug_get_bool_option("LIBGL_ALLOW_SOFTWARE", false)) {
+      accel = ACCEL_AUTO;
+   }
+   else {
+      accel = ACCEL_HARDWARE;
+   }
+
+   error = apple_visual_choose_pfobj(pfobj, mode, major_version, minor_version, profile_mask,
+                                     double_buffered, uses_stereo, offscreen, accel);
+
+   if (offscreen) {
+      if (ACCEL_SOFTWARE == accel) {
+         return error;
+      }
+
+      /* Probe and retry with software on failure. */
+      if (kCGLNoError == error) {
+         if (apple_visual_offscreen_works(*pfobj)) {
+            return kCGLNoError;
+         }
+
+         apple_cgl.destroy_pixel_format(*pfobj);
+         *pfobj = NULL;
+      }
+
+      /* Offscreen rendering needs a renderer that CGLSetOffScreen accepts.  The software renderer is the one that works. */
+      apple_glx_log_info("Hardware offscreen rendering is unavailable.  Using software rendering.");
+
+      error = apple_visual_choose_pfobj(pfobj, mode, major_version, minor_version, profile_mask,
+                                        double_buffered, uses_stereo, offscreen, ACCEL_SOFTWARE);
+   }
+
+   return error;
 }
