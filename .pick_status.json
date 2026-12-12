@@ -1074,7 +1074,7 @@
         "description": "util: use an assembler-local label in the AArch64 streaming memcpy asm",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "293cdbce75f7d62185d27901c83f6399f2a40cc9",
         "notes": null
@@ -1174,7 +1174,7 @@
         "description": "d3d12: Don't filter d3d12_rebind_buffer() by creation bind flags",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
         "notes": null
@@ -1244,7 +1244,7 @@
         "description": "gallium/util: clamp indirect draw_count in util_draw_indirect_read",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ec124916206fbae63ee9e3c2c73de8255c807c98",
         "notes": null
@@ -1254,7 +1254,7 @@
         "description": "d3d12: expand restart triangle strips when vertex order matters",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "2ea15cd661c8355e8e35624eba0bf10cbcd57f61",
         "notes": null
@@ -1264,7 +1264,7 @@
         "description": "util/primconvert: skip empty draws in indirect draw path",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "26e718fb37a99adf13ae503155de6a144a323ec1",
         "notes": null
@@ -1274,7 +1274,7 @@
         "description": "d3d12: don't zero-initialize query_allocator buffers",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
         "notes": null
@@ -1284,7 +1284,7 @@
         "description": "gallium/u_suballoc: check for NULL map when zeroing buffer",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cc2d908572d0ed97171e37e446372ab039ed5422",
         "notes": null
@@ -1334,7 +1334,7 @@
         "description": "dzn: Disable depth/stencil tests when attachment lacks that aspect",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a012b219640e875aa552b37dfdaf69336d5863c7",
         "notes": null
@@ -1344,7 +1344,7 @@
         "description": "dzn: Disable depth writes when depthTestEnable is false",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7d9afb93cc8a9d8afe120f2d71224cf8bd914f11",
         "notes": null
