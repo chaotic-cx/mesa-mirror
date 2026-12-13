@@ -5074,7 +5074,7 @@
         "description": "wgl: Notify winsys framebuffer when window background is invalidated",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9a8daeb38bdcae88e32882979c37af50d4e02f08",
         "notes": null
