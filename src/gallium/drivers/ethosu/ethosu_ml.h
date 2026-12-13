@@ -297,7 +297,8 @@ struct ethosu_tensor {
    enum ethosu_layout layout;
 };
 
-#define NUM_HEADER_FIELDS  4
+#define SERIALIZED_SUBGRAPH_VERSION 1
+#define NUM_HEADER_FIELDS  5
 #define NUM_TENSOR_FIELDS  3
 
 struct ethosu_subgraph {

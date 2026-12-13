@@ -1046,10 +1046,11 @@ ethosu_ml_subgraph_serialize(struct pipe_ml_device *pdevice,
    cursor = buffer;
 
    uint64_t *header = (uint64_t *)cursor;
-   header[0] = cmdstream_size;
-   header[1] = coefs_size;
-   header[2] = io_size;
-   header[3] = tensors_size;
+   header[0] = SERIALIZED_SUBGRAPH_VERSION;
+   header[1] = cmdstream_size;
+   header[2] = coefs_size;
+   header[3] = io_size;
+   header[4] = tensors_size;
    cursor += header_size;
 
    uint32_t *tensors = (uint32_t *)cursor;
@@ -1176,8 +1177,22 @@ ethosu_ml_subgraph_deserialize(struct pipe_context *pcontext,
 {
    struct ethosu_subgraph *subgraph;
 
+   const uint64_t *header = (const uint64_t *)data;
+
+   if (size < sizeof(*header) || header[0] != SERIALIZED_SUBGRAPH_VERSION) {
+      mesa_loge("ethosu: the serialized subgraph is not in version %u of "
+                "its format", SERIALIZED_SUBGRAPH_VERSION);
+      return NULL;
+   }
+
    if (size < NUM_HEADER_FIELDS * sizeof(uint64_t))
       return NULL;
+
+   uint64_t header_size = NUM_HEADER_FIELDS * sizeof(uint64_t);
+   uint64_t cmdstream_size = header[1];
+   uint64_t coefs_size = header[2];
+   uint64_t io_size = header[3];
+   uint64_t tensors_size = header[4];
 
    subgraph = calloc(1, sizeof(*subgraph));
    if (!subgraph)
@@ -1187,12 +1202,6 @@ ethosu_ml_subgraph_deserialize(struct pipe_context *pcontext,
 
    util_dynarray_init(&subgraph->tensors, NULL);
 
-   const uint64_t *header = (const uint64_t *)data;
-   uint64_t header_size = NUM_HEADER_FIELDS * sizeof(uint64_t);
-   uint64_t cmdstream_size = header[0];
-   uint64_t coefs_size = header[1];
-   uint64_t io_size = header[2];
-   uint64_t tensors_size = header[3];
    data += header_size;
 
    if (size != header_size + cmdstream_size + coefs_size + tensors_size) {
