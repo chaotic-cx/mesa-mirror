@@ -5064,7 +5064,7 @@
         "description": "winsys/d3d12: Fix GDI bleed-through on DComp RGBA swapchains",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9a8daeb38bdcae88e32882979c37af50d4e02f08",
         "notes": null
