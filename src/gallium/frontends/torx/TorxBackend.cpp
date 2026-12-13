@@ -110,7 +110,7 @@ class TorxBackend final
          fprintf(stderr, "TorxBackend: Mismatched device id, expected %s got %s\n",
                  torx_backend->ml_dev->id, torx_device_id);
          free(torx_device_id);
-         return Error::InvalidProgram;
+         return Error::DelegateInvalidCompatibility;
       }
       free(torx_device_id);
 
