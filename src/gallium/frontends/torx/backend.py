@@ -169,7 +169,7 @@ class TorxBackend(BackendDetails):
         # its own I/O mapping (NamedDataStore keys must be unique
         # across all partitions in a .pte).
         # struct torx_blob_header in torx_backend.h
-        io_map_header = struct.pack('<II', len(buffer), len(io_data))
+        io_map_header = struct.pack('<4sIII', b'TX00', len(buffer), len(io_data), 0)
         processed_bytes = io_map_header + buffer + io_data
 
         return PreprocessResult(

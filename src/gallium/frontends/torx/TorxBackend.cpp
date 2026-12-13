@@ -124,6 +124,16 @@ class TorxBackend final
       const struct torx_blob_header *hdr =
          reinterpret_cast<const struct torx_blob_header *>(blob);
 
+      if (blob_size >= sizeof(hdr->identifier) &&
+          memcmp(hdr->identifier, TORX_BLOB_IDENTIFIER,
+                 sizeof(hdr->identifier)) != 0) {
+         fprintf(stderr, "TorxBackend: delegate payload is not in format "
+                 TORX_BLOB_IDENTIFIER "; compile the program again with "
+                 "this version of Mesa\n");
+         processed->Free();
+         return Error::DelegateInvalidCompatibility;
+      }
+
       if (blob_size < sizeof(*hdr) ||
           hdr->subgraph_size > blob_size - sizeof(*hdr) ||
           hdr->io_map_size < sizeof(struct torx_io_map) ||

@@ -17,12 +17,16 @@
 extern "C" {
 #endif
 
+#define TORX_BLOB_IDENTIFIER "TX00"
+
 /* Layout of the delegate payload written by TorxBackend.preprocess() in
  * backend.py: the header, then subgraph_size bytes of serialized
  * subgraph, then a torx_io_map of io_map_size bytes. */
 struct torx_blob_header {
+   char identifier[4];
    uint32_t subgraph_size;
    uint32_t io_map_size;
+   uint32_t padding;
 };
 
 struct torx_io_map {
