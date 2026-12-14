@@ -190,6 +190,7 @@ nvk_bindings_rs_gen = rust.bindgen(
   args: [
     bindgen_output_args,
     util_rs_bindgen_args,
+    '--raw-line', 'use mesa_util::shader_stats::*;',
     '--no-prepend-enum-name',
     '--with-derive-default',
     '--allowlist-type', 'Std.*|vk_video.*|.*nv.*|Vk.*|vk.*',

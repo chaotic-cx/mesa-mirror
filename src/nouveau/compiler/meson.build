@@ -51,6 +51,7 @@ _nak_bindings_rs = rust.bindgen(
     bindgen_output_args,
     compiler_rs_bindgen_blocklist,
     '--raw-line', 'use compiler::bindings::*;',
+    '--raw-line', 'use mesa_util::shader_stats::*;',
     '--allowlist-type', 'drm.*',
     '--allowlist-type', 'nak_.*',
     '--allowlist-type', 'nouveau_ws_.*',
@@ -64,11 +65,13 @@ _nak_bindings_rs = rust.bindgen(
     '--blocklist-type', 'glsl_.*',
     '--blocklist-type', 'pipe_format.*',
     '--blocklist-type', 'gl_frag_depth_layout',
+    '--blocklist-type', 'nak_stats',
     '--no-prepend-enum-name',
     '--with-derive-default',
   ],
   dependencies : [
     dep_libdrm,
+    idep_mesautil,
     idep_nouveau_ws,
     libnak_deps,
   ],
@@ -80,6 +83,7 @@ _libnak_bindings_rs = static_library(
   gnu_symbol_visibility : 'hidden',
   dependencies : [
     idep_compiler_rs,
+    idep_mesa_util_rs,
   ],
   rust_abi : 'rust',
 )

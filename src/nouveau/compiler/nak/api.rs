@@ -9,6 +9,7 @@ use crate::ir::{
 use crate::sph;
 
 use compiler::bindings::*;
+use mesa_util::shader_stats::nak_stats;
 use nak_bindings::*;
 
 use std::cmp::max;
@@ -257,6 +258,10 @@ impl ShaderBin {
     ) -> ShaderBin {
         let asm = CString::new(asm)
             .expect("NAK assembly has unexpected null characters");
+        let code_size = (code.len() * 4).try_into().unwrap();
+        let num_gprs = max(4, info.num_gprs as u32 + sm.hw_reserved_gprs())
+            .try_into()
+            .unwrap();
         let shared_mem = match &info.stage {
             ShaderStageInfo::Compute(cs_info) => cs_info.smem_size,
             ShaderStageInfo::Task(task_info) => task_info.smem_size,
@@ -277,22 +282,25 @@ impl ShaderBin {
             },
             internal: info.internal,
             sm: sm.sm(),
-            num_gprs: {
-                max(4, info.num_gprs as u32 + sm.hw_reserved_gprs())
-                    .try_into()
-                    .unwrap()
-            },
+            num_gprs,
             num_control_barriers: info.num_control_barriers,
-            _pad0: Default::default(),
             max_warps_per_sm: info.max_warps_per_sm,
-            num_instrs: info.num_instrs,
-            num_static_cycles: info.num_static_cycles,
-            num_spills_to_mem: info.num_spills_to_mem,
-            num_fills_from_mem: info.num_fills_from_mem,
-            num_spills_to_reg: info.num_spills_to_reg,
-            num_fills_from_reg: info.num_fills_from_reg,
             slm_size: info.slm_size,
             crs_size: sm.crs_size(info.max_crs_depth),
+            _pad0: Default::default(),
+            stats: nak_stats {
+                instruction_count: info.num_instrs,
+                static_cycle_count: info.num_static_cycles,
+                max_warps_per_sm: info.max_warps_per_sm,
+                spills_to_memory: info.num_spills_to_mem,
+                fills_from_memory: info.num_fills_from_mem,
+                spills_to_reg: info.num_spills_to_reg,
+                fills_from_reg: info.num_fills_from_reg,
+                code_size,
+                number_of_gprs: num_gprs.into(),
+                slm_size: info.slm_size,
+                shared_size: shared_mem.into(),
+            },
             __bindgen_anon_1: match &info.stage {
                 ShaderStageInfo::Compute(cs_info) => {
                     nak_shader_info__bindgen_ty_1 {
@@ -416,6 +424,7 @@ impl ShaderBin {
                 }
                 _ => Default::default(),
             },
+            _pad1: Default::default(),
             hdr: sph::encode_header(sm, info, fs_key),
         };
 
@@ -426,16 +435,19 @@ impl ShaderBin {
             };
 
             eprintln!("Stage: {}", stage_name);
-            eprintln!("Instruction count: {}", c_info.num_instrs);
-            eprintln!("Static cycle count: {}", c_info.num_static_cycles);
-            eprintln!("Max warps/SM: {}", c_info.max_warps_per_sm);
-            eprintln!("Spills to mem: {}", c_info.num_spills_to_mem);
-            eprintln!("Spills to reg: {}", c_info.num_spills_to_reg);
-            eprintln!("Fills from mem: {}", c_info.num_fills_from_mem);
-            eprintln!("Fills from reg: {}", c_info.num_fills_from_reg);
-            eprintln!("Num GPRs: {}", c_info.num_gprs);
-            eprintln!("SLM size: {}", c_info.slm_size);
-            eprintln!("Shared size: {shared_mem}");
+            eprintln!("Instruction count: {}", c_info.stats.instruction_count);
+            eprintln!(
+                "Static cycle count: {}",
+                c_info.stats.static_cycle_count
+            );
+            eprintln!("Max warps/SM: {}", c_info.stats.max_warps_per_sm);
+            eprintln!("Spills to mem: {}", c_info.stats.spills_to_memory);
+            eprintln!("Spills to reg: {}", c_info.stats.spills_to_reg);
+            eprintln!("Fills from mem: {}", c_info.stats.fills_from_memory);
+            eprintln!("Fills from reg: {}", c_info.stats.fills_from_reg);
+            eprintln!("Num GPRs: {}", c_info.stats.number_of_gprs);
+            eprintln!("SLM size: {}", c_info.stats.slm_size);
+            eprintln!("Shared size: {}", c_info.stats.shared_size);
 
             if c_info.stage != MESA_SHADER_COMPUTE {
                 eprint_hex("Header", &c_info.hdr);
@@ -446,7 +458,7 @@ impl ShaderBin {
 
         let bin = nak_shader_bin {
             info: c_info,
-            code_size: (code.len() * 4).try_into().unwrap(),
+            code_size,
             code: code.as_ptr() as *const c_void,
             asm_str: if asm.is_empty() {
                 std::ptr::null()

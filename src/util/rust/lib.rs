@@ -8,6 +8,6 @@ pub mod format;
 
 pub mod shader_stats {
     pub use mesa_util_bindings::{
-        bifrost_stats, midgard_stats, pan_stats, valhall_stats,
+        bifrost_stats, midgard_stats, nak_stats, pan_stats, valhall_stats,
     };
 }

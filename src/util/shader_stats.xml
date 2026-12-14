@@ -202,6 +202,42 @@
        </isa>
     </family>
 
+   <isa name="NAK">
+     <stat name="Instruction count">
+       Number of instructions used by this shader
+     </stat>
+     <stat name="Max warps per SM">
+       Maximum number of warps per SM based on static information
+     </stat>
+     <stat name="Static cycle count" type="u64">
+       Total cycles used by fixed-latency instructions in this shader
+     </stat>
+     <stat name="Spills to memory">
+       Number of spills from GPRs to memory
+     </stat>
+     <stat name="Fills from memory">
+       Number of fills from memory to GPRs
+     </stat>
+     <stat name="Spills to reg">
+       Number of spills between different register files
+     </stat>
+     <stat name="Fills from reg">
+       Number of fills between different register files
+     </stat>
+     <stat name="Code size">
+       Size of the compiled shader binary, in bytes
+     </stat>
+     <stat name="Number of GPRs">
+       Number of GPRs used by this pipeline
+     </stat>
+     <stat name="SLM size">
+       Size of shader local (scratch) memory, in bytes
+     </stat>
+     <stat name="Shared size">
+       Size of shader shared memory, in bytes
+     </stat>
+   </isa>
+
    <family name="PVR">
       <isa name="Rogue">
          <stat name="Code size">Binary size in bytes</stat>
