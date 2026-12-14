@@ -3244,7 +3244,7 @@
         "description": "nir: Fix typo in try_fold_txd_to_txl()",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d0f4b535fe96f9946514982ef8700f50540efb6a",
         "notes": null
