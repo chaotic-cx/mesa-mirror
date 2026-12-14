@@ -292,10 +292,12 @@ format_srgb = custom_target(
 )
 
 shader_stats_h = custom_target(
-  input : ['process_shader_stats.py', 'shader_stats.rnc', 'shader_stats.xml'],
+  input : ['shader_stats_gen.py', 'shader_stats.xml', 'shader_stats.rnc'],
   output : 'shader_stats.h',
-  command : [prog_python, '@INPUT@'],
-  capture : true,
+  command : [
+    prog_python, '@INPUT0@', '--xml', '@INPUT1@', '--schema', '@INPUT2@',
+    '--out-h', '@OUTPUT0@',
+  ],
 )
 files_mesa_util += shader_stats_h
 

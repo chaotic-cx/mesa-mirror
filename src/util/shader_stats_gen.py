@@ -1,6 +1,7 @@
 # Copyright 2025 Valve Corporation
 # SPDX-License-Identifier: MIT
 
+import argparse
 from mako.template import Template
 import xml.etree.ElementTree as ET
 import sys
@@ -237,37 +238,48 @@ ${family.c_name}_stats_serialize(uint8_t *dest, const ${family.c_struct_name} *s
 #endif
 """)
 
-schema_filename, xml_filename = sys.argv[1:]
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--xml', help="Shader stats XML", required=True)
+    parser.add_argument('--schema', help="Shader stats RNC schema")
+    parser.add_argument('--out-h', help='Output C header')
+    args = parser.parse_args()
 
-validation_missing = False
-try:
-    from lxml import etree
-    import rnc2rng
+    validation_missing = False
+    if args.schema:
+        try:
+            from lxml import etree
+            import rnc2rng
 
-    rng = rnc2rng.dumps(rnc2rng.load(schema_filename))
-    schema = etree.RelaxNG(etree.fromstring(rng.encode()))
-    valid = schema.validate(etree.parse(xml_filename))
-    if not valid:
-        print(schema.error_log, file=sys.stderr)
-        sys.exit(1)
-except ImportError:
-    validation_missing = True
+            rng = rnc2rng.dumps(rnc2rng.load(args.schema))
+            schema = etree.RelaxNG(etree.fromstring(rng.encode()))
+            valid = schema.validate(etree.parse(args.xml))
+            if not valid:
+                print(schema.error_log, file=sys.stderr)
+                sys.exit(1)
+        except ImportError:
+            validation_missing = True
 
-try:
-    tree = ET.parse(xml_filename)
-    root = tree.getroot()
-    families, isas = parse_file(root)
+    try:
+        tree = ET.parse(args.xml)
+        root = tree.getroot()
+        families, isas = parse_file(root)
+    except Exception:
+        if validation_missing:
+            # Only warn if generation fails. Ideally we'd add build dependencies
+            # but that might not be desirable for exotic platforms... This seems
+            # reasonable as a compromise.
+            print("", file=sys.stderr)
+            print("****", file=sys.stderr)
+            print("lxml or rnc2rng missing, skipping validation", file=sys.stderr)
+            print("If this script fails, install for diagnostics", file=sys.stderr)
+            print("****", file=sys.stderr)
+            print("", file=sys.stderr)
+        raise
 
-    print(template.render(isas=isas, families=families))
-except Exception:
-    if validation_missing:
-        # Only warn if generation fails. Ideally we'd add build dependencies
-        # but that might not be desirable for exotic platforms... This seems
-        # reasonable as a compromise.
-        print("", file=sys.stderr)
-        print("****", file=sys.stderr)
-        print("lxml or rnc2rng missing, skipping validation", file=sys.stderr)
-        print("If this script fails, install for diagnostics", file=sys.stderr)
-        print("****", file=sys.stderr)
-        print("", file=sys.stderr)
-    raise
+    if args.out_h:
+        with open(args.out_h, 'w', encoding='utf-8') as f:
+            f.write(template.render(isas=isas, families=families))
+
+if __name__ == '__main__':
+    main()
