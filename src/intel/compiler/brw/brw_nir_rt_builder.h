@@ -408,10 +408,10 @@ brw_nir_rt_sync_stack_addr(nir_builder *b,
    };
 }
 
-static inline struct brw_nir_rt_stack
-brw_nir_rt_stack_addr(nir_builder *b,
-                      const struct intel_device_info *devinfo,
-                      bool sector_layout)
+static inline nir_def *
+brw_nir_rt_async_stack_offset(nir_builder *b,
+                              const struct intel_device_info *devinfo,
+                              bool sector_layout, unsigned lane_stride)
 {
    /* From the BSpec "Address Computation for Memory Based Data Structures:
     * Ray and TraversalStack (Async Ray Tracing)":
@@ -425,15 +425,22 @@ brw_nir_rt_stack_addr(nir_builder *b,
     */
    nir_def *id = brw_nir_rt_async_stack_id(b, devinfo);
    nir_def *stride = nir_load_ray_hw_stack_size_intel(b);
-   nir_def *offset32;
-   if (sector_layout) {
-      nir_def *group = nir_iand_imm(b, id, -BRW_RT_STACK_GROUP_SIZE);
-      nir_def *lane = nir_iand_imm(b, id, BRW_RT_STACK_GROUP_SIZE - 1);
-      offset32 = nir_iadd(b, nir_imul(b, group, stride),
-                          nir_imul_imm(b, lane, BRW_RT_STACK_SECTOR_LANE_STRIDE));
-   } else {
-      offset32 = nir_imul(b, id, stride);
-   }
+   if (!sector_layout)
+      return nir_imul(b, id, stride);
+
+   nir_def *group = nir_iand_imm(b, id, -BRW_RT_STACK_GROUP_SIZE);
+   nir_def *lane = nir_iand_imm(b, id, BRW_RT_STACK_GROUP_SIZE - 1);
+   return nir_iadd(b, nir_imul(b, group, stride),
+                   nir_imul_imm(b, lane, lane_stride));
+}
+
+static inline struct brw_nir_rt_stack
+brw_nir_rt_stack_addr(nir_builder *b,
+                      const struct intel_device_info *devinfo,
+                      bool sector_layout)
+{
+   nir_def *offset32 = brw_nir_rt_async_stack_offset(
+      b, devinfo, sector_layout, BRW_RT_STACK_SECTOR_LANE_STRIDE);
    return (struct brw_nir_rt_stack) {
       nir_iadd(b, nir_load_ray_base_mem_addr_intel(b), nir_u2u64(b, offset32)),
       sector_layout,
@@ -464,18 +471,14 @@ brw_nir_rt_hit_attrib_data_addr(nir_builder *b,
                                 const struct intel_device_info *devinfo,
                                 bool sector_layout)
 {
-   struct brw_nir_rt_stack stack = brw_nir_rt_stack_addr(b, devinfo, sector_layout);
    /* Keep the software only hit attributes after all four interleaved HW stacks. */
-   if (sector_layout) {
-      nir_def *lane = nir_iand_imm(b, brw_nir_rt_async_stack_id(b, devinfo),
-                                   BRW_RT_STACK_GROUP_SIZE - 1);
-      stack.base = nir_isub(b, stack.base, nir_u2u64(b, nir_imul_imm(
-         b, lane, BRW_RT_STACK_SECTOR_LANE_STRIDE - 2 * BRW_RT_SIZEOF_HIT_ATTRIB_DATA)));
-   }
-   unsigned offset = BRW_RT_OFFSETOF_HIT_ATTRIB_DATA *
-                     (sector_layout ? BRW_RT_STACK_GROUP_SIZE : 1);
-   return nir_iadd_imm(b, stack.base, offset +
-                        (committed ? 0 : BRW_RT_SIZEOF_HIT_ATTRIB_DATA));
+   nir_def *offset32 = brw_nir_rt_async_stack_offset(
+      b, devinfo, sector_layout, 2 * BRW_RT_SIZEOF_HIT_ATTRIB_DATA);
+   const unsigned offset = BRW_RT_OFFSETOF_HIT_ATTRIB_DATA *
+                           (sector_layout ? BRW_RT_STACK_GROUP_SIZE : 1) +
+                           (committed ? 0 : BRW_RT_SIZEOF_HIT_ATTRIB_DATA);
+   return nir_iadd(b, nir_load_ray_base_mem_addr_intel(b),
+                      nir_u2u64(b, nir_iadd_imm(b, offset32, offset)));
 }
 
 static inline nir_def *
