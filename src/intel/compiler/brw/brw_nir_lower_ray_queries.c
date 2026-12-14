@@ -206,21 +206,9 @@ update_trace_ctrl_level(nir_builder *b,
 }
 
 static void
-fill_query(nir_builder *b,
-           nir_def *hw_stack_addr,
-           nir_def *shadow_stack_addr,
-           nir_def *ctrl)
+copy_query(nir_builder *b, nir_def *dst, nir_def *src)
 {
-   brw_nir_memcpy_global(b, hw_stack_addr, 64, shadow_stack_addr, 64,
-                         BRW_RT_SIZEOF_RAY_QUERY);
-}
-
-static void
-spill_query(nir_builder *b,
-            nir_def *hw_stack_addr,
-            nir_def *shadow_stack_addr)
-{
-   brw_nir_memcpy_global(b, shadow_stack_addr, 64, hw_stack_addr, 64,
+   brw_nir_memcpy_global(b, dst, 64, src, 64,
                          BRW_RT_SIZEOF_RAY_QUERY);
 }
 
@@ -331,7 +319,7 @@ lower_ray_query_intrinsic(nir_builder *b,
             brw_nir_rt_query_mark_done(b, stack_addr);
 
          if (shadow_stack_addr)
-            fill_query(b, hw_stack_addr, shadow_stack_addr, ctrl);
+            copy_query(b, hw_stack_addr, shadow_stack_addr);
 
          /* Do not use state->rq_globals, we want a uniform value for the
           * tracing call.
@@ -370,7 +358,7 @@ lower_ray_query_intrinsic(nir_builder *b,
          }
 
          if (shadow_stack_addr)
-            spill_query(b, hw_stack_addr, shadow_stack_addr);
+            copy_query(b, shadow_stack_addr, hw_stack_addr);
       }
       nir_push_else(b, NULL);
       {
