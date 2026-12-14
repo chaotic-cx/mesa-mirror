@@ -2724,7 +2724,7 @@
         "description": "glthread: initialize MatrixMode to GL_MODELVIEW",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d8ad570b3ee7803db5862108aa5ac66ef5beaffb",
         "notes": null
