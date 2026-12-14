@@ -397,13 +397,15 @@ brw_nir_rt_sync_stack_addr(nir_builder *b,
                                     num_dss_rt_stacks),
                         end_id),
                nir_imm_int(b, BRW_RT_SIZEOF_RAY_QUERY));
-   nir_def *base = nir_isub(b, base_mem_addr, nir_u2u64(b, offset32));
    if (sector_layout) {
       nir_def *lane = nir_iand_imm(b, id, BRW_RT_STACK_GROUP_SIZE - 1);
-      base = nir_iadd(b, base, nir_u2u64(b, nir_imul_imm(
-         b, lane, BRW_RT_STACK_SECTOR_LANE_STRIDE)));
+      offset32 = nir_isub(b, offset32,
+         nir_imul_imm(b, lane, BRW_RT_STACK_SECTOR_LANE_STRIDE));
    }
-   return (struct brw_nir_rt_stack) { base, sector_layout };
+   return (struct brw_nir_rt_stack) {
+      nir_isub(b, base_mem_addr, nir_u2u64(b, offset32)),
+      sector_layout,
+   };
 }
 
 static inline struct brw_nir_rt_stack
