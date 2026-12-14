@@ -293,7 +293,7 @@ impl ResourceAllocation {
                 let bx = pipe_box {
                     width: from_res.width() as i32,
                     height: from_res.height() as i32,
-                    depth: from_res.depth() as i16,
+                    depth: from_res.num_layers() as i16,
                     ..Default::default()
                 };
 
@@ -307,7 +307,7 @@ impl ResourceAllocation {
                 let bx = pipe_box {
                     width: to_res.width() as i32,
                     height: to_res.height() as i32,
-                    depth: to_res.depth() as i16,
+                    depth: to_res.num_layers() as i16,
                     ..Default::default()
                 };
 

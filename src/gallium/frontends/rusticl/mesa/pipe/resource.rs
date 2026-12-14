@@ -129,6 +129,14 @@ impl PipeResourceOwned {
         self.as_ref().array_size
     }
 
+    pub fn num_layers(&self) -> u16 {
+        if self.as_ref().target() == pipe_texture_target::PIPE_TEXTURE_3D {
+            self.depth()
+        } else {
+            self.array_size()
+        }
+    }
+
     pub fn is_buffer(&self) -> bool {
         self.as_ref().target() == pipe_texture_target::PIPE_BUFFER
     }
