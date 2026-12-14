@@ -5,6 +5,7 @@
 //! the orphan rule requires to live in the same crate (inherent methods and
 //! foreign traits like Display).
 
+mod shader_stats;
 mod util_bindings;
 
 pub use util_bindings::*;

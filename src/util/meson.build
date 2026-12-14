@@ -291,12 +291,23 @@ format_srgb = custom_target(
   capture : true,
 )
 
+# In theory, we should be able to do this with a single custom_target() and
+# multiple outputs.  However, this seems to be subtly broken in multiple
+# versions of meson so we just call it twice for now.
 shader_stats_h = custom_target(
   input : ['shader_stats_gen.py', 'shader_stats.xml', 'shader_stats.rnc'],
   output : 'shader_stats.h',
   command : [
     prog_python, '@INPUT0@', '--xml', '@INPUT1@', '--schema', '@INPUT2@',
     '--out-h', '@OUTPUT0@',
+  ],
+)
+shader_stats_rs = custom_target(
+  input : ['shader_stats_gen.py', 'shader_stats.xml', 'shader_stats.rnc'],
+  output : 'shader_stats.rs',
+  command : [
+    prog_python, '@INPUT0@', '--xml', '@INPUT1@', '--schema', '@INPUT2@',
+    '--out-rs', '@OUTPUT0@',
   ],
 )
 files_mesa_util += shader_stats_h

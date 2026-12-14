@@ -36,6 +36,7 @@ _util_bindgen_args = [
 _util_binding_types = [
   'pipe_format',
   'util_format_*',
+  '.*_stats',
 ]
 
 foreach type : _util_binding_types
@@ -77,6 +78,7 @@ _libmesa_util_bindings_rs = static_library(
   structured_sources([
     'bindings/lib.rs',
     _util_rust_bindgen,
+    shader_stats_rs,
   ]),
   gnu_symbol_visibility : 'hidden',
   rust_abi : 'rust',
