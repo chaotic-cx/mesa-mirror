@@ -805,8 +805,12 @@ dd_unreference_copy_of_draw_state(struct dd_draw_state_copy *state)
       pipe_so_target_reference(&dst->so_targets[i], NULL);
 
    for (i = 0; i < MESA_SHADER_MESH_STAGES; i++) {
-      if (dst->shaders[i])
-         tgsi_free_tokens(dst->shaders[i]->state.shader.cso.tokens);
+      if (dst->shaders[i]) {
+         if (dst->shaders[i]->state.shader.cso.type == PIPE_SHADER_IR_TGSI)
+            tgsi_free_tokens(dst->shaders[i]->state.shader.cso.tokens);
+         else
+            ralloc_free(state->shaders[i].state.shader.cso.ir.nir);
+      }
 
       for (j = 0; j < PIPE_MAX_CONSTANT_BUFFERS; j++)
          pipe_resource_reference(&dst->constant_buffers[i][j].buffer, NULL);
@@ -854,11 +858,13 @@ dd_copy_draw_state(struct dd_draw_state *dst, struct dd_draw_state *src)
          dst->shaders[i]->state.shader.uses_multiple_viewports =
             src->shaders[i]->state.shader.uses_multiple_viewports;
          dst->shaders[i]->state.shader.cso = src->shaders[i]->state.shader.cso;
-         if (src->shaders[i]->state.shader.cso.tokens) {
-            dst->shaders[i]->state.shader.cso.tokens =
-               tgsi_dup_tokens(src->shaders[i]->state.shader.cso.tokens);
+         if (src->shaders[i]->state.shader.cso.type == PIPE_SHADER_IR_TGSI) {
+            if (src->shaders[i]->state.shader.cso.tokens)
+               dst->shaders[i]->state.shader.cso.tokens =
+                  tgsi_dup_tokens(src->shaders[i]->state.shader.cso.tokens);
          } else {
-            dst->shaders[i]->state.shader.cso.ir.nir = NULL;
+            dst->shaders[i]->state.shader.cso.ir.nir =
+               nir_shader_clone(NULL, src->shaders[i]->state.shader.cso.ir.nir);
          }
       } else {
          dst->shaders[i] = NULL;

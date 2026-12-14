@@ -28,3 +28,9 @@ void
 nir_print_shader(nir_shader *shader, FILE *fp)
 {
 }
+
+nir_shader *
+nir_shader_clone(void *mem_ctx, const nir_shader *s)
+{
+   return NULL;
+}

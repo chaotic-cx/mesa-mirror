@@ -32,6 +32,8 @@
 #include "util/format/u_format.h"
 #include "tgsi/tgsi_dump.h"
 
+#include "nir/nir.h"
+
 #include <inttypes.h>
 
 #include "u_dump.h"
@@ -518,6 +520,12 @@ util_dump_shader_state(FILE *stream, const struct pipe_shader_state *state)
       util_dump_member_begin(stream, "tokens");
       fprintf(stream, "\"\n");
       tgsi_dump_to_file(state->tokens, 0, stream);
+      fprintf(stream, "\"");
+      util_dump_member_end(stream);
+   } else {
+      util_dump_member_begin(stream, "nir");
+      fprintf(stream, "\"\n");
+      nir_print_shader(state->ir.nir, stream);
       fprintf(stream, "\"");
       util_dump_member_end(stream);
    }
