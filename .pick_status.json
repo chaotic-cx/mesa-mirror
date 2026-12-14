@@ -14327,7 +14327,7 @@
         "resolution": 0,
         "main_sha": null,
         "because_sha": null,
-        "notes": null
+        "notes": "Waiting for developer direction on what to do. Causes regressions in a couple of tests:\ntrace/zink-radv-vangogh/godot/Material Testers.x86_64_2020.04.08_13.38_frame799.rdc: fail\ntrace/zink-radv-vangogh/humus/AmbientAperture-v2.trace: fail\ntrace/zink-radv-vangogh/humus/Portals-v2.trace: fail"
     },
     {
         "sha": "8843e577ac2b6984ef202c2eb77de41f29640022",
