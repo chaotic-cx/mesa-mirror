@@ -4694,7 +4694,7 @@
         "description": "mesa/st: pass exact mask for drivers when dealing with D/S",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "0cb852050d668c6f5d9dbb8b35e970d23ad6bd9a",
         "notes": null
