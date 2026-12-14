@@ -41,6 +41,7 @@ struct nvk_device {
    struct nvk_heap event_heap;
    struct nvk_heap qmd_heap;
    struct nvkmd_mem *vab_memory;
+   uint64_t shader_heap_update_count;
 
    struct u_printf_ctx printf;
 

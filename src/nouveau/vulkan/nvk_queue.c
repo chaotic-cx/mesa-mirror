@@ -15,6 +15,7 @@
 #include "nv_push_cl9039.h"
 #include "nv_push_cl9097.h"
 #include "nv_push_cl90b5.h"
+#include "nv_push_cla097.h"
 #include "nv_push_cla0c0.h"
 #include "cla1c0.h"
 #include "nv_push_clc3c0.h"
@@ -429,6 +430,45 @@ fail:
 }
 
 static VkResult
+nvk_queue_flush_shader_heap(struct nvk_queue *queue)
+{
+   struct nvk_device *dev = nvk_queue_device(queue);
+   nvk_heap_flush_maps(dev, &dev->shader_heap);
+
+   if (!(queue->engines & (NVKMD_ENGINE_3D | NVKMD_ENGINE_COMPUTE)))
+      return VK_SUCCESS;
+
+   const uint64_t shader_heap_update_count =
+      p_atomic_read(&dev->shader_heap_update_count);
+
+   if (queue->shader_heap_update_count == shader_heap_update_count)
+      return VK_SUCCESS;
+
+   uint32_t push_data[1];
+   struct nv_push push;
+   nv_push_init(&push, push_data, 1,
+                nvk_queue_subchannels_from_engines(queue->engines));
+   struct nv_push *p = &push;
+
+   if (queue->engines & NVKMD_ENGINE_3D) {
+      P_IMMD_WORD(p, NVA097, INVALIDATE_SHADER_CACHES_NO_WFI, {
+         .instruction = INSTRUCTION_TRUE,
+      });
+   } else if (queue->engines & NVKMD_ENGINE_COMPUTE) {
+      P_IMMD_WORD(p, NVA0C0, INVALIDATE_SHADER_CACHES_NO_WFI, {
+         .instruction = INSTRUCTION_TRUE,
+      });
+   }
+
+   VkResult result = nvk_queue_push(queue, p);
+   if (result != VK_SUCCESS)
+      return result;
+
+   queue->shader_heap_update_count = shader_heap_update_count;
+   return result;
+}
+
+static VkResult
 nvk_queue_submit_exec(struct nvk_queue *queue,
                       struct vk_queue_submit *submit)
 {
@@ -438,8 +478,11 @@ nvk_queue_submit_exec(struct nvk_queue *queue,
    if (submit->command_buffer_count > 0) {
       nvk_descriptor_table_flush_map(dev, &dev->images);
       nvk_descriptor_table_flush_map(dev, &dev->samplers);
-      nvk_heap_flush_maps(dev, &dev->shader_heap);
       assert(dev->event_heap.arena.mem_flags & NVKMD_MEM_COHERENT);
+
+      result = nvk_queue_flush_shader_heap(queue);
+      if (result != VK_SUCCESS)
+         return result;
 
       uint32_t max_slm = 0;
       for (unsigned i = 0; i < submit->command_buffer_count; i++) {

@@ -731,6 +731,7 @@ nvk_shader_upload(struct nvk_device *dev, struct nvk_shader *shader)
                                      total_size, alignment,
                                      &shader->upload_addr);
    if (result == VK_SUCCESS) {
+      p_atomic_inc(&dev->shader_heap_update_count);
       shader->upload_size = total_size;
 
       shader->hdr_addr = shader->upload_addr + hdr_offset;

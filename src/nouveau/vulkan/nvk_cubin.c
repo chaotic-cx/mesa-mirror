@@ -161,6 +161,7 @@ nvk_cubin_function_init(struct nvk_device *dev,
    if (result != VK_SUCCESS)
       return result;
 
+   p_atomic_inc(&dev->shader_heap_update_count);
    function->upload_size = function->info->code_size;
    function->max_warps_per_sm = nak_max_warps_per_sm(function->info->gpr_count, nak);
 

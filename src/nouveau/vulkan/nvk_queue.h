@@ -60,6 +60,8 @@ struct nvk_queue {
 
    /* CB0 for all draw commands on this queue */
    struct nvkmd_mem *draw_cb0;
+
+   uint64_t shader_heap_update_count;
 };
 
 static inline struct nvk_device *
