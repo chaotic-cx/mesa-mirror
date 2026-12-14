@@ -2886,8 +2886,10 @@ intrinsic("load_reloc_const_intel", dest_comp=1, bit_sizes=[32],
 intrinsic("store_render_target_intel", [1, 4, 4, 1, 1, 1, 1], indices=[TARGET], bit_sizes=[64, 32, 32, 32, 32, 32, 32])
 
 # Shuffle with an offset in bytes instead of a lane index.
+# With a multi-component payload, the offset assumes components are laid out
+# sequentially across the subgroup.
 # src[] = { payload, lane offset in bytes }
-intrinsic("shuffle_intel", src_comp=[1, 1], dest_comp=0, bit_sizes=src0, flags=SUBGROUP_FLAGS)
+intrinsic("shuffle_intel", src_comp=[-1, 1], dest_comp=1, bit_sizes=src0, flags=SUBGROUP_FLAGS)
 
 # NIR has vec16 but not vec32. Therefore, Jay's subgroup lowering uses opaque
 # convergent "handles" representing a convergent SIMD-width vector (vec32 for

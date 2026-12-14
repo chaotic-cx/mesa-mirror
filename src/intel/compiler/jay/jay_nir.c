@@ -346,7 +346,7 @@ jay_nir_lower_simd(nir_builder *b, nir_intrinsic_instr *intr, void *simd_)
             index = nir_as_uniform(b, index);
          }
          nir_def *offset_B = nir_imul_imm(b, index, 4);
-         nir_def_replace(&intr->def, nir_shuffle_intel(b, 1, data, offset_B));
+         nir_def_replace(&intr->def, nir_shuffle_intel(b, data, offset_B));
       }
 
       return true;

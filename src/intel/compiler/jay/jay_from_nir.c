@@ -3005,19 +3005,34 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       break;
 
    case nir_intrinsic_shuffle_intel: {
+      const unsigned num_comps = nir_src_num_components(intr->src[0]);
       jay_def data = nj_src(b, intr->src[0]);
       enum jay_type T = JAY_TYPE_U | intr->def.bit_size;
 
-      if (jay_is_uniform(data)) {
+      assert(num_comps == 1 ||
+             (intr->def.bit_size == 32 &&
+              nj->s->dispatch_width == nj->nir->info.api_subgroup_size));
+
+      if (num_comps == 1 && jay_is_uniform(data)) {
          /* Trivial case */
          jay_MOV(b, dst, data);
       } else if (nir_src_is_const(intr->src[1])) {
-         /* Broadcast takes a lane index, with only 32-bit registers */
-         jay_BROADCAST_IMM(b, T, dst, data, nir_src_as_uint(intr->src[1]) / 4);
+         const unsigned offset_dw = nir_src_as_uint(intr->src[1]) / 4;
+         const unsigned comp =
+            MIN2(offset_dw / nj->s->dispatch_width, num_comps - 1);
+         jay_def elem = jay_extract(data, comp);
+         if (jay_is_uniform(elem)) {
+            jay_MOV(b, dst, elem);
+         } else {
+            /* Broadcast takes a lane index, with only 32-bit registers */
+            jay_BROADCAST_IMM(b, T, dst, elem,
+                              offset_dw % nj->s->dispatch_width);
+         }
       } else {
          /* Shuffle takes a byte index */
          assert(intr->src[1].ssa->bit_size == 16);
-         jay_SHUFFLE(b, T, dst, data, nj_src(b, intr->src[1]), false);
+         jay_SHUFFLE(b, T, dst, jay_as_gpr(b, data), nj_src(b, intr->src[1]),
+                     false);
       }
 
       break;
