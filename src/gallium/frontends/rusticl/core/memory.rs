@@ -233,8 +233,9 @@ impl ResourceAllocation {
             return Err(CL_OUT_OF_HOST_MEMORY);
         };
 
-        // If the content isn't valid on dev we need to migrate it to it.
-        if matches!(rw, RWFlags::RD | RWFlags::RW) && !valid_on.contains(&dev_entity) {
+        // If the content isn't valid on dev we need to migrate it to it. This includes write only
+        // accesses, as those might not overwrite the entire resource.
+        if !valid_on.contains(&dev_entity) {
             // valid_on is a vec with at least one element, so this call won't panic.
             let entity = Self::get_best_valid_entity_for_transfer(&valid_on);
 
