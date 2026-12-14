@@ -644,11 +644,22 @@ static const struct ac_modifier_options radv_modifier_options = {
    .dcc_retile = true,
 };
 
+static const struct ac_modifier_options radv_modifier_options_hide_bit31 = {
+   .dcc = true,
+   .dcc_retile = true,
+   .wa_hide_bit31 = true,
+};
+
 bool
 radv_get_supported_modifiers(const struct radv_physical_device *pdev, VkFormat vkformat, unsigned *mod_count,
                              uint64_t *mods)
 {
-   return ac_get_supported_modifiers(&pdev->info, &radv_modifier_options, radv_format_to_pipe_format(vkformat),
+   const struct ac_modifier_options *options = &radv_modifier_options;
+
+   if (pdev->drirc.debug.hide_modifiers_bit31)
+      options = &radv_modifier_options_hide_bit31;
+
+   return ac_get_supported_modifiers(&pdev->info, options, radv_format_to_pipe_format(vkformat),
                                      mod_count, mods);
 }
 

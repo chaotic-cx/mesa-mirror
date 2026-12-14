@@ -100,7 +100,10 @@ def declare_options():
         B("radv_gfx11_full_size_cp_dma", False,
           ("Don't limit CP DMA to 32K sizes per packet on GFX11+. " +
            "Please test this and document which GFX11+ chips have broken CP DMA with sizes > 32K."),
-          c_name="gfx11_full_size_cp_dma")
+          c_name="gfx11_full_size_cp_dma"),
+        B("radv_hide_modifiers_bit31", False,
+          "Hide DRM format modifiers that have bit 31 set to work around a Chromium bug.",
+          c_name="hide_modifiers_bit31")
     ]
 
     performance_options = [
