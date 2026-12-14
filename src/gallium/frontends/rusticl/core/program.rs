@@ -129,7 +129,10 @@ impl ProgramBuild {
                 .filter_map(|d| self.args(d, kernel_name))
                 .collect();
 
-            let args = kernel_args.into_iter().next().unwrap();
+            // The kernel might only exist in builds of other devices.
+            let Some(args) = kernel_args.into_iter().next() else {
+                continue;
+            };
             let mut kernel_info_set = HashSet::new();
 
             // TODO: we could run this in parallel?
