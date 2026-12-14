@@ -2424,7 +2424,7 @@
         "description": "anv: disable aliasing from images for devices with aux map",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "849ed737133b3d82d34bf2b0e64c4a17867e6115",
         "notes": null
