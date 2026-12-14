@@ -160,4 +160,6 @@ bool radv_dcc_formats_compatible(enum amd_gfx_level gfx_level, VkFormat format1,
 
 bool radv_dcc_formats_sign_compatible(enum amd_gfx_level gfx_level, VkFormat format1, VkFormat format2);
 
+bool radv_get_supported_modifiers(const struct radv_physical_device *pdev, VkFormat f, unsigned *cnt, uint64_t *mods);
+
 #endif /* RADV_FORMATS_H */

@@ -1448,20 +1448,13 @@ radv_select_modifier(const struct radv_device *dev, VkFormat format,
 
    assert(mod_list->drmFormatModifierCount);
 
-   /* We can allow everything here as it does not affect order and the application
-    * is only allowed to specify modifiers that we support. */
-   const struct ac_modifier_options modifier_options = {
-      .dcc = true,
-      .dcc_retile = true,
-   };
-
-   ac_get_supported_modifiers(&pdev->info, &modifier_options, radv_format_to_pipe_format(format), &mod_count, NULL);
+   radv_get_supported_modifiers(pdev, format, &mod_count, NULL);
 
    mods = calloc(mod_count, sizeof(*mods));
    if (!mods)
       return VK_ERROR_OUT_OF_HOST_MEMORY;
 
-   ac_get_supported_modifiers(&pdev->info, &modifier_options, radv_format_to_pipe_format(format), &mod_count, mods);
+   radv_get_supported_modifiers(pdev, format, &mod_count, mods);
 
    for (unsigned i = 0; i < mod_count; ++i) {
       for (uint32_t j = 0; j < mod_list->drmFormatModifierCount; ++j) {
