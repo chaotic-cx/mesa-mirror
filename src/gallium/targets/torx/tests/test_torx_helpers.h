@@ -31,8 +31,6 @@ struct TestMeta {
    std::vector<int> output_zero_points;
    std::vector<std::vector<size_t>> output_shapes;
    std::string output_convention;
-   std::string libtorx_build_id;
-   std::string torx_sources_hash;
 };
 
 /**

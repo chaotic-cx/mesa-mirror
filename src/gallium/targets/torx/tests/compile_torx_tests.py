@@ -50,7 +50,6 @@ import torch.ao.quantization.fx._decomposed  # noqa: F401
 from extract_subgraph import is_dequantize, is_quantize  # noqa: E402
 from compile_torx_common import (
     QuantisationError,
-    build_identity,
     check_quantisation,
     clone_inputs,
     compile_to_pte,
@@ -132,7 +131,6 @@ def _write_artifacts(out_dir, module, example_inputs, quant_outputs,
     }
     if output_convention is not None:
         meta["output_convention"] = output_convention
-    meta.update(build_identity())
     write_json(out_dir / (device + ".json"), meta)
 
 
@@ -307,7 +305,6 @@ def compile_all_ops(model_dir, device):
 
 def main():
     configure_known_warning_filters()
-    build_identity()
 
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
