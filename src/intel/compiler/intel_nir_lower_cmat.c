@@ -158,21 +158,25 @@ intel_nir_cmat_tile(const struct intel_device_info *devinfo,
 }
 
 typedef struct {
-   /* Vector type that holds the elements packed. */
+   /* Vector type that holds the elements packed for a single tile. */
    const glsl_type *type;
 
    /* How many cmat elements per slice element. */
    unsigned packing_factor;
 
-   struct glsl_cmat_description desc;
+   struct glsl_cmat_description tile;
 
-   /* Used by the tables.  Variable holding a slice or
-    * arrays-of-arrays of slices.
-    *
-    * If present, the var->type (without arrays!) should match
-    * the type above.
+   struct glsl_cmat_description full;
+
+   /* Amount of tiles to form the full matrix. */
+   unsigned num_row_tiles;
+   unsigned num_col_tiles;
+
+   /* One variable per tile.  Extra array levels apply if we have an
+    * array of cooperative matrices.  If present, the type without arrays
+    * should match the type of slice on the top of this struct.
     */
-   nir_variable *var;
+   nir_variable **tile_vars;
 } slice_info;
 
 #define INTEL_CMAT_MAX_PACKING_FACTOR 4
@@ -214,7 +218,7 @@ print_coop_types(struct lower_cmat_state *state)
       nir_variable *var = (void *)e->key;
       const slice_info *info = e->data;
       fprintf(stderr, "%p: %s -> %s\n", var, var->name,
-              glsl_get_type_name(glsl_cmat_type(&info->desc)));
+              glsl_get_type_name(glsl_cmat_type(&info->tile)));
    }
    fprintf(stderr, "\n\n");
 }
@@ -273,13 +277,13 @@ init_slice_info(struct lower_cmat_state *state,
 {
    enum glsl_base_type base_type;
 
-   /* Number of matrix elements stored by each subgroup invocation. If the
+   /* Number of tile elements stored by each subgroup invocation. If the
     * data is packed, the slice size will be less than this.
     */
-   const unsigned elements_per_invocation =
+   const unsigned tile_elems_per_invocation =
       (desc.rows * desc.cols) / state->subgroup_size;
 
-   assert(elements_per_invocation > 0);
+   assert(tile_elems_per_invocation > 0);
 
    const unsigned element_bits = 32;
    const unsigned bits = glsl_base_type_get_bit_size(desc.element_type);
@@ -291,7 +295,7 @@ init_slice_info(struct lower_cmat_state *state,
    const unsigned packing_factor = element_bits / bits;
    assert(packing_factor <= INTEL_CMAT_MAX_PACKING_FACTOR);
 
-   assert(elements_per_invocation >= packing_factor);
+   assert(tile_elems_per_invocation >= packing_factor);
 
    switch (desc.element_type) {
    case GLSL_TYPE_FLOAT:
@@ -313,7 +317,7 @@ init_slice_info(struct lower_cmat_state *state,
       UNREACHABLE("Invalid cooperative matrix element type.");
    }
 
-   unsigned len = elements_per_invocation / packing_factor;
+   unsigned len = tile_elems_per_invocation / packing_factor;
 
    /* Supported matrix sizes are designed to fill either 4 or 8 SIMD8
     * registers on DG2. That means:
@@ -332,27 +336,26 @@ init_slice_info(struct lower_cmat_state *state,
    const struct glsl_type *slice_type = glsl_vector_type(base_type, len);
 
    info->type = slice_type;
-   info->desc = desc;
+   info->tile = desc;
+   info->full = desc;
+   info->num_row_tiles = 1;
+   info->num_col_tiles = 1;
    info->packing_factor = packing_factor;
 }
 
 static void
-lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
-                      struct lower_cmat_state *state)
+lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
+                          struct lower_cmat_state *state,
+                          const slice_info *info,
+                          nir_deref_instr *tile_slice,
+                          nir_deref_instr *pointer)
 {
    const bool load = intrin->intrinsic == nir_intrinsic_cmat_load;
-   const unsigned mat_src = load ? 0 : 1;
-   const unsigned ptr_src = load ? 1 : 0;
-
-   nir_deref_instr *slice = nir_src_as_deref(intrin->src[mat_src]);
-   const slice_info *info = get_slice_info(state, slice);
-   const struct glsl_cmat_description desc = info->desc;
+   const struct glsl_cmat_description desc = info->tile;
    const enum gl_access_qualifier access = nir_intrinsic_access(intrin);
 
    nir_def *results[NIR_MAX_VEC_COMPONENTS];
-   const unsigned num_components = glsl_get_vector_elements(slice->type);
-
-   nir_deref_instr *pointer = nir_src_as_deref(intrin->src[ptr_src]);
+   const unsigned num_components = glsl_get_vector_elements(info->type);
    const unsigned ptr_comp_width = glsl_get_bit_size(pointer->type);
    const unsigned ptr_num_comps = glsl_get_vector_elements(pointer->type);
 
@@ -424,7 +427,7 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
 
    if (memory_layout_matches_register_layout) {
       const struct glsl_type *element_type =
-         glsl_scalar_type(glsl_get_base_type(slice->type));
+         glsl_scalar_type(glsl_get_base_type(info->type));
 
       pointer = nir_build_deref_cast(b, &pointer->def, pointer->modes,
                                      element_type,
@@ -444,7 +447,7 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
          if (load) {
             results[i] = nir_load_deref_with_access(b, memory_deref, access);
          } else {
-            nir_def *src = nir_channel(b, nir_load_deref(b, slice), i);
+            nir_def *src = nir_channel(b, nir_load_deref(b, tile_slice), i);
             nir_store_deref_with_access(b, memory_deref, src, 0x1, access);
          }
       }
@@ -474,7 +477,7 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
             if (load) {
                v[j] = nir_load_deref_with_access(b, memory_deref, access);
             } else {
-               nir_def *src = nir_channel(b, nir_load_deref(b, slice), i);
+               nir_def *src = nir_channel(b, nir_load_deref(b, tile_slice), i);
 
                nir_def *v =
                   nir_channel(b, nir_unpack_bits(b, src, element_bits), j);
@@ -491,8 +494,23 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
    }
 
    if (load)
-      nir_store_deref(b, slice, nir_vec(b, results, num_components),
+      nir_store_deref(b, tile_slice, nir_vec(b, results, num_components),
                       nir_component_mask(num_components));
+}
+
+static void
+lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
+                      struct lower_cmat_state *state)
+{
+   const bool load = intrin->intrinsic == nir_intrinsic_cmat_load;
+   const unsigned mat_src = load ? 0 : 1;
+   const unsigned ptr_src = load ? 1 : 0;
+
+   nir_deref_instr *slice = nir_src_as_deref(intrin->src[mat_src]);
+   const slice_info *info = get_slice_info(state, slice);
+   nir_deref_instr *pointer = nir_src_as_deref(intrin->src[ptr_src]);
+
+   lower_one_tile_load_store(b, intrin, state, info, slice, pointer);
 }
 
 /* Unpack, apply operation, then pack again. */
@@ -504,8 +522,8 @@ emit_packed_alu1(nir_builder *b,
                  nir_op op,
                  nir_def *src)
 {
-   const unsigned dst_bits = glsl_base_type_bit_size(dst_info->desc.element_type);
-   const unsigned src_bits = glsl_base_type_bit_size(src_info->desc.element_type);
+   const unsigned dst_bits = glsl_base_type_bit_size(dst_info->tile.element_type);
+   const unsigned src_bits = glsl_base_type_bit_size(src_info->tile.element_type);
 
    const unsigned src_components = glsl_get_vector_elements(src_info->type);
    const unsigned dst_components = glsl_get_vector_elements(dst_info->type);
@@ -580,20 +598,20 @@ lower_cmat_convert(nir_builder *b, nir_intrinsic_instr *intrin,
    const slice_info *src_info = get_slice_info(state, src_slice);
 
    /* Cooperative matrices must have the same "shape" to be converted. */
-   assert(src_info->desc.rows  == dst_info->desc.rows);
-   assert(src_info->desc.cols  == dst_info->desc.cols);
-   assert(src_info->desc.use   == dst_info->desc.use);
-   assert(src_info->desc.scope == dst_info->desc.scope);
+   assert(src_info->full.rows  == dst_info->full.rows);
+   assert(src_info->full.cols  == dst_info->full.cols);
+   assert(src_info->full.use   == dst_info->full.use);
+   assert(src_info->full.scope == dst_info->full.scope);
 
    nir_def *src = nir_load_deref(b, src_slice);
 
    const unsigned dst_components = glsl_get_vector_elements(dst_info->type);
-   const unsigned dst_bits = glsl_base_type_bit_size(dst_info->desc.element_type);
+   const unsigned dst_bits = glsl_base_type_bit_size(dst_info->tile.element_type);
 
    /* Apply signedness information from convert operation. */
    const nir_cmat_signed signed_mask = nir_intrinsic_cmat_signed_mask(intrin);
-   struct glsl_cmat_description dst_desc = dst_info->desc;
-   struct glsl_cmat_description src_desc = src_info->desc;
+   struct glsl_cmat_description dst_desc = dst_info->tile;
+   struct glsl_cmat_description src_desc = src_info->tile;
    dst_desc.element_type =
       glsl_apply_signedness_to_base_type(
          (enum glsl_base_type)dst_desc.element_type, signed_mask & NIR_CMAT_RESULT_SIGNED);
@@ -622,7 +640,7 @@ lower_cmat_unary_op(nir_builder *b, nir_intrinsic_instr *intrin,
 
    const slice_info *dst_info = get_slice_info(state, dst_slice);
    const slice_info *src_info = get_slice_info(state, src_slice);
-   assert(cmat_descriptions_are_equal(src_info->desc, dst_info->desc));
+   assert(cmat_descriptions_are_equal(src_info->tile, dst_info->tile));
 
    nir_def *result = emit_packed_alu1(b, state, src_info, dst_info,
                                       nir_intrinsic_alu_op(intrin),
@@ -644,16 +662,16 @@ lower_cmat_binary_op(nir_builder *b, nir_intrinsic_instr *intrin,
    nir_def *src_a = nir_load_deref(b, src_a_slice);
    nir_def *src_b = nir_load_deref(b, src_b_slice);
    nir_def *results[NIR_MAX_VEC_COMPONENTS];
-   const unsigned num_components = glsl_get_vector_elements(dst_slice->type);
 
    const slice_info *info = get_slice_info(state, dst_slice);
    ASSERTED const slice_info *src_a_info = get_slice_info(state, src_a_slice);
    ASSERTED const slice_info *src_b_info = get_slice_info(state, src_b_slice);
 
-   assert(cmat_descriptions_are_equal(info->desc, src_a_info->desc));
-   assert(cmat_descriptions_are_equal(info->desc, src_b_info->desc));
+   assert(cmat_descriptions_are_equal(info->tile, src_a_info->tile));
+   assert(cmat_descriptions_are_equal(info->tile, src_b_info->tile));
 
-   const unsigned bits = glsl_base_type_bit_size(info->desc.element_type);
+   const unsigned bits = glsl_base_type_bit_size(info->tile.element_type);
+   const unsigned num_components = glsl_get_vector_elements(info->type);
 
    for (unsigned i = 0; i < num_components; i++) {
       nir_def *val_a = nir_channel(b, src_a, i);
@@ -682,13 +700,13 @@ lower_cmat_scalar_op(nir_builder *b, nir_intrinsic_instr *intrin,
 
    nir_def *src = nir_load_deref(b, src_slice);
    nir_def *results[NIR_MAX_VEC_COMPONENTS];
-   const unsigned num_components = glsl_get_vector_elements(dst_slice->type);
 
    const slice_info *info = get_slice_info(state, dst_slice);
    ASSERTED const slice_info *src_info = get_slice_info(state, src_slice);
-   assert(cmat_descriptions_are_equal(info->desc, src_info->desc));
+   assert(cmat_descriptions_are_equal(info->tile, src_info->tile));
 
-   const unsigned bits = glsl_base_type_bit_size(info->desc.element_type);
+   const unsigned bits = glsl_base_type_bit_size(info->tile.element_type);
+   const unsigned num_components = glsl_get_vector_elements(info->type);
 
    for (unsigned i = 0; i < num_components; i++) {
       nir_def *val = nir_channel(b, src, i);
@@ -713,7 +731,7 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
    nir_deref_instr *src_slice = nir_src_as_deref(call->params[3]);
    const slice_info *dst_info = get_slice_info(state, dst_slice);
    const slice_info *src_info = get_slice_info(state, src_slice);
-   assert(cmat_descriptions_are_equal(dst_info->desc, src_info->desc));
+   assert(cmat_descriptions_are_equal(dst_info->tile, src_info->tile));
 
    nir_def *row_offset = call->params[1].ssa;
    nir_def *col_offset = call->params[2].ssa;
@@ -740,14 +758,14 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
          if (entry) {
             extra->slice_info = entry->data;
             extra->def = nir_load_deref(b, deref);
-            assert(cmat_descriptions_are_equal(src_info->desc, extra->slice_info->desc));
+            assert(cmat_descriptions_are_equal(src_info->tile, extra->slice_info->tile));
          }
       }
    }
 
-   const struct glsl_cmat_description desc = dst_info->desc;
+   const struct glsl_cmat_description desc = dst_info->tile;
    const unsigned bits = glsl_base_type_bit_size(desc.element_type);
-   const unsigned num_components = glsl_get_vector_elements(dst_slice->type);
+   const unsigned num_components = glsl_get_vector_elements(dst_info->type);
    const unsigned packing_factor = dst_info->packing_factor;
    nir_def *src = nir_load_deref(b, src_slice);
 
@@ -762,10 +780,10 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
                                                        "cmat_per_element_tmp"));
 
    nir_deref_instr *result_deref =
-      nir_build_deref_var(b, nir_local_variable_create(b->impl, dst_slice->type,
+      nir_build_deref_var(b, nir_local_variable_create(b->impl, dst_info->type,
                                                        "cmat_per_element_result"));
    nir_store_deref(b, result_deref,
-                   nir_undef(b, num_components, glsl_get_bit_size(dst_slice->type)),
+                   nir_undef(b, num_components, glsl_get_bit_size(dst_info->type)),
                    nir_component_mask(num_components));
 
    nir_deref_instr *iter_deref =
@@ -821,7 +839,7 @@ lower_cmat_per_element_op(nir_builder *b, nir_cmat_call_instr *call,
                def = nir_vector_extract(b, def, iter);
                if (info->packing_factor > 1) {
                   const unsigned param_bit_size =
-                     glsl_base_type_bit_size(info->desc.element_type);
+                     glsl_base_type_bit_size(info->tile.element_type);
                   def = nir_channel(b, nir_unpack_bits(b, def, param_bit_size), j);
                }
             }
@@ -866,7 +884,7 @@ lower_cmat_deref(nir_builder *b, nir_deref_instr *deref,
       struct hash_entry *entry = _mesa_hash_table_search(state->mat_var_to_slice_info, deref->var);
       assert(entry);
       const slice_info *info = entry->data;
-      return nir_build_deref_var(b, info->var);
+      return nir_build_deref_var(b, info->tile_vars[0]);
    }
 }
 
@@ -906,10 +924,10 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
 
       if (info->packing_factor > 1) {
          src = nir_pack_bits(b, nir_replicate(b, src, info->packing_factor),
-                             info->packing_factor * glsl_base_type_get_bit_size(info->desc.element_type));
+                             info->packing_factor * glsl_base_type_get_bit_size(info->tile.element_type));
       }
 
-      const unsigned num_components = glsl_get_vector_elements(slice->type);
+      const unsigned num_components = glsl_get_vector_elements(info->type);
 
       nir_store_deref(b, slice, nir_replicate(b, src, num_components),
                       nir_component_mask(num_components));
@@ -946,9 +964,9 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       nir_deref_instr *accum_slice = nir_src_as_deref(intrin->src[3]);
 
       const slice_info *dst_info = get_slice_info(state, dst_slice);
-      const slice_info *src_info = get_slice_info(state, A_slice);
+      const slice_info *A_info = get_slice_info(state, A_slice);
 
-      const unsigned num_components = glsl_get_vector_elements(dst_slice->type);
+      const unsigned num_components = glsl_get_vector_elements(dst_info->type);
 
       const nir_cmat_signed cmat_signed_mask =
          nir_intrinsic_cmat_signed_mask(intrin);
@@ -960,8 +978,8 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       assert(((cmat_signed_mask & NIR_CMAT_A_SIGNED) == 0) ==
              ((cmat_signed_mask & NIR_CMAT_RESULT_SIGNED) == 0));
 
-      enum glsl_base_type src_type = src_info->desc.element_type;
-      enum glsl_base_type dst_type = dst_info->desc.element_type;
+      enum glsl_base_type src_type = A_info->tile.element_type;
+      enum glsl_base_type dst_type = dst_info->tile.element_type;
 
       /* For integer types, the signedness is determined by flags on the
        * muladd instruction. The types of the sources play no role. Adjust the
@@ -979,7 +997,7 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
 
       nir_def *result =
          nir_dpas_intel(b,
-                        dst_info->packing_factor * glsl_base_type_get_bit_size(dst_info->desc.element_type),
+                        dst_info->packing_factor * glsl_base_type_get_bit_size(dst_info->tile.element_type),
                         nir_load_deref(b, accum_slice),
                         nir_load_deref(b, B_slice),
                         nir_load_deref(b, A_slice),
@@ -999,9 +1017,12 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       nir_deref_instr *dst_slice = nir_src_as_deref(intrin->src[0]);
       nir_deref_instr *src_slice = nir_src_as_deref(intrin->src[1]);
 
-      const unsigned num_components = glsl_get_vector_elements(dst_slice->type);
+      const slice_info *dst_info = get_slice_info(state, dst_slice);
+      ASSERTED const slice_info *src_info = get_slice_info(state, src_slice);
 
-      assert(glsl_get_vector_elements(src_slice->type) == num_components);
+      const unsigned num_components = glsl_get_vector_elements(dst_info->type);
+
+      assert(glsl_get_vector_elements(src_info->type) == num_components);
 
       nir_store_deref(b, dst_slice, nir_load_deref(b, src_slice),
                       nir_component_mask(num_components));
@@ -1022,10 +1043,10 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
 
       const slice_info *info = get_slice_info(state, dst_slice);
       ASSERTED const slice_info *src_info = get_slice_info(state, src_slice);
-      assert(cmat_descriptions_are_equal(info->desc, src_info->desc));
+      assert(cmat_descriptions_are_equal(info->tile, src_info->tile));
 
-      const unsigned bits = glsl_base_type_bit_size(info->desc.element_type);
-      const unsigned num_components = glsl_get_vector_elements(dst_slice->type);
+      const unsigned bits = glsl_base_type_bit_size(info->tile.element_type);
+      const unsigned num_components = glsl_get_vector_elements(info->type);
 
       nir_def *slice_index = nir_udiv_imm(b, dst_index.ssa, info->packing_factor);
       nir_def *vector_index = nir_umod_imm(b, dst_index.ssa, info->packing_factor);
@@ -1068,7 +1089,7 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       const slice_info *info = get_slice_info(state, slice);
       nir_def *index = intrin->src[1].ssa;
 
-      const unsigned bits = glsl_base_type_bit_size(info->desc.element_type);
+      const unsigned bits = glsl_base_type_bit_size(info->tile.element_type);
 
       nir_def *src =
          nir_vector_extract(b, nir_load_deref(b, slice),
@@ -1115,15 +1136,22 @@ create_slice_var(struct lower_cmat_state *state, nir_variable *var,
    slice_info *info = rzalloc(state->temp_ctx, slice_info);
    init_slice_info(state, *glsl_get_cmat_description(mat_type), info);
 
+   const unsigned num_tiles = info->num_row_tiles * info->num_col_tiles;
    const glsl_type *aoa_slice_type = make_aoa_slice_type(var->type, info->type);
 
-   const char *slice_name = ralloc_asprintf(state->shader, "%s_slice", var->name);
-   info->var = impl ?
-      nir_local_variable_create(impl, aoa_slice_type, slice_name) :
-      nir_variable_create(state->shader, var->data.mode, aoa_slice_type, slice_name);
+   info->tile_vars = ralloc_array(state->temp_ctx, nir_variable *, num_tiles);
+   for (unsigned t = 0; t < num_tiles; t++) {
+      const char *slice_name =
+         ralloc_asprintf(state->shader, "%s_slice_%u", var->name, t);
+      info->tile_vars[t] = impl ?
+         nir_local_variable_create(impl, aoa_slice_type, slice_name) :
+         nir_variable_create(state->shader, var->data.mode, aoa_slice_type,
+                             slice_name);
+      _mesa_hash_table_insert(state->slice_var_to_slice_info,
+                              info->tile_vars[t], info);
+   }
 
    _mesa_hash_table_insert(state->mat_var_to_slice_info, var, info);
-   _mesa_hash_table_insert(state->slice_var_to_slice_info, info->var, info);
 }
 
 bool
