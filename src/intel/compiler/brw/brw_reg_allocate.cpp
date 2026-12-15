@@ -570,6 +570,7 @@ brw_inst_has_source_and_destination_hazard(const struct intel_device_info *devin
       return inst->exec_size > 8 * reg_unit(devinfo) ||
              (brw_type_size_bytes(inst->src[src].type) > 4 && !devinfo->has_64bit_int);
    case SHADER_OPCODE_SHUFFLE:
+   case SHADER_OPCODE_MOV_INDIRECT:
       /* This instruction returns an arbitrary channel from the source and
        * gets split into smaller instructions in the generator.  It's possible
        * that one of the instructions will read from a channel corresponding

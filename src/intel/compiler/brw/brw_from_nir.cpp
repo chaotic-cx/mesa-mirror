@@ -4170,6 +4170,18 @@ brw_workgroup_size(brw_shader &s)
           s.nir->info.workgroup_size[2];
 }
 
+/* Return a dense, non-scalar VGRF, materializing the source if necessary. */
+static brw_reg
+move_to_vgrf_if_needed(const brw_builder &bld, const brw_reg &src,
+                       unsigned num_components)
+{
+   if (src.file == VGRF && src.is_contiguous() && !src.is_scalar &&
+       !src.abs && !src.negate)
+      return src;
+
+   return bld.move_to_vgrf(src, num_components);
+}
+
 static void
 brw_from_nir_emit_cs_intrinsic(nir_to_brw_state &ntb,
                          nir_intrinsic_instr *instr)
@@ -4301,6 +4313,35 @@ brw_from_nir_emit_cs_intrinsic(nir_to_brw_state &ntb,
       if (!ntb.s.compiler->lower_dpas)
          s.info.wg.uses_systolic = true;
 
+      break;
+   }
+
+   case nir_intrinsic_shuffle_intel: {
+      const unsigned num_comps = nir_src_num_components(instr->src[0]);
+      assert(num_comps == 1 ||
+             bld.dispatch_width() == ntb.s.nir->info.api_subgroup_size);
+      assert(instr->def.bit_size == 32);
+      assert(nir_src_bit_size(instr->src[1]) == 16);
+      const unsigned tile_size_bytes = num_comps * bld.dispatch_width() * 4;
+      if (nir_src_is_const(instr->src[1])) {
+         const unsigned off = nir_src_as_uint(instr->src[1]);
+         const unsigned clamped =
+            off + 4 <= tile_size_bytes && off % 4 == 0 ? off : 0;
+         const unsigned comp = (clamped / 4) / bld.dispatch_width();
+         const unsigned lane = (clamped / 4) % bld.dispatch_width();
+         const brw_reg src =
+            retype(get_nir_src(ntb, instr->src[0], comp), BRW_TYPE_UD);
+         bld.MOV(retype(dest, BRW_TYPE_UD), component(src, lane));
+      } else {
+         const brw_reg src = move_to_vgrf_if_needed(
+            bld.exec_all(),
+            retype(get_nir_src(ntb, instr->src[0], -1), BRW_TYPE_UD),
+            num_comps);
+         const brw_reg off = retype(get_nir_src(ntb, instr->src[1], 0),
+                                    BRW_TYPE_UW);
+         bld.emit(SHADER_OPCODE_MOV_INDIRECT, retype(dest, BRW_TYPE_UD),
+                  src, off, brw_imm_ud(tile_size_bytes));
+      }
       break;
    }
 

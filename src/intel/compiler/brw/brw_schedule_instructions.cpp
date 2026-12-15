@@ -1145,6 +1145,7 @@ has_cross_lane_access(const brw_inst *inst)
    if (inst->opcode == SHADER_OPCODE_BROADCAST ||
        inst->opcode == SHADER_OPCODE_CLUSTER_BROADCAST ||
        inst->opcode == SHADER_OPCODE_SHUFFLE ||
+       inst->opcode == SHADER_OPCODE_MOV_INDIRECT ||
        inst->opcode == FS_OPCODE_LOAD_LIVE_CHANNELS ||
        inst->opcode == SHADER_OPCODE_LOAD_LIVE_CHANNELS ||
        inst->opcode == SHADER_OPCODE_FIND_LAST_LIVE_CHANNEL ||

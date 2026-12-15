@@ -470,7 +470,8 @@ brw_generator::generate_mov_indirect(brw_inst *inst,
                                      struct brw_reg reg,
                                      struct brw_reg indirect_byte_offset)
 {
-   assert(indirect_byte_offset.type == BRW_TYPE_UD);
+   assert(indirect_byte_offset.type == BRW_TYPE_UD ||
+          indirect_byte_offset.type == BRW_TYPE_UW);
    assert(indirect_byte_offset.file == FIXED_GRF);
    assert(!reg.abs && !reg.negate);
    assert(brw_type_is_uint(reg.type));
@@ -506,10 +507,12 @@ brw_generator::generate_mov_indirect(brw_inst *inst,
       /* The destination stride of an instruction (in bytes) must be greater
        * than or equal to the size of the rest of the instruction.  Since the
        * address register is of type UW, we can't use a D-type instruction.
-       * In order to get around this, re retype to UW and use a stride.
+       * In order to get around this, retype to UW and use a stride.
        */
-      indirect_byte_offset =
-         retype(spread(indirect_byte_offset, 2), BRW_TYPE_UW);
+      if (brw_type_size_bytes(indirect_byte_offset.type) == 4) {
+         indirect_byte_offset =
+            retype(spread(indirect_byte_offset, 2), BRW_TYPE_UW);
+      }
 
       /* There are a number of reasons why we don't use the base offset here.
        * One reason is that the field is only 9 bits which means we can only
