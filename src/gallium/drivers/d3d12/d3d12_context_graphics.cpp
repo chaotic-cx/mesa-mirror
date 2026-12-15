@@ -2293,30 +2293,42 @@ d3d12_get_timestamp(struct pipe_context *pctx)
 void
 d3d12_rebind_buffer(struct d3d12_context *ctx, struct d3d12_resource *res)
 {
-   if (res->base.b.bind & PIPE_BIND_VERTEX_BUFFER) {
-      for (unsigned i = 0; i < ctx->num_vbs; ++i) {
-         struct pipe_vertex_buffer *buf = &ctx->vbs[i];
+   for (unsigned i = 0; i < ctx->num_vbs; ++i) {
+      struct pipe_vertex_buffer *buf = &ctx->vbs[i];
 
-         if (!buf->is_user_buffer && &res->base.b == buf->buffer.resource) {
-            ctx->vbvs[i].BufferLocation = d3d12_resource_gpu_virtual_address(res) + buf->buffer_offset;
-            ctx->state_dirty |= D3D12_DIRTY_VERTEX_BUFFERS;
-         }
+      if (!buf->is_user_buffer && buf->buffer.resource &&
+          (!res || &res->base.b == buf->buffer.resource)) {
+         struct d3d12_resource *buf_res = d3d12_resource(buf->buffer.resource);
+         ctx->vbvs[i].BufferLocation =
+            d3d12_resource_gpu_virtual_address(buf_res) + buf->buffer_offset;
+         ctx->state_dirty |= D3D12_DIRTY_VERTEX_BUFFERS;
       }
    }
 
-   if (res->base.b.bind & PIPE_BIND_STREAM_OUTPUT) {
-      for (unsigned i = 0; i < ctx->gfx_pipeline_state.num_so_targets; ++i) {
-         struct d3d12_stream_output_target *target = (struct d3d12_stream_output_target *)ctx->so_targets[i];
-         assert(!target || target->fill_buffer != &res->base.b);
-         if (target && target->base.buffer == &res->base.b) {
-            fill_stream_output_buffer_view(&ctx->so_buffer_views[i], target);
-            ctx->state_dirty |= D3D12_DIRTY_STREAM_OUTPUT;
-         }
+   for (unsigned i = 0; i < ctx->gfx_pipeline_state.num_so_targets; ++i) {
+      struct d3d12_stream_output_target *target =
+         (struct d3d12_stream_output_target *)ctx->so_targets[i];
+      assert(!res || !target || target->fill_buffer != &res->base.b);
+      if (target && (!res || target->base.buffer == &res->base.b)) {
+         fill_stream_output_buffer_view(&ctx->so_buffer_views[i], target);
+         ctx->state_dirty |= D3D12_DIRTY_STREAM_OUTPUT;
+      }
 
-         assert(!ctx->fake_so_targets[i] || ctx->fake_so_targets[i]->buffer != &res->base.b);
+      assert(!res || !ctx->fake_so_targets[i] ||
+             ctx->fake_so_targets[i]->buffer != &res->base.b);
+   }
+
+   ctx->state_dirty |= D3D12_DIRTY_INDEX_BUFFER;
+   if (res) {
+      d3d12_invalidate_context_bindings(ctx, res);
+   } else {
+      for (unsigned i = 0; i < MESA_SHADER_STAGES; ++i) {
+         ctx->shader_dirty[i] |= D3D12_SHADER_DIRTY_CONSTBUF |
+                                 D3D12_SHADER_DIRTY_SAMPLER_VIEWS |
+                                 D3D12_SHADER_DIRTY_SSBO |
+                                 D3D12_SHADER_DIRTY_IMAGE;
       }
    }
-   d3d12_invalidate_context_bindings(ctx, res);
 }
 
 static void
