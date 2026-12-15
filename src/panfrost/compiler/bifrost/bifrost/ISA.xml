@@ -3704,6 +3704,62 @@
     <src start="6" mask="0xf7"/>
   </ins>
 
+  <ins name="DELTA_X.f32" mask="0x7ffff8" exact="0x701760" unit="fma">
+    <src start="0" mask="0xfb"/>
+  </ins>
+
+  <ins name="DELTA_Y.f32" mask="0xffff8" exact="0x3d768" unit="add">
+    <src start="0" mask="0xf7"/>
+  </ins>
+
+  <ins name="DAVG_X.f32" mask="0xffff8" exact="0x3d770" unit="add">
+    <src start="0" mask="0xf7"/>
+  </ins>
+
+  <ins name="DAVG_Y.f32" mask="0x7ffff8" exact="0x701778" unit="fma">
+    <src start="0" mask="0xfb"/>
+  </ins>
+
+  <ins name="DELTA_X.v2f16" mask="0x7fffc8" exact="0x701780" unit="fma">
+    <src start="0" mask="0xfb"/>
+    <mod name="swz0" start="4" size="2" default="h01">
+      <opt>h00</opt>
+      <opt>h10</opt>
+      <opt>h01</opt>
+      <opt>h11</opt>
+    </mod>
+  </ins>
+
+  <ins name="DELTA_Y.v2f16" mask="0xfffc8" exact="0x3d788" unit="add">
+    <src start="0" mask="0xf7"/>
+    <mod name="swz0" start="4" size="2" default="h01">
+      <opt>h00</opt>
+      <opt>h10</opt>
+      <opt>h01</opt>
+      <opt>h11</opt>
+    </mod>
+  </ins>
+
+  <ins name="DAVG_X.v2f16" mask="0xfffc8" exact="0x3d7c0" unit="add">
+    <src start="0" mask="0xf7"/>
+    <mod name="swz0" start="4" size="2" default="h01">
+      <opt>h00</opt>
+      <opt>h10</opt>
+      <opt>h01</opt>
+      <opt>h11</opt>
+    </mod>
+  </ins>
+
+  <ins name="DAVG_Y.v2f16" mask="0x7fffc8" exact="0x7017c8" unit="fma">
+    <src start="0" mask="0xfb"/>
+    <mod name="swz0" start="4" size="2" default="h01">
+      <opt>h00</opt>
+      <opt>h10</opt>
+      <opt>h01</opt>
+      <opt>h11</opt>
+    </mod>
+  </ins>
+
   <ins name="CLPER_OLD.i32" mask="0xfffc0" exact="0x3f0c0" unit="add">
     <src start="0" mask="0x7"/>
     <src start="3"/>

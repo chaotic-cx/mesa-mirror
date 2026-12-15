@@ -818,6 +818,12 @@ bi_reads_t(bi_instr *ins, unsigned src)
    case BI_OPCODE_JUMP:
       return false;
 
+   case BI_OPCODE_DELTA_Y_F32:
+   case BI_OPCODE_DELTA_Y_V2F16:
+   case BI_OPCODE_DAVG_X_F32:
+   case BI_OPCODE_DAVG_X_V2F16:
+      return false;
+
    /* Else, just check if we can read any temps */
    default:
       return bi_reads_temps(ins, src);

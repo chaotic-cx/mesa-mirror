@@ -87,6 +87,14 @@ bi_instr_uses_helpers(bi_instr *I)
    case BI_OPCODE_WMASK:
       /* Helpers are needed to implement voting in fragment shaders. */
       return true;
+   case BI_OPCODE_DELTA_X_F32:
+   case BI_OPCODE_DELTA_Y_F32:
+   case BI_OPCODE_DELTA_X_V2F16:
+   case BI_OPCODE_DELTA_Y_V2F16:
+   case BI_OPCODE_DAVG_X_F32:
+   case BI_OPCODE_DAVG_Y_F32:
+   case BI_OPCODE_DAVG_X_V2F16:
+   case BI_OPCODE_DAVG_Y_V2F16:
    case BI_OPCODE_CLPER_I32:
    case BI_OPCODE_CLPER_OLD_I32:
       /* Fragment shaders require helpers to implement derivatives.
