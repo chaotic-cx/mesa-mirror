@@ -25,7 +25,7 @@ use compiler::bindings::shader_info__bindgen_ty_1__bindgen_ty_5 as shader_info_t
 fn init_info_from_nir(
     nak: &nak_compiler,
     nir: &nir_shader,
-    has_task_shader: bool,
+    mesh_key: Option<&nak_mesh_key>,
 ) -> ShaderInfo {
     let tess_common =
         |info_tess: &shader_info_tess| TesselationCommonShaderInfo {
@@ -160,7 +160,7 @@ fn init_info_from_nir(
                 let info_mesh = unsafe { &nir.info.__bindgen_anon_1.mesh };
 
                 ShaderStageInfo::Mesh(MeshShaderInfo {
-                    has_task_shader,
+                    has_task_shader: mesh_key.unwrap().has_task_shader,
                     has_gs_sph: false,
                     primitive_io: VtgIoInfo {
                         sysvals_in: SysValInfo::default(),
@@ -411,12 +411,12 @@ impl<'a> ShaderFromNir<'a> {
         nak: &nak_compiler,
         nir: &'a nir_shader,
         sm: &'a ShaderModelInfo,
-        has_task_shader: bool,
+        mesh_key: Option<&nak_mesh_key>,
     ) -> Self {
         Self {
             nir: nir,
             sm: sm,
-            info: init_info_from_nir(nak, nir, has_task_shader),
+            info: init_info_from_nir(nak, nir, mesh_key),
             float_ctl: ShaderFloatControls::from_nir(nir),
             cfg: CFGBuilder::new(),
             label_alloc: LabelAllocator::new(),
@@ -4756,7 +4756,7 @@ pub fn nak_shader_from_nir<'a>(
     nak: &nak_compiler,
     ns: &'a nir_shader,
     sm: &'a ShaderModelInfo,
-    has_task_shader: bool,
+    mesh_key: Option<&nak_mesh_key>,
 ) -> Shader<'a> {
-    ShaderFromNir::new(nak, ns, sm, has_task_shader).parse_shader()
+    ShaderFromNir::new(nak, ns, sm, mesh_key).parse_shader()
 }

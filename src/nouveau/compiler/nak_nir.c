@@ -1634,7 +1634,7 @@ nak_postprocess_nir(nir_shader *nir,
                     const struct nak_compiler *nak,
                     nir_variable_mode robust2_modes,
                     const struct nak_fs_key *fs_key,
-                    bool has_task_shader)
+                    const struct nak_mesh_key *mesh_key)
 {
    assert(nir->info.io_lowered);
 
@@ -1780,7 +1780,7 @@ nak_postprocess_nir(nir_shader *nir,
          .nak = nak,
          .max_vertices_out = nir->info.mesh.max_vertices_out,
          .max_primitives_out = nir->info.mesh.max_primitives_out,
-         .has_task_shader = has_task_shader,
+         .has_task_shader = mesh_key->has_task_shader,
       };
       OPT(nir, nak_nir_gather_mesh_outputs, &ctx);
       OPT(nir, nak_nir_lower_mesh_intrinsics, &ctx);

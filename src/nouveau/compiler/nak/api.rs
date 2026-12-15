@@ -502,21 +502,16 @@ fn nak_compile_shader_internal(
     nak: *const nak_compiler,
     robust2_modes: nir_variable_mode,
     fs_key: *const nak_fs_key,
-    has_task_shader: bool,
+    mesh_key: *const nak_mesh_key,
 ) -> *mut nak_shader_bin {
-    unsafe {
-        nak_postprocess_nir(nir, nak, robust2_modes, fs_key, has_task_shader)
-    };
+    unsafe { nak_postprocess_nir(nir, nak, robust2_modes, fs_key, mesh_key) };
     let nak = unsafe { &*nak };
     let nir = unsafe { &*nir };
-    let fs_key = if fs_key.is_null() {
-        None
-    } else {
-        Some(unsafe { &*fs_key })
-    };
+    let fs_key = unsafe { fs_key.as_ref() };
+    let mesh_key = unsafe { mesh_key.as_ref() };
 
     let sm = ShaderModelInfo::new(nak.sm, nak.warps_per_sm);
-    let mut s = nak_shader_from_nir(nak, nir, &sm, has_task_shader);
+    let mut s = nak_shader_from_nir(nak, nir, &sm, mesh_key);
 
     if DEBUG.print() {
         eprintln!("NAK IR:\n{}", &s);
@@ -571,7 +566,7 @@ pub extern "C" fn nak_compile_shader(
     nak: *const nak_compiler,
     robust2_modes: nir_variable_mode,
     fs_key: *const nak_fs_key,
-    has_task_shader: bool,
+    mesh_key: *const nak_mesh_key,
 ) -> *mut nak_shader_bin {
     let compile = || {
         nak_compile_shader_internal(
@@ -580,7 +575,7 @@ pub extern "C" fn nak_compile_shader(
             nak,
             robust2_modes,
             fs_key,
-            has_task_shader,
+            mesh_key,
         )
     };
     if DEBUG.panic() {

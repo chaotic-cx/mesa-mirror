@@ -561,19 +561,16 @@ nvk_shader_dump(struct nvk_shader *shader)
 
 static VkResult
 nvk_compile_nir(struct nvk_device *dev, nir_shader *nir,
-                VkShaderCreateFlagsEXT shader_flags,
                 VkShaderCreateFlagsMESA internal_flags,
                 const struct vk_pipeline_robustness_state *rs,
                 const struct nak_fs_key *fs_key,
+                const struct nak_mesh_key *mesh_key,
                 struct nvk_shader *shader)
 {
    const struct nvk_physical_device *pdev = nvk_device_physical(dev);
 
    const bool dump_asm =
       internal_flags & VK_SHADER_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_MESA;
-
-   const bool has_task_shader =
-      (shader_flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT) == 0;
 
    nir_variable_mode robust2_modes = 0;
    if (rs->uniform_buffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2_EXT)
@@ -582,7 +579,7 @@ nvk_compile_nir(struct nvk_device *dev, nir_shader *nir,
       robust2_modes |= nir_var_mem_ssbo;
 
    shader->nak = nak_compile_shader(nir, dump_asm, pdev->nak,
-                                    robust2_modes, fs_key, has_task_shader);
+                                    robust2_modes, fs_key, mesh_key);
    if (!shader->nak)
       return vk_errorf(pdev, VK_ERROR_UNKNOWN, "Internal compiler error in NAK");
 
@@ -1161,9 +1158,17 @@ nvk_compile_shader(struct nvk_device *dev,
       fs_key = &fs_key_tmp;
    }
 
-   result = nvk_compile_nir(dev, nir, info->flags, info->internal_flags,
-                            info->robustness,
-                            fs_key, shader);
+   struct nak_mesh_key mesh_key_tmp, *mesh_key = NULL;
+   if (nir->info.stage == MESA_SHADER_MESH) {
+      mesh_key_tmp = (struct nak_mesh_key) {
+         .has_task_shader =
+            !(info->flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT),
+      };
+      mesh_key = &mesh_key_tmp;
+   }
+
+   result = nvk_compile_nir(dev, nir, info->internal_flags, info->robustness,
+                            fs_key, mesh_key, shader);
    ralloc_free(nir);
    if (result != VK_SUCCESS) {
       nvk_shader_destroy(&dev->vk, &shader->vk, pAllocator);

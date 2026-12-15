@@ -49,6 +49,7 @@ struct nak_sample_mask {
 static_assert(sizeof(struct nak_sample_mask) == 2,
               "This struct has no holes");
 
+/* Fragment shader compilation key */
 PRAGMA_DIAGNOSTIC_PUSH
 PRAGMA_DIAGNOSTIC_ERROR(-Wpadded)
 struct nak_fs_key {
@@ -64,6 +65,15 @@ struct nak_fs_key {
 };
 PRAGMA_DIAGNOSTIC_POP
 static_assert(sizeof(struct nak_fs_key) == 4, "This struct has no holes");
+
+/* Mesh shader compilation key */
+PRAGMA_DIAGNOSTIC_PUSH
+PRAGMA_DIAGNOSTIC_ERROR(-Wpadded)
+struct nak_mesh_key {
+   bool has_task_shader;
+};
+PRAGMA_DIAGNOSTIC_POP
+static_assert(sizeof(struct nak_mesh_key) == 1, "This struct has no holes");
 
 struct nak_constant_offset_info {
    /**
@@ -113,7 +123,7 @@ void nak_lower_nir_before_linking(nir_shader *nir, const struct nak_compiler *na
 void nak_postprocess_nir(nir_shader *nir, const struct nak_compiler *nak,
                          nir_variable_mode robust2_modes,
                          const struct nak_fs_key *fs_key,
-                         bool has_task_shader);
+                         const struct nak_mesh_key *mesh_key);
 
 enum ENUM_PACKED nak_ts_domain {
    NAK_TS_DOMAIN_ISOLINE = 0,
@@ -294,7 +304,7 @@ nak_compile_shader(nir_shader *nir, bool dump_asm,
                    const struct nak_compiler *nak,
                    nir_variable_mode robust2_modes,
                    const struct nak_fs_key *fs_key,
-                   bool has_task_shader);
+                   const struct nak_mesh_key *mesh_key);
 
 struct nak_qmd_cbuf {
    uint32_t index;
