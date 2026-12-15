@@ -66,15 +66,13 @@ TEMPLATE = """
         reg_file = "GPR"
     if not op.types:
         continue
-    # Ignore the lane index when determining the type of a shuffle
-    infer_operands = operands[0:-1] if op.name == "shuffle" else operands
 %>
 static inline jay_inst *
 _jay_${OPCODE}(${signature(op, with_types = True)})
 {
 % if infer_type(op):
    enum jay_type t = jay_num_values(dst) == 2 ? JAY_TYPE_U64 :
-                     ${" && ".join([f"(jay_is_flag({x}) || jay_is_imm({x}))" for x in infer_operands])}
+                     ${" && ".join([f"(jay_is_flag({x}) || jay_is_imm({x}))" for x in operands])}
                      ? JAY_TYPE_U1 : JAY_TYPE_U32;
 % elif multi_type:
    type_assert(${OPCODE}, 0
