@@ -359,7 +359,7 @@ aco_is_gpu_supported(const struct radeon_info* info)
    case GFX6:
    case GFX7:
    case GFX8: return true;
-   case GFX9: return info->has_graphics; /* no CDNA support */
+   case GFX9: return info->has_graphics || info->family == CHIP_MI100; /* MI100 is the only supported CDNA */
    case GFX10:
    case GFX10_3:
    case GFX11:
