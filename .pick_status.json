@@ -334,7 +334,7 @@
         "description": "pvr: fix occlusion query indices for multivew",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a1002a6673bc77b279a79c8223c13db00be6a142",
         "notes": null
