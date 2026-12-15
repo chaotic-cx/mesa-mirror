@@ -5024,7 +5024,7 @@
         "description": "d3d12: Rebind buffers across contexts after replace_buffer_storage",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
         "notes": null
