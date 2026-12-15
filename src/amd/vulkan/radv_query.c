@@ -2743,8 +2743,6 @@ radv_CmdWriteAccelerationStructuresPropertiesKHR(VkCommandBuffer commandBuffer, 
 
    radv_emit_cache_flush(cmd_buffer, false);
 
-   ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, 6 * accelerationStructureCount);
-
    for (uint32_t i = 0; i < accelerationStructureCount; ++i) {
       VK_FROM_HANDLE(vk_acceleration_structure, accel_struct, pAccelerationStructures[i]);
       uint64_t va = vk_acceleration_structure_get_va(accel_struct);
@@ -2766,11 +2764,13 @@ radv_CmdWriteAccelerationStructuresPropertiesKHR(VkCommandBuffer commandBuffer, 
          UNREACHABLE("Unhandle accel struct query type.");
       }
 
+      ASSERTED unsigned cdw_max = radeon_check_space(device->ws, cs->b, 6);
+
       ac_emit_cp_copy_data(cs->b, COPY_DATA_SRC_MEM, COPY_DATA_DST_MEM, va, query_va,
                            AC_CP_COPY_DATA_WR_CONFIRM | AC_CP_COPY_DATA_COUNT_SEL, false);
 
+      assert(cs->b->cdw <= cdw_max);
+
       query_va += pool->stride;
    }
-
-   assert(cs->b->cdw <= cdw_max);
 }
