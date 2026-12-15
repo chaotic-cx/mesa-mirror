@@ -52,10 +52,13 @@
  * using the single-tile slice layout described above.
  */
 
+#include <string.h>
+
 #include "intel_nir.h"
 #include "compiler/nir/nir_builder.h"
 #include "intel/dev/intel_device_info.h"
 #include "nir_deref.h"
+#include "util/set.h"
 
 
 /* Number of 32-bit components in a per-invocation slice for a cmat or
@@ -162,6 +165,15 @@ intel_nir_cmat_tile(const struct intel_device_info *devinfo,
    return tile;
 }
 
+struct cmat_matmul_fusion {
+   nir_intrinsic_instr *store;
+};
+
+struct cmat_clone_def_state {
+   nir_builder *b;
+   struct hash_table *remap;
+};
+
 typedef struct {
    /* Vector type that holds the elements packed for a single tile. */
    const glsl_type *type;
@@ -196,6 +208,9 @@ struct lower_cmat_state {
    struct hash_table *slice_var_to_slice_info;
 
    struct hash_table *mat_var_to_slice_info;
+
+   struct set *instrs_to_delete;
+   struct hash_table *matmul_fusions;
 
    unsigned subgroup_size;
 
@@ -377,22 +392,28 @@ init_slice_info(struct lower_cmat_state *state,
    info->packing_factor = packing_factor;
 }
 
-static void
-lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
+static nir_def *
+lower_one_tile_load_store(nir_builder *b, bool load,
+                          unsigned matrix_layout,
+                          nir_def *stride_src,
                           struct lower_cmat_state *state,
                           const slice_info *info,
                           nir_deref_instr *tile_slice,
                           nir_deref_instr *pointer,
-                          unsigned tile_base_row, unsigned tile_base_col)
+                          nir_def *tile_base_row,
+                          nir_def *tile_base_col,
+                          enum gl_access_qualifier access,
+                          nir_def *store_value)
 {
-   const bool load = intrin->intrinsic == nir_intrinsic_cmat_load;
    const struct glsl_cmat_description desc = info->tile;
-   const enum gl_access_qualifier access = nir_intrinsic_access(intrin);
 
    nir_def *results[NIR_MAX_VEC_COMPONENTS];
    const unsigned num_components = glsl_get_vector_elements(info->type);
    const unsigned ptr_comp_width = glsl_get_bit_size(pointer->type);
    const unsigned ptr_num_comps = glsl_get_vector_elements(pointer->type);
+   nir_def *store_vec = store_value;
+   if (!load && !store_vec)
+      store_vec = nir_load_deref(b, tile_slice);
 
    /* The stride is given in number of elements of the pointed type, which
     * doesn't necessarily match the matrix element type, so we need to adjust
@@ -400,7 +421,7 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
     */
    nir_def *stride = nir_udiv_imm(b,
                                   nir_imul_imm(b,
-                                               intrin->src[2].ssa,
+                                               stride_src,
                                                ptr_comp_width * ptr_num_comps),
                                   glsl_base_type_get_bit_size(desc.element_type));
 
@@ -418,7 +439,7 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
    nir_def *i_stride;
 
    const bool memory_layout_matches_register_layout =
-      (nir_intrinsic_matrix_layout(intrin) == GLSL_MATRIX_LAYOUT_ROW_MAJOR) ==
+      (matrix_layout == GLSL_MATRIX_LAYOUT_ROW_MAJOR) ==
       (desc.use != GLSL_CMAT_USE_B);
 
    if (memory_layout_matches_register_layout) {
@@ -442,7 +463,7 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
    nir_def *base_offset;
    nir_def *i_step;
 
-   if (nir_intrinsic_matrix_layout(intrin) == GLSL_MATRIX_LAYOUT_ROW_MAJOR) {
+   if (matrix_layout == GLSL_MATRIX_LAYOUT_ROW_MAJOR) {
       base_offset = nir_iadd(b,
                              nir_imul(b,
                                       invocation_div_cols,
@@ -451,23 +472,23 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
 
       if (desc.use != GLSL_CMAT_USE_B) {
          /* non-B + row-major memory (matches): packed-dword units. */
-         if (tile_base_row != 0) {
+         if (tile_base_row) {
             base_offset = nir_iadd(b, base_offset,
-               nir_imul(b, nir_imm_int(b, tile_base_row), i_stride));
+                                   nir_imul(b, tile_base_row, i_stride));
          }
-         if (tile_base_col != 0) {
-            base_offset = nir_iadd_imm(b, base_offset,
-                                       tile_base_col / info->packing_factor);
+         if (tile_base_col) {
+            base_offset = nir_iadd(b, base_offset,
+                                   nir_udiv_imm(b, tile_base_col,
+                                                info->packing_factor));
          }
       } else {
          /* B + row-major memory (mismatch): element units. */
-         if (tile_base_row != 0) {
+         if (tile_base_row) {
             base_offset = nir_iadd(b, base_offset,
-               nir_imul(b, nir_imm_int(b, tile_base_row), stride));
+                                   nir_imul(b, tile_base_row, stride));
          }
-         if (tile_base_col != 0) {
-            base_offset = nir_iadd_imm(b, base_offset, tile_base_col);
-         }
+         if (tile_base_col)
+            base_offset = nir_iadd(b, base_offset, tile_base_col);
       }
 
       i_step = nir_imul_imm(b, i_stride, state->subgroup_size / cols);
@@ -480,23 +501,23 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
 
       if (desc.use == GLSL_CMAT_USE_B) {
          /* B + col-major memory (matches): packed-dword units. */
-         if (tile_base_col != 0) {
+         if (tile_base_col) {
             base_offset = nir_iadd(b, base_offset,
-               nir_imul(b, nir_imm_int(b, tile_base_col), i_stride));
+                                   nir_imul(b, tile_base_col, i_stride));
          }
-         if (tile_base_row != 0) {
-            base_offset = nir_iadd_imm(b, base_offset,
-                                       tile_base_row / info->packing_factor);
+         if (tile_base_row) {
+            base_offset = nir_iadd(b, base_offset,
+                                   nir_udiv_imm(b, tile_base_row,
+                                                info->packing_factor));
          }
       } else {
          /* non-B + col-major memory (mismatch): element units. */
-         if (tile_base_col != 0) {
+         if (tile_base_col) {
             base_offset = nir_iadd(b, base_offset,
-               nir_imul(b, nir_imm_int(b, tile_base_col), stride));
+                                   nir_imul(b, tile_base_col, stride));
          }
-         if (tile_base_row != 0) {
-            base_offset = nir_iadd_imm(b, base_offset, tile_base_row);
-         }
+         if (tile_base_row)
+            base_offset = nir_iadd(b, base_offset, tile_base_row);
       }
 
       i_step = nir_imm_int(b, state->subgroup_size / cols);
@@ -524,7 +545,7 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
          if (load) {
             results[i] = nir_load_deref_with_access(b, memory_deref, access);
          } else {
-            nir_def *src = nir_channel(b, nir_load_deref(b, tile_slice), i);
+            nir_def *src = nir_channel(b, store_vec, i);
             nir_store_deref_with_access(b, memory_deref, src, 0x1, access);
          }
       }
@@ -554,7 +575,7 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
             if (load) {
                v[j] = nir_load_deref_with_access(b, memory_deref, access);
             } else {
-               nir_def *src = nir_channel(b, nir_load_deref(b, tile_slice), i);
+               nir_def *src = nir_channel(b, store_vec, i);
 
                nir_def *v =
                   nir_channel(b, nir_unpack_bits(b, src, element_bits), j);
@@ -570,9 +591,16 @@ lower_one_tile_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
       }
    }
 
-   if (load)
-      nir_store_deref(b, tile_slice, nir_vec(b, results, num_components),
-                      nir_component_mask(num_components));
+   if (load) {
+      nir_def *result = nir_vec(b, results, num_components);
+      if (tile_slice) {
+         nir_store_deref(b, tile_slice, result,
+                         nir_component_mask(num_components));
+      }
+      return result;
+   }
+
+   return NULL;
 }
 
 static void
@@ -586,17 +614,22 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
    nir_deref_instr *slice = nir_src_as_deref(intrin->src[mat_src]);
    const slice_info *info = get_slice_info(state, slice);
    nir_deref_instr *pointer = nir_src_as_deref(intrin->src[ptr_src]);
+   const unsigned layout = nir_intrinsic_matrix_layout(intrin);
+   const enum gl_access_qualifier access = nir_intrinsic_access(intrin);
 
    for (unsigned mi = 0; mi < info->num_row_tiles; mi++) {
       for (unsigned ni = 0; ni < info->num_col_tiles; ni++) {
-         const unsigned tile_base_row = mi * info->tile.rows;
-         const unsigned tile_base_col = ni * info->tile.cols;
+         nir_def *tile_base_row =
+            mi ? nir_imm_int(b, mi * info->tile.rows) : NULL;
+         nir_def *tile_base_col =
+            ni ? nir_imm_int(b, ni * info->tile.cols) : NULL;
          const unsigned tile_idx = tile_slice_index(info, mi, ni);
          nir_deref_instr *tile_slice =
             build_tile_array_deref(b, state, slice, tile_idx);
 
-         lower_one_tile_load_store(b, intrin, state, info, tile_slice,
-                                   pointer, tile_base_row, tile_base_col);
+         lower_one_tile_load_store(b, load, layout, intrin->src[2].ssa, state,
+                                   info, tile_slice, pointer,
+                                   tile_base_row, tile_base_col, access, NULL);
       }
    }
 }
@@ -1029,10 +1062,370 @@ lower_cmat_deref(nir_builder *b, nir_deref_instr *deref,
    }
 }
 
+#define INTEL_CMAT_MAX_COPY_CHAIN 16
+
+static bool
+instr_references_cmat_vars(nir_instr *instr,
+                           nir_variable **vars, unsigned num_vars);
+
+static nir_intrinsic_instr *
+find_following_cmat_store(struct lower_cmat_state *state,
+                          nir_intrinsic_instr *muladd,
+                          nir_deref_instr *dst_slice,
+                          nir_intrinsic_instr **copies_out,
+                          unsigned *num_copies_out);
+
+static bool can_clone_instr_for_cmat_fusion(nir_instr *instr);
+
+struct cmat_remat_preflight {
+   struct hash_table *seen;
+};
+
+static bool
+can_rematerialize_def_for_cmat_fusion(struct cmat_remat_preflight *state,
+                                      nir_def *def);
+
+static bool
+can_rematerialize_src_for_cmat_fusion(nir_src *src, void *data)
+{
+   return !src->ssa ||
+          can_rematerialize_def_for_cmat_fusion(data, src->ssa);
+}
+
+static bool
+can_rematerialize_def_for_cmat_fusion(struct cmat_remat_preflight *state,
+                                      nir_def *def)
+{
+   if (_mesa_hash_table_search(state->seen, def))
+      return true;
+
+   nir_instr *instr = nir_def_instr(def);
+   if (!can_clone_instr_for_cmat_fusion(instr))
+      return false;
+
+   _mesa_hash_table_insert(state->seen, def, (void *)1);
+   return nir_foreach_src(instr, can_rematerialize_src_for_cmat_fusion, state);
+}
+
+static bool
+cmat_block_is_in_loop(nir_block *block)
+{
+   for (nir_cf_node *parent = block->cf_node.parent;
+        parent && parent->type != nir_cf_node_function;
+        parent = parent->parent) {
+      if (parent->type == nir_cf_node_loop)
+         return true;
+   }
+
+   return false;
+}
+
+static bool
+cmat_bitcast_layout_compatible(struct lower_cmat_state *state,
+                               nir_variable *dst_var, nir_variable *src_var)
+{
+   struct hash_entry *dst_entry =
+      _mesa_hash_table_search(state->mat_var_to_slice_info, dst_var);
+   struct hash_entry *src_entry =
+      _mesa_hash_table_search(state->mat_var_to_slice_info, src_var);
+   if (!dst_entry || !src_entry)
+      return false;
+
+   const slice_info *dst_info = dst_entry->data;
+   const slice_info *src_info = src_entry->data;
+   return dst_info->tile.use == src_info->tile.use &&
+          dst_info->tile.rows == src_info->tile.rows &&
+          dst_info->tile.cols == src_info->tile.cols &&
+          dst_info->full.rows == src_info->full.rows &&
+          dst_info->full.cols == src_info->full.cols &&
+          dst_info->packing_factor == src_info->packing_factor &&
+          glsl_base_type_get_bit_size(dst_info->tile.element_type) ==
+             glsl_base_type_get_bit_size(src_info->tile.element_type);
+}
+
+static void
+prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
+{
+   nir_foreach_function_impl(impl, shader) {
+      nir_foreach_block(block, impl) {
+         nir_foreach_instr(instr, block) {
+            if (instr->type != nir_instr_type_intrinsic)
+               continue;
+
+            nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);
+            if (intrin->intrinsic != nir_intrinsic_cmat_muladd)
+               continue;
+
+            nir_intrinsic_instr *store_copies[INTEL_CMAT_MAX_COPY_CHAIN];
+            unsigned num_store_copies;
+            nir_intrinsic_instr *store =
+               find_following_cmat_store(
+                  state, intrin, nir_src_as_deref(intrin->src[0]),
+                  store_copies, &num_store_copies);
+            if (!store)
+               continue;
+
+            struct cmat_remat_preflight preflight = {
+               .seen = _mesa_pointer_hash_table_create(state->temp_ctx),
+            };
+            nir_deref_instr *store_pointer =
+               nir_src_as_deref(store->src[0]);
+            if (!can_rematerialize_def_for_cmat_fusion(
+                   &preflight, &store_pointer->def) ||
+                !can_rematerialize_def_for_cmat_fusion(
+                   &preflight, store->src[2].ssa))
+               continue;
+
+            struct cmat_matmul_fusion *fusion =
+               rzalloc(state->temp_ctx, struct cmat_matmul_fusion);
+            fusion->store = store;
+
+            assert(!_mesa_set_search(state->instrs_to_delete, &store->instr));
+            _mesa_set_add(state->instrs_to_delete, &store->instr);
+            for (unsigned c = 0; c < num_store_copies; c++)
+               _mesa_set_add(state->instrs_to_delete, &store_copies[c]->instr);
+
+            _mesa_hash_table_insert(state->matmul_fusions, intrin, fusion);
+         }
+      }
+   }
+}
+
+static nir_def *clone_def_for_cmat_fusion(struct cmat_clone_def_state *state,
+                                          nir_def *def);
+
+static bool
+clone_src_for_cmat_fusion(nir_src *src, void *data)
+{
+   if (src->ssa)
+      clone_def_for_cmat_fusion(data, src->ssa);
+
+   return true;
+}
+
+static bool
+can_clone_instr_for_cmat_fusion(nir_instr *instr)
+{
+   if (lower_cmat_filter(instr, NULL))
+      return false;
+
+   switch (instr->type) {
+   case nir_instr_type_load_const:
+   case nir_instr_type_undef:
+   case nir_instr_type_alu:
+   case nir_instr_type_deref:
+      return true;
+   case nir_instr_type_intrinsic:
+      return nir_instr_can_speculate(instr);
+   default:
+      return false;
+   }
+}
+
+static nir_def *
+clone_def_for_cmat_fusion(struct cmat_clone_def_state *state, nir_def *def)
+{
+   struct hash_entry *entry = _mesa_hash_table_search(state->remap, def);
+   if (entry)
+      return entry->data;
+
+   nir_instr *instr = nir_def_instr(def);
+
+   /* Callers must check with can_rematerialize_def_for_cmat_fusion() first. */
+   assert(can_clone_instr_for_cmat_fusion(instr));
+
+   nir_foreach_src(instr, clone_src_for_cmat_fusion, state);
+
+   nir_instr *clone = nir_instr_clone_deep(state->b->shader, instr,
+                                           state->remap);
+   nir_builder_instr_insert(state->b, clone);
+
+   return nir_instr_def(clone);
+}
+
+struct cmat_var_reference_state {
+   nir_variable **vars;
+   unsigned num_vars;
+};
+
+static bool
+src_does_not_reference_cmat_vars(nir_src *src, void *data)
+{
+   struct cmat_var_reference_state *state = data;
+
+   if (!src->ssa || !nir_def_is_deref(src->ssa))
+      return true;
+
+   nir_variable *var =
+      nir_deref_instr_get_variable(nir_src_as_deref(*src));
+   for (unsigned i = 0; i < state->num_vars; i++) {
+      if (state->vars[i] == var)
+         return false;
+   }
+
+   return true;
+}
+
+#define INTEL_CMAT_MAX_COPY_CHAIN 16
+
+static bool
+instr_references_cmat_vars(nir_instr *instr,
+                           nir_variable **vars, unsigned num_vars)
+{
+   struct cmat_var_reference_state state = {
+      .vars = vars,
+      .num_vars = num_vars,
+   };
+
+   return !nir_foreach_src(instr, src_does_not_reference_cmat_vars, &state);
+}
+
+static bool
+cmat_copy_chain_is_terminal(nir_intrinsic_instr *store,
+                            nir_variable **vars, unsigned num_vars)
+{
+   nir_block *store_block = store->instr.block;
+
+   /* Reject loop-contained chains rather than requiring reaching-definition
+    * analysis.
+    */
+   if (cmat_block_is_in_loop(store_block))
+      return false;
+
+   for (nir_instr *scan = nir_instr_next(&store->instr); scan;
+        scan = nir_instr_next(scan)) {
+      if (instr_references_cmat_vars(scan, vars, num_vars))
+         return false;
+   }
+
+   /* The fusion search only follows a straight-line chain in one block.  Be
+    * equally conservative about control flow: reject the chain if any of its
+    * variables is referenced in another block, even if that reference may
+    * precede the muladd.
+    */
+   nir_function_impl *impl =
+      nir_cf_node_get_function(&store_block->cf_node);
+   nir_foreach_block(block, impl) {
+      if (block == store_block)
+         continue;
+
+      nir_foreach_instr(instr, block) {
+         if (instr_references_cmat_vars(instr, vars, num_vars))
+            return false;
+      }
+   }
+
+   return true;
+}
+
+static nir_intrinsic_instr *
+find_following_cmat_store(struct lower_cmat_state *state,
+                          nir_intrinsic_instr *muladd,
+                          nir_deref_instr *dst_slice,
+                          nir_intrinsic_instr **copies_out,
+                          unsigned *num_copies_out)
+{
+   nir_deref_instr *current_slice = dst_slice;
+   nir_variable *current_var = nir_deref_instr_get_variable(dst_slice);
+   nir_intrinsic_instr *copies[INTEL_CMAT_MAX_COPY_CHAIN];
+   nir_variable *chain_vars[ARRAY_SIZE(copies) + 1];
+   unsigned num_copies = 0;
+   unsigned num_chain_vars = 1;
+
+   *num_copies_out = 0;
+
+   if (!current_var || current_var->data.mode != nir_var_function_temp ||
+       cmat_block_is_in_loop(muladd->instr.block))
+      return NULL;
+
+   chain_vars[0] = current_var;
+
+   for (nir_instr *scan = nir_instr_next(&muladd->instr); scan;
+        scan = nir_instr_next(scan)) {
+      if (scan->type == nir_instr_type_call ||
+          scan->type == nir_instr_type_cmat_call)
+         return NULL;
+
+      if (scan->type == nir_instr_type_intrinsic) {
+         nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(scan);
+         if (intrin->intrinsic == nir_intrinsic_cmat_copy ||
+             intrin->intrinsic == nir_intrinsic_cmat_bitcast) {
+            nir_deref_instr *copy_dst = nir_src_as_deref(intrin->src[0]);
+            nir_deref_instr *copy_src = nir_src_as_deref(intrin->src[1]);
+            if (nir_deref_instr_get_variable(copy_src) == current_var) {
+               if (!(nir_compare_derefs(copy_src, current_slice) &
+                     nir_derefs_equal_bit))
+                  return NULL;
+               if (num_copies >= ARRAY_SIZE(copies))
+                  return NULL;
+
+               nir_variable *next_var =
+                  nir_deref_instr_get_variable(copy_dst);
+               if (!next_var || next_var->data.mode != nir_var_function_temp)
+                  return NULL;
+               if (intrin->intrinsic == nir_intrinsic_cmat_bitcast &&
+                   !cmat_bitcast_layout_compatible(state, next_var,
+                                                   current_var))
+                  return NULL;
+
+               for (unsigned i = 0; i < num_chain_vars; i++) {
+                  if (chain_vars[i] == next_var)
+                     return NULL;
+               }
+
+               copies[num_copies++] = intrin;
+               chain_vars[num_chain_vars++] = next_var;
+               current_var = next_var;
+               current_slice = copy_dst;
+               continue;
+            }
+
+            if (nir_deref_instr_get_variable(copy_dst) == current_var)
+               return NULL;
+         }
+
+         if (intrin->intrinsic == nir_intrinsic_cmat_store) {
+            nir_deref_instr *store_slice = nir_src_as_deref(intrin->src[1]);
+            if (nir_deref_instr_get_variable(store_slice) == current_var &&
+                nir_intrinsic_matrix_layout(intrin) == GLSL_MATRIX_LAYOUT_ROW_MAJOR) {
+               if (!(nir_compare_derefs(store_slice, current_slice) &
+                     nir_derefs_equal_bit))
+                  return NULL;
+               /* Tile-store fusion splits and advances portions of the
+                * cooperative store, which is not valid for Volatile access.
+                */
+               if ((nir_intrinsic_access(intrin) & ACCESS_VOLATILE) ||
+                   !cmat_copy_chain_is_terminal(intrin, chain_vars,
+                                                num_chain_vars))
+                  return NULL;
+
+               memcpy(copies_out, copies, num_copies * sizeof(*copies));
+               *num_copies_out = num_copies;
+               return intrin;
+            }
+         }
+
+         if (!nir_intrinsic_can_reorder(intrin))
+            return NULL;
+      }
+
+      /* Once a variable version has been forwarded through a copy, any later
+       * reference to an earlier variable also makes the chain non-terminal.
+       */
+      if (instr_references_cmat_vars(scan, chain_vars, num_chain_vars))
+         return NULL;
+   }
+
+   return NULL;
+}
+
 static nir_def *
 lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
 {
    struct lower_cmat_state *state = _state;
+
+   if (_mesa_set_search(state->instrs_to_delete, instr))
+      return NULL;
 
    if (instr->type == nir_instr_type_deref) {
       nir_deref_instr *deref = lower_cmat_deref(b, nir_instr_as_deref(instr), state);
@@ -1117,6 +1510,36 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       ASSERTED const slice_info *B_info = get_slice_info(state, B_slice);
       ASSERTED const slice_info *C_info = get_slice_info(state, accum_slice);
 
+      struct hash_entry *fusion_entry =
+         _mesa_hash_table_search(state->matmul_fusions, intrin);
+      const struct cmat_matmul_fusion *fusion =
+         fusion_entry ? fusion_entry->data : NULL;
+      nir_intrinsic_instr *fused_store = fusion ? fusion->store : NULL;
+
+      nir_deref_instr *fused_store_pointer = NULL;
+      nir_def *fused_store_stride = NULL;
+      unsigned fused_store_layout = 0;
+      enum gl_access_qualifier fused_store_access = 0;
+      if (fused_store) {
+         struct hash_table *remap =
+            _mesa_pointer_hash_table_create(state->temp_ctx);
+         struct cmat_clone_def_state clone_state = {
+            .b = b,
+            .remap = remap,
+         };
+         nir_deref_instr *store_pointer =
+            nir_src_as_deref(fused_store->src[0]);
+         nir_def *cloned_pointer =
+            clone_def_for_cmat_fusion(&clone_state, &store_pointer->def);
+         fused_store_stride =
+            clone_def_for_cmat_fusion(&clone_state, fused_store->src[2].ssa);
+         assert(cloned_pointer && fused_store_stride);
+         fused_store_pointer =
+            nir_instr_as_deref(nir_def_instr(cloned_pointer));
+         fused_store_layout = nir_intrinsic_matrix_layout(fused_store);
+         fused_store_access = nir_intrinsic_access(fused_store);
+      }
+
       const unsigned num_components = glsl_get_vector_elements(dst_info->type);
 
       const nir_cmat_signed cmat_signed_mask =
@@ -1182,8 +1605,20 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
                   .repeat_count = 8);
             }
 
-            nir_store_deref(b, dst_tile, accum,
-                            nir_component_mask(num_components));
+            if (fused_store) {
+               nir_def *tile_base_row =
+                  mi ? nir_imm_int(b, mi * dst_info->tile.rows) : NULL;
+               nir_def *tile_base_col =
+                  ni ? nir_imm_int(b, ni * dst_info->tile.cols) : NULL;
+               lower_one_tile_load_store(b, false, fused_store_layout,
+                                         fused_store_stride, state, dst_info,
+                                         NULL, fused_store_pointer,
+                                         tile_base_row, tile_base_col,
+                                         fused_store_access, accum);
+            } else {
+               nir_store_deref(b, dst_tile, accum,
+                               nir_component_mask(num_components));
+            }
          }
       }
 
@@ -1433,6 +1868,8 @@ intel_nir_lower_cmat(nir_shader *shader,
       .shader = shader,
       .slice_var_to_slice_info = _mesa_pointer_hash_table_create(temp_ctx),
       .mat_var_to_slice_info = _mesa_pointer_hash_table_create(temp_ctx),
+      .instrs_to_delete = _mesa_pointer_set_create(temp_ctx),
+      .matmul_fusions = _mesa_pointer_hash_table_create(temp_ctx),
       .subgroup_size = subgroup_size,
       .devinfo = devinfo,
    };
@@ -1453,10 +1890,16 @@ intel_nir_lower_cmat(nir_shader *shader,
       }
    }
 
+   prepare_cmat_matmul_fusion(shader, &state);
+
    bool progress = nir_shader_lower_instructions(shader,
                                                  lower_cmat_filter,
                                                  lower_cmat_instr,
                                                  &state);
+
+   progress |= state.instrs_to_delete->entries > 0;
+   set_foreach(state.instrs_to_delete, entry)
+      nir_instr_free_and_dce((nir_instr *)entry->key);
 
    ralloc_free(temp_ctx);
 
