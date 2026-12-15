@@ -1,7 +1,7 @@
 # Manual test rules for using g33 in ondracka r300 farm.
 .ondracka-g33-test:
   extends:
-    - .ci-tron-x86_64-test-gl-manual  # use debian-build-x86_64 rather than debian-x86_64
+    - .ci-tron-x86_64-test-gl-manual-only  # use debian-build-x86_64 rather than debian-x86_64
     - .i915g-manual-rules
   variables:
     FDO_CI_CONCURRENT: 2

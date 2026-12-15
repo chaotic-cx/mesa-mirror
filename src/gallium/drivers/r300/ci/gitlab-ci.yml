@@ -18,21 +18,21 @@ include:
 
 .ondracka-rv530:
   extends:
-    - .ci-tron-x86_64-test-gl-manual  # use debian-build-x86_64 rather than debian-x86_64
+    - .ci-tron-x86_64-test-gl-manual-only  # use debian-build-x86_64 rather than debian-x86_64
     - .ondracka-generic
   variables:
     CI_TRON_DUT_SETUP_TAGS: radeon:codename:RV530
 
 .ondracka-rv380:
   extends:
-    - .ci-tron-x86_64-test-gl-manual  # use debian-build-x86_64 rather than debian-x86_64
+    - .ci-tron-x86_64-test-gl-manual-only  # use debian-build-x86_64 rather than debian-x86_64
     - .ondracka-generic
   variables:
     CI_TRON_DUT_SETUP_TAGS: radeon:codename:RV380
 
 r300-rv530-deqp-gles2-asan:
   extends:
-    - .ci-tron-x86_64-test-gl-asan-manual
+    - .ci-tron-x86_64-test-gl-asan-manual-only
     - .ondracka-generic
   variables:
     CI_TRON_DUT_SETUP_TAGS: radeon:codename:RV530
@@ -41,7 +41,7 @@ r300-rv530-deqp-gles2-asan:
 
 r300-rv380-deqp-gles2-asan:
   extends:
-    - .ci-tron-x86_64-test-gl-asan-manual
+    - .ci-tron-x86_64-test-gl-asan-manual-only
     - .ondracka-generic
   variables:
     CI_TRON_DUT_SETUP_TAGS: radeon:codename:RV380
@@ -50,7 +50,7 @@ r300-rv380-deqp-gles2-asan:
 
 r300-rv410-deqp-piglit:
   extends:
-    - .ci-tron-x86_64-test-gl-manual  # use debian-build-x86_64 rather than debian-x86_64
+    - .ci-tron-x86_64-test-gl-manual-only  # use debian-build-x86_64 rather than debian-x86_64
     - .ondracka-generic
     - .test-piglit
   variables:
@@ -72,7 +72,7 @@ r300-rv380-piglit:
 
 r300-rs740-deqp-piglit:
   extends:
-    - .ci-tron-x86_64-test-gl-manual  # use debian-build-x86_64 rather than debian-x86_64
+    - .ci-tron-x86_64-test-gl-manual-only  # use debian-build-x86_64 rather than debian-x86_64
     - .ondracka-generic
     - .test-piglit
   variables:

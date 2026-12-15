@@ -375,7 +375,7 @@
 .radv-zink-test-valve-asan:
   extends:
     - .ci-tron-test-amdgpu
-    - .ci-tron-x86_64-test-gl-asan-manual
+    - .ci-tron-x86_64-test-gl-asan-manual-only
     - .zink-test
     - .test-piglit
     - .ci-tron-test-radv
