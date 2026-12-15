@@ -471,12 +471,15 @@ static void
 etna_texture_barrier(struct pipe_context *pctx, unsigned flags)
 {
    struct etna_context *ctx = etna_context(pctx);
+   const bool flush_ts = etna_framebuffer_use_ts(ctx);
 
    etna_set_state(ctx->stream, VIVS_GL_FLUSH_CACHE,
                   VIVS_GL_FLUSH_CACHE_COLOR | VIVS_GL_FLUSH_CACHE_DEPTH |
                   VIVS_GL_FLUSH_CACHE_TEXTURE);
    etna_set_state(ctx->stream, VIVS_GL_FLUSH_CACHE,
                   VIVS_GL_FLUSH_CACHE_TEXTUREVS);
+   if (flush_ts)
+      etna_set_state(ctx->stream, VIVS_TS_FLUSH_CACHE, VIVS_TS_FLUSH_CACHE_FLUSH);
    etna_stall(ctx->stream, SYNC_RECIPIENT_RA, SYNC_RECIPIENT_PE);
 }
 

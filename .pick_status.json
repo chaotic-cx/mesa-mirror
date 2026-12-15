@@ -504,7 +504,7 @@
         "description": "etnaviv: Flush the TS cache in the texture barrier",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d61a9143948a45d6b6075e598affc1bb847b890a",
         "notes": null
