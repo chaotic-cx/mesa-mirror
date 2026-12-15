@@ -80,6 +80,15 @@ intel_nir_cmat_slice_components(struct glsl_cmat_description desc,
    return per_invoc / packing_factor;
 }
 
+static uint64_t
+cmat_storage_bytes(struct glsl_cmat_description desc)
+{
+   const unsigned bits = glsl_base_type_get_bit_size(desc.element_type);
+   assert(bits % 8 == 0);
+
+   return (uint64_t)desc.rows * desc.cols * (bits / 8);
+}
+
 /* Description of a smaller cmat (a tile) that can be used to build up
  * a larger cmat.  Such large matrices are split up so it is possible to
  * use DPAS to perform the multiplications.
@@ -165,7 +174,17 @@ intel_nir_cmat_tile(const struct intel_device_info *devinfo,
    return tile;
 }
 
+struct cmat_matmul_split_params {
+   unsigned block_m;
+   unsigned block_n;
+   bool deferred_inputs;
+   bool k_loop;
+};
+
 struct cmat_matmul_fusion {
+   struct cmat_matmul_split_params params;
+   nir_intrinsic_instr *a_load;
+   nir_intrinsic_instr *b_load;
    nir_intrinsic_instr *store;
 };
 
@@ -1108,6 +1127,57 @@ can_rematerialize_def_for_cmat_fusion(struct cmat_remat_preflight *state,
 }
 
 static bool
+cmat_load_store_proven_nonalias(nir_shader *shader,
+                                nir_intrinsic_instr *load,
+                                nir_intrinsic_instr *store)
+{
+   nir_deref_instr *load_ptr = nir_src_as_deref(load->src[1]);
+   nir_deref_instr *store_ptr = nir_src_as_deref(store->src[0]);
+
+   /* Distinct address spaces (e.g. shared memory vs SSBO/global) cannot alias. */
+   if (!nir_modes_may_alias(load_ptr->modes, store_ptr->modes))
+      return true;
+
+   if (!nir_deref_mode_is(load_ptr, nir_var_mem_ssbo) ||
+       !nir_deref_mode_is(store_ptr, nir_var_mem_ssbo))
+      return false;
+
+   nir_binding load_res = nir_chase_binding(load->src[1]);
+   nir_binding store_res = nir_chase_binding(store->src[0]);
+   if (!load_res.success || !store_res.success)
+      return false;
+
+   bool different_bindings = load_res.num_indices != store_res.num_indices ||
+                             load_res.desc_set != store_res.desc_set ||
+                             load_res.binding != store_res.binding;
+   for (unsigned i = 0; !different_bindings && i < load_res.num_indices; i++) {
+      if (nir_src_is_const(load_res.indices[i]) &&
+          nir_src_is_const(store_res.indices[i]) &&
+          nir_src_as_uint(load_res.indices[i]) !=
+             nir_src_as_uint(store_res.indices[i]))
+         different_bindings = true;
+   }
+   if (!different_bindings)
+      return false;
+
+   nir_variable *load_var = nir_get_binding_variable(shader, load_res);
+   nir_variable *store_var = nir_get_binding_variable(shader, store_res);
+   unsigned load_access =
+      nir_intrinsic_access(load) | (load_var ? load_var->data.access : 0);
+   unsigned store_access =
+      nir_intrinsic_access(store) | (store_var ? store_var->data.access : 0);
+   return ((load_access | store_access) & ACCESS_RESTRICT) != 0;
+}
+
+struct cmat_operand_load_chain {
+   nir_intrinsic_instr *load;
+   nir_intrinsic_instr *copies[8];
+   unsigned num_copies;
+   nir_variable *vars[9];
+   unsigned num_vars;
+};
+
+static bool
 cmat_block_is_in_loop(nir_block *block)
 {
    for (nir_cf_node *parent = block->cf_node.parent;
@@ -1143,6 +1213,200 @@ cmat_bitcast_layout_compatible(struct lower_cmat_state *state,
              glsl_base_type_get_bit_size(src_info->tile.element_type);
 }
 
+static bool
+find_unique_cmat_operand_load(struct lower_cmat_state *state,
+                              nir_intrinsic_instr *muladd,
+                              nir_deref_instr *operand,
+                              struct cmat_operand_load_chain *chain)
+{
+   nir_block *block = muladd->instr.block;
+   if (cmat_block_is_in_loop(block))
+      return false;
+
+   memset(chain, 0, sizeof(*chain));
+   nir_deref_instr *current = operand;
+   nir_variable *operand_var = nir_deref_instr_get_variable(current);
+   if (!operand_var || operand_var->data.mode != nir_var_function_temp)
+      return false;
+   chain->vars[chain->num_vars++] = operand_var;
+
+   for (nir_instr *scan = nir_instr_prev(&muladd->instr); scan;
+        scan = nir_instr_prev(scan)) {
+      if (scan->type == nir_instr_type_call)
+         return false;
+
+      const bool references_chain =
+         instr_references_cmat_vars(scan, chain->vars, chain->num_vars);
+      if (!references_chain) {
+         if (scan->type == nir_instr_type_cmat_call)
+            return false;
+         if (scan->type == nir_instr_type_intrinsic) {
+            nir_intrinsic_instr *other = nir_instr_as_intrinsic(scan);
+            const bool harmless_cmat_local =
+               (other->intrinsic == nir_intrinsic_cmat_load &&
+                !(nir_intrinsic_access(other) & ACCESS_VOLATILE)) ||
+               other->intrinsic == nir_intrinsic_cmat_construct ||
+               other->intrinsic == nir_intrinsic_cmat_copy ||
+               other->intrinsic == nir_intrinsic_cmat_bitcast;
+            if (!harmless_cmat_local && !nir_intrinsic_can_reorder(other))
+               return false;
+         }
+         continue;
+      }
+
+      if (scan->type != nir_instr_type_intrinsic)
+         return false;
+
+      nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(scan);
+      if (intrin->intrinsic == nir_intrinsic_cmat_copy ||
+          intrin->intrinsic == nir_intrinsic_cmat_bitcast) {
+         if (chain->num_copies >= ARRAY_SIZE(chain->copies))
+            return false;
+
+         nir_deref_instr *dst = nir_src_as_deref(intrin->src[0]);
+         nir_deref_instr *src = nir_src_as_deref(intrin->src[1]);
+         if (!(nir_compare_derefs(dst, current) & nir_derefs_equal_bit))
+            return false;
+
+         nir_variable *dst_var = nir_deref_instr_get_variable(dst);
+         nir_variable *src_var = nir_deref_instr_get_variable(src);
+         if (!dst_var || !src_var ||
+             src_var->data.mode != nir_var_function_temp)
+            return false;
+         if (intrin->intrinsic == nir_intrinsic_cmat_bitcast &&
+             !cmat_bitcast_layout_compatible(state, dst_var, src_var))
+            return false;
+         for (unsigned i = 0; i < chain->num_vars; i++) {
+            if (chain->vars[i] == src_var)
+               return false;
+         }
+
+         chain->copies[chain->num_copies++] = intrin;
+         chain->vars[chain->num_vars++] = src_var;
+         current = src;
+         continue;
+      }
+
+      if (intrin->intrinsic != nir_intrinsic_cmat_load)
+         return false;
+
+      nir_deref_instr *dst = nir_src_as_deref(intrin->src[0]);
+      if (!(nir_compare_derefs(dst, current) & nir_derefs_equal_bit) ||
+          nir_intrinsic_matrix_layout(intrin) !=
+             GLSL_MATRIX_LAYOUT_ROW_MAJOR)
+         return false;
+
+      chain->load = intrin;
+      break;
+   }
+
+   if (!chain->load)
+      return false;
+
+   /* Variables discovered while walking backward may have uses that were
+    * already passed before they entered the tracked set.  Recheck the entire
+    * interval with the complete chain and allow only its recorded copies.
+    */
+   for (nir_instr *scan = nir_instr_next(&chain->load->instr);
+        scan && scan != &muladd->instr; scan = nir_instr_next(scan)) {
+      bool recorded_copy = false;
+      for (unsigned i = 0; i < chain->num_copies; i++) {
+         if (scan == &chain->copies[i]->instr) {
+            recorded_copy = true;
+            break;
+         }
+      }
+      if (!recorded_copy &&
+          instr_references_cmat_vars(scan, chain->vars, chain->num_vars))
+         return false;
+   }
+
+   /* Skipping the load and copy chain is only valid if the muladd is their
+    * unique terminal use.  Reject later same-block references and any
+    * cross-block reference rather than attempting reaching-definition and
+    * control-flow analysis here.
+    */
+   for (nir_instr *scan = nir_instr_next(&muladd->instr); scan;
+        scan = nir_instr_next(scan)) {
+      if (instr_references_cmat_vars(scan, chain->vars, chain->num_vars))
+         return false;
+   }
+
+   nir_function_impl *impl = nir_cf_node_get_function(&block->cf_node);
+   nir_foreach_block(other_block, impl) {
+      if (other_block == block)
+         continue;
+
+      nir_foreach_instr(instr, other_block) {
+         if (instr_references_cmat_vars(instr, chain->vars, chain->num_vars))
+            return false;
+      }
+   }
+
+   return true;
+}
+
+static const struct cmat_matmul_split_params cmat_matmul_eager_params = {
+   .block_m = 1,
+   .block_n = 1,
+};
+
+static const struct cmat_matmul_split_params cmat_matmul_stream_params = {
+   .block_m = 1,
+   .block_n = 1,
+   .deferred_inputs = true,
+   .k_loop = true,
+};
+
+static struct cmat_matmul_split_params
+choose_cmat_matmul_split_params(struct lower_cmat_state *state,
+                                const slice_info *a, const slice_info *b,
+                                const slice_info *dst)
+{
+   const unsigned num_m = dst->num_row_tiles;
+   const unsigned num_n = dst->num_col_tiles;
+   const uint64_t temporary_bytes = 24 * state->devinfo->grf_size;
+   const uint64_t budget = 128 * state->devinfo->grf_size;
+   const uint64_t full_a_bytes = cmat_storage_bytes(a->full);
+   const uint64_t full_b_bytes = cmat_storage_bytes(b->full);
+
+   /* With one M tile, small B operands benefit from straight-line loads. */
+   if ((num_m == 1 && full_b_bytes <= 2 * budget) ||
+       full_a_bytes + full_b_bytes + temporary_bytes <= budget) {
+      return cmat_matmul_eager_params;
+   }
+
+   const uint64_t a_bytes = cmat_storage_bytes(a->tile);
+   const uint64_t b_bytes = cmat_storage_bytes(b->tile);
+   const uint64_t c_bytes = (uint64_t)dst->tile.rows * dst->tile.cols *
+      MAX2(glsl_base_type_get_bit_size(dst->tile.element_type), 32) / 8;
+   struct cmat_matmul_split_params params = cmat_matmul_stream_params;
+   params.k_loop = a->num_col_tiles > 1;
+   uint64_t best_cost = UINT64_MAX;
+
+   /* Keep the current block's accumulators and A/B tiles resident. */
+   for (unsigned tiles = 1; tiles <= 16; tiles *= 2) {
+   for (unsigned m = 1; m <= tiles; m *= 2) {
+      const unsigned bm = MIN2(m, num_m);
+      const unsigned bn = MIN2(tiles / m, num_n);
+      const uint64_t working = c_bytes * bm * bn + a_bytes * bm + b_bytes * bn;
+      if (working + temporary_bytes > budget)
+         continue;
+      /* B's sub-dword loads expand to dwords; A is loaded packed. */
+      const uint64_t cost = full_a_bytes * DIV_ROUND_UP(num_n, bn) +
+                            full_b_bytes * b->packing_factor *
+                               DIV_ROUND_UP(num_m, bm);
+      if (cost < best_cost) {
+         best_cost = cost;
+         params.block_m = bm;
+         params.block_n = bn;
+      }
+   }
+   }
+
+   return params;
+}
+
 static void
 prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
 {
@@ -1156,6 +1420,36 @@ prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
             if (intrin->intrinsic != nir_intrinsic_cmat_muladd)
                continue;
 
+            nir_deref_instr *operands[] = {
+               nir_src_as_deref(intrin->src[1]),
+               nir_src_as_deref(intrin->src[2]),
+            };
+            nir_variable *vars[] = {
+               nir_deref_instr_get_variable(operands[0]),
+               nir_deref_instr_get_variable(operands[1]),
+            };
+
+            nir_variable *dst_var = nir_deref_instr_get_variable(
+               nir_src_as_deref(intrin->src[0]));
+            if (!vars[0] || !vars[1] || !dst_var)
+               continue;
+
+            struct hash_entry *a_info_entry =
+               _mesa_hash_table_search(state->mat_var_to_slice_info, vars[0]);
+            struct hash_entry *b_info_entry =
+               _mesa_hash_table_search(state->mat_var_to_slice_info, vars[1]);
+            struct hash_entry *dst_info_entry =
+               _mesa_hash_table_search(state->mat_var_to_slice_info, dst_var);
+            if (!a_info_entry || !b_info_entry || !dst_info_entry)
+               continue;
+
+            const slice_info *a_info = a_info_entry->data;
+            const slice_info *b_info = b_info_entry->data;
+            const slice_info *dst_info = dst_info_entry->data;
+
+            /* Both streamed and straight-line matmul store fusion require a
+             * terminal following store with rematerializable address/stride.
+             */
             nir_intrinsic_instr *store_copies[INTEL_CMAT_MAX_COPY_CHAIN];
             unsigned num_store_copies;
             nir_intrinsic_instr *store =
@@ -1176,14 +1470,58 @@ prepare_cmat_matmul_fusion(nir_shader *shader, struct lower_cmat_state *state)
                    &preflight, store->src[2].ssa))
                continue;
 
+            struct cmat_matmul_split_params params = cmat_matmul_eager_params;
+            if (dst_info->num_row_tiles * dst_info->num_col_tiles > 1 ||
+                a_info->num_col_tiles > 1) {
+               params = choose_cmat_matmul_split_params(
+                  state, a_info, b_info, dst_info);
+            }
+
+            /* The blocked path stores each completed output tile before
+             * loading operands for the next tile, and may reload A for each N
+             * tile and B for each M tile.  Require unique non-volatile operand
+             * loads whose pointers are proven not to alias the store
+             * (typically through a Restrict decoration).
+             */
+            bool use_deferred = params.deferred_inputs;
+            struct cmat_operand_load_chain chains[ARRAY_SIZE(operands)];
+            if (use_deferred) {
+               for (unsigned i = 0; i < ARRAY_SIZE(operands); i++) {
+                  if (!find_unique_cmat_operand_load(state, intrin, operands[i],
+                                                     &chains[i]) ||
+                      (nir_intrinsic_access(chains[i].load) & ACCESS_VOLATILE) ||
+                      !cmat_load_store_proven_nonalias(shader, chains[i].load,
+                                                       store)) {
+                     use_deferred = false;
+                     break;
+                  }
+               }
+            }
+
             struct cmat_matmul_fusion *fusion =
                rzalloc(state->temp_ctx, struct cmat_matmul_fusion);
+            fusion->params = use_deferred ? params : cmat_matmul_eager_params;
             fusion->store = store;
 
             assert(!_mesa_set_search(state->instrs_to_delete, &store->instr));
             _mesa_set_add(state->instrs_to_delete, &store->instr);
             for (unsigned c = 0; c < num_store_copies; c++)
                _mesa_set_add(state->instrs_to_delete, &store_copies[c]->instr);
+
+            if (use_deferred) {
+               for (unsigned i = 0; i < ARRAY_SIZE(operands); i++) {
+                  assert(!_mesa_set_search(state->instrs_to_delete,
+                                           &chains[i].load->instr));
+                  _mesa_set_add(state->instrs_to_delete,
+                                &chains[i].load->instr);
+                  for (unsigned c = 0; c < chains[i].num_copies; c++) {
+                     _mesa_set_add(state->instrs_to_delete,
+                                   &chains[i].copies[c]->instr);
+                  }
+               }
+               fusion->a_load = chains[0].load;
+               fusion->b_load = chains[1].load;
+            }
 
             _mesa_hash_table_insert(state->matmul_fusions, intrin, fusion);
          }
@@ -1507,13 +1845,17 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
 
       const slice_info *dst_info = get_slice_info(state, dst_slice);
       const slice_info *A_info = get_slice_info(state, A_slice);
-      ASSERTED const slice_info *B_info = get_slice_info(state, B_slice);
+      const slice_info *B_info = get_slice_info(state, B_slice);
       ASSERTED const slice_info *C_info = get_slice_info(state, accum_slice);
 
       struct hash_entry *fusion_entry =
          _mesa_hash_table_search(state->matmul_fusions, intrin);
       const struct cmat_matmul_fusion *fusion =
          fusion_entry ? fusion_entry->data : NULL;
+      const struct cmat_matmul_split_params params = fusion ?
+         fusion->params : cmat_matmul_eager_params;
+      nir_intrinsic_instr *fused_a_load = fusion ? fusion->a_load : NULL;
+      nir_intrinsic_instr *fused_b_load = fusion ? fusion->b_load : NULL;
       nir_intrinsic_instr *fused_store = fusion ? fusion->store : NULL;
 
       nir_deref_instr *fused_store_pointer = NULL;
@@ -1580,44 +1922,194 @@ lower_cmat_instr(nir_builder *b, nir_instr *instr, void *_state)
       assert(C_info->num_row_tiles == num_m);
       assert(C_info->num_col_tiles == num_n);
 
-      for (unsigned mi = 0; mi < num_m; mi++) {
-         for (unsigned ni = 0; ni < num_n; ni++) {
-            const unsigned cd_idx = tile_slice_index(dst_info, mi, ni);
-            nir_deref_instr *c_tile =
-               build_tile_array_deref(b, state, accum_slice, cd_idx);
-            nir_deref_instr *dst_tile =
-               build_tile_array_deref(b, state, dst_slice, cd_idx);
-            nir_def *accum = nir_load_deref(b, c_tile);
+      if (fused_a_load || fused_b_load) {
+         assert(fused_a_load && fused_b_load);
+         assert(num_k > 0);
+      }
+      nir_deref_instr *fused_a_pointer = NULL;
+      nir_deref_instr *fused_b_pointer = NULL;
+      nir_def *fused_a_stride = NULL;
+      nir_def *fused_b_stride = NULL;
+      unsigned fused_a_layout = 0;
+      unsigned fused_b_layout = 0;
+      enum gl_access_qualifier fused_a_access = 0;
+      enum gl_access_qualifier fused_b_access = 0;
 
-            for (unsigned ki = 0; ki < num_k; ki++) {
-               nir_deref_instr *a_tile =
-                  build_tile_array_deref(b, state, A_slice, mi * num_k + ki);
-               nir_deref_instr *b_tile =
-                  build_tile_array_deref(b, state, B_slice, ki * num_n + ni);
-               accum = nir_dpas_intel(
-                  b, dst_info->packing_factor *
-                     glsl_base_type_get_bit_size(dst_info->tile.element_type),
-                  accum, nir_load_deref(b, b_tile), nir_load_deref(b, a_tile),
-                  .dest_base_type = dst_type,
-                  .src_base_type = src_type,
-                  .saturate = nir_intrinsic_saturate(intrin),
-                  .systolic_depth = 8,
-                  .repeat_count = 8);
+      if (fused_a_load) {
+         fused_a_pointer = nir_src_as_deref(fused_a_load->src[1]);
+         fused_a_stride = fused_a_load->src[2].ssa;
+         fused_a_layout = nir_intrinsic_matrix_layout(fused_a_load);
+         fused_a_access = nir_intrinsic_access(fused_a_load);
+      }
+      if (fused_b_load) {
+         fused_b_pointer = nir_src_as_deref(fused_b_load->src[1]);
+         fused_b_stride = fused_b_load->src[2].ssa;
+         fused_b_layout = nir_intrinsic_matrix_layout(fused_b_load);
+         fused_b_access = nir_intrinsic_access(fused_b_load);
+      }
+
+      assert(params.deferred_inputs == (fused_a_load && fused_b_load));
+      assert(!params.deferred_inputs || fused_store != NULL);
+      assert(params.block_m > 0 && params.block_n > 0);
+      assert(params.deferred_inputs || !params.k_loop);
+
+      const unsigned max_block_m = MIN2(params.block_m, num_m);
+      const unsigned max_block_n = MIN2(params.block_n, num_n);
+      const unsigned block_tiles = max_block_m * max_block_n;
+      nir_def **accums = ralloc_array(state->temp_ctx, nir_def *, block_tiles);
+      /* A and B tile strips loaded once per K step and reused across the
+       * block_m x block_n output block.
+       */
+      nir_def **a_tiles = ralloc_array(state->temp_ctx, nir_def *, max_block_m);
+      nir_def **b_tiles = ralloc_array(state->temp_ctx, nir_def *, max_block_n);
+      nir_deref_instr **dst_tiles = fused_store ? NULL :
+         ralloc_array(state->temp_ctx, nir_deref_instr *, block_tiles);
+      nir_variable **block_accum_vars = NULL;
+      nir_variable *block_iter_var = NULL;
+      if (params.k_loop) {
+         block_accum_vars =
+            ralloc_array(state->temp_ctx, nir_variable *, block_tiles);
+         for (unsigned t = 0; t < block_tiles; t++) {
+            const char *name = block_tiles == 1 ? "cmat_muladd_block_accum" :
+               ralloc_asprintf(state->temp_ctx, "cmat_muladd_block_accum_%u", t);
+            block_accum_vars[t] =
+               nir_local_variable_create(b->impl, dst_info->type, name);
+         }
+         block_iter_var =
+            nir_local_variable_create(b->impl, glsl_uint_type(),
+                                      "cmat_muladd_k_iter");
+      }
+
+      for (unsigned mi = 0; mi < num_m; mi += params.block_m) {
+         for (unsigned ni = 0; ni < num_n; ni += params.block_n) {
+            const unsigned block_m = MIN2(params.block_m, num_m - mi);
+            const unsigned block_n = MIN2(params.block_n, num_n - ni);
+            for (unsigned i = 0; i < block_m; i++) {
+               for (unsigned j = 0; j < block_n; j++) {
+                  const unsigned t = i * block_n + j;
+                  const unsigned cd_idx =
+                     tile_slice_index(dst_info, mi + i, ni + j);
+                  nir_deref_instr *c_tile =
+                     build_tile_array_deref(b, state, accum_slice, cd_idx);
+                  accums[t] = nir_load_deref(b, c_tile);
+                  if (!fused_store) {
+                     dst_tiles[t] =
+                        build_tile_array_deref(b, state, dst_slice, cd_idx);
+                  }
+                  if (params.k_loop) {
+                     nir_store_var(b, block_accum_vars[t], accums[t],
+                                   nir_component_mask(num_components));
+                  }
+               }
             }
 
-            if (fused_store) {
-               nir_def *tile_base_row =
-                  mi ? nir_imm_int(b, mi * dst_info->tile.rows) : NULL;
-               nir_def *tile_base_col =
-                  ni ? nir_imm_int(b, ni * dst_info->tile.cols) : NULL;
-               lower_one_tile_load_store(b, false, fused_store_layout,
-                                         fused_store_stride, state, dst_info,
-                                         NULL, fused_store_pointer,
-                                         tile_base_row, tile_base_col,
-                                         fused_store_access, accum);
-            } else {
-               nir_store_deref(b, dst_tile, accum,
-                               nir_component_mask(num_components));
+            nir_deref_instr *iter_deref = NULL;
+            nir_loop *loop = NULL;
+            nir_def *k_index = NULL;
+            if (params.k_loop) {
+               iter_deref = nir_build_deref_var(b, block_iter_var);
+               nir_store_deref(b, iter_deref, nir_imm_int(b, 0), 0x1);
+               loop = nir_push_loop(b);
+               loop->control = nir_loop_control_dont_unroll;
+               k_index = nir_load_deref(b, iter_deref);
+               nir_break_if(b, nir_uge_imm(b, k_index, num_k));
+            }
+
+            /* Emit one K step inside a NIR loop, or expand all steps here. */
+            const unsigned k_steps = params.k_loop ? 1 : num_k;
+            for (unsigned ki = 0; ki < k_steps; ki++) {
+               if (!params.k_loop)
+                  k_index = nir_imm_int(b, ki);
+
+               for (unsigned i = 0; i < block_m; i++) {
+                  if (params.deferred_inputs) {
+                     nir_def *tile_base_row =
+                        (mi + i) ? nir_imm_int(b, (mi + i) * A_info->tile.rows)
+                                 : NULL;
+                     a_tiles[i] = lower_one_tile_load_store(
+                        b, true, fused_a_layout, fused_a_stride,
+                        state, A_info, NULL, fused_a_pointer,
+                        tile_base_row,
+                        nir_imul_imm(b, k_index, A_info->tile.cols),
+                        fused_a_access, NULL);
+                  } else {
+                     nir_deref_instr *a_tile =
+                        build_tile_array_deref(b, state, A_slice,
+                                               (mi + i) * num_k + ki);
+                     a_tiles[i] = nir_load_deref(b, a_tile);
+                  }
+               }
+               for (unsigned j = 0; j < block_n; j++) {
+                  if (params.deferred_inputs) {
+                     nir_def *tile_base_col =
+                        (ni + j) ? nir_imm_int(b, (ni + j) * B_info->tile.cols)
+                                 : NULL;
+                     b_tiles[j] = lower_one_tile_load_store(
+                        b, true, fused_b_layout, fused_b_stride,
+                        state, B_info, NULL, fused_b_pointer,
+                        nir_imul_imm(b, k_index, B_info->tile.rows),
+                        tile_base_col,
+                        fused_b_access, NULL);
+                  } else {
+                     nir_deref_instr *b_tile =
+                        build_tile_array_deref(b, state, B_slice,
+                                               ki * num_n + ni + j);
+                     b_tiles[j] = nir_load_deref(b, b_tile);
+                  }
+               }
+
+               for (unsigned i = 0; i < block_m; i++) {
+                  for (unsigned j = 0; j < block_n; j++) {
+                     const unsigned t = i * block_n + j;
+                     nir_def *accum = params.k_loop ?
+                        nir_load_var(b, block_accum_vars[t]) : accums[t];
+                     accum = nir_dpas_intel(
+                        b, dst_info->packing_factor *
+                           glsl_base_type_get_bit_size(dst_info->tile.element_type),
+                        accum, b_tiles[j], a_tiles[i],
+                        .dest_base_type = dst_type,
+                        .src_base_type = src_type,
+                        .saturate = nir_intrinsic_saturate(intrin),
+                        .systolic_depth = 8,
+                        .repeat_count = 8);
+                     if (params.k_loop) {
+                        nir_store_var(b, block_accum_vars[t], accum,
+                                      nir_component_mask(num_components));
+                     } else {
+                        accums[t] = accum;
+                     }
+                  }
+               }
+            }
+
+            if (params.k_loop) {
+               nir_store_deref(b, iter_deref,
+                               nir_iadd_imm(b, k_index, 1), 0x1);
+               nir_pop_loop(b, loop);
+            }
+
+            for (unsigned i = 0; i < block_m; i++) {
+               for (unsigned j = 0; j < block_n; j++) {
+                  const unsigned t = i * block_n + j;
+                  nir_def *accum = params.k_loop ?
+                     nir_load_var(b, block_accum_vars[t]) : accums[t];
+                  if (fused_store) {
+                     nir_def *tile_base_row =
+                        (mi + i) ? nir_imm_int(b, (mi + i) * dst_info->tile.rows)
+                                 : NULL;
+                     nir_def *tile_base_col =
+                        (ni + j) ? nir_imm_int(b, (ni + j) * dst_info->tile.cols)
+                                 : NULL;
+                     lower_one_tile_load_store(
+                        b, false, fused_store_layout, fused_store_stride,
+                        state, dst_info, NULL, fused_store_pointer,
+                        tile_base_row, tile_base_col,
+                        fused_store_access, accum);
+                  } else {
+                     nir_store_deref(b, dst_tiles[t], accum,
+                                     nir_component_mask(num_components));
+                  }
+               }
             }
          }
       }
@@ -1900,6 +2392,12 @@ intel_nir_lower_cmat(nir_shader *shader,
    progress |= state.instrs_to_delete->entries > 0;
    set_foreach(state.instrs_to_delete, entry)
       nir_instr_free_and_dce((nir_instr *)entry->key);
+
+   if (progress) {
+      /* Loops inserted during lowering are not detected by the pass helper. */
+      nir_foreach_function_impl(impl, shader)
+         nir_progress(true, impl, nir_metadata_none);
+   }
 
    ralloc_free(temp_ctx);
 
