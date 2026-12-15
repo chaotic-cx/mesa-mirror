@@ -4316,6 +4316,28 @@ brw_from_nir_emit_cs_intrinsic(nir_to_brw_state &ntb,
       break;
    }
 
+   case nir_intrinsic_slice_unpack_intel: {
+      assert(bld.dispatch_width() == ntb.s.nir->info.api_subgroup_size);
+      const brw_builder bldn = bld.exec_all();
+      const brw_reg src = retype(get_nir_src(ntb, instr->src[0], 0), BRW_TYPE_UD);
+      bldn.MOV(retype(dest, BRW_TYPE_UD), src);
+      break;
+   }
+
+   case nir_intrinsic_slice_pack_intel: {
+      assert(bld.dispatch_width() == ntb.s.nir->info.api_subgroup_size);
+      const brw_builder bldn = bld.exec_all();
+      const unsigned bits = nir_src_bit_size(instr->src[0]);
+      const brw_reg_type type = brw_type_with_size(BRW_TYPE_UD, bits);
+      if (bldn.dispatch_width() * (bits / 8) < REG_SIZE * reg_unit(devinfo))
+         bldn.UNDEF(retype(dest, BRW_TYPE_UD));
+      for (unsigned i = 0; i < 32 / bits; i++) {
+         const brw_reg src = retype(get_nir_src(ntb, instr->src[0], i), type);
+         bldn.MOV(offset(retype(dest, type), bldn, i), src);
+      }
+      break;
+   }
+
    case nir_intrinsic_shuffle_intel: {
       const unsigned num_comps = nir_src_num_components(instr->src[0]);
       assert(num_comps == 1 ||
