@@ -5054,7 +5054,7 @@
         "description": "d3d12: Reference replaced TBO BO when refreshing sampler view",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
         "notes": null
