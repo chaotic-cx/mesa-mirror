@@ -3,7 +3,7 @@ include:
 
 nvk-ga106-vkcts-valve:
   extends:
-    - .ci-tron-x86_64-test-vk-manual
+    - .ci-tron-x86_64-test-vk
     - .nvk-vkcts
     - .nvk-ga106-valve
     - .nvk-valve-manual-rules
@@ -14,7 +14,7 @@ nvk-ga106-vkcts-valve:
 
 nvk-ad107-vkcts-valve:
   extends:
-    - .ci-tron-x86_64-test-vk-manual
+    - .ci-tron-x86_64-test-vk
     - .nvk-vkcts
     - .nvk-ad107-valve
     - .nvk-valve-manual-rules
@@ -25,7 +25,7 @@ nvk-ad107-vkcts-valve:
 
 nvk-ga106-vkd3d-valve:
   extends:
-    - .ci-tron-x86_64-test-vk-manual
+    - .ci-tron-x86_64-test-vk
     - .nvk-vkcts
     - .nvk-ga106-valve
     - .nvk-valve-manual-rules
@@ -38,7 +38,7 @@ nvk-ga106-vkd3d-valve:
 
 nvk-ad107-vkd3d-valve:
   extends:
-    - .ci-tron-x86_64-test-vk-manual
+    - .ci-tron-x86_64-test-vk
     - .nvk-vkcts
     - .nvk-ad107-valve
     - .nvk-valve-manual-rules
