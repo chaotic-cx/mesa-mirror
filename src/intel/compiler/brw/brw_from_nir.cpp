@@ -4316,6 +4316,66 @@ brw_from_nir_emit_cs_intrinsic(nir_to_brw_state &ntb,
       break;
    }
 
+   case nir_intrinsic_slice_to_vnni_intel:
+   case nir_intrinsic_slice_from_vnni_intel: {
+      assert(bld.dispatch_width() == ntb.s.nir->info.api_subgroup_size);
+      const brw_builder bldn = bld.exec_all();
+      const bool to_vnni = instr->intrinsic == nir_intrinsic_slice_to_vnni_intel;
+      const unsigned cluster_size = nir_intrinsic_cluster_size(instr);
+      const unsigned packing = 2;
+      const unsigned packed_row_count = bldn.dispatch_width() / cluster_size;
+      const unsigned half_bytes = cluster_size * 4;
+      assert(cluster_size > 0 && bldn.dispatch_width() % cluster_size == 0);
+
+      const brw_reg src0 = move_to_vgrf_if_needed(
+         bldn, retype(get_nir_src(ntb, instr->src[0], 0), BRW_TYPE_UD), 1);
+      const brw_reg srcs[2] = {
+         src0,
+         instr->src[1].ssa == instr->src[0].ssa ? src0 :
+         move_to_vgrf_if_needed(
+            bldn, retype(get_nir_src(ntb, instr->src[1], 0), BRW_TYPE_UD), 1),
+      };
+      const unsigned offs[2] = {
+         nir_intrinsic_offset0(instr),
+         nir_intrinsic_offset1(instr),
+      };
+
+      const brw_reg dst_ud = retype(dest, BRW_TYPE_UD);
+      bldn.UNDEF(dst_ud);
+
+      if (to_vnni) {
+         const brw_builder b_half = bldn.group(cluster_size, 0);
+         for (unsigned de = 0; de < packing; de++) {
+            const brw_reg dst_slot = subscript(dst_ud, BRW_TYPE_UW, de);
+            const brw_reg src_uw = retype(srcs[de], BRW_TYPE_UW);
+            for (unsigned p = 0; p < packed_row_count; p++) {
+               b_half.MOV(byte_offset(dst_slot, p * half_bytes),
+                          byte_offset(src_uw, p * half_bytes + offs[de]));
+            }
+         }
+      } else {
+         assert(cluster_size % 2 == 0);
+         const unsigned width = cluster_size / 2;
+         const brw_builder b_row = bldn.group(width, 0);
+         for (unsigned de = 0; de < packing; de++) {
+            const brw_reg dst_slot = subscript(dst_ud, BRW_TYPE_UW, de);
+            const brw_reg src_uw = retype(srcs[de], BRW_TYPE_UW);
+            for (unsigned p = 0; p < packed_row_count; p++) {
+               for (unsigned r = 0; r < 2; r++) {
+                  const brw_reg dst_row =
+                     byte_offset(dst_slot, p * half_bytes + r * width * 4);
+                  const brw_reg src_row =
+                     horiz_stride(byte_offset(src_uw,
+                                              p * half_bytes + offs[de] + r * 2),
+                                  4);
+                  b_row.MOV(dst_row, src_row);
+               }
+            }
+         }
+      }
+      break;
+   }
+
    case nir_intrinsic_slice_unpack_intel: {
       assert(bld.dispatch_width() == ntb.s.nir->info.api_subgroup_size);
       const brw_builder bldn = bld.exec_all();
