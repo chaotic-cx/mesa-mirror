@@ -318,6 +318,12 @@ etna_framebuffer_rt_use_ts(const struct etna_context *ctx, unsigned i)
 }
 
 static inline bool
+etna_framebuffer_use_ts(const struct etna_context *ctx)
+{
+   return ctx->framebuffer_s.rt_ts_mask || ctx->framebuffer.TS_DEPTH_STATUS_BASE.bo;
+}
+
+static inline bool
 etna_sampler_view_uses_border_shadow(const struct etna_context *ctx, unsigned num)
 {
    return ctx->border_shadow_views & (1u << num);
