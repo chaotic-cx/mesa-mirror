@@ -142,3 +142,8 @@ spec@arb_shader_image_load_store@atomicity@imageAtomicMin,Fail
 
 spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=6,Fail
 spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=8,Fail
+
+# VVL
+glx@glx_ext_no_config_context@no fbconfig,Crash
+spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d,Crash
+spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d_array,Crash
