@@ -239,10 +239,31 @@ apple_glx_create_context(void **ptr, Display * dpy, int screen,
    return false;
 }
 
+/* Bind drawable d to context ac, taking ownership of the caller's reference. */
+static void
+context_bind_drawable(struct apple_glx_context *ac, struct apple_glx_drawable *d)
+{
+   set_drawable(ac, d);
+   apple_glx_surface_increment_context_use(d);
+}
+
+/* Unbind ac's current drawable and release the context's reference to it. */
+static void
+context_unbind_drawable(struct apple_glx_context *ac)
+{
+   struct apple_glx_drawable *d = ac->drawable;
+
+   if (!d)
+      return;
+
+   apple_glx_surface_decrement_context_use(d);
+   clear_drawable(ac);
+}
+
 /*
- * Leave no context current after a failed bind, since no subsequent unbind
- * will run.  When apple_glx_context_update() fails to recreate a surface, it
- * passes oldac == ac and expects the context to remain current.
+ * Clean up after a failed bind since no subsequent unbind will run.
+ * When apple_glx_context_update() fails to recreate a surface, it passes
+ * oldac == ac and expects the context to remain current.
  */
 static void
 context_drop_failed_bind(struct apple_glx_context *ac, struct apple_glx_context *oldac)
@@ -251,6 +272,8 @@ context_drop_failed_bind(struct apple_glx_context *ac, struct apple_glx_context 
       apple_cgl.set_current_context(NULL);
       ac->is_current = false;
    }
+
+   context_unbind_drawable(ac);
 }
 
 void
@@ -301,9 +324,7 @@ apple_glx_destroy_context(void **ptr, Display * dpy)
     * an abort due to an attempted deadlock.  This is why we earlier
     * removed the ac pointer from the double-linked list.
     */
-   if (ac->drawable) {
-      ac->drawable->destroy(ac->drawable);
-   }
+   context_unbind_drawable(ac);
 
    if (apple_cgl.destroy_pixel_format(ac->pixel_format_obj)) {
       fprintf(stderr, "error: destroying pixel format in %s\n", __func__);
@@ -356,7 +377,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    if (oldac && ac && oldac != ac) {
       oldac->is_current = false;
 
-      clear_drawable(oldac);
+      context_unbind_drawable(oldac);
 
       /* Invalidate this to prevent surface recreation. */
       oldac->last_surface_window = None;
@@ -379,7 +400,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       if (oldac) {
          oldac->is_current = false;
 
-         clear_drawable(oldac);
+         context_unbind_drawable(oldac);
 
          /* Invalidate this to prevent surface recreation. */
          oldac->last_surface_window = None;
@@ -399,7 +420,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       if (apple_cgl.clear_drawable(ac->context_obj))
          error = true;
 
-      clear_drawable(ac);
+      context_unbind_drawable(ac);
 
       /* Invalidate this to prevent surface recreation. */
       ac->last_surface_window = None;
@@ -440,7 +461,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
     * isn't the old. 
     */
    if (ac->drawable && !same_drawable)
-      clear_drawable(ac);
+      context_unbind_drawable(ac);
 
    if (NULL == newagd) {
       if (apple_glx_surface_create(dpy, ac->screen, drawable, &newagd)) {
@@ -464,7 +485,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
        */
 
       /* Save the new drawable with the context structure. */
-      set_drawable(ac, newagd);
+      context_bind_drawable(ac, newagd);
    }
    else {
       /* We are reusing an existing drawable structure. */
@@ -474,7 +495,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
          /* The drawable_find above retained a reference for us. */
       }
       else {
-         set_drawable(ac, newagd);
+         context_bind_drawable(ac, newagd);
       }
    }
 
@@ -675,8 +696,6 @@ apple_glx_context_update(Display * dpy, void *ptr)
 
          ac->last_surface_window = d->drawable;
 
-         set_drawable(ac, NULL);
-
          /* 
           * This will destroy the surface drawable if there are 
           * no references to it.  
@@ -684,7 +703,7 @@ apple_glx_context_update(Display * dpy, void *ptr)
           * If there are references to it, then it's probably made
           * current in another context.
           */
-         d->destroy(d);
+         context_unbind_drawable(ac);
       }
    }
 }

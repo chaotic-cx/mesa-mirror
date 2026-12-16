@@ -95,6 +95,30 @@ apple_glx_surface_update_context(const struct apple_glx_surface *s, CGLContextOb
    apple_glx_surface_fix_position(s, context_obj);
 }
 
+void
+apple_glx_surface_increment_context_use(struct apple_glx_drawable *d)
+{
+   if (APPLE_GLX_DRAWABLE_SURFACE != d->type)
+      return;
+
+   d->lock(d);
+   d->types.surface.context_use_count++;
+   d->unlock(d);
+}
+
+void
+apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d)
+{
+   if (APPLE_GLX_DRAWABLE_SURFACE != d->type)
+      return;
+
+   d->lock(d);
+   assert(d->types.surface.context_use_count > 0);
+   if (d->types.surface.context_use_count > 0)
+      d->types.surface.context_use_count--;
+   d->unlock(d);
+}
+
 static bool
 surface_make_current(struct apple_glx_context *ac,
                      struct apple_glx_drawable *d)

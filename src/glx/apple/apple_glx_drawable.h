@@ -55,6 +55,8 @@ struct apple_glx_surface
    bool destroy_deferred;
    /* True while the creating thread is still initializing the surface.  Protected by the drawables list lock. */
    bool creating;
+   /* Number of contexts currently bound to this surface. */
+   unsigned int context_use_count;
 };
 
 struct apple_glx_pbuffer
@@ -197,6 +199,12 @@ void apple_glx_surface_destroy(unsigned int uid);
  * lock.
  */
 void apple_glx_surface_reap_destroyed(void);
+
+/* Track how many contexts are bound to a surface drawable (no-op for other
+ * drawable types).
+ */
+void apple_glx_surface_increment_context_use(struct apple_glx_drawable *d);
+void apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d);
 
 /* Workaround for a macOS 26 regression.  See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523
  *
