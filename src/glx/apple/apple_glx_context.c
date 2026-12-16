@@ -336,6 +336,18 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
                         (void *) (ac ? ac->context_obj : NULL));
 #endif
 
+   /* Switching to another context: unbind the old context's drawable before
+    * binding the new one. A release (ac == NULL) is handled below.
+    */
+   if (oldac && ac && oldac != ac) {
+      oldac->is_current = false;
+
+      clear_drawable(oldac);
+
+      /* Invalidate this to prevent surface recreation. */
+      oldac->last_surface_window = None;
+   }
+
    /* This a common path for GLUT and other apps, so special case it. */
    if (ac && ac->drawable && ac->drawable->drawable == drawable
        && !(APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type
@@ -345,10 +357,6 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       if (ac->is_current)
          return false;
    }
-
-   /* Reset the is_current state of the old context, if non-NULL. */
-   if (oldac && (ac != oldac))
-      oldac->is_current = false;
 
    if (NULL == ac) {
       /*Clear the current context for this thread. */
