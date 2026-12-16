@@ -1996,35 +1996,28 @@ impl<'a> ShaderFromNir<'a> {
             }
             nir_intrinsic_ddx
             | nir_intrinsic_ddx_fine
-            | nir_intrinsic_ddx_coarse
             | nir_intrinsic_ddy
-            | nir_intrinsic_ddy_fine
-            | nir_intrinsic_ddy_coarse => {
+            | nir_intrinsic_ddy_fine => {
                 let dst_type = DataType::get(
                     intrin.def.num_components,
                     NumericType::Float,
                     intrin.def.bit_size,
                 );
                 let axis = match intrin.intrinsic {
-                    nir_intrinsic_ddx
-                    | nir_intrinsic_ddx_fine
-                    | nir_intrinsic_ddx_coarse => DerivativeAxis::X,
-                    nir_intrinsic_ddy
-                    | nir_intrinsic_ddy_fine
-                    | nir_intrinsic_ddy_coarse => DerivativeAxis::Y,
+                    nir_intrinsic_ddx | nir_intrinsic_ddx_fine => {
+                        DerivativeAxis::X
+                    }
+                    nir_intrinsic_ddy | nir_intrinsic_ddy_fine => {
+                        DerivativeAxis::Y
+                    }
                     _ => unreachable!(),
                 };
-                let coarse = matches!(
-                    intrin.intrinsic,
-                    nir_intrinsic_ddx_coarse | nir_intrinsic_ddy_coarse
-                );
                 let sign_is_ignored =
                     unsafe { nir_def_all_uses_ignore_sign_bit(&intrin.def) };
                 let ssa = b.derivative(
                     dst_type,
                     self.get_src(&srcs[0]),
                     axis,
-                    coarse,
                     sign_is_ignored,
                 );
                 self.set_ssa(&intrin.def, vec![ssa]);

@@ -244,7 +244,6 @@ pub trait SSABuilder: Builder + AllocSSA {
         dst_type: DataType,
         src: Src,
         axis: DerivativeAxis,
-        coarse: bool,
         sign_is_ignored: bool,
     ) -> SSAValue {
         let bits = dst_type.bits();
@@ -259,34 +258,15 @@ pub trait SSABuilder: Builder + AllocSSA {
 
         let left = self.alloc_ssa(32);
         let right = self.alloc_ssa(32);
-        if coarse {
-            self.push_op(OpClper {
-                dst: left.into(),
-                subgroup: SubgroupSize::Subgroup4,
-                lane_op: ClperLaneOp::None,
-                inactive: ClperInactiveResult::Zero,
-                data: src.clone(),
-                lane: 0_u8.into(),
-            });
-            self.push_op(OpClper {
-                dst: right.into(),
-                subgroup: SubgroupSize::Subgroup4,
-                lane_op: ClperLaneOp::None,
-                inactive: ClperInactiveResult::Zero,
-                data: src.clone(),
-                lane: lane.into(),
-            });
-        } else {
-            self.copy_i32_to(left.into(), src.clone());
-            self.push_op(OpClper {
-                dst: right.into(),
-                subgroup: SubgroupSize::Subgroup4,
-                lane_op: ClperLaneOp::Xor,
-                inactive: ClperInactiveResult::Zero,
-                data: src.clone(),
-                lane: lane.into(),
-            });
-        }
+        self.copy_i32_to(left.into(), src.clone());
+        self.push_op(OpClper {
+            dst: right.into(),
+            subgroup: SubgroupSize::Subgroup4,
+            lane_op: ClperLaneOp::Xor,
+            inactive: ClperInactiveResult::Zero,
+            data: src.clone(),
+            lane: lane.into(),
+        });
 
         // CLPER works in 32-bits, but we actually only need 16 bits
         let swiz = if bits == 16 {
@@ -307,7 +287,7 @@ pub trait SSABuilder: Builder + AllocSSA {
             ],
         });
 
-        if coarse || sign_is_ignored {
+        if sign_is_ignored {
             return diff;
         }
 
