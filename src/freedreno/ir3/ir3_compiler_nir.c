@@ -958,7 +958,7 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
       dst = ir3_ABSNEG_S_rpt(b, dst_sz, src[0], IR3_REG_SABS);
       break;
    case nir_op_iadd:
-      if (!ctx->compiler->info->props.has_mad32_u16_addh ||
+      if (!ctx->compiler->info->props.has_mad32_u16_addh_cat ||
           !emit_iadd_as_addh(ctx, alu, dst_sz, use_shared, src, &dst)) {
          dst = ir3_ADD_U_rpt(b, dst_sz, src[0], 0, src[1], 0);
       }
@@ -1283,6 +1283,20 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
       dst = ir3_SUB_S_rpt(b, dst_sz, src[0], 0, src[1], 0);
       set_instr_flags(dst.rpts, dst_sz, IR3_INSTR_SAT);
       break;
+   /* cat.u32 with half srcs, which the blob calls cat.u16, packs them
+    * into a full dst as (src1 << 16) | src2, on the scalar ALU too.
+    */
+   case nir_op_pack_32_2x16_split:
+      dst = ir3_CAT_U32_rpt(b, dst_sz, src[1], 0, src[0], 0);
+      break;
+   case nir_op_pack_half_2x16_split: {
+      struct ir3_instruction_rpt lo =
+         create_cov(ctx, dst_sz, src[0], 32, nir_op_f2f16);
+      struct ir3_instruction_rpt hi =
+         create_cov(ctx, dst_sz, src[1], 32, nir_op_f2f16);
+      dst = ir3_CAT_U32_rpt(b, dst_sz, hi, 0, lo, 0);
+      break;
+   }
    case nir_op_pack_64_2x32_split: {
       dst.rpts[0] = ir3_64b(b, src[0].rpts[0], src[1].rpts[0]);
       break;
