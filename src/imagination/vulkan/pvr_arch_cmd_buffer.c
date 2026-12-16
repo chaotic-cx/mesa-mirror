@@ -718,7 +718,8 @@ static VkResult pvr_setup_texture_state_words(
    uint32_t view_index)
 {
    const struct pvr_image *image = vk_to_pvr_image(image_view->vk.image);
-   const struct pvr_image_plane *plane = pvr_single_plane_const(image);
+   const struct pvr_image_plane *plane =
+      pvr_plane_from_aspect_const(image, image_view->vk.aspects);
 
    STATIC_ASSERT(sizeof(descriptor->image) ==
                  sizeof(image_view->image_state[PVR_TEXTURE_STATE_SAMPLE]));
@@ -1142,7 +1143,8 @@ static void pvr_setup_pbe_state(
    uint32_t view_index)
 {
    const struct pvr_image *image = pvr_image_view_get_image(iview);
-   const struct pvr_image_plane *plane = pvr_single_plane_const(image);
+   const struct pvr_image_plane *plane =
+      pvr_plane_from_aspect_const(image, iview->vk.aspects);
    uint32_t level_pitch = plane->mip_levels[iview->vk.base_mip_level].pitch;
 
    struct pvr_pbe_surf_params surface_params;
@@ -1184,7 +1186,7 @@ static void pvr_setup_pbe_state(
     */
    surface_params.addr = PVR_DEV_ADDR_OFFSET(
       image->vma->dev_addr,
-      plane->layer_size * view_index +
+      plane->offset + plane->layer_size * view_index +
          plane->mip_levels[iview->vk.base_mip_level].offset);
 
    if (!iview->vk.storage.z_slice_offset) {

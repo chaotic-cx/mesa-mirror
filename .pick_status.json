@@ -5544,7 +5544,7 @@
         "description": "pvr: add support for single YCbCr plane as render target",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "fa6704a523edf7c0da62df1734d9aa54141e4ed4",
         "notes": null
