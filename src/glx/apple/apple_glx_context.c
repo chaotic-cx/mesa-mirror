@@ -239,6 +239,20 @@ apple_glx_create_context(void **ptr, Display * dpy, int screen,
    return false;
 }
 
+/*
+ * Leave no context current after a failed bind, since no subsequent unbind
+ * will run.  When apple_glx_context_update() fails to recreate a surface, it
+ * passes oldac == ac and expects the context to remain current.
+ */
+static void
+context_drop_failed_bind(struct apple_glx_context *ac, struct apple_glx_context *oldac)
+{
+   if (oldac != ac) {
+      apple_cgl.set_current_context(NULL);
+      ac->is_current = false;
+   }
+}
+
 void
 apple_glx_destroy_context(void **ptr, Display * dpy)
 {
@@ -393,6 +407,8 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       if (error) {
          apple_glx_log_error("%s: drawable is None, error is: %d",
                               __func__, error);
+
+         context_drop_failed_bind(ac, oldac);
       } else {
          apple_glx_log_debug("%s: drawable is None", __func__);
       }
@@ -425,8 +441,10 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       clear_drawable(ac);
 
    if (NULL == newagd) {
-      if (apple_glx_surface_create(dpy, ac->screen, drawable, &newagd))
+      if (apple_glx_surface_create(dpy, ac->screen, drawable, &newagd)) {
+         context_drop_failed_bind(ac, oldac);
          return true;
+      }
 
       /* apple_glx_surface_create() takes two references: one for the context and one for the surface itself. */
 
@@ -473,6 +491,8 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    if (kCGLNoError != cglerr) {
       fprintf(stderr, "set current error: %s\n",
               apple_cgl.error_string(cglerr));
+
+      context_drop_failed_bind(ac, oldac);
       return true;
    }
 
@@ -489,8 +509,10 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    case APPLE_GLX_DRAWABLE_SURFACE:
    case APPLE_GLX_DRAWABLE_PIXMAP:
       if (ac->drawable->callbacks.make_current) {
-         if (ac->drawable->callbacks.make_current(ac, ac->drawable))
+         if (ac->drawable->callbacks.make_current(ac, ac->drawable)) {
+            context_drop_failed_bind(ac, oldac);
             return true;
+         }
       }
       break;
 
