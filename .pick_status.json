@@ -14684,7 +14684,7 @@
         "description": "jay: Check TDR before the null render target write",
         "nominated": true,
         "nomination_type": 4,
-        "resolution": 0,
+        "resolution": 2,
         "main_sha": null,
         "because_sha": null,
         "notes": null
