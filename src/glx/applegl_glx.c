@@ -94,6 +94,32 @@ applegl_unbind_context(struct glx_context *gc)
    }
 }
 
+static int
+applegl_rebind_context(struct glx_context *gc, struct glx_context *old,
+                       GLXDrawable draw, GLXDrawable read)
+{
+   Display *dpy = gc->psc->dpy;
+
+   /* Only pass oldptr when switching contexts; when old == gc we are only
+    * rebinding the same context to a new drawable.
+    */
+   bool error = apple_glx_make_current_context(
+       dpy,
+       (old != gc) ? old->driContext : NULL,
+       gc->driContext, draw);
+
+   if (error) {
+      apple_glx_log_error("%s: apple_glx_make_current_context failed", __func__);
+      return !Success;
+   }
+
+   apple_glx_log_debug("%s: apple_glx_make_current_context succeeded", __func__);
+
+   apple_mesa_glapi_set_dispatch();
+
+   return Success;
+}
+
 static void
 applegl_wait_gl(struct glx_context *gc)
 {
@@ -137,6 +163,7 @@ static const struct glx_context_vtable applegl_context_vtable = {
    .destroy             = applegl_destroy_context,
    .bind                = applegl_bind_context,
    .unbind              = applegl_unbind_context,
+   .rebind              = applegl_rebind_context,
    .wait_gl             = applegl_wait_gl,
    .wait_x              = applegl_wait_x,
    .copy_context        = applegl_copy_context,
