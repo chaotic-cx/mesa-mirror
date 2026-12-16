@@ -84,7 +84,7 @@
         "description": "glx: Do not use the MakeCurrent reply tag after a failed request",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "68412d5006586f8b5814d85f76985b9d632f36df",
         "notes": null
