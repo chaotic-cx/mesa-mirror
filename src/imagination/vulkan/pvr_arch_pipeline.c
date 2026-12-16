@@ -2259,6 +2259,9 @@ static void pvr_early_init_shader_data(pco_data *data,
    data->common.image_2d_view_of_3d =
       device->vk.enabled_features.image2DViewOf3D;
 
+   data->common.sampler_2d_view_of_3d =
+      device->vk.enabled_features.sampler2DViewOf3D;
+
    data->common.image_sliced_view_of_3d =
       device->vk.enabled_features.imageSlicedViewOf3D;
 
