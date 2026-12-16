@@ -74,7 +74,7 @@
         "description": "glx: Add optional rebind callback for same-backend context switches",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cf9debb6397a6c23fd6377e557e5f7ac1a19b895",
         "notes": null
