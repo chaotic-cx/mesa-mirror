@@ -411,6 +411,8 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
          context_drop_failed_bind(ac, oldac);
       } else {
          apple_glx_log_debug("%s: drawable is None", __func__);
+
+         ac->is_current = true;
       }
 
       return error;
