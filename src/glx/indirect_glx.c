@@ -111,7 +111,7 @@ SendMakeCurrentRequest(Display * dpy, GLXContextID gc_id,
 
    ret = _XReply(dpy, (xReply *) &reply, 0, False);
 
-   if (out_tag)
+   if (ret && out_tag)
       *out_tag = reply.contextTag;
 
    UnlockDisplay(dpy);
@@ -125,10 +125,11 @@ indirect_bind_context(struct glx_context *gc,
             GLXDrawable draw, GLXDrawable read)
 {
    Display *dpy = gc->psc->dpy;
+   GLXContextTag tag = 0;
    Bool sent;
 
-   sent = SendMakeCurrentRequest(dpy, gc->xid, 0, draw, read,
-             &gc->currentContextTag);
+   sent = SendMakeCurrentRequest(dpy, gc->xid, 0, draw, read, &tag);
+   gc->currentContextTag = sent ? tag : 0;
 
    if (sent) {
       if (!IndirectAPI)
