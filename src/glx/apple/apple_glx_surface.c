@@ -53,6 +53,13 @@ extern CGError CGSGetSurfaceBounds(uint32_t cid, uint32_t wid, uint32_t sid, CGR
 extern CGError CGSMoveSurface(uint32_t cid, uint32_t wid, uint32_t sid, CGPoint location);
 extern CGError CGSGetWindowBounds(uint32_t cid, uint32_t wid, CGRect *bounds);
 
+typedef enum {
+   kCGSOrderOut = 0,
+   kCGSOrderAbove = 1,
+} CGSOrderOp;
+
+extern CGError CGSOrderSurface(uint32_t cid, uint32_t wid, uint32_t sid, CGSOrderOp op, uint32_t relative_to);
+
 void
 apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj context_obj)
 {
@@ -106,6 +113,14 @@ apple_glx_surface_increment_context_use(struct apple_glx_drawable *d)
    d->unlock(d);
 }
 
+static void
+decrement_context_use(struct apple_glx_drawable *d)
+{
+   assert(d->types.surface.context_use_count > 0);
+   if (d->types.surface.context_use_count > 0)
+      d->types.surface.context_use_count--;
+}
+
 void
 apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d)
 {
@@ -113,9 +128,67 @@ apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d)
       return;
 
    d->lock(d);
-   assert(d->types.surface.context_use_count > 0);
-   if (d->types.surface.context_use_count > 0)
-      d->types.surface.context_use_count--;
+   decrement_context_use(d);
+   d->unlock(d);
+}
+
+static bool
+order_surface(const struct apple_glx_surface *s, CGSOrderOp op)
+{
+   xp_client_id cid = apple_xp_client_id();
+   CGError err;
+
+   if (cid == 0)
+      return false;
+
+   err = CGSOrderSurface(cid, s->key[0], s->key[1], op, 0);
+   if (err != kCGErrorSuccess) {
+      apple_glx_log_error("%s: CGSOrderSurface op %d failed: %d", __func__, (int) op, (int) err);
+      return false;
+   }
+
+   return true;
+}
+
+/* Order the surface out when no context uses it.  The caller holds the drawable lock.  A surface that the server
+ * already destroyed has nothing to hide.
+ */
+static void
+hide_if_unused_locked(struct apple_glx_surface *s)
+{
+   if (!atomic_load_explicit(&s->pending_destroy, memory_order_acquire) && s->context_use_count == 0 &&
+       !s->ordered_out)
+      s->ordered_out = order_surface(s, kCGSOrderOut);
+}
+
+void
+apple_glx_surface_decrement_context_use_and_hide(struct apple_glx_drawable *d)
+{
+   struct apple_glx_surface *s;
+
+   if (APPLE_GLX_DRAWABLE_SURFACE != d->type)
+      return;
+
+   s = &d->types.surface;
+
+   d->lock(d);
+   decrement_context_use(d);
+   hide_if_unused_locked(s);
+   d->unlock(d);
+}
+
+void
+apple_glx_surface_hide_if_unused(struct apple_glx_drawable *d)
+{
+   struct apple_glx_surface *s;
+
+   if (APPLE_GLX_DRAWABLE_SURFACE != d->type)
+      return;
+
+   s = &d->types.surface;
+
+   d->lock(d);
+   hide_if_unused_locked(s);
    d->unlock(d);
 }
 
@@ -131,6 +204,12 @@ surface_make_current(struct apple_glx_context *ac,
 
    apple_glx_log_debug("%s: ac->context_obj %p s->surface_id %u",
                        __func__, (void *) ac->context_obj, s->surface_id);
+
+   /* Order the surface back above the window before attaching the context. */
+   d->lock(d);
+   if (s->ordered_out)
+      s->ordered_out = !order_surface(s, kCGSOrderAbove);
+   d->unlock(d);
 
    token = apple_glx_surface_mask_begin();
    error = apple_xp_attach_gl_context(ac->context_obj, s->surface_id);

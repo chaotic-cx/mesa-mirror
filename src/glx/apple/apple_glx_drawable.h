@@ -43,8 +43,8 @@ struct apple_glx_surface
 {
    xp_surface_id surface_id;
    atomic_uint uid;
-   /* CGS window and surface IDs from the server.  Only the macOS 26 workaround uses them.  See
-    * https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523
+   /* CGS window and surface IDs from the server, used for CGS surface
+    * positioning and ordering calls.
     */
    unsigned int key[2];
    /* Set when the server destroys the surface, or when its creation fails.  The notify handler and the creating
@@ -57,6 +57,8 @@ struct apple_glx_surface
    bool creating;
    /* Number of contexts currently bound to this surface. */
    unsigned int context_use_count;
+   /* True while the surface is ordered out (hidden) so it does not cover X11 contents. */
+   bool ordered_out;
 };
 
 struct apple_glx_pbuffer
@@ -205,6 +207,14 @@ void apple_glx_surface_reap_destroyed(void);
  */
 void apple_glx_surface_increment_context_use(struct apple_glx_drawable *d);
 void apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d);
+
+/* Like apple_glx_surface_decrement_context_use(), but also order the surface
+ * out once no contexts remain bound to it. The next bind orders it back in.
+ */
+void apple_glx_surface_decrement_context_use_and_hide(struct apple_glx_drawable *d);
+
+/* Order the surface out if no contexts are bound to it. */
+void apple_glx_surface_hide_if_unused(struct apple_glx_drawable *d);
 
 /* Workaround for a macOS 26 regression.  See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523
  *
