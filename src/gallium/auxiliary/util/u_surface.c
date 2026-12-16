@@ -280,17 +280,15 @@ util_resource_copy_region(struct pipe_context *pipe,
    assert(dst_box.x % dst_bw == 0);
    assert(dst_box.y % dst_bh == 0);
 
-   /* check that region boxes are not out of bounds */
-   assert(src_box.x + src_box.width <= (int)u_minify(src->width0, src_level));
-   assert(src_box.y + src_box.height <= (int)u_minify(src->height0, src_level));
-   assert(dst_box.x + dst_box.width <= (int)util_align_npot(u_minify(dst->width0, dst_level), dst_bw));
-   assert(dst_box.y + dst_box.height <= (int)util_align_npot(u_minify(dst->height0, dst_level), dst_bh));
-
    /* check that total number of src, dest bytes match */
    assert((src_box.width / src_bw) * (src_box.height / src_bh) * src_bs ==
           (dst_box.width / dst_bw) * (dst_box.height / dst_bh) * dst_bs);
 
    if (dst->target == PIPE_BUFFER && src->target == PIPE_BUFFER) {
+      /* check that region boxes are not out of bounds */
+      assert((int64_t)src_box.x + src_box.width <= src->width0);
+      assert((int64_t)dst_box.x + dst_box.width <= dst->width0);
+      
       src_map = pipe->buffer_map(pipe,
                                    src,
                                    src_level,
@@ -322,6 +320,12 @@ util_resource_copy_region(struct pipe_context *pipe,
    no_src_map_buf:
       ;
    } else {
+      /* check that region boxes are not out of bounds */
+      assert(src_box.x + src_box.width <= (int)u_minify(src->width0, src_level));
+      assert(src_box.y + src_box.height <= (int)u_minify(src->height0, src_level));
+      assert(dst_box.x + dst_box.width <= (int)util_align_npot(u_minify(dst->width0, dst_level), dst_bw));
+      assert(dst_box.y + dst_box.height <= (int)util_align_npot(u_minify(dst->height0, dst_level), dst_bh));
+
       src_map = pipe->texture_map(pipe,
                                    src,
                                    src_level,
