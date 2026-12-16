@@ -277,8 +277,10 @@ pass(jay_function *func)
                add = jay_ADD(&b, JAY_TYPE_U16, a0, I->src[1], offset_B);
             }
             add->uniform = !VxH;
-            add->simd_split = I->simd_split;
-            add->simd_offs = I->simd_offs;
+            if (VxH) {
+               add->simd_split = I->simd_split;
+               add->simd_offs = I->simd_offs;
+            }
 
             I->op = JAY_OPCODE_MOV_INDIRECT;
             I->src[1] = a0;
