@@ -1275,7 +1275,7 @@ impl Buffer {
         let src_res = self.get_res_for_access(ctx, RWFlags::RD)?;
 
         let dst_offset = CLVec::calc_offset(dst_origin, [1, dst_row_pitch, dst_slice_pitch]);
-        let mut dst_offset = self.apply_offset(dst_offset)?;
+        let mut dst_offset = dst.apply_offset(dst_offset)?;
         let dst_res = dst.get_res_for_access(ctx, RWFlags::WR)?;
 
         if src_row_pitch == dst_row_pitch && region[1] == src_row_pitch {
