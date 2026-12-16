@@ -152,7 +152,8 @@ DISASM = {
     "nouveau": [("NAK_DEBUG", "print")],
     "panfrost": [
         ("MIDGARD_MESA_DEBUG", "shaders"),
-        ("BIFROST_MESA_DEBUG", "shaders")
+        ("BIFROST_MESA_DEBUG", "shaders"),
+        ("KRAID_DEBUG", "print")
     ],
     "vc4": [("VC4_DEBUG", "nir,vir,qpu")],
     "v3d": [("V3D_DEBUG", "nir,vir,qpu")],
