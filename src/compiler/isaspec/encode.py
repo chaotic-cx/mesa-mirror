@@ -183,6 +183,12 @@ class State(object):
     def __init__(self, isa):
         self.isa = isa
         self.warned_missing_extractors = []
+        # Expression evaluator functions, as (leaf, expr, name) in the order
+        # they were created, and their names by (leaf, expr) and by the
+        # code they would generate:
+        self.expr_variants = []
+        self.expr_variant_names = {}
+        self.expr_variant_keys = {}
 
     def bitset_cases(self, bitset, leaf_bitset=None):
         if leaf_bitset is None:
@@ -279,7 +285,7 @@ class State(object):
         field = self.resolve_simple_field(bitset, name)
         if isinstance(field, BitSetDerivedField):
             expr = self.isa.expressions[field.expr]
-            return self.expr_name(bitset.get_root(), expr) + '(s, p, src)'
+            return self.expr_func(bitset, expr) + '(s, p, src)'
         if extr is None:
             if name in self.unique_param_names():
                 extr = 'p->' + name
@@ -316,6 +322,49 @@ class State(object):
 
     def expr_name(self, root, expr):
        return root.get_c_name() + '_' + expr.get_c_name()
+
+    # The fields an expression uses are resolved in the context of the leaf
+    # being encoded, and leafs may define them differently (for example a
+    # FULL derived from a different field), so an expression may need a
+    # different evaluator function per leaf.  Leafs that would generate the
+    # same code share one, and the first keeps the plain expr_name().
+    def expr_func(self, leaf, expr):
+        name = self.expr_variant_names.get((leaf, expr))
+        if name is not None:
+            return name
+
+        key = [leaf.get_root(), expr]
+        for fieldname in expr.fieldnames:
+            field = self.resolve_simple_field(leaf, fieldname)
+            if field is not None and field.get_c_typename() == 'TYPE_BITSET':
+                key.append((fieldname,
+                            tuple(self.expr_extractor(leaf, param[0], 'p') for param in field.params),
+                            self.expr_extractor(leaf, fieldname, '&bp')))
+            else:
+                key.append((fieldname, self.expr_extractor(leaf, fieldname, 'p')))
+        key = tuple(key)
+
+        name = self.expr_variant_keys.get(key)
+        if name is None:
+            name = self.expr_name(leaf.get_root(), expr)
+            nvariants = sum(1 for v in self.expr_variants
+                            if v[0].get_root() == leaf.get_root() and v[1] == expr)
+            if nvariants:
+                name += '_' + str(nvariants)
+            self.expr_variant_keys[key] = name
+            self.expr_variants.append((leaf, expr, name))
+
+        self.expr_variant_names[(leaf, expr)] = name
+        return name
+
+    # Creates the evaluator functions for every expression used by every
+    # leaf of the root, returning the new ones as (leaf, expr, name).
+    def root_expr_variants(self, root):
+        start = len(self.expr_variants)
+        for leaf in self.encode_leafs(root):
+            for expr in self.bitset_used_exprs(leaf):
+                self.expr_func(leaf, expr)
+        return self.expr_variants[start:]
 
 template = """\
 /* Copyright (C) 2020 Google, Inc.
@@ -463,9 +512,9 @@ struct bitset_params {
  };
 </%def>
 
-<%def name="render_expr(leaf, expr)">
+<%def name="render_expr(leaf, expr, name)">
 static inline int64_t
-${s.expr_name(leaf.get_root(), expr)}(struct encode_state *s, const struct bitset_params *p, const ${leaf.get_root().encode.type} src)
+${name}(struct encode_state *s, const struct bitset_params *p, const ${leaf.get_root().encode.type} src)
 {
 %   for fieldname in expr.fieldnames:
     int64_t ${fieldname};
@@ -489,26 +538,16 @@ ${s.expr_name(leaf.get_root(), expr)}(struct encode_state *s, const struct bitse
 ## the context in which they are used to know the correct src type
 
 %for root in s.encode_roots():
-%   for leaf in s.encode_leafs(root):
-%      for expr in s.bitset_used_exprs(leaf):
-static inline int64_t ${s.expr_name(leaf.get_root(), expr)}(struct encode_state *s, const struct bitset_params *p, const ${leaf.get_root().encode.type} src);
-%      endfor
+%   for leaf, expr, name in s.root_expr_variants(root):
+static inline int64_t ${name}(struct encode_state *s, const struct bitset_params *p, const ${leaf.get_root().encode.type} src);
 %   endfor
 %endfor
 
 %for root in s.encode_roots():
-<%
-    rendered_exprs = []
-%>
-%   for leaf in s.encode_leafs(root):
-%      for expr in s.bitset_used_exprs(leaf):
-<%
-          if expr in rendered_exprs:
-             continue
-          rendered_exprs.append(expr)
-%>
-          ${render_expr(leaf, expr)}
-%      endfor
+%   for leaf, expr, name in s.expr_variants:
+%      if leaf.get_root() == root:
+          ${render_expr(leaf, expr, name)}
+%      endif
 %   endfor
 %endfor
 
@@ -596,9 +635,9 @@ encode_bitset_template = """
 isa = s.isa
 %>
 
-<%def name="case_pre(root, expr)">
+<%def name="case_pre(leaf, expr)">
 %if expr is not None:
-    if (${s.expr_name(root, expr)}(s, p, src)) {
+    if (${s.expr_func(leaf, expr)}(s, p, src)) {
 %else:
     {
 %endif
@@ -636,7 +675,7 @@ isa = s.isa
     # the fallback
     seen_fields = {}
 %>
-    ${case_pre(root, case.expr)}
+    ${case_pre(leaf, case.expr)}
 %   for df in case.display_fields():
 %       for f in df.fields():
 <%
@@ -658,7 +697,7 @@ isa = s.isa
               continue
           seen_fields[expr].append(f.field.name)
 %>
-           ${case_pre(root, expr)}
+           ${case_pre(leaf, expr)}
 %         if f.field.get_c_typename() == 'TYPE_BITSET':
              { ${encode_params(leaf, f.field)}
                bitmask_t tmp = encode${isa.roots[f.field.type].get_c_name()}(s, &bp, ${s.extractor(leaf, f.field.name)});
@@ -686,7 +725,7 @@ isa = s.isa
           # go down due to passing an earlier if()
           continue
 %>
-       ${case_pre(root, expr)}
+       ${case_pre(leaf, expr)}
        const bitmask_t packed = pack_field(${f.field.low}, ${f.field.high}, ${f.field.val}, ${f.signed()});
        BITSET_OR(val.bitset, val.bitset, packed.bitset);
        ${case_post(root, None)}
