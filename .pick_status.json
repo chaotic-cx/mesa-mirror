@@ -834,7 +834,7 @@
         "description": "nir: handle object indices up to UINT_MAX when serializing",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "71699e59a3a5d8adde7e406075519d67e62593af",
         "notes": null
