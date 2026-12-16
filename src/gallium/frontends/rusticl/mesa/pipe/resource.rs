@@ -174,11 +174,7 @@ impl PipeResourceOwned {
         let mut tex = pipe_image_view__bindgen_ty_1__bindgen_ty_1::default();
         tex.set_level(0);
         tex.set_first_layer(0);
-        if pipe.target() == pipe_texture_target::PIPE_TEXTURE_3D {
-            tex.set_last_layer((pipe.depth0 - 1).into());
-        } else {
-            tex.set_last_layer(pipe.array_size.saturating_sub(1).into());
-        }
+        tex.set_last_layer(self.num_layers().saturating_sub(1).into());
 
         PipeImageView::new(pipe_image_view {
             resource: self.pipe(),
