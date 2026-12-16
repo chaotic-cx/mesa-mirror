@@ -109,7 +109,7 @@ if with_tests
   endforeach
 
   # Step 2: Compile the test artifacts for each model and device: every
-  # per-op .pt2 (in parallel inside the script) and the whole model.
+  # per-op .pt2 and the whole model.
   compile_torx_tests_targets = []
   foreach device : torx_ml_devices
     foreach model : torx_available_models
