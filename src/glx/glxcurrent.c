@@ -98,6 +98,39 @@ glXGetCurrentDrawable(void)
 }
 
 /**
+ * Switch from oldGC to gc in a single backend call.
+ *
+ * oldGC remains current during rebind() so the backend can flush it.
+ */
+static Bool
+RebindContext(Display * dpy, GLXDrawable draw, GLXDrawable read,
+              struct glx_context *gc, struct glx_context *oldGC)
+{
+   Bool ret = True;
+
+   if (gc->vtable->rebind(gc, oldGC, draw, read) != Success)
+      ret = False;
+
+   oldGC->currentDpy = NULL;
+
+   if (oldGC->xid == None) {
+      /* Free a previously destroyed context once it is no longer current. */
+      oldGC->vtable->destroy(oldGC);
+   }
+
+   if (ret) {
+      gc->currentDpy = dpy;
+      gc->currentDrawable = draw;
+      gc->currentReadable = read;
+      __glXSetCurrentContext(gc);
+   } else {
+      __glXSetCurrentContextNull();
+   }
+
+   return ret;
+}
+
+/**
  * Make a particular context current.
  *
  * \note This is in this file so that it can access dummyContext.
@@ -130,6 +163,21 @@ MakeContextCurrent(Display * dpy, GLXDrawable draw,
       return True;
 
    __glXLock();
+
+   /* If gc is current to another thread, fall through to unbind oldGC and
+    * generate BadAccess.
+    */
+   if (gc != NULL && oldGC != &dummyContext && gc->vtable == oldGC->vtable && gc->vtable->rebind &&
+       gc->psc->dpy == oldGC->psc->dpy && (gc == oldGC || gc->currentDpy == NULL)) {
+      ret = RebindContext(dpy, draw, read, gc, oldGC);
+
+      __glXUnlock();
+
+      if (!ret)
+         __glXSendError(dpy, GLXBadContext, None, opcode, False);
+
+      return ret;
+   }
 
    if (oldGC != &dummyContext) {
       oldGC->vtable->unbind(oldGC);

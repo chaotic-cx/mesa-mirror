@@ -232,6 +232,12 @@ struct glx_context_vtable {
    void (*destroy)(struct glx_context *ctx);
    int (*bind)(struct glx_context *context, GLXDrawable draw, GLXDrawable read);
    void (*unbind)(struct glx_context *context);
+   /* Optional. Switch directly from old to context (same vtable and display;
+    * old may equal context) while holding the GLX lock. On failure, unbind()
+    * is not called and neither context may remain current. When set, unbind()
+    * runs only when releasing to NULL or switching backends.
+    */
+   int (*rebind)(struct glx_context *context, struct glx_context *old, GLXDrawable draw, GLXDrawable read);
    void (*wait_gl)(struct glx_context *ctx);
    void (*wait_x)(struct glx_context *ctx);
    void (*copy_context)(Display *dpy,
