@@ -354,7 +354,7 @@
         "description": "pvr: fix offset for single-plane image views on multi-plane images",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "fa6704a523edf7c0da62df1734d9aa54141e4ed4",
         "notes": null
@@ -434,7 +434,7 @@
         "description": "radv/amdgpu: Save flags for virtual BOs, remove sparse emulation field",
         "nominated": true,
         "nomination_type": 1,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
