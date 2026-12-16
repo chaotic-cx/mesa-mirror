@@ -29,7 +29,6 @@
 #include "nir_xfb_info.h"
 
 #define NIR_SERIALIZE_FUNC_HAS_IMPL ((void *)(intptr_t)1)
-#define MAX_OBJECT_IDS              (1 << 20)
 
 typedef struct {
    size_t blob_offset;
@@ -99,7 +98,7 @@ static void
 write_add_object(write_ctx *ctx, const void *obj)
 {
    uint32_t index = ctx->next_idx++;
-   assert(index != MAX_OBJECT_IDS);
+   assert(index != UINT32_MAX);
    _mesa_hash_table_insert(&ctx->remap_table, obj, (void *)(uintptr_t)index);
 }
 
@@ -443,7 +442,8 @@ read_var_list(read_ctx *ctx, struct exec_list *dst)
 union packed_src {
    uint32_t u32;
    struct {
-      unsigned _pad : 2; /* <-- Header */
+      unsigned _pad : 1; /* <-- Header */
+      unsigned object_idx_is_separate : 1;
       unsigned object_idx : 20;
       unsigned _footer : 10; /* <-- Footer */
    } any;
@@ -465,8 +465,17 @@ union packed_src {
 static void
 write_src_full(write_ctx *ctx, const nir_src *src, union packed_src header)
 {
-   header.any.object_idx = write_lookup_object(ctx, src->ssa);
-   blob_write_uint32(ctx->blob, header.u32);
+   uint32_t index = write_lookup_object(ctx, src->ssa);
+   if (index < (1u << 20)) {
+      header.any.object_idx_is_separate = 0;
+      header.any.object_idx = index;
+      blob_write_uint32(ctx->blob, header.u32);
+   } else {
+      header.any.object_idx_is_separate = 1;
+      header.any.object_idx = 0;
+      blob_write_uint32(ctx->blob, header.u32);
+      blob_write_uint32(ctx->blob, index);
+   }
 }
 
 static void
@@ -482,8 +491,9 @@ read_src(read_ctx *ctx, nir_src *src)
    STATIC_ASSERT(sizeof(union packed_src) == 4);
    union packed_src header;
    header.u32 = blob_read_uint32(ctx->blob);
-
-   src->ssa = read_lookup_object(ctx, header.any.object_idx);
+   uint32_t index = header.any.object_idx_is_separate ?
+      blob_read_uint32(ctx->blob) : header.any.object_idx;
+   src->ssa = read_lookup_object(ctx, index);
    return header;
 }
 
