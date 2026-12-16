@@ -74,6 +74,8 @@ nir_deref_compare_result nir_compare_derefs_and_paths(void *mem_ctx,
                                                       nir_deref_and_path *a,
                                                       nir_deref_and_path *b);
 
+bool nir_modes_may_alias(nir_variable_mode a, nir_variable_mode b);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

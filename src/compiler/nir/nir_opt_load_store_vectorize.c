@@ -720,15 +720,6 @@ mode_to_index(nir_variable_mode mode)
    return ffs(mode) - 1;
 }
 
-static nir_variable_mode
-aliasing_modes(nir_variable_mode modes)
-{
-   /* Global and SSBO can alias */
-   if (modes & (nir_var_mem_ssbo | nir_var_mem_global))
-      modes |= nir_var_mem_ssbo | nir_var_mem_global;
-   return modes;
-}
-
 static void
 calc_alignment(struct entry *entry)
 {
@@ -1970,7 +1961,7 @@ process_block(nir_function_impl *impl, struct vectorize_ctx *ctx, nir_block *blo
          mode = nir_intrinsic_memory_modes(intrin);
       else if (!mode)
          mode = nir_src_as_deref(intrin->src[info->deref_src])->modes;
-      if (!(mode & aliasing_modes(ctx->options->modes)))
+      if (!nir_modes_may_alias(mode, ctx->options->modes))
          continue;
       unsigned mode_index = mode_to_index(mode);
 
