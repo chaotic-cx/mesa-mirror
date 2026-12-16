@@ -21,12 +21,6 @@ spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_yvu420,Fail
 api@cllinkprogram,Fail
 
 #
-## freedreno issues:
-#
-#Error at data[0]
-custom@r600 create release buffer bug,Fail
-
-#
 ## works on OnePlus 6:
 #
 #Failed: return NULL if platform is not a valid platform

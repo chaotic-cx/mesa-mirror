@@ -29,12 +29,6 @@ multisample-dEQP-GLES3.functional.rasterization.primitives.lines,Fail
 api@cllinkprogram,Fail
 
 #
-## freedreno issues:
-#
-#Error at data[0]
-custom@r600 create release buffer bug,Fail
-
-#
 ## works on OnePlus 6:
 #
 #Failed: return NULL if platform is not a valid platform
