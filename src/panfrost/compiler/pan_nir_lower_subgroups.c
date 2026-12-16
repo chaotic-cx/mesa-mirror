@@ -461,17 +461,23 @@ pan_nir_lower_subgroups(nir_shader *nir, uint32_t gpu_prod_id)
    /* This pass is assuming Bifrost and above. */
    assert(arch_major >= 6);
 
-   /* Before anything else, lower coarse derivatives to quad_broadcast, so our
-    * first round of lower_subgroup_op can do optimal quad_broadcast lowering.
-    */
-   const nir_lower_subgroups_options lower_ddx = {
-      .subgroup_size = pan_subgroup_size(arch_major),
-      .ballot_bit_size = 32,
-      .ballot_components = 1,
-      .lower_coarse_derivs = true,
-   };
+   /* G71 keeps coarse derivatives: it has its own via DAVG, like Midgard. */
+   bool lower_coarse_derivs = gpu_prod_id >= PAN_PROD_ID(6, 1, 0);
 
-   NIR_PASS(progress, nir, nir_lower_subgroups, &lower_ddx);
+   if (lower_coarse_derivs) {
+      /* Before anything else, lower coarse derivatives to quad_broadcast, so
+       * our first round of lower_subgroup_op can do optimal quad_broadcast
+       * lowering.
+       */
+      const nir_lower_subgroups_options lower_ddx = {
+         .subgroup_size = pan_subgroup_size(arch_major),
+         .ballot_bit_size = 32,
+         .ballot_components = 1,
+         .lower_coarse_derivs = true,
+      };
+
+      NIR_PASS(progress, nir, nir_lower_subgroups, &lower_ddx);
+   }
 
    /* First pass is here to lower all the subgroup ops we have optimal lowering
     * for. This requires updated divergence analysis.

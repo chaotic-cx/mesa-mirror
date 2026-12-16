@@ -612,9 +612,10 @@ bi_pack_clause(bi_context *ctx, bi_clause *clause, bi_clause *next_1,
        * instruction. Check we use the right one for the target.
        */
       if (add && add->op == BI_OPCODE_CLPER_OLD_I32)
-         assert(ctx->quirks & BIFROST_LIMITED_CLPER);
+         assert((ctx->quirks & BIFROST_DERIV_MASK) ==
+                BIFROST_DERIV_CLPER_LIMITED);
       else if (add && add->op == BI_OPCODE_CLPER_I32)
-         assert(!(ctx->quirks & BIFROST_LIMITED_CLPER));
+         assert((ctx->quirks & BIFROST_DERIV_MASK) == BIFROST_DERIV_CLPER_FULL);
    }
 
    bool ec0_packed = bi_ec0_packed(clause->tuple_count);

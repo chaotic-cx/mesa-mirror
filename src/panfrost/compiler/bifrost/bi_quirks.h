@@ -17,13 +17,20 @@
 
 #define BIFROST_NO_FP32_TRANSCENDENTALS (1 << 0)
 
-/* Whether this GPU lacks support for the full form of the CLPER instruction.
- * These GPUs use a simple encoding of CLPER that does not support
- * inactive_result, subgroup_size, or lane_op. Using those features requires
- * lowering to additional ALU instructions. The encoding forces inactive_result
- * = zero, subgroup_size = subgroup4, and lane_op = none. */
+/* Derivative support level, a two-bit field ordered from best to worst.
+ * This order follows from these being quirks: 0 (CLPER_FULL) is the lowest
+ * quirk level and 3 (NONE) the highest, i.e. the worst case.
+ *   CLPER_FULL:    full CLPER (v7.2+)
+ *   CLPER_LIMITED: CLPER_OLD only, no inactive_result/subgroup/lane_op
+ *   DELTA:         no CLPER, derivatives via DELTA/DAVG (G71)
+ *   NONE:          no derivatives (v6 precompiled, model unknown)
+ */
 
-#define BIFROST_LIMITED_CLPER (1 << 1)
+#define BIFROST_DERIV_MASK          (3 << 1)
+#define BIFROST_DERIV_CLPER_FULL    (0 << 1)
+#define BIFROST_DERIV_CLPER_LIMITED (1 << 1)
+#define BIFROST_DERIV_DELTA         (2 << 1)
+#define BIFROST_DERIV_NONE          (3 << 1)
 
 static inline unsigned
 bifrost_get_quirks(unsigned arch, const struct pan_model *model)
@@ -42,9 +49,14 @@ bifrost_get_quirks(unsigned arch, const struct pan_model *model)
    if (arch < 7 && arch_minor < 2)
       quirks |= BIFROST_NO_FP32_TRANSCENDENTALS;
 
-   /* Applies to archs before 7.2 */
-   if (arch < 7 || (arch == 7 && arch_minor < 2))
-      quirks |= BIFROST_LIMITED_CLPER;
+   if (arch == 6 && !model)
+      quirks |= BIFROST_DERIV_NONE;
+   else if (arch == 6 && arch_minor == 0)
+      quirks |= BIFROST_DERIV_DELTA;
+   else if (arch < 7 || (arch == 7 && arch_minor < 2))
+      quirks |= BIFROST_DERIV_CLPER_LIMITED;
+   else
+      quirks |= BIFROST_DERIV_CLPER_FULL;
 
    return quirks;
 }
