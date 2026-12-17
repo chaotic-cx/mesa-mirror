@@ -916,7 +916,7 @@ branch_type_for_successor(struct vtn_builder *b, struct vtn_block *block,
             pos + 1 == inner->end_pos ||
             (!has_early_merge && (pos + 1 == second_pos));
 
-         inner->needs_nloop = !natural_exit_from_if;
+         inner->needs_nloop |= !natural_exit_from_if;
          return vtn_branch_type_if_break;
       }
    }
