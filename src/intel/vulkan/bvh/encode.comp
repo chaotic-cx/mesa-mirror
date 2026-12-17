@@ -511,9 +511,12 @@ main()
          vk_aabb child_aabb = {vec3(INFINITY), vec3(-INFINITY)};
          bvh_block_offset = (gl_SubgroupInvocationID == idx) ? VK_NULL_BVH_OFFSET
                                                              : bvh_block_offset;
+         uint32_t their_found_child_count =
+            subgroupShuffle(found_child_count, idx);
+
          if (cluster.idx >= 6)
             continue;
-         if (cluster.idx < subgroupShuffle(found_child_count, idx)) {
+         if (cluster.idx < their_found_child_count) {
             child = their_children[cluster.idx];
 
             /* This is an open-coded prefix sum, where all elements are 0, 1 or
@@ -577,7 +580,7 @@ main()
          BLOCK child_block_offset =
             subgroupShuffle(child_block, cluster.base) - internal_node_block;
          encode_internal_node(child, child_block_offset,
-                              subgroupShuffle(found_child_count, idx),
+                              their_found_child_count,
                               child_aabb, internal_node_block, cluster);
       }
    } while(anv_ballot(cluster, bvh_block_offset != VK_NULL_BVH_OFFSET) != 0);
