@@ -544,7 +544,7 @@
         "description": "glx/apple: Fix __builtin_available guard in apple_glx_surface_fix_position",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "efcb5ef27f8ebe59b649aabc06a50e15fad696c6",
         "notes": null
