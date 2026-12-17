@@ -17,6 +17,7 @@ public:
 
    ~radv_llvm_per_thread_info()
    {
+      ac_destroy_backend_optimizer(beo);
       ac_destroy_llvm_compiler(&llvm_info);
    }
 
