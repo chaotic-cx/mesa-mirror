@@ -64,7 +64,6 @@ spec@egl_chromium_sync_control@conformance,Fail
 # TU gmem mode gets fullscreen green.
 spec@ext_external_objects@vk-depth-display,Fail
 spec@ext_external_objects@vk-depth-display@D16,Fail
-spec@ext_external_objects@vk-depth-display@D24S8,Fail
 spec@ext_external_objects@vk-depth-display@D32S8,Fail
 spec@ext_external_objects@vk-stencil-display,Fail
 spec@ext_external_objects@vk-stencil-display@D32S8,Fail

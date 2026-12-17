@@ -480,3 +480,12 @@ dEQP-VK.multiview.renderpass2.queries.get_query_pool_results.8_1_1_8,Crash
 dEQP-VK.multiview.renderpass2.queries.get_query_pool_results.max_multi_view_view_count,Crash
 dEQP-VK.robustness.index_access.draw_indexed_indirect_pipeline_robustness_1_vert_frag,Crash
 dEQP-VK.robustness.index_access.draw_indexed_pipeline_robustness_1_vert_frag,Crash
+
+# Nightly run expectations update from Nightly Dec, 17th 1824068
+spec@egl_ext_device_base@conformance,Fail
+spec@egl_ext_device_base@conformance@configless_tests,Fail
+spec@egl_ext_device_base@conformance@pbuffer_tests,Fail
+spec@egl_ext_device_base@conformance@surfaceless_tests,Fail
+spec@egl_ext_device_drm@conformance,Fail
+spec@egl_ext_platform_device@conformance,Fail
+
