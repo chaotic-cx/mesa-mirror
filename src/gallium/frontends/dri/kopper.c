@@ -27,6 +27,7 @@
 #include "util/u_memory.h"
 #include "util/u_inlines.h"
 #include "util/box.h"
+#include "util/detect_os.h"
 #include "util/log.h"
 #include "pipe/p_context.h"
 #include "pipe-loader/pipe_loader.h"
@@ -128,7 +129,7 @@ static struct pipe_resource *
 kopper_get_pixmap_buffer(struct dri_drawable *drawable,
                          enum pipe_format pf)
 {
-#ifdef GLX_USE_APPLEGL
+#if DETECT_OS_APPLE
    return drawable->image ? drawable->image->texture : NULL;
 #else
    xcb_drawable_t                       pixmap;

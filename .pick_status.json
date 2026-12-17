@@ -1314,7 +1314,7 @@
         "description": "zink: Check DETECT_OS_APPLE instead of GLX_USE_APPLEGL in kopper",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "899fcaf23744778bb16662185c26b9df982c5365",
         "notes": null
