@@ -123,26 +123,25 @@ determine_internal_node_type(anv_cluster cluster, uint32_t child, uint child_cou
    if (child_count == 0)
       return uint8_t(ANV_NODE_TYPE_INVALID);
 
-   /* Get the type for the first lane of the cluster, it must be active */
+   /* Determine which types are in use. Note ir_id_to_type returns a 2-bit
+    * value so this set of ballots is exhaustive.
+    */
    uint32_t type = ir_id_to_type(child);
-   uint32_t first_type_of_child = subgroupShuffle(type, cluster.base);
+   bool tri = anv_ballot(cluster, type == vk_ir_node_triangle) != 0;
+   bool aabb = anv_ballot(cluster, type == vk_ir_node_aabb) != 0;
+   bool instance = anv_ballot(cluster, type == vk_ir_node_instance) != 0;
+   bool internal = anv_ballot(cluster, type == vk_ir_node_internal) != 0;
+   int nr_types = int(tri) + int(aabb) + int(instance) + int(internal);
 
-   /* Check if there is some lane in the cluster with a different mask */
-   if (anv_ballot(cluster, type != first_type_of_child) != 0)
+   /* Now classify as mixed or a paritcular type */
+   if (nr_types > 1 || internal) {
       return uint8_t(ANV_NODE_TYPE_MIXED);
-
-   /* All children have same type. Now check what type they are. */
-   switch (first_type_of_child){
-   case vk_ir_node_triangle:
+   } else if (tri) {
       return uint8_t(ANV_NODE_TYPE_QUAD);
-   case vk_ir_node_aabb:
+   } else if (aabb) {
       return uint8_t(ANV_NODE_TYPE_PROCEDURAL);
-   case vk_ir_node_instance:
+   } else {
       return uint8_t(ANV_NODE_TYPE_INSTANCE);
-   case vk_ir_node_internal:
-      return uint8_t(ANV_NODE_TYPE_MIXED);
-   default:
-      return uint8_t(ANV_NODE_TYPE_INVALID);
    }
 }
 
