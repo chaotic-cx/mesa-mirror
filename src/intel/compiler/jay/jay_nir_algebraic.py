@@ -14,6 +14,10 @@ opt_bool = [
    # inot is free on xor sources but not dests.
    (('inot', ('ixor(is_used_once)', ('inot', a), b)), ('ixor', a, b)),
    (('inot', ('ixor(is_used_once)', a, b)), ('ixor', ('inot', a), b)),
+
+   # This comes up in the BVH encoding kernel
+   (('b2i32', ('ieq(is_used_once)', ('iand(is_used_once)', 'a@32', 3), 2)),
+    ('iand', ('iand', ('ushr', a, 1), ('inot', a)), 1)),
 ]
 
 for sz in (16, 32, 64):
