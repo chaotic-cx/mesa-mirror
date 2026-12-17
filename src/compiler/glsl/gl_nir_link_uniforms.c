@@ -1204,6 +1204,13 @@ find_and_update_previous_uniform_storage(const struct gl_constants *consts,
                                          unsigned stage)
 {
    if (!prog->data->spirv) {
+      /* No storage has been named for this interface yet, so there is
+       * nothing to find. This saves building every name of a large array of
+       * structs twice when it is the first variable to need storage.
+       */
+      if (_mesa_hash_table_num_entries(named_storage_hash(state)) == 0)
+         return false;
+
       bool first_element = true;
       char *name_tmp = ralloc_strdup(NULL, name);
       state->names_found = 0;
