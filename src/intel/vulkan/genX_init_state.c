@@ -770,10 +770,7 @@ init_render_queue_state(struct anv_queue *queue, bool is_companion_rcs_batch)
 #endif
 
    genX(emit_pipeline_select)(batch, GPGPU, device, false);
-   anv_batch_emit(batch, GENX(CFE_STATE), cfe) {
-      cfe.MaximumNumberofThreads =
-         devinfo->max_cs_threads * devinfo->subslice_total;
-   }
+   genX(batch_emit_cfe_state)(batch, device, false /* protected */, 0 /* total_scratch */);
 
    /* We no longer required to explicitly flush or invalidate caches since the
     * PIPELINE_SELECT is getting deprecated on Xe2+.
@@ -967,10 +964,7 @@ init_compute_queue_state(struct anv_queue *queue)
    init_common_queue_state(queue, batch);
 
 #if GFX_VERx10 >= 125
-   anv_batch_emit(batch, GENX(CFE_STATE), cfe) {
-      cfe.MaximumNumberofThreads =
-         devinfo->max_cs_threads * devinfo->subslice_total;
-   }
+   genX(batch_emit_cfe_state)(batch, device, false /* protected */, 0 /* total_scratch */);
 #endif
 
    anv_batch_emit(batch, GENX(MI_BATCH_BUFFER_END), bbe);
