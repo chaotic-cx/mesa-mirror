@@ -448,7 +448,8 @@ main(int argc, char **argv)
    for (int d = 0; d < num_amdgpu_devices; d++) {
       const struct amdgpu_device *dev = &amdgpu_devices[d];
 
-      print_tiling_layouts(dev);
+      if (amdgpu_device_has_graphics(dev))
+         print_tiling_layouts(dev);
    }
 
    return 0;

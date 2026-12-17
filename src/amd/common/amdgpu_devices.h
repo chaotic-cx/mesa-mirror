@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
 #include "common/amd_family.h"
@@ -25,6 +26,12 @@ struct amdgpu_device {
    struct drm_amdgpu_info_device dev;
    struct drm_amdgpu_memory_info mem;
 };
+
+static inline bool
+amdgpu_device_has_graphics(const struct amdgpu_device *dev)
+{
+   return dev->hw_ip_gfx.available_rings != 0;
+}
 
 extern const struct amdgpu_device amdgpu_devices[];
 extern const size_t num_amdgpu_devices;
