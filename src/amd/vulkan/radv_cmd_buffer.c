@@ -17847,8 +17847,9 @@ radv_CmdEndTransformFeedback2EXT(VkCommandBuffer commandBuffer, uint32_t firstCo
        * written.
        */
       cmd_buffer->state.flush_bits |= AC_BARRIER_SYNC_VS;
+      /* Shaders update the streamout state with atomics in L2, COPY_DATA reads it from memory. */
       if (pdev->info.cp_sdma_ge_use_system_memory_scope)
-         cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
+         cmd_buffer->state.flush_bits |= AC_BARRIER_WB_L2;
 
       radv_emit_cache_flush(cmd_buffer, false);
    } else {
@@ -17906,6 +17907,12 @@ radv_CmdEndTransformFeedback2EXT(VkCommandBuffer commandBuffer, uint32_t firstCo
    }
 
    assert(cs->b->cdw <= cdw_max);
+
+   /* The CP writes the counter buffers without going through L2. */
+   if (needs_pfp_sync_me && pdev->info.cp_sdma_ge_use_system_memory_scope) {
+      cmd_buffer->state.flush_bits |= AC_BARRIER_INV_L2;
+      radv_emit_cache_flush(cmd_buffer, false);
+   }
 
    if (needs_pfp_sync_me && pdev->info.has_load_ctx_reg_pkt) {
       /* Make sure that PFP waits for ME to avoid a race condition because the data is written by
