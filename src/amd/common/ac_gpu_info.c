@@ -2726,3 +2726,9 @@ uint32_t ac_gfx103_get_cu_mask_ps(const struct radeon_info *info)
     */
    return BITFIELD_MASK(info->min_good_cu_per_sa);
 }
+
+bool ac_se_is_disabled(const struct radeon_info *info, unsigned se)
+{
+   /* No active CU on the SE means it is disabled. */
+   return info->cu_mask[se][0] == 0;
+}

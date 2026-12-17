@@ -566,6 +566,9 @@ radv_pc_sample_block(struct radv_cmd_buffer *cmd_buffer, struct ac_pc_block *blo
       sa_end = pdev->info.max_sa_per_se;
 
    for (unsigned se = 0; se < se_end; ++se) {
+      if ((block->b->b->flags & AC_PC_BLOCK_SE) && ac_se_is_disabled(&pdev->info, se))
+         continue;
+
       for (unsigned sa = 0; sa < sa_end; ++sa) {
          for (unsigned instance = 0; instance < block->num_scoped_instances; ++instance) {
             ac_pc_emit_instance(cmd_buffer->cs->b, se, per_sa ? (int)sa : -1,

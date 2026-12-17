@@ -585,6 +585,8 @@ uint32_t ac_memory_ops_per_clock(uint32_t vram_type);
 
 uint32_t ac_gfx103_get_cu_mask_ps(const struct radeon_info *info);
 
+bool ac_se_is_disabled(const struct radeon_info *info, unsigned se);
+
 /* Number of entries in the mesh shader scratch ring.
  * This depends on VGT_GS_MAX_WAVE_ID which is set by the kernel
  * and is impossible to query. We leave it on its maximum value

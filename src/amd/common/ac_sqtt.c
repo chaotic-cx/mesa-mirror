@@ -234,13 +234,6 @@ ac_sqtt_get_next_cmdbuf_id(struct ac_sqtt *data, enum amd_ip_type ip_type)
    return cb_id;
 }
 
-static bool
-ac_sqtt_se_is_disabled(const struct radeon_info *info, unsigned se)
-{
-   /* No active CU on the SE means it is disabled. */
-   return info->cu_mask[se][0] == 0;
-}
-
 static uint32_t
 ac_sqtt_get_active_cu(const struct radeon_info *info, unsigned se)
 {
@@ -277,7 +270,7 @@ ac_sqtt_get_trace(struct ac_sqtt *data, const struct radeon_info *info,
       struct ac_sqtt_data_se data_se = {0};
       int active_cu = ac_sqtt_get_active_cu(info, se);
 
-      if (ac_sqtt_se_is_disabled(info, se))
+      if (ac_se_is_disabled(info, se))
          continue;
 
       if (!ac_is_sqtt_complete(info, data, trace_info))
@@ -374,7 +367,7 @@ ac_sqtt_emit_start(const struct radeon_info *info, struct ac_pm4_state *pm4,
       uint64_t shifted_va = data_va >> SQTT_BUFFER_ALIGN_SHIFT;
       int active_cu = ac_sqtt_get_active_cu(info, se);
 
-      if (ac_sqtt_se_is_disabled(info, se))
+      if (ac_se_is_disabled(info, se))
          continue;
 
       const bool instruction_timing_enabled =
@@ -643,7 +636,7 @@ ac_sqtt_emit_wait(const struct radeon_info *info, struct ac_pm4_state *pm4,
    const unsigned max_se = info->max_se;
 
    for (unsigned se = 0; se < max_se; se++) {
-      if (ac_sqtt_se_is_disabled(info, se))
+      if (ac_se_is_disabled(info, se))
          continue;
 
       /* Target SEi and SH0. */
