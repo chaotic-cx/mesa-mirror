@@ -310,7 +310,7 @@ elif _vulkan_drivers.contains('all')
    _vulkan_drivers = ['amd', 'intel', 'intel_hasvk', 'swrast',
                       'freedreno', 'panfrost', 'virtio', 'broadcom',
                       'imagination', 'microsoft-experimental',
-                      'nouveau', 'asahi', 'gfxstream', 'kosmickrisp']
+                      'nouveau', 'asahi', 'kosmickrisp']
 endif
 
 with_intel_vk = _vulkan_drivers.contains('intel')
@@ -326,7 +326,6 @@ with_imagination_srv = get_option('imagination-srv')
 with_microsoft_vk = _vulkan_drivers.contains('microsoft-experimental')
 with_nouveau_vk = _vulkan_drivers.contains('nouveau')
 with_asahi_vk = _vulkan_drivers.contains('asahi')
-with_gfxstream_vk = _vulkan_drivers.contains('gfxstream')
 with_kosmickrisp_vk = _vulkan_drivers.contains('kosmickrisp')
 with_any_vk = _vulkan_drivers.length() != 0
 
@@ -517,27 +516,6 @@ with_platform_haiku = _platforms.contains('haiku')
 with_platform_windows = _platforms.contains('windows')
 with_platform_macos = _platforms.contains('macos')
 with_platform_display = system_has_kms_drm and not cc.has_define('__ANDROID__')
-
-with_gfxstream_emulated_android = with_gfxstream_vk and with_platform_android and host_machine.system() == 'linux'
-if with_gfxstream_emulated_android
-  # When building the android_stub with a non-Bionic sysroot/target, we to have
-  # define macros that are typically in <sys/cdefs.h> when using a Bionic
-  # sysroot
-  pre_args += '-D__INTRODUCED_IN(api_level)='
-
-  # We don't want to build Vulkan common code when running the emulated
-  # gfxstream Android platform.  This causes issues when building in
-  # tandem with host Lavapipe.
-  #
-  # TODO(gfxstream-devs@): Modifying the user-provided platform can be removed
-  # when Cuttlefish moves it's host library builds off Soong, and on to Github.
-  # For now, add basic sanity checks before modifying user arguments.
-  if _platforms.contains('android') and _platforms.length() != 1
-    error('You cannot enable platform "android" at the same time as another platform')
-  endif
-  _platforms = []
-  with_platform_android = false
-endif
 
 with_glx = get_option('glx')
 if with_glx == 'auto'
@@ -961,14 +939,11 @@ if with_gallium_rusticl
   endif
 endif
 
-with_virtgpu_kumquat = get_option('virtgpu_kumquat') and with_gfxstream_vk
-
 with_any_rust = [
   with_gallium_rusticl,
   with_nouveau_vk,
   with_panfrost_rust,
   with_tools.contains('etnaviv'),
-  with_virtgpu_kumquat,
   with_gallium_earthqaic,
 ].contains(true)
 
@@ -1145,7 +1120,7 @@ endif
 pre_args += '-DGLAPI_EXPORT_PROTO_ENTRY_POINTS=@0@'.format(with_glapi_export_proto_entry_points.to_int())
 
 with_android_stub = get_option('android-stub')
-need_android_stub = with_platform_android or with_gfxstream_emulated_android
+need_android_stub = with_platform_android
 if with_android_stub and not need_android_stub
   error('`-D android-stub=true` makes no sense without `-D platforms=android` or emulated Android')
 endif
