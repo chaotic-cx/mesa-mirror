@@ -1512,7 +1512,9 @@ vtn_emit_control_flow_propagation(struct vtn_builder *b,
       nir_pop_if(&b->nb, NULL);
    }
 
-   if (top->needs_break_propagation) {
+   /* A continue must break out of each intervening wrapper loop. */
+   if (top->needs_break_propagation ||
+       (top->needs_continue_propagation && parent_with_nloop != top->innermost_loop)) {
       vtn_assert(parent_with_nloop->break_var);
       nir_break_if(&b->nb, nir_load_var(&b->nb, parent_with_nloop->break_var));
    }
