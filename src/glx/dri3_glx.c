@@ -371,9 +371,7 @@ dri3_swap_buffers(__GLXDRIdrawable *pdraw, int64_t target_msc, int64_t divisor,
                                        flags, NULL, 0, false);
 }
 
-int
-dri3_get_buffer_age(__GLXDRIdrawable *pdraw);
-int
+static int
 dri3_get_buffer_age(__GLXDRIdrawable *pdraw)
 {
    struct dri3_drawable *priv = (struct dri3_drawable *)pdraw;
@@ -541,6 +539,7 @@ dri3_create_screen(int screen, struct glx_display * priv, bool driver_name_is_in
    psp->waitForSBC = dri3_wait_for_sbc;
    psp->setSwapInterval = dri3_set_swap_interval;
    psp->getSwapInterval = dri3_get_swap_interval;
+   psp->getBufferAge = dri3_get_buffer_age;
    psp->maxSwapInterval = INT_MAX;
 
    /* when on a different gpu than the server, the server pixmaps

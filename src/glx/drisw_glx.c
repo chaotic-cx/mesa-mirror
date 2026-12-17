@@ -495,9 +495,7 @@ drisw_wait_x(struct glx_context *context)
    XSync(context->currentDpy, False);
 }
 
-int
-kopper_get_buffer_age(__GLXDRIdrawable *pdraw);
-int
+static int
 kopper_get_buffer_age(__GLXDRIdrawable *pdraw)
 {
    return kopperQueryBufferAge(pdraw->dri_drawable);
@@ -735,6 +733,7 @@ driswCreateScreen(int screen, struct glx_display *priv, enum glx_driver glx_driv
       free((char *)vendor);
       psp->setSwapInterval = driswKopperSetSwapInterval;
       psp->getSwapInterval = kopperGetSwapInterval;
+      psp->getBufferAge = kopper_get_buffer_age;
       psp->maxSwapInterval = 1;
       psp->getDrawableMSC = kopperGetDrawableMSC;
       psp->waitForMSC = kopperWaitForMSC;

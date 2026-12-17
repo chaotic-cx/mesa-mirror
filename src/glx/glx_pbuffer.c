@@ -219,14 +219,6 @@ DestroyDRIDrawable(Display *dpy, GLXDrawable drawable)
 #endif
 }
 
-/* TODO: delete these after more refactoring */
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) && !defined(GLX_USE_WINDOWSGL)
-int
-dri3_get_buffer_age(__GLXDRIdrawable *pdraw);
-int
-kopper_get_buffer_age(__GLXDRIdrawable *pdraw);
-#endif
-
 /**
  * Get a drawable's attribute.
  *
@@ -251,8 +243,8 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
    unsigned int num_attributes;
    int found = 0;
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
-   __GLXDRIdrawable *pdraw;
+#if defined(GLX_DIRECT_RENDERING)
+   __GLXDRIdrawable *pdraw = NULL;
 #endif
 
    if (dpy == NULL)
@@ -279,7 +271,7 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
    if (!opcode)
       return 0;
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) && !defined(GLX_USE_WINDOWSGL)
+#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL)
    pdraw = GetGLXDRIDrawable(dpy, drawable);
 
    if (attribute == GLX_BACK_BUFFER_AGE_EXT) {
@@ -303,15 +295,13 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
 
       psc = pdraw->psc;
 
-      if (psc->display->driver == GLX_DRIVER_DRI3)
-         *value = dri3_get_buffer_age(pdraw);
-      else if (psc->display->driver == GLX_DRIVER_ZINK_YES)
-         *value = kopper_get_buffer_age(pdraw);
+      if (psc->driScreen.getBufferAge)
+         *value = psc->driScreen.getBufferAge(pdraw);
 
       return 1;
    }
 
-   if (pdraw) {
+   if (pdraw && pdraw->psc->driScreen.getSwapInterval) {
       if (attribute == GLX_SWAP_INTERVAL_EXT) {
          *value = abs(pdraw->psc->driScreen.getSwapInterval(pdraw));
          return 1;
@@ -325,7 +315,7 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
    }
 #endif
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) && !defined(GLX_USE_WINDOWSGL)
+#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL)
    /* The server has no GLX drawable to query: the size comes from the X
     * drawable, and nothing else is available.
     */
@@ -381,7 +371,7 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
             }
          }
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
          if (pdraw != NULL) {
             if (!pdraw->textureTarget)
                pdraw->textureTarget =
@@ -399,7 +389,7 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
    UnlockDisplay(dpy);
    SyncHandle();
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
    if (pdraw && attribute == GLX_FBCONFIG_ID && !found) {
       /* If we failed to lookup the GLX_FBCONFIG_ID, it may be because the drawable is
        * a bare Window, so try differently by first figure out its visual, then GLX
@@ -887,7 +877,7 @@ __glXCreateGLXPixmap(Display * dpy, XVisualInfo * vis, Pixmap pixmap)
    GLXPixmap xid;
    CARD8 opcode;
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
    struct glx_display *const priv = __glXInitialize(dpy);
 
    if (priv == NULL)
@@ -920,7 +910,7 @@ __glXCreateGLXPixmap(Display * dpy, XVisualInfo * vis, Pixmap pixmap)
       return None;
    }
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
    do {
       /* FIXME: Maybe delay struct dri_drawable creation until the drawable
        * is actually bound to a context... */
