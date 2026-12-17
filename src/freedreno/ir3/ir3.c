@@ -1885,9 +1885,6 @@ ir3_valid_flags(struct ir3_instruction *instr, unsigned n, unsigned flags)
       case OPC_DP2ACC:
       case OPC_DP4ACC:
          break;
-      case OPC_MAD32_U16:
-         valid_flags = IR3_REG_CONST | IR3_REG_HI;
-         break;
       default:
          valid_flags |= IR3_REG_CONST;
       }
@@ -2273,6 +2270,9 @@ ir3_cat3_src_mods(struct ir3_compiler *compiler, opc_t opc, unsigned src_n)
    case OPC_SAD_S16:
    case OPC_SAD_S32:
       return src_n == 1 ? IR3_REG_SNEG : 0;
+
+   case OPC_MAD32_U16:
+      return IR3_REG_HI;
 
    case OPC_MAD_U16:
    case OPC_MADSH_U16:
