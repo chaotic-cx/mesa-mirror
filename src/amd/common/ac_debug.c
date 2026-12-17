@@ -314,6 +314,7 @@ unsigned ac_get_wave_info(enum amd_gfx_level gfx_level, const struct radeon_info
    }
 
    unsigned num_waves = 0;
+   const char *dump_end = wave_dump + strlen(wave_dump);
 
    while (true) {
       const char *end = strchr(wave_dump, '\n');
@@ -340,10 +341,10 @@ unsigned ac_get_wave_info(enum amd_gfx_level gfx_level, const struct radeon_info
          const char *scan = wave_dump;
 
          /* Tracks how many characters are left inside 'scan', used to avoid costly strlen calls */
-         size_t remaining_scan = strlen(scan);
+         size_t remaining_scan = dump_end - scan;
 
          while (scan < end2) {
-            assert(strlen(scan) == remaining_scan);
+            assert(scan + remaining_scan == dump_end);
             if (strncmp(scan, "ix", MIN2(remaining_scan, strlen("ix")))) {
                scan++;
                remaining_scan--;
