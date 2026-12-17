@@ -141,6 +141,8 @@ static const struct glx_context_vtable applegl_context_vtable = {
    .wait_x              = applegl_wait_x,
    .copy_context        = applegl_copy_context,
    .swap_buffers        = applegl_swap_buffers,
+   .set_swap_interval   = apple_glx_set_swap_interval,
+   .get_swap_interval   = apple_glx_get_swap_interval,
 };
 
 static struct glx_context *
@@ -529,6 +531,37 @@ applegl_destroy_glx_pixmap(Display *dpy, GLXPixmap glxpixmap)
       __glXSendError(dpy, GLXBadPixmap, glxpixmap, X_GLXDestroyPixmap, false);
 }
 
+/* CGL has no equivalent for these extensions; keep them as no-ops to avoid
+ * sending unsupported protocol requests to the X server.
+ */
+static void
+applegl_copy_sub_buffer(Display *dpy, GLXDrawable drawable, int x, int y, int width, int height)
+{
+   (void) dpy;
+   (void) drawable;
+   (void) x;
+   (void) y;
+   (void) width;
+   (void) height;
+}
+
+static void
+applegl_bind_tex_image(Display *dpy, GLXDrawable drawable, int buffer, const int *attrib_list)
+{
+   (void) dpy;
+   (void) drawable;
+   (void) buffer;
+   (void) attrib_list;
+}
+
+static void
+applegl_release_tex_image(Display *dpy, GLXDrawable drawable, int buffer)
+{
+   (void) dpy;
+   (void) drawable;
+   (void) buffer;
+}
+
 static const struct glx_drawable_vtable applegl_drawable_vtable = {
    .create_pbuffer     = applegl_create_pbuffer,
    .destroy_pbuffer    = applegl_destroy_pbuffer,
@@ -541,6 +574,10 @@ static const struct glx_drawable_vtable applegl_drawable_vtable = {
    .query_drawable     = applegl_query_drawable,
    .create_glx_pixmap  = applegl_create_glx_pixmap,
    .destroy_glx_pixmap = applegl_destroy_glx_pixmap,
+   .swap_interval_ext  = apple_glx_swap_interval_ext,
+   .copy_sub_buffer    = applegl_copy_sub_buffer,
+   .bind_tex_image     = applegl_bind_tex_image,
+   .release_tex_image  = applegl_release_tex_image,
 };
 
 /* CGL does not support texture-from-pixmap, transparent pixels, or optimal

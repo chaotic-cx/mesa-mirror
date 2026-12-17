@@ -2430,7 +2430,7 @@ if with_platform_x11
   endif
   if with_glx == 'dri'
     dep_glproto = dependency('glproto', version : dep_glproto_version)
-    if with_dri_platform == 'drm' or with_dri_platform == 'pseudo-drm'
+    if with_dri_platform in ['drm', 'pseudo-drm', 'apple']
       if with_glx_direct
         dep_xxf86vm = dependency('xxf86vm')
       endif
@@ -2684,6 +2684,9 @@ if with_glx == 'dri'
     if with_glx_direct
       gl_priv_reqs += 'xxf86vm'
     endif
+  endif
+  if with_dri_platform == 'apple' and with_glx_direct
+    gl_priv_reqs += 'xxf86vm'
   endif
 endif
 if dep_libdrm.found()

@@ -89,5 +89,8 @@ bool apple_glx_context_get_swap_interval(void *ptr, int *interval);
 
 /* Defined in apple_glx_swap_interval.c. */
 struct glx_context *apple_glx_get_current_context(void);
+int apple_glx_set_swap_interval(struct glx_context *gc, int interval);
+int apple_glx_get_swap_interval(struct glx_context *gc);
+void apple_glx_swap_interval_ext(Display *dpy, GLXDrawable drawable, int interval);
 
 #endif /*APPLE_GLX_CONTEXT_H */

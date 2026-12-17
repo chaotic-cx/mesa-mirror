@@ -17,13 +17,8 @@
 #include "glx_error.h"
 
 #ifdef GLX_DIRECT_RENDERING
-#ifdef GLX_USE_APPLEGL
-#include "apple/apple_glx_context.h"
-#include "apple/apple_glx.h"
-#else
 #ifndef GLX_USE_WINDOWSGL
 #include <X11/extensions/xf86vmode.h>
-#endif /* GLX_USE_WINDOWSGL */
 #endif
 #endif
 #include <limits.h>
@@ -1556,7 +1551,6 @@ glXGetVisualFromFBConfig(Display * dpy, GLXFBConfig fbconfig)
    return XGetVisualInfo(dpy, VisualIDMask, &visualTemplate, &count);
 }
 
-#ifndef GLX_USE_APPLEGL
 /*
 ** GLX_SGI_swap_control
 */
@@ -1579,6 +1573,9 @@ glXSwapIntervalSGI(int interval)
    if (interval <= 0) {
       return GLX_BAD_VALUE;
    }
+
+   if (gc->vtable->set_swap_interval)
+      return gc->vtable->set_swap_interval(gc, interval);
 
 #ifdef GLX_DIRECT_RENDERING
    if (gc->isDirect && psc && psc->driScreen.setSwapInterval) {
@@ -1629,6 +1626,9 @@ glXSwapIntervalMESA(unsigned int interval)
    if (interval > INT_MAX)
       return GLX_BAD_VALUE;
 
+   if (gc != &dummyContext && gc->vtable->set_swap_interval)
+      return gc->vtable->set_swap_interval(gc, interval);
+
    if (gc != &dummyContext && gc->isDirect) {
       struct glx_screen *psc = gc->psc;
       if (psc && psc->driScreen.setSwapInterval) {
@@ -1656,6 +1656,9 @@ glXGetSwapIntervalMESA(void)
 #ifdef GLX_DIRECT_RENDERING
    struct glx_context *gc = __glXGetCurrentContext();
 
+   if (gc != &dummyContext && gc->vtable->get_swap_interval)
+      return gc->vtable->get_swap_interval(gc);
+
    if (gc != &dummyContext && gc->isDirect) {
       struct glx_screen *psc = gc->psc;
       if (psc && psc->driScreen.getSwapInterval) {
@@ -1676,6 +1679,15 @@ glXGetSwapIntervalMESA(void)
 */
 void
 glXSwapIntervalEXT(Display *dpy, GLXDrawable drawable, int interval)
+{
+   struct glx_screen *psc = __glXAnyScreen(dpy);
+
+   if (psc)
+      psc->drawable_vtable->swap_interval_ext(dpy, drawable, interval);
+}
+
+void
+__glXSwapIntervalEXT(Display *dpy, GLXDrawable drawable, int interval)
 {
 #ifdef GLX_DIRECT_RENDERING
    __GLXDRIdrawable *pdraw = GetGLXDRIDrawable(dpy, drawable);
@@ -1775,8 +1787,6 @@ glXWaitVideoSyncSGI(int divisor, int remainder, unsigned int *count)
    return GLX_BAD_CONTEXT;
 }
 
-#endif /* GLX_USE_APPLEGL */
-
 /*
 ** GLX_SGIX_fbconfig
 ** Many of these functions are aliased to GLX 1.3 entry points in the
@@ -1820,7 +1830,6 @@ glXGetFBConfigFromVisualSGIX(Display * dpy, XVisualInfo * vis)
    return (GLXFBConfigSGIX)config;
 }
 
-#ifndef GLX_USE_APPLEGL
 /*
 ** GLX_OML_sync_control
 */
@@ -1850,7 +1859,7 @@ glXGetSyncValuesOML(Display *dpy, GLXDrawable drawable,
    return False;
 }
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
 GLboolean
 __glxGetMscRate(struct glx_screen *psc,
       int32_t * numerator, int32_t * denominator)
@@ -1928,7 +1937,7 @@ Bool
 glXGetMscRateOML(Display * dpy, GLXDrawable drawable,
                  int32_t * numerator, int32_t * denominator)
 {
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL) && !defined(GLX_USE_WINDOWSGL)
+#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL)
    __GLXDRIdrawable *draw = GetGLXDRIDrawable(dpy, drawable);
 
    if (draw == NULL)
@@ -2055,6 +2064,16 @@ void
 glXCopySubBufferMESA(Display * dpy, GLXDrawable drawable,
                      int x, int y, int width, int height)
 {
+   struct glx_screen *psc = __glXAnyScreen(dpy);
+
+   if (psc)
+      psc->drawable_vtable->copy_sub_buffer(dpy, drawable, x, y, width, height);
+}
+
+void
+__glXCopySubBufferMESA(Display * dpy, GLXDrawable drawable,
+                       int x, int y, int width, int height)
+{
    xGLXVendorPrivateReq *req;
    struct glx_context *gc;
    GLXContextTag tag;
@@ -2062,7 +2081,7 @@ glXCopySubBufferMESA(Display * dpy, GLXDrawable drawable,
    INT32 *x_ptr, *y_ptr, *w_ptr, *h_ptr;
    CARD8 opcode;
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
    __GLXDRIdrawable *pdraw = GetGLXDRIDrawable(dpy, drawable);
    if (pdraw != NULL) {
       struct glx_screen *psc = pdraw->psc;
@@ -2119,6 +2138,16 @@ glXCopySubBufferMESA(Display * dpy, GLXDrawable drawable,
 void
 glXBindTexImageEXT(Display *dpy, GLXDrawable drawable, int buffer,
                    const int *attrib_list)
+{
+   struct glx_screen *psc = __glXAnyScreen(dpy);
+
+   if (psc)
+      psc->drawable_vtable->bind_tex_image(dpy, drawable, buffer, attrib_list);
+}
+
+void
+__glXBindTexImageEXT(Display *dpy, GLXDrawable drawable, int buffer,
+                     const int *attrib_list)
 {
    xGLXVendorPrivateReq *req;
    struct glx_context *gc = __glXGetCurrentContext();
@@ -2181,6 +2210,15 @@ glXBindTexImageEXT(Display *dpy, GLXDrawable drawable, int buffer,
 void
 glXReleaseTexImageEXT(Display * dpy, GLXDrawable drawable, int buffer)
 {
+   struct glx_screen *psc = __glXAnyScreen(dpy);
+
+   if (psc)
+      psc->drawable_vtable->release_tex_image(dpy, drawable, buffer);
+}
+
+void
+__glXReleaseTexImageEXT(Display * dpy, GLXDrawable drawable, int buffer)
+{
    xGLXVendorPrivateReq *req;
    struct glx_context *gc = __glXGetCurrentContext();
    CARD32 *drawable_ptr;
@@ -2216,8 +2254,6 @@ glXReleaseTexImageEXT(Display * dpy, GLXDrawable drawable, int buffer)
 }
 
 /*@}*/
-
-#endif /* GLX_USE_APPLEGL */
 
 /*
 ** glXGetProcAddress support
@@ -2293,10 +2329,6 @@ static const struct name_address_pair GLX_functions[] = {
    /*** GLX 1.4 ***/
    GLX_FUNCTION2(glXGetProcAddress, glXGetProcAddressARB),
 
-   /* Both the DRI and AppleGL back ends implement swap control, so these
-    * are unconditional; the AppleGL versions sit in
-    * apple/apple_glx_swap_interval.c.
-    */
    /*** GLX_SGI_swap_control ***/
    GLX_FUNCTION(glXSwapIntervalSGI),
 
@@ -2307,7 +2339,6 @@ static const struct name_address_pair GLX_functions[] = {
    /*** GLX_EXT_swap_control ***/
    GLX_FUNCTION(glXSwapIntervalEXT),
 
-#ifndef GLX_USE_APPLEGL
    /*** GLX_SGI_video_sync ***/
    GLX_FUNCTION(glXGetVideoSyncSGI),
    GLX_FUNCTION(glXWaitVideoSyncSGI),
@@ -2343,7 +2374,6 @@ static const struct name_address_pair GLX_functions[] = {
    /*** GLX_EXT_texture_from_pixmap ***/
    GLX_FUNCTION(glXBindTexImageEXT),
    GLX_FUNCTION(glXReleaseTexImageEXT),
-#endif
 
 #if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_WINDOWSGL)
    /*** DRI configuration ***/

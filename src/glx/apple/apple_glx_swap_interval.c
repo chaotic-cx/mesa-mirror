@@ -10,8 +10,6 @@
  * of CGL's kCGLCPSwapInterval context parameter.
  */
 
-#include <limits.h>
-
 #include "glxclient.h"
 #include "glxextensions.h"
 #include "glx_error.h"
@@ -45,7 +43,7 @@ apple_glx_get_current_context(void)
 }
 
 /**
- * Common back end for the swap-control entry points.
+ * Set the CGL swap interval of a context.
  *
  * A negative interval is rejected rather than passed through, since CGL
  * would wrap it to a very large interval; GLX_EXT_swap_control_tear is
@@ -54,13 +52,8 @@ apple_glx_get_current_context(void)
  * wrapping around into no-vsync.
  */
 static int
-set_swap_interval(int interval)
+set_context_swap_interval(struct glx_context *gc, int interval)
 {
-   struct glx_context *gc = apple_glx_get_current_context();
-
-   if (!gc)
-      return GLX_BAD_CONTEXT;
-
    if (interval < 0)
       return GLX_BAD_VALUE;
 
@@ -73,55 +66,35 @@ set_swap_interval(int interval)
    return 0;
 }
 
-/*
-** GLX_SGI_swap_control
-*/
+/**
+ * glx_context_vtable.set_swap_interval, for GLX_SGI_swap_control and
+ * GLX_MESA_swap_control.  Callers validate the interval range before
+ * dispatching here.
+ */
 int
-glXSwapIntervalSGI(int interval)
+apple_glx_set_swap_interval(struct glx_context *gc, int interval)
 {
-   /* Unlike the MESA and EXT variants, SGI_swap_control cannot disable
-    * vsync.  Check the context first so a bad-context error takes
-    * precedence, matching the DRI implementation in glxcmds.c.
-    */
-   if (!apple_glx_get_current_context())
+   if (!gc->driContext)
       return GLX_BAD_CONTEXT;
 
-   if (interval <= 0)
-      return GLX_BAD_VALUE;
-
-   return set_swap_interval(interval);
-}
-
-
-/*
-** GLX_MESA_swap_control
-*/
-int
-glXSwapIntervalMESA(unsigned int interval)
-{
-   /* Reject rather than clamp here, matching the DRI implementation;
-    * anything in range is clamped by set_swap_interval().
-    */
-   if (interval > INT_MAX)
-      return GLX_BAD_VALUE;
-
-   return set_swap_interval(interval);
+   return set_context_swap_interval(gc, interval);
 }
 
 
 /**
+ * glx_context_vtable.get_swap_interval.
+ *
  * Note that CGL defaults kCGLCPSwapInterval to 1, whereas
  * MESA_swap_control specifies a default of 0.  Report what CGL is
  * actually doing rather than forcing 0 at context creation, which would
  * silently un-vsync every existing AppleGL application.
  */
 int
-glXGetSwapIntervalMESA(void)
+apple_glx_get_swap_interval(struct glx_context *gc)
 {
-   struct glx_context *gc = apple_glx_get_current_context();
    int interval;
 
-   if (!gc)
+   if (!gc->driContext)
       return 0;
 
    if (!apple_glx_context_get_swap_interval(gc->driContext, &interval))
@@ -131,12 +104,14 @@ glXGetSwapIntervalMESA(void)
 }
 
 
-/*
-** GLX_EXT_swap_control
-*/
+/**
+ * glx_drawable_vtable.swap_interval_ext.
+ */
 void
-glXSwapIntervalEXT(Display * dpy, GLXDrawable drawable, int interval)
+apple_glx_swap_interval_ext(Display * dpy, GLXDrawable drawable, int interval)
 {
+   struct glx_context *gc = apple_glx_get_current_context();
+
    (void) drawable;
 
    /* CGL only exposes the swap interval per context, not per drawable,
@@ -146,6 +121,6 @@ glXSwapIntervalEXT(Display * dpy, GLXDrawable drawable, int interval)
     * GLX_EXT_swap_control_tear is not advertised, so a negative interval
     * is a BadValue.  Report it rather than dropping it silently.
     */
-   if (set_swap_interval(interval) == GLX_BAD_VALUE)
+   if (gc && set_context_swap_interval(gc, interval) == GLX_BAD_VALUE)
       __glXSendError(dpy, BadValue, interval, 0, True);
 }
