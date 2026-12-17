@@ -91,11 +91,11 @@ static const struct {
    { "ror (8) r0 r1 r2", "ROR is Gfx11+ only.", { .lt = 110 } },
    { "ror (8) r0 r1 r2", VALID,                 { .ge = 110 } },
 
-   { "add3 (8) r0:d r1<0;0>:d r2<0;0>:d r3<0>:d", "ADD3 is Gfx12+ only.", { .lt = 120 } },
-   { "add3 (8) r0:d r1<0;0>:d r2<0;0>:d r3<0>:d", VALID,                  { .ge = 120 } },
+   { "add3 (8) r0:d r1<0;0>:d r2<0;0>:d r3<0>:d", "ADD3 is Gfx12.5+ only.", { .lt = 125 } },
+   { "add3 (8) r0:d r1<0;0>:d r2<0;0>:d r3<0>:d", VALID,                    { .ge = 125 } },
 
-   { "bfn.0x00 (8) r0 r1 r2 r3", "BFN is Gfx12+ only.", { .lt = 120 } },
-   { "bfn.0x00 (8) r0 r1 r2 r3", VALID,                 { .ge = 120 } },
+   { "bfn.0x00 (8) r0 r1 r2 r3", "BFN is Gfx12.5+ only.", { .lt = 125 } },
+   { "bfn.0x00 (8) r0 r1 r2 r3", VALID,                   { .ge = 125 } },
 
    { "dp4a (8) r0:d r1<0;0>:d r2<0;0>:d r3<0>:d", "DP4A is Gfx12+ only.", { .lt = 120 } },
    { "dp4a (8) r0:d r1<0;0>:d r2<0;0>:d r3<0>:d", VALID,                  { .ge = 120 } },
@@ -314,8 +314,8 @@ static const struct {
      "3-source register sources must use GRF or ARF files.", { .ge = 110 }
    },
    { "bfn.((a ^ ~b) & (b ^ ~c)) (1) r0.1 f0<0> r6.2<0> r6.1<0>",
-      "3-source ARF src0 must be null or accumulator",  { .ge = 120 } },
-   { "bfn.(a | c) (1) r0.1 null r6.2<0> r6.1<0>", VALID, { .ge = 120 } },
+      "3-source ARF src0 must be null or accumulator",  { .ge = 125 } },
+   { "bfn.(a | c) (1) r0.1 null r6.2<0> r6.1<0>", VALID, { .ge = 125 } },
 
    { "mov (4) r0.:d r1<4;4,1>.x:d {Align16}", VALID, { .eq = 90 } },
    { "mov (4) r0.:d r1<4;4,1>.x:d {Align16}",
@@ -1472,17 +1472,17 @@ static const struct {
    { "csel (8) (eq)f0.0 r0:hf r1:hf r2:hf r3:hf", VALID, { .ge = 110 } },
 
 
-   { "bfn.0x00 (8) (eq)f0.0 r0 r1 r2 r3", VALID, { .ge = 120 } },
-   { "bfn.0x00 (8) (gt)f0.0 r0 r1 r2 r3", VALID, { .ge = 120 } },
-   { "bfn.0x00 (8) (lt)f0.0 r0 r1 r2 r3", VALID, { .ge = 120 } },
+   { "bfn.0x00 (8) (eq)f0.0 r0 r1 r2 r3", VALID, { .ge = 125 } },
+   { "bfn.0x00 (8) (gt)f0.0 r0 r1 r2 r3", VALID, { .ge = 125 } },
+   { "bfn.0x00 (8) (lt)f0.0 r0 r1 r2 r3", VALID, { .ge = 125 } },
    { "bfn.0x00 (8) (ne)f0.0 r0 r1 r2 r3",
-     "BFN supports only ZE, GT, LT or none conditional modifiers.", { .ge = 120 }
+     "BFN supports only ZE, GT, LT or none conditional modifiers.", { .ge = 125 }
    },
    { "bfn.0x00 (8) r0 r1 r2:d r3",
-     "BFN sources must be UD or UW type.", { .ge = 120 }
+     "BFN sources must be UD or UW type.", { .ge = 125 }
    },
    { "bfn.0x00 (8) r0 r1 r2 -r3",
-     "BFN does not support source modifiers.", { .ge = 120 }
+     "BFN does not support source modifiers.", { .ge = 125 }
    },
 
 
@@ -2660,7 +2660,7 @@ TEST(gen_validate_test, dpas_src_subreg_nr_subbyte_encoding)
 
 TEST(gen_validate_test, bfn_saturate_invalid)
 {
-   const char *platforms[] = { "tgl", "bmg", "ptl" };
+   const char *platforms[] = { "dg2", "bmg", "ptl" };
 
    for (const char *platform : platforms) {
       SCOPED_TRACE(::testing::Message() << "platform: " << platform);

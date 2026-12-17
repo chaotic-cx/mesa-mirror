@@ -564,13 +564,13 @@ private:
       }
 
       if (devinfo->ver < 12) {
-         ERROR_IF(inst->opcode == GEN_OP_ADD3, "ADD3 is Gfx12+ only.");
-         ERROR_IF(inst->opcode == GEN_OP_BFN,  "BFN is Gfx12+ only.");
          ERROR_IF(inst->opcode == GEN_OP_DP4A, "DP4A is Gfx12+ only.");
          ERROR_IF(inst->opcode == GEN_OP_SYNC, "SYNC is Gfx12+ only.");
       }
 
       if (devinfo->verx10 < 125) {
+         ERROR_IF(inst->opcode == GEN_OP_ADD3, "ADD3 is Gfx12.5+ only.");
+         ERROR_IF(inst->opcode == GEN_OP_BFN,  "BFN is Gfx12.5+ only.");
          ERROR_IF(inst->opcode == GEN_OP_DPAS, "DPAS is Gfx12.5+ only.");
       }
 
