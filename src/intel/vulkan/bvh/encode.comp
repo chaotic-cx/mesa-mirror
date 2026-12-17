@@ -68,9 +68,6 @@ anv_cluster_init(out anv_cluster cluster, uint32_t size)
 }
 
 
-#define anv_shuffle(cluster, cluster_idx, value) \
-   subgroupShuffle(value, (gl_SubgroupInvocationID & (~(cluster.size - 1))) + cluster_idx)
-
 #define anv_ballot(cluster, cond) \
    (subgroupBallot(cond)[0] & cluster.mask)
 
@@ -500,23 +497,23 @@ main()
       while (anv_ballot(cluster, READY_TO_WRITE(bvh_block_offset)) != 0) {
          /* Select next ready simd lane to write */
          bool ready = READY_TO_WRITE(bvh_block_offset);
-         uint32_t idx = findLSB(anv_ballot(cluster, ready)) - cluster.base;
+         uint32_t idx = findLSB(anv_ballot(cluster, ready));
 
          IR_NODE their_children[6];
          for (uint i = 0; i < 6; ++i) {
-            their_children[i] = anv_shuffle(cluster, idx, children[i]);
+            their_children[i] = subgroupShuffle(children[i], idx);
          }
 
          /* Propagate src child and dest blocks of next simd lane to other lanes */
          IR_NODE child = VK_BVH_INVALID_NODE;
-         BLOCK child_block = anv_shuffle(cluster, idx, first_child_block);
-         BLOCK internal_node_block = anv_shuffle(cluster, idx, bvh_block_offset);
+         BLOCK child_block = subgroupShuffle(first_child_block, idx);
+         BLOCK internal_node_block = subgroupShuffle(bvh_block_offset, idx);
          vk_aabb child_aabb = {vec3(INFINITY), vec3(-INFINITY)};
-         bvh_block_offset = (cluster.idx == idx) ? VK_NULL_BVH_OFFSET
-                                                 : bvh_block_offset;
+         bvh_block_offset = (gl_SubgroupInvocationID == idx) ? VK_NULL_BVH_OFFSET
+                                                             : bvh_block_offset;
          if (cluster.idx >= 6)
             continue;
-         if (cluster.idx < anv_shuffle(cluster, idx, found_child_count)) {
+         if (cluster.idx < subgroupShuffle(found_child_count, idx)) {
             child = their_children[cluster.idx];
 
             /* This is an open-coded prefix sum, where all elements are 0, 1 or
@@ -578,9 +575,9 @@ main()
          }
 
          BLOCK child_block_offset =
-            anv_shuffle(cluster, 0, child_block) - internal_node_block;
+            subgroupShuffle(child_block, cluster.base) - internal_node_block;
          encode_internal_node(child, child_block_offset,
-                              anv_shuffle(cluster, idx, found_child_count),
+                              subgroupShuffle(found_child_count, idx),
                               child_aabb, internal_node_block, cluster);
       }
    } while(anv_ballot(cluster, bvh_block_offset != VK_NULL_BVH_OFFSET) != 0);
