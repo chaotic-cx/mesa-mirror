@@ -307,50 +307,51 @@ find_children(vk_ir_box_node src, inout uint32_t children[6],
          }
       }
 
-      if (collapsed_child_index != -1) {
-         /* If deferred, save nodes to collapse later */
-         if (defer_collapse && collapsed_child_count < 6)
-            collapsed_nodes[collapsed_child_count] =
-               ir_id_to_offset(children[collapsed_child_index]);
-         collapsed_child_count++;
-
-         /* Once I found a good vk_ir_node_internal child, try to connect myself
-          * to this child's children, i.e. my grandchildren. Grandchildren can be
-          * internal nodes or leaves.
-          */
-         REF(vk_ir_box_node) child_node =
-            REF(vk_ir_box_node)NODE_OFFSET(children[collapsed_child_index]);
-         IR_NODE grandchildren[2] = DEREF(child_node).children;
-         uint32_t valid_grandchild_count = 0;
-
-         if (grandchildren[1] != VK_BVH_INVALID_NODE)
-            ++valid_grandchild_count;
-
-         if (grandchildren[0] != VK_BVH_INVALID_NODE)
-            ++valid_grandchild_count;
-         else
-            grandchildren[0] = grandchildren[1];
-
-         /* Grandchild now becomes my direct child, and can possibly be collapsed
-          * in the next iteration if found_child_count has not reached 6.
-          */
-         if (valid_grandchild_count > 1)
-            children[found_child_count++] = grandchildren[1];
-
-         if (valid_grandchild_count > 0)
-            children[collapsed_child_index] = grandchildren[0];
-         else {
-            /* This child doesn't have valid children, then I don't consider this
-             * child as my child anymore. This is possible depending on how and
-             * when lbvh/ploc algorithm marks a node as VK_BVH_INVALID_NODE.
-             */
-            found_child_count--;
-            children[collapsed_child_index] = children[found_child_count];
-         }
-         if (!defer_collapse)
-            DEREF(child_node).bvh_offset = VK_NULL_BVH_OFFSET;
-      } else
+      if (collapsed_child_index == -1) {
          break;
+      }
+
+      /* If deferred, save nodes to collapse later */
+      if (defer_collapse && collapsed_child_count < 6)
+         collapsed_nodes[collapsed_child_count] =
+            ir_id_to_offset(children[collapsed_child_index]);
+      collapsed_child_count++;
+
+      /* Once I found a good vk_ir_node_internal child, try to connect myself
+       * to this child's children, i.e. my grandchildren. Grandchildren can be
+       * internal nodes or leaves.
+       */
+      REF(vk_ir_box_node) child_node =
+         REF(vk_ir_box_node)NODE_OFFSET(children[collapsed_child_index]);
+      IR_NODE grandchildren[2] = DEREF(child_node).children;
+      uint32_t valid_grandchild_count = 0;
+
+      if (grandchildren[1] != VK_BVH_INVALID_NODE)
+         ++valid_grandchild_count;
+
+      if (grandchildren[0] != VK_BVH_INVALID_NODE)
+         ++valid_grandchild_count;
+      else
+         grandchildren[0] = grandchildren[1];
+
+      /* Grandchild now becomes my direct child, and can possibly be collapsed
+       * in the next iteration if found_child_count has not reached 6.
+       */
+      if (valid_grandchild_count > 1)
+         children[found_child_count++] = grandchildren[1];
+
+      if (valid_grandchild_count > 0)
+         children[collapsed_child_index] = grandchildren[0];
+      else {
+         /* This child doesn't have valid children, then I don't consider this
+          * child as my child anymore. This is possible depending on how and
+          * when lbvh/ploc algorithm marks a node as VK_BVH_INVALID_NODE.
+          */
+         found_child_count--;
+         children[collapsed_child_index] = children[found_child_count];
+      }
+      if (!defer_collapse)
+         DEREF(child_node).bvh_offset = VK_NULL_BVH_OFFSET;
    }
    return found_child_count;
 }
