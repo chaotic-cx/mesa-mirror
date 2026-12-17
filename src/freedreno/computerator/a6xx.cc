@@ -265,6 +265,7 @@ cs_program_emit_regs(fd_cs &cs, struct kernel *kernel)
       uint32_t total_size = per_sp_size * a6xx_backend->info->num_sp_cores;
 
       struct fd_bo *pvtmem = fd_bo_new(a6xx_backend->dev, total_size, 0, "pvtmem");
+      crb.attach_bo(pvtmem);
       crb.add(A6XX_SP_CS_PVT_MEM_PARAM(.memsizeperitem = per_fiber_size));
       crb.add(A6XX_SP_CS_PVT_MEM_BASE(pvtmem));
       crb.add(A6XX_SP_CS_PVT_MEM_SIZE(
