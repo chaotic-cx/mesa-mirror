@@ -1081,6 +1081,11 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
       break;
    }
    case nir_op_ufind_msb_rev:
+   case nir_op_uclz:
+      /* NIR will have lowered to one or the other of these opcodes based on the
+       * GPU generation's behavior for CLZ_B(0).
+       */
+      assert((ctx->compiler->gen == 3) == (alu->op == nir_op_uclz));
       dst = ir3_CLZ_B_rpt(b, dst_sz, src[0], 0);
       break;
    case nir_op_ifind_msb_rev:

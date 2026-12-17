@@ -421,10 +421,15 @@ SOFTWARE.
 </bitset>
 
 <bitset name="clz.b" extends="#instruction-cat2-1src">
-	<doc>Number of leading zeroes, or -1 if the input was 0.</doc>
+	<doc>
+		Number of leading zeroes, or -1 if the input was 0.
+
+		On a3xx (a306), an input of 0 instead returns the source's bit
+		size (32, or 16 for a half source), matching NIR's uclz.
+	</doc>
 	<pattern low="53" high="58">110101</pattern>
 
-	<!-- blob disassembles clz.b's modifier as (neg) instead of (not), but it behaves as (not) on a5xx-a7xx -->
+	<!-- blob disassembles clz.b's modifier as (neg) instead of (not), but it behaves as (not) on a3xx and a5xx-a7xx -->
 	<derived name="SRC1_BNOT" expr="#true" type="bool"/>
 </bitset>
 

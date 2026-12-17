@@ -468,10 +468,6 @@ spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr16161616f,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xbgr8888,Fail
 spec@ext_image_dma_buf_import@ext_image_dma_buf_import-sample_xrgb2101010,Fail
 spec@ext_transform_feedback2@draw-auto offset,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@fs-findlsb,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@fs-findmsb,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@vs-findlsb,Fail
-spec@mesa_shader_integer_functions@execution@built-in-functions@vs-findmsb,Fail
 
 # new failures since 2023/02/08 (CTS uprevs, regressions etc.)
 spec@!opengl 1.1@teximage-colors gl_alpha16@Exact upload-download of GL_ALPHA16,Fail
