@@ -33,6 +33,7 @@ ir3_parse_asm(struct ir3_compiler *c, struct ir3_kernel_info *info, FILE *in)
    shader->variant_count = 1;
 
    info->numwg = INVALID_REG;
+   info->wgid = INVALID_REG;
 
    for (int i = 0; i < MAX_BUFS; i++) {
       info->buf_addr_regs[i] = INVALID_REG;
