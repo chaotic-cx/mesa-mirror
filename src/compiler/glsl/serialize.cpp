@@ -863,8 +863,7 @@ enum uniform_type
 static void
 write_program_resource_data(struct blob *metadata,
                             struct gl_shader_program *prog,
-                            struct gl_program_resource *res,
-                            struct string_to_uint_map *uniform_idx_map)
+                            struct gl_program_resource *res)
 {
    struct gl_linked_shader *sh;
 
@@ -919,10 +918,8 @@ write_program_resource_data(struct blob *metadata,
           res->Type != GL_UNIFORM) {
          blob_write_uint32(metadata, uniform_not_remapped);
 
-         unsigned i;
-         string_to_uint_map_get(uniform_idx_map, &i,
-                                ((gl_uniform_storage *)res->Data)->name.string);
-         blob_write_uint32(metadata, i);
+         blob_write_uint32(metadata, (gl_uniform_storage *)res->Data -
+                                     prog->data->UniformStorage);
       } else {
          blob_write_uint32(metadata, uniform_remapped);
          blob_write_uint32(metadata, ((gl_uniform_storage *)res->Data)->remap_location);
@@ -1060,25 +1057,15 @@ write_program_resource_list(struct blob *metadata,
 {
    blob_write_uint32(metadata, prog->data->NumProgramResourceList);
 
-   struct string_to_uint_map *uniform_idx_map = string_to_uint_map_ctor();
-
-   for (unsigned i = 0; i < prog->data->NumUniformStorage; i++) {
-      string_to_uint_map_put(uniform_idx_map, i,
-                             prog->data->UniformStorage[i].name.string);
-   }
-
    for (unsigned i = 0; i < prog->data->NumProgramResourceList; i++) {
       blob_write_uint32(metadata, prog->data->ProgramResourceList[i].Type);
 
       write_program_resource_data(metadata, prog,
-                                  &prog->data->ProgramResourceList[i],
-                                  uniform_idx_map);
+                                  &prog->data->ProgramResourceList[i]);
       blob_write_bytes(metadata,
                        &prog->data->ProgramResourceList[i].StageReferences,
                        sizeof(prog->data->ProgramResourceList[i].StageReferences));
    }
-
-   string_to_uint_map_dtor(uniform_idx_map);
 }
 
 static void
