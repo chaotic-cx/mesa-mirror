@@ -1841,12 +1841,12 @@ radv_postprocess_binary_config(const struct radv_compiler_info *compiler_info, s
                        S_00B12C_SO_EN(!!info->so.enabled_stream_buffers_mask);
    }
 
+   const unsigned vgprs = radv_shader_encode_vgprs(compiler_info->ac, num_vgprs, info->wave_size);
+   config->rsrc1 = S_00B848_DX10_CLAMP(dx10_clamp) | S_00B848_FLOAT_MODE(config->float_mode);
    if (gfx_level >= GFX13)
-      config->rsrc1 = S_00B848_VGPRS_GFX13((num_vgprs - 1) / (info->wave_size == 32 ? 8 : 4)) |
-                      S_00B848_DX10_CLAMP(dx10_clamp) | S_00B848_FLOAT_MODE(config->float_mode);
+      config->rsrc1 |= S_00B848_VGPRS_GFX13(vgprs);
    else
-      config->rsrc1 = S_00B848_VGPRS_GFX6((num_vgprs - 1) / (info->wave_size == 32 ? 8 : 4)) |
-                      S_00B848_DX10_CLAMP(dx10_clamp) | S_00B848_FLOAT_MODE(config->float_mode);
+      config->rsrc1 |= S_00B848_VGPRS_GFX6(vgprs);
 
    if (gfx_level >= GFX10) {
       /* Compute doesn't have this field. */
@@ -2641,12 +2641,13 @@ radv_shader_part_create(struct radv_device *device, struct radv_shader_part_bina
 
    shader_part->ref_count = 1;
    shader_part->code_size = binary->code_size;
-   if (pdev->info.gfx_level >= GFX13) {
-      shader_part->rsrc1 = S_00B848_VGPRS_GFX13((binary->num_vgprs - 1) / (wave_size == 32 ? 8 : 4));
-   } else {
-      shader_part->rsrc1 = S_00B848_VGPRS_GFX6((binary->num_vgprs - 1) / (wave_size == 32 ? 8 : 4)) |
-                           S_00B228_SGPRS((binary->num_sgprs - 1) / 8);
-   }
+
+   const unsigned vgprs = radv_shader_encode_vgprs(&pdev->info.compiler_info, binary->num_vgprs, wave_size);
+   if (pdev->info.gfx_level >= GFX13)
+      shader_part->rsrc1 = S_00B848_VGPRS_GFX13(vgprs);
+   else
+      shader_part->rsrc1 = S_00B848_VGPRS_GFX6(vgprs) | S_00B228_SGPRS((binary->num_sgprs - 1) / 8);
+
    shader_part->disasm_string = binary->disasm_size ? strdup((const char *)(binary->data + binary->code_size)) : NULL;
 
    shader_part->spi_shader_col_format = binary->info.spi_shader_col_format;

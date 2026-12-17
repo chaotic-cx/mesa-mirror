@@ -16,6 +16,7 @@
 #include "util/u_math.h"
 #include "vulkan/vulkan.h"
 #include "ac_binary.h"
+#include "ac_gpu_info.h"
 #include "ac_shader_util.h"
 #include "amd_family.h"
 #include "radv_constants.h"
@@ -824,6 +825,14 @@ static inline struct radv_shader_part *
 radv_shader_part_from_cache_entry(const void *key)
 {
    return container_of(key, struct radv_shader_part, key);
+}
+
+static inline unsigned
+radv_shader_encode_vgprs(const struct ac_compiler_info *info, unsigned num_vgprs, unsigned wave_size)
+{
+   const unsigned enc_granularity = info->wave64_vgpr_encode_granularity * 64 / wave_size;
+
+   return (num_vgprs - 1) / enc_granularity;
 }
 
 static inline unsigned
