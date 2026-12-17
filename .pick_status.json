@@ -1634,7 +1634,7 @@
         "description": "gallivm: map MCJIT memory regions with MAP_JIT on macOS",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ea60532e25126eea862d6bd09f9d2e79cb1f339b",
         "notes": null
