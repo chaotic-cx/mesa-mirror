@@ -391,7 +391,8 @@ jay_partition_grf(jay_shader *shader)
     */
    jay_foreach_preload(jay_shader_get_entrypoint(shader), I) {
       unsigned end = jay_preload_reg(I) + jay_num_values(I->dst);
-      unsigned extra = I->dst.file == UGPR ? shader->dispatch_width : 0;
+      unsigned extra = I->dst.file == UGPR ?
+         shader->dispatch_width + eot_u * ugpr_per_grf : 0;
       assert(I->dst.file < JAY_NUM_GRF_FILES);
       demand[I->dst.file] = MAX2(demand[I->dst.file], end + extra);
    }
