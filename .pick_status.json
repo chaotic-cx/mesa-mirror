@@ -1,5 +1,2975 @@
 [
     {
+        "sha": "09b61e57cc0e96ab9c3f6edc624fd808c5eea9e9",
+        "description": "mailmap: Update my email address",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6ecfcccb99838ddd3d8acceb81580568283a3dee",
+        "description": "jay: Use BFI for pack_32_4x8_split",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f44daa52b38d8a64b35eae8a1a66a2f6cdb0297e",
+        "description": "anv/bvh/encode: parallelize block count calc",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "94c3234a50f002460f184db3bb9e7347b1cd0516",
+        "description": "anv/bvh/encode: rely on lane 0 being active",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e85d1e2e83231a6e2c5ed20e335bd02fdddacfb5",
+        "description": "anv/bvh/encode: combine BVH leaf stores",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3d407c05fe695ab27181cf8c886de4a315c1141f",
+        "description": "anv/bvh/encode: avoid 8-bit integers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3d40c993502e3944dba72fa96b3aadbadd465747",
+        "description": "anv/bvh/encode: avoid reductions",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5cc155866d44287fcbdc43ba73a8ee4caf8bd30b",
+        "description": "earthqaic: Assert shader stage and index",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9f8e9f2ae992f712d417358b3cf107a097b6d0ca",
+        "description": "earthqaic/jit: manage LLVM builders with RAII",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1b8cc2103bc3544404ac16603a2dd266f5e7d852",
+        "description": "earthqaic/jit: manage LLVM modules with RAII",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e179ce7931f3454eface2a67c5fffefbdb782e23",
+        "description": "earthqaic/jit: manage LLVM contexts with RAII",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "55eec95e87f5b0679642c692fd03504726278399",
+        "description": "earthqaic: return null compute state on JIT failure",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "05db521c292f4ef31e966e357b16a4cf3508151a",
+        "description": "earthqaic: track an optional bound compute state",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f702359c6e4e87c84475586d2998e388f16e3e2e",
+        "description": "intel/mda: use os_realpath() + os_name_max() in debug_archiver_open",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "460d8d313e9e4a545a3c9408320902edfb26b39a",
+        "description": "util/os_file: add os_name_max() helper",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e0ffce7dd5d53012e9b6160a78d71a23fc7c078f",
+        "description": "util/os_file: add os_realpath() helper",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d3833b65ac4afaaa97aa26cd38b9c3a40a1c910a",
+        "description": "gamma/radv: Fix parsing ray history",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a2251285317983394103a532311608e2ef5bdc03",
+        "description": "gamma/radv: Display iteration counts",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1049a78ce07564231a5cc1b840356b0c49bf9fab",
+        "description": "gamma/radv: Mark the invocations with the highest iteration count red",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bd02b511d7ab9aa6ed2870ec726880722bdce6ce",
+        "description": "gamma: Make views closable",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "59215b7c52921fe439eddf7efbbc4f9887c275df",
+        "description": "gamma/radv: Fix focusing dispatch views",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9485f2e42a99ecdd7f9c92dd2b5ab94f26cb54cc",
+        "description": "gamma: Do not enqueue tasks with vertex_count=0",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e528b289efb412c5e4d5d218868b3d2c68430e5f",
+        "description": "radv,gamma: Write convergent ray history data per wave",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2567a38b06ae2104581cf1c5902be849aa267138",
+        "description": "radv: Stop capturing ray history after writing a gamma trace",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "94bb7d64f51c85846bca2bdfa79737ec7a58fb12",
+        "description": "Revert \"ci: disable Igalia farm\"",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "476a4e0a1b4b2dfd2ed0d0ea87c3b6c5d02187a1",
+        "description": "nir: Remove nir_block_unstructured_next",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0ba2a2a31d54ded50f093a1211058188ad25d50b",
+        "description": "nir: Use cf_tree_order for nir_block_cf_tree_{next,prev}",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0ff08b6e2c418992030b0b6c44b02e9bed72ce21",
+        "description": "nir: Use cf_tree_order for nir_foreach_block_unstructured",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8482b68727249bc6b50a20c1b69f7cd331989669",
+        "description": "nir: Maintain a list of blocks in source code order",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6a745baeaa57635f9e98ec691db84dad4b9499c4",
+        "description": "nir: Add exec_list_remove_range",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8d5c718ecf02717b101dafa92e9501facfe7a07e",
+        "description": "nir: Use helper macro for nir_cf_node_{next, prev}",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c702d5c5081eb24319402f4779ede600d8c78876",
+        "description": "nir/lower_wpos_ytransform: optimize abs(ddy)",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1ba8da65646cef414851db13cadc8799819079dc",
+        "description": "nir: chase moves in nir_def_all_uses_ignore_sign_bit",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8e67fb42c786170b5b9dad9b6fa7c82a22a932dc",
+        "description": "pvr: fix occlusion query indices for multivew",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "a1002a6673bc77b279a79c8223c13db00be6a142",
+        "notes": null
+    },
+    {
+        "sha": "294747860c05404259400452a6b87a7525ca3a91",
+        "description": "pvr: add support for single YCbCr plane as render target",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "fa6704a523edf7c0da62df1734d9aa54141e4ed4",
+        "notes": null
+    },
+    {
+        "sha": "f49d97c54ed80ec792a0e4650eb947c428340f82",
+        "description": "pvr: fix offset for single-plane image views on multi-plane images",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "fa6704a523edf7c0da62df1734d9aa54141e4ed4",
+        "notes": null
+    },
+    {
+        "sha": "69fc6b4139ee2a7ebcd4bba30d269bd91f2a4ffd",
+        "description": "pco: Replace int literals with defines and swap hex literals with binary",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b8d4d4a4662fcfc2e8cad861e48f319990238218",
+        "description": "agx: trim the shader binary allocation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "96936b0eae6189538a40c5fe9db19b942601c15d",
+        "description": "ac/gpu_info: Enable sparse on GFX6 dGPUs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "22c09300906877b2b8e2bdeedbae27307088071f",
+        "description": "radv: Indicate aligned mip size in sparse image format properties",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "83d600bdd2e5dda5b7b636db59ca50ab1c993837",
+        "description": "ac/surface: Fixup first mip tail level for sparse images when unaligned mip size isn't supported",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9e5020c579f2d02b86c22dae67b1d224ac21d626",
+        "description": "Revert \"radv: Use compute copy/clear for sparse images on Fiji\"",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0ca6055d98c1b9f1845efb2b1ba0437235fd7e76",
+        "description": "ac, radv: Apply NULL PRT workaround when rendering to sparse images on Fiji",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "486a9b483e9f3ae48bbc870e1250dca1a3ff87bd",
+        "description": "radv/amdgpu: Save flags for virtual BOs, remove sparse emulation field",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "609108704756d2bbfc16ee86959856b74cadabe6",
+        "description": "asahi: Support combined depth+stencil for GL_EXT_memory_object.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "357d12fb43fcf8490769a9d6e288847c2bca8cff",
+        "description": "asahi: Allow to set a non-zero offset for GL_EXT_memory_object.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9d2d0b8b098c1f9ca09dab6627f1373777318111",
+        "description": "asahi: Implement basic GL_EXT_memory_object[_fd].",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bf1ca4144e0e57781f4e44f65a14d848ee6e6e1b",
+        "description": "asahi: Add agx_resource_create_with_modifiers_opt_bo().",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "99685cfd88f853938a2145e97c673b4feade8b06",
+        "description": "asahi: Move agx_resource_[set/get]_stencil() helpers upwards in code.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "539b5ad3d4b7bd0df58aa9ab8782634fdb75881c",
+        "description": "hk: Adapt exposed driverUUID to match the one of the asahi OpenGL driver.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d28f5cd425802482854a4fb0965caea992abb49c",
+        "description": "etnaviv/layout: Add MSAA TS formats to table",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "826a4e5001aaf39ebacec9d2a2de0c252b35e29c",
+        "description": "v3d: set timer resolution to 19 ns",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e768003fdac77c2075de9bd6ddc3517329541fc1",
+        "description": "pco: Add optimization passes for loop array copies",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7fb148e3c7381f7d093cc7bff94ffdbe547a2fd7",
+        "description": "nir/lower_workgroup_size: Clone local variables for each logical subgroup",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2978d31fb6ebd51ddbed1d52936647758571278c",
+        "description": "anv: use new access flag enum for indirects",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bec90d1b31cf7a150bab1c60db7dc5a54d32fa64",
+        "description": "anv: defer CS stall for conditional rendering & transform feedback",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1dd43964c709b77c045b136f28911953032166e8",
+        "description": "anv: use lighter barriers for app invalidations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "713ad1182bf64a80f2572866984c4c8a590913e3",
+        "description": "anv: defer CS stalls for indirect data loading with MI commaands on < Gfx20",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "baf951f16ad4b86a67a6b569de630b2f67411fec",
+        "description": "anv: add missing CS stall for indirect data before secondary command buffers",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "e013e2006d4bb5fe66b7a1d303ba1e90642ff16c",
+        "notes": null
+    },
+    {
+        "sha": "496451f6b5b4626629baca6250a9fd0f4d03fe53",
+        "description": "anv: prevent DGC access flags with feature disabled",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f407e332c5b5a135a80310000d84eb3eb7550923",
+        "description": "anv: prevent descriptor buffer/heap access flags with feature disabled",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "580ed36104c228a9b143d16411a143713f7cb56e",
+        "description": "anv: fix src and dst access flags",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5e418561985b2ea5d427280c5b0749d77fe0582d",
+        "description": "agx: Ensure dest_end is in range in try_kill_early_sources",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "456a0eea08380e29c9b15bbfcfae6df9ad80d9b9",
+        "description": "tu/a6xx: Narrow D32S8 EARLY_Z_LATE_Z workaround for FS with kill",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "79f85603f6599b01e82addae7149b376cc54bc4e",
+        "description": "radv: advertise VK_EXT_image_tiling_control",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e76d0bd1fa03c4baee02f7299df1e5a2c655d7cd",
+        "description": "radv: implement VK_EXT_image_tiling_control",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bf3e966aba28d5878a8cbb6e49d43b8607f13edc",
+        "description": "vulkan: handle VkImageTilingControlCreateInfoEXT",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b85843f82a6d1198c7a5b4e6e3f10ae1632de224",
+        "description": "ac/surface: add support for controlling tiling opts like size",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c3f9abcb910e23697bd164a6cdd63cfc1a6e804e",
+        "description": "radeonsi: add the disassembly options to the shader cache key",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "7344d40304715adea3a888f668eb2e059bb77d1d",
+        "notes": null
+    },
+    {
+        "sha": "c7690a00e01add69bb7512645305b3c41808c18f",
+        "description": "radeonsi: record the LLVM disassembly for debug contexts",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "7344d40304715adea3a888f668eb2e059bb77d1d",
+        "notes": null
+    },
+    {
+        "sha": "e1a383d76cda51fedfc7080a859d4b2528080c92",
+        "description": "anv/intel: enable decode to deal with self modifying jumps",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6838ad1f8c11e484c5b6f2646ae6837b5d9bc94c",
+        "description": "nak: Enable constant fold in nak_nir_lower_non_uniform_ldcx",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6a3c4aa5dbc50eb13d64979e4f179efd6de0bc98",
+        "description": "radeonsi: only enable gs_tri_strip_adj_fix for provoking last",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5a32b390572fd1da764f3f8586eedc9679aadf72",
+        "description": "radeonsi: do not use an union for mono key fields",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "03ec7a48f95ccec58ce506d5b3c75e0fc5ace19a",
+        "description": "radeonsi/tests: update gfx9 results",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5a3f10d9fd3b88b3d9fccd1ef2539c6fbb03695d",
+        "description": "radeonsi/gfx8: disable dcc for thick tiling",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a65c1d4537eb0854887765fb768964b879792f17",
+        "description": "radeonsi/gfx8: immediately flush CB-meta after fmask decompress",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "828099c063bf5ae5d5e95acf09e5ab7a921b9919",
+        "description": "radeonsi: disable dcc when fmask is missing on on gfx10-",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "24f73af347b9c24ea71111c748cfed32c7e6adb9",
+        "description": "radeonsi/gfx8: consider upgrade depth for tc_compat_htile",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "289515cd5b2845bdec04560df45328c3031bc633",
+        "description": "radeonsi/gfx8: update fail list",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3d1639e3c86014be8f72afe4eb667cb0b50ed539",
+        "description": "tool/gamma: ensure structures written to files have a consistent layout",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1317c0a8011142c73677f7d8efa46900f991710e",
+        "description": "anv: don't link secondaries recorded before INTEL_MEASURE was enabled",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b1a8c827bbf62f7147218e24a273bccda249aa30",
+        "description": "mesa/st: pass exact mask for drivers when dealing with D/S",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "0cb852050d668c6f5d9dbb8b35e970d23ad6bd9a",
+        "notes": null
+    },
+    {
+        "sha": "91f88540ca695be4d8eb93c6171ec9ae900ee14e",
+        "description": "anv: limit 3DSTATE_PS_EXTRA::EnablePSDependencyOnCPsizeChange to shaders setting VRS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9cd526b85eaa9c2ee553a7b88bfb62570b73ea4c",
+        "description": "anv: removed unused gfx state bit",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4df69f56794a13811d83e1dcee1b9c324839d6ca",
+        "description": "anv: disable a few more workaround gfx state bits when not needed",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "89338b169ea4546e467d2f549697b9d03111af1e",
+        "description": "anv: remove some genX functions from simple_shader",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dbbcc392ea9e84f9a06498aa70ff1e79049cd50e",
+        "description": "anv: avoid setting irrelevenat dirty bits on without efficient 64bit",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0877eae95aaa8e85a970352c58b43d6e14244342",
+        "description": "anv: avoid dirtying indirect-data-stride on internal operations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "789ef640546bb20379453ad736184142bc0f77d0",
+        "description": "anv: remove pipeline reprogramming at beginning of render passes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fef1c7316cb5e41f41ffae3ae660c17ee858872f",
+        "description": "anv: remove pipeline cache import ops",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bfdb57f45aa95c4abea09f82c6d47425ac7bd688",
+        "description": "anv: write VERTEX_ELEMENT_STATE only once",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f8d06f8d03ac113f28e5ca3dd6b1d88b7a4b183e",
+        "description": "anv: simplify SBA programming",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2b361243024ad4a32ed05ec834de2a6323804a8d",
+        "description": "anv: limit some debugging options to debug builds only",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e89b2bd609d71318cb90430b72f5e7374916597c",
+        "description": "anv: add debug tracking of dirty gfx bits",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c13ab2b3e7ba7ebff35fdce5d6234c490241da4c",
+        "description": "lavapipe: don't use emulated textures for some BC formats",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e6e8f84484772f6600b4029e10bf837d150d66f0",
+        "description": "lavapipe: use 1 and 2 channel formats for rgtc emulated formats",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6be45e6c0f2c25e3545405660ae625312fef1546",
+        "description": "nouveau: check the bind flags, not the usage, for the linear pitch",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d8f6ee1c566beeb4a963c50b14f9e60b842f61a7",
+        "description": "rusticl/nir: add workaround for missing libclc function",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "31e895927fa15169ba1cb278007adf3cfc040fa5",
+        "description": "wsi/win32: fix RGBA swapchains",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5ebfd870b9c3fd5b1abe573ad9e7e99df1d08346",
+        "description": "d3d12: use PIPE_VERTEX_INPUT_ALIGNMENT_FORMAT_MAX_4BYTE",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ee71ff2682bdde6814b567a67ef01f2a381acc60",
+        "description": "gallium/u_vbuf: add PIPE_VERTEX_INPUT_ALIGNMENT_FORMAT_MAX_4BYTE",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dd3adf9a62670b312ac6fecd5487bff7607aa462",
+        "description": "gallium/u_vbuf: store pipe_vertex_input_alignment directly in u_vbuf_caps",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "becbf59b0b10baef43ff16ce0e86007a92d5373b",
+        "description": "gallium/u_vbuf: preserve 4-byte alignment for interleaved user buffer uploads",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bb747ddf0cda8701d77b4f0c77ecfa0834ce3ff0",
+        "description": "gallium/u_vbuf: fix user buffer upload offset with non-zero buffer_offset",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "42c393fc17312434a202e039c9a2d400daab7ae8",
+        "description": "gallium/u_vbuf: fix fallback vertex buffer slot allocation and restore",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7e11df88fadd7e90b4814148eb868cb0cdfbf4f8",
+        "description": "gallium/u_vbuf: unmap vertex buffers on OOM in u_vbuf_translate_buffers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1f8ca5948507364135f8db5295e18efb665aadd2",
+        "description": "util: use an assembler-local label in the AArch64 streaming memcpy asm",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "293cdbce75f7d62185d27901c83f6399f2a40cc9",
+        "notes": null
+    },
+    {
+        "sha": "bb5d40a785fe25761e8f559d68281e1b18565a20",
+        "description": "brw: Disable per-block scheduling mode selection for Xe3",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e12333d3d2be5ed248c7a382cec717214cd4890d",
+        "description": "brw: Skip pre-lifo scheduling when there is hope for zero spills",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4815824ddb29be3253b783f1951fe1d62bda4ce7",
+        "description": "brw: Use std::stable_sort instead of std::sort",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2770705ae122e0741ce813bf46b4015d180f135d",
+        "description": "brw: Refactor loop that collects all schedules to a separate function",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "198472ac3c6b9a2f1a193a5cbca5ffe9e80ee863",
+        "description": "brw: Don't try register allocation if estimated pressure too high",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7a460c0e4d3519124f40cef30e9125cc601bc273",
+        "description": "brw: Pick best scheduling mode per block instead of per shader",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a65b03e9d32b0a36e89564268b216ab1305a1ac6",
+        "description": "brw: Replace some local scalars with arrays",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2cae7515a67edd47cf382796b96f0a80462546b1",
+        "description": "d3d12: Rebind buffers across contexts after replace_buffer_storage",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
+        "notes": null
+    },
+    {
+        "sha": "04ddb3bc28cbe02b17652709fb84b7afc5cde498",
+        "description": "d3d12: Refresh VBO and SO GPU addresses at draw time",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0a6dd3afbb86e3f83272228f6aab9d0b716acaf1",
+        "description": "d3d12: Don't filter d3d12_rebind_buffer() by creation bind flags",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
+        "notes": null
+    },
+    {
+        "sha": "23c003f5899bb893f1fb95e19d412b66caa88658",
+        "description": "d3d12: Reference replaced TBO BO when refreshing sampler view",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
+        "notes": null
+    },
+    {
+        "sha": "2d229ee4a467f5d1a5880f8b6aca53d828b98f3a",
+        "description": "winsys/d3d12: Fix GDI bleed-through on DComp RGBA swapchains",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "9a8daeb38bdcae88e32882979c37af50d4e02f08",
+        "notes": null
+    },
+    {
+        "sha": "fc3f126b5d876d602dccf15cdda9833ee9102dd3",
+        "description": "wgl: Notify winsys framebuffer when window background is invalidated",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "9a8daeb38bdcae88e32882979c37af50d4e02f08",
+        "notes": null
+    },
+    {
+        "sha": "f99a148473d1f00972d400ff08b4870d51da777b",
+        "description": "d3d12: index tex_swizzle_state by start_slot + i in set_sampler_views",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ea15cd661c8355e8e35624eba0bf10cbcd57f61",
+        "notes": null
+    },
+    {
+        "sha": "d8d62db0f3fa1beadce634d09c058eaefa7ff814",
+        "description": "d3d12: use non-comparison filter for handle_without_shadow",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "9dba60f397fe4283df7bdfbe23e6bfd959199e76",
+        "notes": null
+    },
+    {
+        "sha": "b8f32494accc1b6e3fe44122ac918c24e8dabf39",
+        "description": "nir: read swizzled depth channel in nir_lower_tex_shadow",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "e67bca3fe7cb17fa92cd61d3114cfb12e5689fe9",
+        "notes": null
+    },
+    {
+        "sha": "d57576dc458cd21b365e31c1717e896f7767c4ee",
+        "description": "gallium/util: clamp indirect draw_count in util_draw_indirect_read",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "ec124916206fbae63ee9e3c2c73de8255c807c98",
+        "notes": null
+    },
+    {
+        "sha": "1d2803a9e6d01e2de3309c40ebb71ba77cebb796",
+        "description": "d3d12: expand restart triangle strips when vertex order matters",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ea15cd661c8355e8e35624eba0bf10cbcd57f61",
+        "notes": null
+    },
+    {
+        "sha": "026ca3987d660ab255fd824e39d000917aa01b50",
+        "description": "util/primconvert: skip empty draws in indirect draw path",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "26e718fb37a99adf13ae503155de6a144a323ec1",
+        "notes": null
+    },
+    {
+        "sha": "e1ee9c966076a5b037d8b4ad706fec92ceaec1cb",
+        "description": "d3d12: don't zero-initialize query_allocator buffers",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c151e9d087c6e5ad581aee8a742ad056db0a469c",
+        "notes": null
+    },
+    {
+        "sha": "eda0f75e6f0a7e1e1b891a9f497445c232605642",
+        "description": "gallium/u_suballoc: check for NULL map when zeroing buffer",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "cc2d908572d0ed97171e37e446372ab039ed5422",
+        "notes": null
+    },
+    {
+        "sha": "3966d8d2defa758e1af68092dfd12931d89c3bf2",
+        "description": "dzn: Fix multisample resolve into 3D images",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "a012b219640e875aa552b37dfdaf69336d5863c7",
+        "notes": null
+    },
+    {
+        "sha": "8c0c3b4866b3e786a0af41da363acfeda463f759",
+        "description": "dzn: Avoid SYNC_NONE on UNDEFINED enhanced texture barriers",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "4fb076fc22487066cd5febd7d136a2294b21a691",
+        "notes": null
+    },
+    {
+        "sha": "c508c23782666ff94a62499b9c763d3a62a9e268",
+        "description": "dzn: Use SYNC_ALL when restoring layouts with enhanced barriers",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "4fb076fc22487066cd5febd7d136a2294b21a691",
+        "notes": null
+    },
+    {
+        "sha": "88e5ab4a2fdd86c22beef79175b62f482fdb16d9",
+        "description": "dzn: Clamp array slice range on 3D texture barriers",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "a012b219640e875aa552b37dfdaf69336d5863c7",
+        "notes": null
+    },
+    {
+        "sha": "8a07c576c47b12825b0c3f13d6fdd67a0f97a162",
+        "description": "dzn: Disable depth/stencil tests when attachment lacks that aspect",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "a012b219640e875aa552b37dfdaf69336d5863c7",
+        "notes": null
+    },
+    {
+        "sha": "04bf857ff8351704c0f7d4971c8975c41a410937",
+        "description": "dzn: Disable depth writes when depthTestEnable is false",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "7d9afb93cc8a9d8afe120f2d71224cf8bd914f11",
+        "notes": null
+    },
+    {
+        "sha": "520efa1cd2241fdbd290f4abbd6acc049d9d700d",
+        "description": "glsl/nir: Initialize xfb_buffer from varyings[0] when linking XFB",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "de31fb2f4f75b253e7d9e4617da6c1d04ae18df9",
+        "notes": null
+    },
+    {
+        "sha": "d6a2d2f1b676c8906b19471b40bf1164930a2d9b",
+        "description": "ci/android: Update NDK to r30 and SDK version to 37",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9c08eaf4f1e956f220cbf427bb4b05aeeefbcc81",
+        "description": "docs/android: Use versioned target triple for bindgen",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c27cd963ea97908f06b996fbe03355b1947845cb",
+        "description": "android: Rename ANDROID_STRICT to MESA_ANDROID_STRICT",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "89364098d5657a5ef38a256c3ed66a7b4fefbb04",
+        "description": "util/mesa-db: Initialize mesa cache DB header directly",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0b6925263c5770272af05b66a9c609d0679b06f2",
+        "description": "ac/tests: Zero-initialize gfx9_meta_equation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5f660c483c8028a99bb98dbd09fe3f0282d6feb3",
+        "description": "vulkan/util: exclude vk_async_event.c from non Windows/Linux",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "8cbd127fc11382f715372d9f46d5dab156fe4603",
+        "notes": null
+    },
+    {
+        "sha": "16b7dc58d4adf9bc0c27c286627184a11f77b46b",
+        "description": "docs: Mark more GL extensions as done for etnaviv",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "cc3586074d5caafbcb9d79a4272733eaaa9ad7e8",
+        "description": "tu/lrz: Disable LRZ write when FS reads input attachments",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "57b1d9ab83a6770511fba3a80addddfad88bfd74",
+        "description": "mr-label-maker: add ~Windows label to wsi_common_win32.cpp MRs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1d82981260e0e3f79914251ff1c2a097f6b09307",
+        "description": "i915/ci: update g33 expectations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "51051ca672cd37a7b1151fec4055b3b57ac8b892",
+        "description": "etnaviv/ci: update expectations and document more flakes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a1715ff76091a59d0435cb627a57a45783adf1b8",
+        "description": "tu: Skip dynamic descriptor copies on purely static binds",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bbc83b7378750033e2c21c99c6a378ae60c51987",
+        "description": "vulkan/runtime: fix the assert in vk_sync_set_win32_export_params",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b66f973fc22b26c9dcaea49d9e3ecba439b2e40b",
+        "description": "radv: rename radv_pipeline_stage_finish() and use it more",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5876f1caf761e864561202128c3bd8067741241e",
+        "description": "radv: fix provoking vertex with geometry shaders",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b599c5d025dc187f13bf9a7259b70789344dd2dc",
+        "description": "radv: treat blending of all attachments as disabled if logic op is enabled",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1a63f2b985d5f04e14d5d142a1cd64da1480f4e6",
+        "description": "radv: fix depth clipping with ESO when the feature isn't enabled",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4351020a548598bceb8ebba77b8ce2563d30c620",
+        "description": "anv/bvh: Reduce primIndex1Delta to 5-bits",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d52b0186b01ecb2165f27bf837e25cbb2d61b3fe",
+        "description": "anv: only call cmd_buffer_apply_pipe_flushes() for Gfx9 indirect draws",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c2e8c618e85f434b85ae32d85c4bcc2892c81c64",
+        "description": "anv: simplify draw generation barrier",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "eb34cdc85dfcd40e915c0b13f7ddbe87bddb256c",
+        "description": "anv: move simple shader FS BTP programming to init phase",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2ab2dcb60b09be1494743629d1f31a1015af43ec",
+        "description": "anv: reuse existing helper for setting Gfx9 draw builtins",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "41c903bad173ecb513102ca6c37a9f0a16761389",
+        "description": "anv: flush render target cache after generation shaders on Gfx9",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "19e40bc5d539e50767517f62b102fc75494b5e97",
+        "description": "anv: emit an empty 3DPRIMITIVE in generated draws if indirect draw count = 0",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5e56d2d02328bbac017c4d7f16d8d9019436df9e",
+        "description": "anv: only emit compute related workaround for simple shader with compute shaders",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "599f2147108a28de05599ab0169b1c241aa1cbda",
+        "description": "anv: fix VB0 tracking with generated draws ring_bo mode",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d58a00fa7190db8673647a637d0eab65d9f98160",
+        "description": "anv: add missing index buffer tracking for 32bit gfx9 workaround",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b30dfbbdc0819d809ca829cd2ca9634fd1e9b8a1",
+        "description": "anv: bump vb_size tracking to 64bit",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f674fe1366acbacffbfab84d437db2eca0b5fec3",
+        "description": "anv: only apply flushes after 3DSTATE_VERTEX_BUFFERS is emitted",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bb5f0eb8d3e028a3ee1b38e82e99b0c1da6a3191",
+        "description": "anv: fix generation batch potential BT pool reallocations",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b29da0d0108d4dd99707e5faa16446625e37bbf5",
+        "description": "anv: fix drawid VB tracking with generated draws on Gfx9",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5a3bfe9621902f4aac7ee04da587c9d12ac422e8",
+        "description": "anv: fix missing vb flush on gfx9 ring buffer generated draws",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5857e5854355d95c7b30a5209e6c7abd4e34429a",
+        "description": "anv: fix generated draws for was 16011107343/22018402687",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "973bbb074e1c27145849cbd6539cf026ba205f09",
+        "description": "v3dv: batch the draws of vkCmdDrawMulti*EXT",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8d7ac44f2f9746ec2ebd8822dc8626e20b69fd4f",
+        "description": "v3dv: expose multiDrawIndirect",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "320107aec5175a64c59a300bfea378f8ab56618f",
+        "description": "radv: add radv_meta_cs_blit_info::require_metadata_consistent_codepath",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6a3257baf00358a46784a00ad03a43165e40519b",
+        "description": "radv: don't set force_f2f16_rtz for compute blits due to worse perf",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9ff170cd70adefc3dff6b0dcacae6f5d7a7c9f25",
+        "description": "radv: only execute render clears in radv_cmd_clear_image after compute is rejected",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3df71f80936426bbc717665f5581eb9758a27717",
+        "description": "radv: don't use fast clears when they are slower",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2e2b5584d8b7f4221b97a349598341bf2c8208f2",
+        "description": "radv: disable fast clears better for radv_image_meta_path",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "79f1709392e45c340ce7cbbb3ad7d9b2c9f9ccfc",
+        "description": "radv: skip FCE code on GFX11.x with RADV_DEBUG=nofastclears",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6084c28e28cb3bbf96dac4091d90aecff3942b71",
+        "description": "nir/opt_shrink_vectors: keep phi components read by if conditions",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "94eff7ccd86658603155261c2fd59491786e7047",
+        "notes": null
+    },
+    {
+        "sha": "feffc95b2a1e6f1548cb128d1ffdeabc586bc5dc",
+        "description": "intel/ci: update TGL expectations for H.265 encode tests",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "750f0aed17f7509f4d80ba6ee46e07439f804d14",
+        "description": "anv: derive all the video support from one codec operation mask",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "931f7bca33a62b15c75c9d7779836c46247463a8",
+        "description": "anv: expose video maintenance1/2 whenever video is enabled",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "8432b8b2828bca6fa19793b00b3a6e61a06ff650",
+        "notes": null
+    },
+    {
+        "sha": "fc1b3ddee2383f76952947829f3a783cf7b8f6f6",
+        "description": "v3dv: only handle occlusion queries in pending end query jobs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a2508834c4e3cb41de9ad950fca713999ea066b4",
+        "description": "v3dv: clean-up the function handle_end_query_cpu_job()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d2435c450cfb4ae0eda08573364551eb1324942b",
+        "description": "rusticl/kernel: allow clippy::manual_memcpy in affected block",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6d246936bec0228e8a185f5f4855220e0aea37b3",
+        "description": "rusticl/meta: fix clippy::redundant_static_lifetimes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "67793288d6259d07947f93b8eddc08e53d86ba36",
+        "description": "nvk/video: fix clippy::unnecessary_fallible_conversions",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7331bb203ad692897004d7116d65fada05f3296c",
+        "description": "nvk/video: fix clippy::needless_borrow",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e6467d2fa1e4dd4fd0769b31caef3847dbf848b9",
+        "description": "nvk/video: fix clippy::useless_conversion",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e169be154134c52b221ef7e9024d8ff1d8fae03b",
+        "description": "nak/hw_runner: fix clippy::arc_with_non_send_sync",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8a533ea03f6e1ecfaf3eb0c6172c2cbf53988864",
+        "description": "nak/nvdisasm_tests: fix clippy::useless_format",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d269961e98ca9632275cecbb831f4a200c94383b",
+        "description": "nak: fix clippy::wrong_self_convention",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f960e2aab1c42f39ddeb0769edd9a09bc039738b",
+        "description": "nak: fix clippy::precedence",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9f7a45d5274f4aff3f0538befd45c31b8cceb75b",
+        "description": "nak: fix clippy::unnecessary_to_owned",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "800d17eb6285222321bf1e5e8a826e01bc3f9b8c",
+        "description": "nak: fix clippy::clone_on_copy",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dca7ff5d58b0870d1a8dc790261c13fcb87beb5a",
+        "description": "nak: fix clippy::single_match",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e652a60ab95b4708998ecb16f814dec16ba8c71f",
+        "description": "nak: fix clippy::redundant_closure",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "93dd04334bb355c254183130ff527c55ebedc8f8",
+        "description": "nak: fix clippy::match_like_matches_macro",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "03013eeb510702b0eb6fa492cabaaa949239688e",
+        "description": "nak: fix clippy::unnecessary_cast",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "aa84d0081b3047ce93006fb6821812cff9954d8c",
+        "description": "nak: fix clippy::partialeq_to_none",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "965cb93153380e626be82e96991a2429004dc6cb",
+        "description": "nak: fix clippy::useless_conversion",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8fb6c714160e9c9e6dfbe0f8bab31a26ae98b0e3",
+        "description": "nil: fix clippy::precedence",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "66e45e157b07bdaf66fdd0b0f6dfef8fe8c841a2",
+        "description": "nil: fix clippy::useless_conversion",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8272e5dcf3a7ed3c7183de20f9105a98685d9674",
+        "description": "compiler/rust: fix clippy::non_canonical_partial_ord_impl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "04ab4fdd6d38075753543b881eb4d2638ee4794b",
+        "description": "compiler/rust: fix clippy::clone_on_copy",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d17b2446578a6678ec2849675260a8157afa8e55",
+        "description": "util/rust: fix clippy::reversed_empty_ranges",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a6b15c7131d68d2e2c4f41afff067b828c30316b",
+        "description": "util/rust: fix clippy::wrong_self_convention",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "554daabafc69b108c2a52040b4b0c827416b27fb",
+        "description": "meson: allow clippy::new_without_default",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "21d37210fc5cea236329c8679c5af114d07f9a7a",
+        "description": "meson: allow clippy::too_many_arguments",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e579317344a7ada3b9b22b28498d52f852a098ef",
+        "description": "meson: allow clippy::get_first",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "04af63e769558dbaef4a060206a20a804c5fa7e6",
+        "description": "meson: allow clippy::needless_range_loop globally",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ac2bc4f71a50cef8424078d103481947213226e7",
+        "description": "ac/nir/meta_cs_blit: add final tuning tables for gfx10-12",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6b22d5ec383d86475898a2c7733e9ef19f3a64a5",
+        "description": "ac/nir/meta_cs_blit: add env vars for tuning",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "73acd91475d8ecd95800657531b89b428821eb5f",
+        "description": "ac/nir/meta_cs_blit: use has_fmask",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a625485d7237a7f0e76aa3cca786e62e97cc60f9",
+        "description": "ac/nir/meta_cs_blit: add logic allowing wave32",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "cdafc69efd462f7ad3db7314241be9ab23366032",
+        "description": "ac/nir/meta_cs_blit: add dst_non_temporal into the shader key",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "843ec6cbfc04e5d4c29957b167d2472d75990dd3",
+        "description": "ac/nir/meta_cs_blit: clear/copy whole NPOT images optimally",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d3b8f3d0ae7a618dbc22c103a4acd1c36ce22620",
+        "description": "ac/nir/meta_cs_blit: implement copying a subset of samples per lane",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "02934f8cb6e75da5adda91b2f8a6baaa3be7adb2",
+        "description": "ac/nir/meta_cs_blit: make workgroups larger for better wave launch rates on GCN",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "991a461ecbdfd7464044864e1661ccd3f5d3fb28",
+        "description": "ac/nir/meta_cs_blit: treat sample 0 MSAA clears as 1-sample clears for tuning",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "70ec587b929d7e77fa77fc2251e37ba680342462",
+        "description": "ac/nir/meta_cs_blit: reduce the number of used system values",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3002ee6fb5e465f8154185e16af9eded12db5853",
+        "description": "ac/nir/meta_cs_blit: actually request wave64",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ac6da079d71f6c270331e4cb5221b8410dc4e28e",
+        "description": "ac/nir/meta_cs_blit: rename block_x/y/z to wg_dim_x/y/z",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b3cde7db68fa4943abed10f3ca9df140f4f7e162",
+        "description": "Revert \"Reapply \"radv: remove a very old way to import RadeonSI images\"\"",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "78abbe9b1bb328d6efa4eca47773b7011f53192a",
+        "description": "ac/surface: only set preferred macrotile parameters for 2D_TILED_THIN1 on GFX6-8",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275",
+        "notes": null
+    },
+    {
+        "sha": "cab3c6bccb7e318cf39ef02f8dea45da61ee28bf",
+        "description": "pvr: remove the TODO about pre-uploading VDM indirect PDS code",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3f9fcadebc37ff573dea8afbb32a29303db6aecb",
+        "description": "radv: return early from vkQueueSubmit before virtio host sync",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3a194ed156d7d694c1af3011ef0dd692b3a8dac0",
+        "description": "radv: Enable threaded submit on device if needed",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6a26bd503201c9ae9f63cfa90b55d1a18e324557",
+        "description": "vulkan: fix rasterization order access tracking",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "7c6b32a023b728f1e60d9b1a58121dd27706b9bf",
+        "notes": null
+    },
+    {
+        "sha": "27f8c04e6d59abcd08066ae16a24a30fbcc0f1a6",
+        "description": "glsl: reset top level array tracking at the start of each block",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a7ee7b5698263ff14c595bf7cd98e54c731e8058",
+        "description": "mesa: do not match a variable to a name that continues with a '.'",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1ee66f9d30a71a26784fd824ff268e39bbd9c416",
+        "description": "glsl: resize a uniform array in every stage or in none",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ddaa957fed7800ab4e0fabab09f5f78b62c1c87c",
+        "description": "glsl: do not count block instance uses when resizing uniform arrays",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "aa77956f8950704dbf8a3899eec7abfe5b9915eb",
+        "description": "glsl: only search the variable's own block for its member offset",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3fd00d2b8a33cefc8fde3d40d5609fb2dc27b3cd",
+        "description": "glsl: let uniforms and buffer variables share names across stages",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3a17f102e01634273599aa4cacf92f7464a44586",
+        "description": "glsl: count block and uniform storage in separate name sets",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "f1acf492de91e04a81950c0446c36b22b48bc94c",
+        "notes": null
+    },
+    {
+        "sha": "98ac7073b12d73350b7c0a14de6bf74b88dfe532",
+        "description": "glsl: fail to link when a block member clashes with another uniform",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "471d3d2ec61e62e79a3a5b92f7ddbaabb673eb65",
+        "description": "radv/amdgpu: fix missing VA UNMAP on error paths in bo_create and bo_from_ptr",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4ce9ca942d42f5012f6cce45799da742207ee99a",
+        "description": "radv/rra: Fix wrong calloc size for leaf_indices",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "664e5cec11d68ec6c3d85add53a4b3fddad57cca",
+        "description": "radv/rra: remove double radv_ prefix in function name",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9d4b44040f22930ee29c8d051b5fe712f60c7d3f",
+        "description": "radv/rra: Change primitive_count from uint64_t to uint32_t",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8fece3a5d2add437f3ac63c9425287c7ef762929",
+        "description": "ci: disable Igalia farm",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ba7566bfc311aeb4beefbffab0f382f7bb64fa83",
+        "description": "gallium/dril: Name the DRI drivers *_dri.so on Darwin",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4ba105a30193ee4d7fcba30e20dd79e05943e3b8",
+        "description": "anv: disable aliasing from images for devices with aux map",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "849ed737133b3d82d34bf2b0e64c4a17867e6115",
+        "notes": null
+    },
+    {
+        "sha": "5aaca7be6d3ff95f149a9d1926b2801ac3065202",
+        "description": "llvmpipe: Open udmabuf device read-only",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b2f5c17aa2fd3247dfc4b21b336d42f617f930cd",
+        "description": "ci/android: Retire disabled jobs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2faaab5e86f85acf55b6607fbfa1b99d5e4e37ea",
+        "description": "ci/android: Skip shared_presentable_image tests on Android",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "545f9bd6b083973be6e389f9ce38eaf49e799361",
+        "description": "ci/android: Update to Android 17 QPR2",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e378cd4afdd7cef6b93624c572273beccbfb27f4",
+        "description": "ci/android: Use new Cuttlefish host tools",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3a0c466391fe7efeeef1ca9bd6d7763d6555c199",
+        "description": "ci/init-stage1: Add localhost to hosts",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1ceaa814d8db665cbef65d3509e7d13dfd9806a4",
+        "description": "ci: Don't strip LSB init functions from rootfs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3d86b093c9515933d9a85bc6ab12002c1cdd55fc",
+        "description": "vulkan: fix lowering row major matrices with descriptor heaps",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3ce7068f30f24cf3989fcd353d4b8dd5ebc1a369",
+        "description": "etnaviv: Support ARB_texture_gather",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "77e3de950f7311d5e695e807693dc7544f3c8d80",
+        "description": "etnaviv: Gather 32-bit channels as two 16-bit halves",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5aadfce2bf754b9a0b7bfe53ee7f4c4fac829f1d",
+        "description": "etnaviv: Lower 128-bit texture gathers in own texture pass",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3a63d87de77f4c42def232ee2f4fa954775b2ccc",
+        "description": "etnaviv: Set border key bits only for texture gather samplers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f6cfcb2dcd376034eb59ba9c5bb8668c28db4a31",
+        "description": "egl: bump up largest pbuffer width,height to 16384",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a2dd41eb6fdec77b05db3d4ca4bd8f5f7882496a",
+        "description": "iris: remove unsupported tiling flags for shared resources",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a6c5331baecfdf8d25955bd22eda0da7c37ee582",
+        "description": "zink/ci: document more flakes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5705f14b128fe61bc39175a060883323787e2c0e",
+        "description": "zink/ci: sort and remove duplicates of the navi31 flakes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "50fb2e778281db2c12775f45667f0d51424ecdef",
+        "description": "zink/ci: enable VVL for the NVK jobs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4c2321573792596eb24767c16f4872264dafe1de",
+        "description": "zink/ci: increase the parallelism of the nvk-ad107 job",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4ff3c1a8c02dedf9d09a6069bfcac168c27c05dd",
+        "description": "nvk/ci: increase the parallelism of the ad107 vkcts job",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "495f074baf1ddaa3b4e5b5aafa4bbd5f22a4ddfd",
+        "description": "nvk/ci: switch to gfx-ci/{linux,firmware}",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "401853bf2292d7428fee84e69ad4d83cc0d68057",
+        "description": "nvk/ci: catch more nouveau.ko errors to mark the job as \"WARN\"",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0624a6796faa172f0fd65add33eb48a3128492c3",
+        "description": "nvk/ci: skip slow tests",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4632b8ce0069d506a45798b04a60934e3fb58832",
+        "description": "zink/ci: reduce the test timeout for nvk-full",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4a8ef8e834fc0e19fb372f15655a92bcfed252f3",
+        "description": "zink/ci: introduce cut down nvk jobs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "164d99d42ed31c2610b188ca2ad0c62471bc52d2",
+        "description": "zink/ci: skip arb_shader_storage_buffer_object@max-ssbo-size on nvk",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6852182d5ac664c1dc270d127cf51b2c4bffb5b0",
+        "description": "nouveau/ci: keep both ad107 GPUs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "223f3e5a1f752e3b6428af46317d59b5a11929f8",
+        "description": "radeonsi: increase CS contexts to improve performance",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "472577e7400cbf9ff23a138c646d8cad559581fd",
+        "description": "amdgpu: pass the CS context to the submit thread",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8cbd127fc11382f715372d9f46d5dab156fe4603",
+        "description": "vulkan/util: add vk_async_event helper",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "14017317ac547069c63f80de5124ffd1b5ed3e53",
+        "description": "glthread: initialize MatrixMode to GL_MODELVIEW",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "d8ad570b3ee7803db5862108aa5ac66ef5beaffb",
+        "notes": null
+    },
+    {
+        "sha": "3ae7f8c86114598137975e5707560a2d9419e623",
+        "description": "gallivm: Fix find_lsb at 8 or 16 bits.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1c449cf6c95a1fbba9b6b570f6b395e54f54e82a",
+        "description": "nir/algebraic: Remove bitsize loop for iadd_sat lowering",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9785d14e0bb4f85eb6eebb8ad3c6c1e855f88315",
+        "description": "nir/algebraic: Rename bit_size() helper to get_bit_size()",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "70645ec836fd16c00015925d04a99127f88f959f",
+        "notes": null
+    },
+    {
+        "sha": "6ee536b856bc63b71c88c9546793a4a8378e1d8b",
+        "description": "nir/algebraic: INTMIN is negative",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c49d6e048087a3a6fd17ca56c1e887c697624adf",
+        "notes": null
+    },
+    {
+        "sha": "b2778ccbb9b8eca95b82db94b3ea1760bb2a79e1",
+        "description": "vulkan/bvh: Drop redundant barrier at the end",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ece7d612c4ba40dd8069b79757e9768c97280180",
+        "description": "etnaviv: Allow a vertex element size bigger than 256 bytes on HALTI5",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1e131efc5ed08ae9c13013d3c58b1814481651dc",
+        "description": "etnaviv: Allow vertex element offsets up to 2047 with NEW_GPIPE",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3b76db015a08d4f5275453c3da548fd8dd958517",
+        "description": "etnaviv: Update headers from rnndb",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "42359bac12dca0c168bf8f579b3c0ba8dc3413f7",
+        "description": "earthqaic/jit: propagate build pipeline failures",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "26a379682292171b6cb676724bffa4cf84a5fc86",
+        "description": "earthqaic/jit: propagate LLVM object emission failures",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f1dc548fb612da2346c61bf0e1d805c9df7df588",
+        "description": "earthqaic/jit: propagate linker failures",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d65430a4a24f3ff5b85446bda46aa35baf0aaeb9",
+        "description": "jay: SLICE_REPACK is shuffle-like",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a94d9f9ca9fb3c5aff6d71f1a7744e239b69df2e",
+        "description": "anv: flush again in the deferred constant cache invalidation",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "606a0d69d117aa8589099dcc3d5b4f3a20583a7c",
+        "notes": null
+    },
+    {
+        "sha": "952d22d4e03eaf9f37cbd4899288b97270fcf89c",
+        "description": "vulkan/wsi/win32: Advertise only supported composite alpha modes",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "e757238370dda6290057b8be8151717db0ffdc94",
+        "notes": null
+    },
+    {
+        "sha": "5b2fa8e69af3ea7ef93fe7c33eebec87710c2cbf",
+        "description": "brw: Emit UNDEF for partially written GRFs in brw_lower_load_payload()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "058c970b2bb1df07a29cfed68408188529749a3a",
+        "description": "d3d12: Use SignalBarrier for completion in video processing when supported",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "74c922d45ce267d326864da0bb860d3ba8b538c0",
+        "description": "d3d12: Use SignalBarrier for completion in video decode when supported",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "93783cbff89c95c88cbb89592bc277317dc1014d",
+        "description": "d3d12: Use SignalBarrier for completion in video encode when supported",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "636586b5df2d8aa04142c759b4dcb3d412e081a1",
+        "description": "mediafoundation: Use fence_get_win32_object instead of exporting a shared handle",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "77bef226a1a8bcc7a5ec54e0f909fc9276696a0a",
+        "description": "d3d12: Implement fence_get_win32_object to get ID3D12Fence from d3d12_fence",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e6bfe8636a65bfefb98c8cb3daaa3ae73f567a9c",
+        "description": "anv: Set dispatch timeout counter to 128 instead of 512",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "064f63ce846eee90546763698ae3264d63457e74",
+        "description": "zink/ci: mark flaky copy_image ASTC 6x6 test on navi31",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b8d1e650f49225be074f125b19968db6fec64365",
+        "description": "util/vbuf: release all upload buffers rolled over during draw",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "b3133e250e1c40496d98c4ba52386b7ae423d194",
+        "notes": null
+    },
+    {
+        "sha": "de0c43a734bc1b20477b99658099a35580a29cc6",
+        "description": "util/vbuf: skip zero-count multidraw subdraws cleanly",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "6b07893b31fe4e6cac7bc73155770672ce7753cb",
+        "notes": null
+    },
+    {
         "sha": "75f1cf64e0c793b5b29dea76f7442a3f542098eb",
         "description": "tgsi: emit TGSI_PROPERTY_VS_WINDOW_SPACE_POSITION property",
         "nominated": false,
