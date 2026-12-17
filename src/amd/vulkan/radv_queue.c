@@ -2146,6 +2146,7 @@ radv_queue_init(struct radv_device *device, struct radv_queue *queue, int idx,
 
    return VK_SUCCESS;
 fail:
+   radv_destroy_shadow_regs_preamble(device, &queue->state, device->ws);
    vk_queue_finish(&queue->vk);
    return result;
 }
