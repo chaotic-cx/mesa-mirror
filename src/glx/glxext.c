@@ -549,7 +549,6 @@ __glXInitializeVisualConfigFromTags(struct glx_config * config, int count,
          /* We ignore this tag.  See the comment above this function. */
          ++bp;
          break;
-#ifndef GLX_USE_APPLEGL
       case GLX_BIND_TO_TEXTURE_RGB_EXT:
          config->bindToTextureRgb = *bp++;
          break;
@@ -565,7 +564,6 @@ __glXInitializeVisualConfigFromTags(struct glx_config * config, int count,
       case GLX_Y_INVERTED_EXT:
          config->yInverted = *bp++;
          break;
-#endif
       case GLX_FRAMEBUFFER_SRGB_CAPABLE_EXT:
          config->sRGBCapable = *bp++;
          break;

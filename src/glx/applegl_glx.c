@@ -543,6 +543,25 @@ static const struct glx_drawable_vtable applegl_drawable_vtable = {
    .destroy_glx_pixmap = applegl_destroy_glx_pixmap,
 };
 
+/* CGL does not support texture-from-pixmap, transparent pixels, or optimal
+ * pbuffer sizes. Reset any server-reported values to their
+ * glx_config_create_list() defaults.
+ */
+static void
+applegl_clear_unsupported_attribs(struct glx_config *configs)
+{
+   for (struct glx_config *c = configs; c; c = c->next) {
+      c->transparentPixel = GLX_NONE;
+      c->bindToTextureRgb = GLX_DONT_CARE;
+      c->bindToTextureRgba = GLX_DONT_CARE;
+      c->bindToMipmapTexture = GLX_DONT_CARE;
+      c->bindToTextureTargets = GLX_DONT_CARE;
+      c->yInverted = GLX_DONT_CARE;
+      c->optimalPbufferWidth = 0;
+      c->optimalPbufferHeight = 0;
+   }
+}
+
 struct glx_screen *
 applegl_create_screen(int screen, struct glx_display * priv)
 {
@@ -553,6 +572,8 @@ applegl_create_screen(int screen, struct glx_display * priv)
       return NULL;
 
    glx_screen_init(psc, screen, priv);
+   applegl_clear_unsupported_attribs(psc->configs);
+   applegl_clear_unsupported_attribs(psc->visuals);
    psc->vtable = &applegl_screen_vtable;
    psc->drawable_vtable = &applegl_drawable_vtable;
 
