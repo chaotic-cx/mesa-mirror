@@ -1168,8 +1168,12 @@ glXQueryExtensionsString(Display * dpy, int screen)
             __glXQueryServerString(dpy, screen, GLX_EXTENSIONS);
       }
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
-      is_direct_capable = (psc->display->driver != 0);
+#if defined(GLX_DIRECT_RENDERING)
+      /* AppleGL does not populate direct_support; it relies on server and
+       * force-enabled extensions instead.
+       */
+      is_direct_capable = (psc->display->driver != GLX_DRIVER_NONE &&
+                           psc->display->driver != GLX_DRIVER_APPLEGL);
 #endif
       __glXCalculateUsableExtensions(psc, is_direct_capable);
    }
