@@ -22,6 +22,7 @@ to
  - `renoir` to expose a `CHIP_RENOIR` device
  - `raven` to expose a `CHIP_RAVEN` device
  - `stoney` to expose a `CHIP_STONEY` device
+ - `gfx944` to expose a `CHIP_GFX940` device
 
 Further names follow the `CHIP_*` enum values. By default, the `CHIP_RENOIR`
 device is exposed.

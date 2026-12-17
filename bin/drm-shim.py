@@ -50,6 +50,7 @@ TARGETS = {
     "renoir": ["amd", "RENOIR"],
     "cezanne": ["amd", "RENOIR"],
     "vega20": ["amd", "VEGA20"],
+    "gfx944": ["amd", "GFX944"],
     "navi10": ["amd", "NAVI10"],
     "navi21": ["amd", "NAVI21"],
     "vangogh": ["amd", "VANGOGH"],
