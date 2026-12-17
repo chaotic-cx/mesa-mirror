@@ -236,7 +236,7 @@ FreeScreenConfigs(struct glx_display * priv)
          continue;
       glx_screen_cleanup(psc);
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+#if defined(GLX_DIRECT_RENDERING)
       if (psc->driScreen.deinitScreen)
          psc->driScreen.deinitScreen(psc);
       /* Free the direct rendering per screen data */
