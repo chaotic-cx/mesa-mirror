@@ -891,8 +891,9 @@ fd3_emit_restore(struct fd_batch *batch, struct fd_ringbuffer *ring)
    OUT_PKT0(ring, REG_A3XX_UNKNOWN_0F03, 1);
    OUT_RING(ring, 0x00000001); /* UNKNOWN_0F03 */
 
-   OUT_PKT0(ring, REG_A3XX_UNKNOWN_0EE0, 1);
-   OUT_RING(ring, 0x00000003); /* UNKNOWN_0EE0 */
+   OUT_PKT0(ring, REG_A3XX_SP_MODE_CONTROL, 1);
+   OUT_RING(ring, A3XX_SP_MODE_CONTROL_UNK0 |
+                     A3XX_SP_MODE_CONTROL_CONSTANT_DEMOTION_ENABLE);
 
    OUT_PKT0(ring, REG_A3XX_UNKNOWN_0C3D, 1);
    OUT_RING(ring, 0x00000001); /* UNKNOWN_0C3D */

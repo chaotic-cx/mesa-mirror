@@ -1652,8 +1652,17 @@ xsi:schemaLocation="https://gitlab.freedesktop.org/freedreno/ rules-fd.xsd">
 	<reg32 offset="0x0ec9" name="SP_PERFCOUNTER5_SELECT" type="a3xx_sp_perfcounter_select"/>
 	<reg32 offset="0x0eca" name="SP_PERFCOUNTER6_SELECT" type="a3xx_sp_perfcounter_select"/>
 	<reg32 offset="0x0ecb" name="SP_PERFCOUNTER7_SELECT" type="a3xx_sp_perfcounter_select"/>
-	<reg32 offset="0x0ee0" name="UNKNOWN_0EE0">
-		<doc>seems to be always set to 0x00000003</doc>
+	<reg32 offset="0x0ee0" name="SP_MODE_CONTROL">
+		<doc>seems to be always be set</doc>
+		<bitfield name="UNK0" pos="0" type="boolean"/>
+		<!--
+		When set, half register integer loads from the constant file
+		load the 32-bit value (so hc10.y loads the same value as c10.y)
+		and convert it to 16 bits with saturation, signed for signed ops
+		and unsigned for unsigned/bitwise ops (measured on a306).  When
+		unset, hcN.c is the packed 16-bit half of c(N/2), low half first.
+		-->
+		<bitfield name="CONSTANT_DEMOTION_ENABLE" pos="1" type="boolean"/>
 	</reg32>
 	<reg32 offset="0x0f03" name="UNKNOWN_0F03">
 		<doc>seems to be always set to 0x00000001</doc>
