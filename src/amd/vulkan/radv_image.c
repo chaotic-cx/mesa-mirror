@@ -1174,11 +1174,11 @@ radv_image_get_first_mip_pipe_misaligned(const struct radv_device *device, const
    const struct radv_physical_device *pdev = radv_device_physical(device);
    uint32_t first_mip = UINT32_MAX;
 
-   /* Add a special case for mips in the metadata mip-tail for GFX11. */
-   if (pdev->info.gfx_level >= GFX11) {
-      if (image->vk.mip_levels > 1 && (radv_image_has_dcc(image) || radv_image_has_htile(image))) {
-         first_mip = image->planes[plane_id].surface.num_meta_levels;
-      }
+   assert(pdev->info.gfx_level >= GFX10 && pdev->info.gfx_level < GFX12);
+
+   /* Add a special case for mips in the metadata mip-tail. */
+   if (image->vk.mip_levels > 1 && (radv_image_has_dcc(image) || radv_image_has_htile(image))) {
+      first_mip = image->planes[plane_id].surface.num_meta_levels;
    }
 
    VkFormat fmt = radv_image_get_plane_format(pdev, image, plane_id);
