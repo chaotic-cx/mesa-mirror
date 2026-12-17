@@ -1728,8 +1728,7 @@ radv_CreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCr
    device->private_sdma_queue = VK_NULL_HANDLE;
 
    device->shader_use_invisible_vram = (instance->perftest_flags & RADV_PERFTEST_DMA_SHADERS) &&
-                                       /* SDMA buffer copy is only implemented for GFX7+. */
-                                       pdev->info.gfx_level >= GFX7;
+                                       pdev->info.ip[AMD_IP_SDMA].num_queues && pdev->info.sdma_ip_version >= SDMA_2_0;
    result = radv_init_shader_upload_queue(device);
    if (result != VK_SUCCESS)
       goto fail;
