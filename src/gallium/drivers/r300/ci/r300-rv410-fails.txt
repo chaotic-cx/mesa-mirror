@@ -674,8 +674,6 @@ spec@arb_texture_rectangle@copyteximage rect samples=6,Fail
 glx@glx-make-current,Fail
 glx@glx-multi-window-single-context,Fail
 glx@glx-swap-pixmap-bad,Fail
-glx@glx-visuals-depth,Fail
-glx@glx-visuals-stencil,Fail
 glx@glx_arb_sync_control@waitformsc,Fail
 
 # dEQP-EGL x11

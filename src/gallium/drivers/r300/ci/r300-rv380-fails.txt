@@ -57,7 +57,6 @@ KHR-GLES2.shaders.aggressive_optimizations.sin_vec3_frag,Fail
 glx@glx-make-current,Fail
 glx@glx-multi-window-single-context,Fail
 glx@glx-swap-pixmap-bad,Fail
-glx@glx-visuals-stencil,Fail
 glx@glx_arb_sync_control@waitformsc,Fail
 
 shaders@glsl-arb-fragment-coord-conventions,Fail

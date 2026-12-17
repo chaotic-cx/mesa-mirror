@@ -10,7 +10,7 @@ section_start xwayland "Building XWayland"
 # DEBIAN_TEST_BASE_TAG
 #
 export XORGPROTO_VERSION="xorgproto-2024.1"
-export XWAYLAND_VERSION="xwayland-24.1.8"
+export XWAYLAND_VERSION="xwayland-24.1.15"
 
 git clone https://gitlab.freedesktop.org/xorg/proto/xorgproto
 cd xorgproto
