@@ -27,6 +27,7 @@
 #endif
 #include "glxextensions.h"
 
+#include "util/detect_os.h"
 #include "util/u_debug.h"
 
 #if defined(GLX_DIRECT_RENDERING)
@@ -994,7 +995,7 @@ __glXInitialize(Display * dpy)
 
 #if defined(GLX_DIRECT_RENDERING)
    Bool glx_direct = !debug_get_bool_option("LIBGL_ALWAYS_INDIRECT", false);
-#if !defined(GLX_USE_APPLEGL)
+#if !DETECT_OS_APPLE
    Bool glx_accel = !debug_get_bool_option("LIBGL_ALWAYS_SOFTWARE", false);
 #endif
 #if defined(GLX_USE_DRM)
@@ -1036,7 +1037,7 @@ __glXInitialize(Display * dpy)
    if (glx_direct)
       glx_driver |= GLX_DRIVER_SW;
 
-#if !defined(GLX_USE_APPLEGL)
+#if !DETECT_OS_APPLE
    if (!dpyPriv->has_multibuffer && glx_accel && !debug_get_bool_option("LIBGL_KOPPER_DRI2", false)) {
       if (glx_driver & GLX_DRIVER_ZINK_YES) {
          /* only print error if zink was explicitly requested */
