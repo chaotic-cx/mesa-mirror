@@ -774,7 +774,7 @@
         "description": "spirv: Preserve selection breaks across early merges",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "aeec9071b50c08ce722a9d6418af2c3c0c0af197",
         "notes": null
