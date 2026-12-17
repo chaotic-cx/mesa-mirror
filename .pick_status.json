@@ -454,7 +454,7 @@
         "description": "anv: fix default CFE_STATE::DynamicStackIDControl programming",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "12f81eaa88d5422219e78b4ed34eee9fd3451eb2",
         "notes": null

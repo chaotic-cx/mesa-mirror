@@ -40,6 +40,37 @@
 #include "genX_mi_builder.h"
 
 void
+genX(batch_emit_cfe_state)(struct anv_batch *batch,
+                           struct anv_device *device,
+                           bool protected,
+                           uint32_t total_scratch)
+{
+#if GFX_VERx10 >= 125
+   anv_batch_emit(batch, GENX(CFE_STATE), cfe) {
+      cfe.MaximumNumberofThreads = device->info->max_cs_threads * device->info->subslice_total;
+
+      cfe.ScratchSpaceBuffer = anv_shader_get_scratch_surf(
+         batch, device, MESA_SHADER_COMPUTE, total_scratch, protected);
+#if GFX_VER >= 20
+      switch (device->physical->drirc.perf.stack_ids) {
+      case 256:  cfe.StackIDControl = StackIDs256;  break;
+      case 512:  cfe.StackIDControl = StackIDs512;  break;
+      case 1024: cfe.StackIDControl = StackIDs1024; break;
+      case 2048: cfe.StackIDControl = StackIDs2048; break;
+      default:   UNREACHABLE("invalid stack_ids value");
+      }
+#endif
+
+#if GFX_VER >= 30
+      cfe.DynamicStackIDControl = device->physical->drirc.perf.dynamic_stack_id_control;
+#endif
+
+      cfe.OverDispatchControl = 2; /* 50% overdispatch */
+   }
+#endif
+}
+
+void
 genX(cmd_buffer_ensure_cfe_state)(struct anv_cmd_buffer *cmd_buffer,
                                   uint32_t total_scratch)
 {
@@ -51,33 +82,10 @@ genX(cmd_buffer_ensure_cfe_state)(struct anv_cmd_buffer *cmd_buffer,
    if (total_scratch <= comp_state->scratch_size)
       return;
 
-   const struct intel_device_info *devinfo = cmd_buffer->device->info;
-   anv_batch_emit(&cmd_buffer->batch, GENX(CFE_STATE), cfe) {
-      cfe.MaximumNumberofThreads = devinfo->max_cs_threads * devinfo->subslice_total;
-
-      const bool protected = cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT;
-      cfe.ScratchSpaceBuffer = anv_shader_get_scratch_surf(&cmd_buffer->batch,
-                                                           cmd_buffer->device,
-                                                           MESA_SHADER_COMPUTE,
-                                                           total_scratch,
-                                                           protected);
-#if GFX_VER >= 20
-      switch (cmd_buffer->device->physical->drirc.perf.stack_ids) {
-      case 256:  cfe.StackIDControl = StackIDs256;  break;
-      case 512:  cfe.StackIDControl = StackIDs512;  break;
-      case 1024: cfe.StackIDControl = StackIDs1024; break;
-      case 2048: cfe.StackIDControl = StackIDs2048; break;
-      default:   UNREACHABLE("invalid stack_ids value");
-      }
-#endif
-
-#if GFX_VER >= 30
-      cfe.DynamicStackIDControl =
-         cmd_buffer->device->physical->drirc.perf.dynamic_stack_id_control;
-#endif
-
-      cfe.OverDispatchControl = 2; /* 50% overdispatch */
-   }
+   genX(batch_emit_cfe_state)(&cmd_buffer->batch,
+                              cmd_buffer->device,
+                              cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT,
+                              total_scratch);
 
    comp_state->scratch_size = total_scratch;
    comp_state->cfe_state_emitted = true;
