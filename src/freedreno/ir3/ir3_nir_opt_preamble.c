@@ -71,7 +71,7 @@ all_uses_bit(nir_def *def)
          return false;
       nir_alu_instr *use_alu = nir_instr_as_alu(use_instr);
       
-      /* See ir3_cat2_absneg() */
+      /* See ir3_cat2_src_mods() */
       switch (use_alu->op) {
       case nir_op_iand:
       case nir_op_ior:
