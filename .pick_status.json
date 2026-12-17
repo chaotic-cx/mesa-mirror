@@ -1384,7 +1384,7 @@
         "description": "zink: Keep the Vulkan loader rpath when installing libgallium",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c26d3301b26ace1134f4cb10ec7d4c5d6867ede1",
         "notes": null
