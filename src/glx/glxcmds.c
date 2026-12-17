@@ -639,12 +639,6 @@ __glXCopyContext(Display *dpy, struct glx_context *source,
       return;
    }
 
-#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
-   if (gc->isDirect) {
-      /* NOT_DONE: This does not work yet */
-   }
-#endif
-
    /*
     ** If the source is the current context, send its tag so that the context
     ** can be flushed before the copy.
