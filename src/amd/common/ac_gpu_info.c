@@ -1336,6 +1336,12 @@ void ac_fill_hw_info(struct radeon_info *info, const struct drm_amdgpu_info_devi
 
    assert(info->min_good_cu_per_sa <= info->max_good_cu_per_sa);
 
+   /* The kernel reports the CU bitmap for one XCC, but cu_active_number
+    * covers the whole GPU. Count only the XCCs in this partition.
+    */
+   if (info->family == CHIP_GFX940 && info->ip[AMD_IP_COMPUTE].num_instances > 1)
+      info->num_cu *= info->ip[AMD_IP_COMPUTE].num_instances;
+
    if (info->gfx_level >= GFX10_3 && info->max_se > 1) {
       uint32_t enabled_se_mask = 0;
 
