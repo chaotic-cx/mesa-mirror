@@ -512,7 +512,8 @@ static void si_print_annotated_shader(struct si_shader *shader, struct ac_wave_i
 
    struct si_screen *screen = shader->selector->screen;
    mesa_shader_stage stage = shader->selector->stage;
-   uint64_t start_addr = shader->bo->gpu_address;
+   /* umr reports the PC of a wave as a 48-bit address. */
+   uint64_t start_addr = shader->bo->gpu_address & ((1ull << 48) - 1);
    uint64_t end_addr = start_addr + shader->bo->b.b.width0;
    unsigned i;
 
