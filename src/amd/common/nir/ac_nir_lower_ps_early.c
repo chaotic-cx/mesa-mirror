@@ -29,8 +29,6 @@ typedef struct {
 
    bool frag_color_is_frag_data0;
    bool seen_color0_alpha;
-
-   nir_def *load_helper_invoc_at_top;
 } lower_ps_early_state;
 
 static nir_variable *
@@ -253,18 +251,6 @@ optimize_lower_ps_outputs(nir_builder *b, nir_intrinsic_instr *intrin, lower_ps_
    }
 
    return progress;
-}
-
-static nir_def *
-get_load_helper_invocation(nir_function_impl *impl, lower_ps_early_state *s)
-{
-   /* Insert this only once. */
-   if (!s->load_helper_invoc_at_top) {
-      nir_builder b = nir_builder_at(nir_before_impl(impl));
-      s->load_helper_invoc_at_top = nir_load_helper_invocation(&b, 1);
-   }
-
-   return s->load_helper_invoc_at_top;
 }
 
 static nir_def *
