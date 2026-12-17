@@ -324,32 +324,28 @@ find_children(vk_ir_box_node src, inout uint32_t children[6],
       REF(vk_ir_box_node) child_node =
          REF(vk_ir_box_node)NODE_OFFSET(children[collapsed_child_index]);
       IR_NODE grandchildren[2] = DEREF(child_node).children;
-      uint32_t valid_grandchild_count = 0;
 
-      if (grandchildren[1] != VK_BVH_INVALID_NODE)
-         ++valid_grandchild_count;
-
-      if (grandchildren[0] != VK_BVH_INVALID_NODE)
-         ++valid_grandchild_count;
-      else
+      if (grandchildren[0] == VK_BVH_INVALID_NODE) {
+         /* Ensure grandchildren[0] has our replacement */
          grandchildren[0] = grandchildren[1];
 
-      /* Grandchild now becomes my direct child, and can possibly be collapsed
-       * in the next iteration if found_child_count has not reached 6.
-       */
-      if (valid_grandchild_count > 1)
-         children[found_child_count++] = grandchildren[1];
-
-      if (valid_grandchild_count > 0)
-         children[collapsed_child_index] = grandchildren[0];
-      else {
-         /* This child doesn't have valid children, then I don't consider this
-          * child as my child anymore. This is possible depending on how and
-          * when lbvh/ploc algorithm marks a node as VK_BVH_INVALID_NODE.
+         /* If there are no valid children, then I don't consider this child as
+          * my child anymore. This is possible depending on how and when
+          * lbvh/ploc algorithm marks a node as VK_BVH_INVALID_NODE.
           */
-         found_child_count--;
-         children[collapsed_child_index] = children[found_child_count];
+         if (grandchildren[0] == VK_BVH_INVALID_NODE) {
+            grandchildren[0] = children[--found_child_count];
+         }
+      } else if (grandchildren[1] != VK_BVH_INVALID_NODE) {
+         /* Two grandchildren, add the second grandchild as our direct child,
+          * and can possibly be collapsed in the next iteration if
+          * found_child_count has not reached 6.
+          */
+         children[found_child_count++] = grandchildren[1];
       }
+
+      children[collapsed_child_index] = grandchildren[0];
+
       if (!defer_collapse)
          DEREF(child_node).bvh_offset = VK_NULL_BVH_OFFSET;
    }
