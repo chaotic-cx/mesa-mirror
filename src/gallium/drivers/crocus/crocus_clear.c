@@ -759,7 +759,7 @@ crocus_clear_render_target(struct pipe_context *ctx,
                            bool render_condition_enabled)
 {
    struct crocus_context *ice = (void *) ctx;
-   struct crocus_surface *isurf = (void *) psurf;
+   struct crocus_screen *screen = (struct crocus_screen *) ctx->screen;
    struct pipe_box box = {
       .x = dst_x,
       .y = dst_y,
@@ -769,12 +769,16 @@ crocus_clear_render_target(struct pipe_context *ctx,
       .depth = psurf->last_layer - psurf->first_layer + 1
    };
 
+   const struct crocus_format_info fmt =
+      crocus_format_for_usage(&screen->devinfo, psurf->format,
+                              ISL_SURF_USAGE_RENDER_TARGET_BIT);
+
    /* pipe_color_union and isl_color_value are interchangeable */
    union isl_color_value *color = (void *) p_color;
 
    clear_color(ice, psurf->texture, psurf->level, &box,
                render_condition_enabled,
-               isurf->view.format, isurf->view.swizzle, *color);
+               fmt.fmt, ISL_SWIZZLE_IDENTITY, *color);
 }
 
 /**
