@@ -4700,8 +4700,10 @@ genX(CmdExecuteCommands)(
       container->state.gfx.dirty |= secondary->state.gfx.emitted;
       container->state.gfx.vb_dirty |= secondary->state.gfx.vb_emitted;
 
-      if (secondary->state.compute.cfe_state_emitted)
+      if (secondary->state.compute.cfe_state_emitted) {
          container->state.compute.scratch_size = secondary->state.compute.scratch_size;
+         container->state.compute.over_dispatch = secondary->state.compute.over_dispatch;
+      }
 
       if (secondary->state.compute.shader)
          container->state.compute.pipeline_dirty = true;

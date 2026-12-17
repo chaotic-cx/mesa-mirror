@@ -412,7 +412,8 @@ genX(emit_simpler_shader_init_compute)(struct anv_simple_shader *state)
 #if GFX_VERx10 >= 125
    if (state->cmd_buffer != NULL) {
       genX(cmd_buffer_ensure_cfe_state)(state->cmd_buffer,
-                                        state->kernel->bin->info.total_scratch);
+                                        state->kernel->bin->info.total_scratch,
+                                        state->device->physical->drirc.perf.cs_overdispatch);
    } else {
       /* Currently our simple shaders not in the command buffers are simple
        * enough that they never spill.

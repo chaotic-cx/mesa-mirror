@@ -4681,6 +4681,7 @@ struct anv_cmd_compute_state {
    bool pipeline_dirty;
 
    uint32_t scratch_size;
+   uint32_t over_dispatch;
    bool cfe_state_emitted;
 
    uint8_t pixel_async_compute_thread_limit;

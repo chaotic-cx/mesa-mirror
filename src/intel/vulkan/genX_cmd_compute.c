@@ -43,7 +43,8 @@ void
 genX(batch_emit_cfe_state)(struct anv_batch *batch,
                            struct anv_device *device,
                            bool protected,
-                           uint32_t total_scratch)
+                           uint32_t total_scratch,
+                           uint32_t over_dispatch)
 {
 #if GFX_VERx10 >= 125
    anv_batch_emit(batch, GENX(CFE_STATE), cfe) {
@@ -65,29 +66,33 @@ genX(batch_emit_cfe_state)(struct anv_batch *batch,
       cfe.DynamicStackIDControl = device->physical->drirc.perf.dynamic_stack_id_control;
 #endif
 
-      cfe.OverDispatchControl = 2; /* 50% overdispatch */
+      cfe.OverDispatchControl = over_dispatch;
    }
 #endif
 }
 
 void
 genX(cmd_buffer_ensure_cfe_state)(struct anv_cmd_buffer *cmd_buffer,
-                                  uint32_t total_scratch)
+                                  uint32_t total_scratch,
+                                  uint32_t over_dispatch)
 {
 #if GFX_VERx10 >= 125
    assert(cmd_buffer->state.current_pipeline == GPGPU);
 
    struct anv_cmd_compute_state *comp_state = &cmd_buffer->state.compute;
 
-   if (total_scratch <= comp_state->scratch_size)
+   if (total_scratch <= comp_state->scratch_size &&
+       over_dispatch == comp_state->over_dispatch)
       return;
 
    genX(batch_emit_cfe_state)(&cmd_buffer->batch,
                               cmd_buffer->device,
                               cmd_buffer->vk.pool->flags & VK_COMMAND_POOL_CREATE_PROTECTED_BIT,
-                              total_scratch);
+                              total_scratch,
+                              over_dispatch);
 
    comp_state->scratch_size = total_scratch;
+   comp_state->over_dispatch = over_dispatch;
    comp_state->cfe_state_emitted = true;
 #else
    UNREACHABLE("Invalid call");
@@ -157,22 +162,21 @@ cmd_buffer_flush_compute_state(struct anv_cmd_buffer *cmd_buffer,
             __dst;                                                      \
          })
 
-
-#if GFX_VERx10 >= 350
+#if GFX_VERx10 >= 125
       /* All the information provided by CFE_STATE is now in COMPUTE_WALKER_2 */
-      if (!device->physical->uses_efficient_64bit) {
+      const bool emit_cfe_state =
+         GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit;
+      if (emit_cfe_state) {
          genX(cmd_buffer_ensure_cfe_state)(
             cmd_buffer,
             indirect_set != NULL ?
             indirect_set->max_scratch :
-            comp_state->shader->bin->info.total_scratch);
+            comp_state->shader->bin->info.total_scratch,
+            (indirect_set == NULL &&
+             comp_state->shader->bin->info.ray_queries) ?
+            device->physical->drirc.perf.cs_ray_query_overdispatch :
+            device->physical->drirc.perf.cs_overdispatch);
       }
-#elif GFX_VERx10 >= 125
-      genX(cmd_buffer_ensure_cfe_state)(
-         cmd_buffer,
-         indirect_set != NULL ?
-         indirect_set->max_scratch :
-         comp_state->shader->bin->info.total_scratch);
 #else
       if (indirect_set == NULL)
          anv_batch_emit_cs(&cmd_buffer->batch, GENX(MEDIA_VFE_STATE), cs.gfx9.vfe);
@@ -1508,7 +1512,8 @@ cmd_buffer_flush_rt_state(struct anv_cmd_buffer *cmd_buffer,
 #endif
    }
 
-   genX(cmd_buffer_ensure_cfe_state)(cmd_buffer, scratch_size);
+   genX(cmd_buffer_ensure_cfe_state)(cmd_buffer, scratch_size,
+                                     device->physical->drirc.perf.rt_overdispatch);
 
    /* Add these to the reloc list as they're internal buffers that don't
     * actually have relocs to pick them up manually.
@@ -1710,6 +1715,7 @@ cmd_buffer_trace_rays(struct anv_cmd_buffer *cmd_buffer,
          .EmitInlineParameter            = true,
          .DispatchWalkOrder              = uses_sampler ? MortonWalk : LinearWalk,
          .ThreadGroupBatchSize           = uses_sampler ? TG_BATCH_4 : TG_BATCH_1,
+         .OverDispatchControl            = device->physical->drirc.perf.rt_overdispatch,
          .Post_sync_opn0.MOCS            = anv_mocs(device, NULL, 0),
          .Post_sync_opn1.MOCS            = anv_mocs(device, NULL, 0),
          .Post_sync_opn2.MOCS            = anv_mocs(device, NULL, 0),

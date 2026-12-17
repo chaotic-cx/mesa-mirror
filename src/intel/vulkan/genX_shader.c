@@ -1173,6 +1173,9 @@ emit_cs_shader(struct anv_batch *batch,
                                    DWO_Yorderwalk : DWO_LinearWalk,
          .ThreadGroupBatchSize   = bin->info.cs.uses_sampler ?
                                    TGBS_TG_BATCH_4 : TGBS_TG_BATCH_1,
+         .OverDispatchControl    = bin->info.ray_queries ?
+                                   device->physical->drirc.perf.cs_ray_query_overdispatch :
+                                   device->physical->drirc.perf.cs_overdispatch,
          .ExecutionMask          = dispatch.right_mask,
          .LocalXMaximum          = bin->info.wg.local_size[0] - 1,
          .LocalYMaximum          = bin->info.wg.local_size[1] - 1,
