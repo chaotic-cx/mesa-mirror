@@ -2895,40 +2895,34 @@ optimizations.extend([
     'options->vectorize_vec2_16bit && !options->lower_usub_sat'),
 ])
 
-# f2u32(fmul(unpack_*norm_*)). These are exact replacements.
+# f2u32(fmul(unpack_*norm_*)). Only the UNORM8 replacement is exact.
 # 0x37800080 = 1.0 / 65535.0
 # 0x3b808081 = 1.0 / 255.0
 # 0x38000100 = 1.0 / 32767.0
 # 0x3c010204 = 1.0 / 127.0
 for src in [('iand', 'a@32', 0xffff), ('ubfe', a, b, 16), ('ushr', 'a@32', 16)]:
    optimizations += [
-      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x37800080), 65535.0)),
-        src, '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+      (('~f2u32', ('fmul', ('fmul', ('u2f32', src), 0x37800080), 65535.0)), src),
    ]
 
 for src in [('iand', 'a@32', 0xff), ('ubfe', a, b, 8), ('ushr', 'a@32', 24)]:
    optimizations += [
-      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x37800080), 65535.0)),
-        src, '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
-      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x3b808081), 255.0)),
-        src),
+      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x37800080), 65535.0)), src),
+      (('f2u32', ('fmul', ('fmul', ('u2f32', src), 0x3b808081), 255.0)), src),
    ]
 
 for src in [('ibfe', a, b, 16), ('ishr', 'a@32', 16)]:
    optimizations += [
-      (('f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x38000100))), 32767.0)),
-       ('imax', src, -32767),
-       '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+      (('~f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x38000100))), 32767.0)),
+       ('imax', src, -32767)),
    ]
 
 for src in [('ibfe', a, b, 8), ('ishr', 'a@32', 24)]:
    optimizations += [
-      (('f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x38000100))), 32767.0)),
-       ('imax', src, -32767),
-       '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
-      (('f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x3c010204))), 127.0)),
-        ('imax', src, -127),
-        '!nir_is_rounding_mode_rtz(info->float_controls_execution_mode, 32)'),
+      (('~f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x38000100))), 32767.0)),
+       ('imax', src, -32767)),
+      (('~f2i32', ('fmul', ('fmin', 1.0, ('fmax', -1.0, ('fmul', ('i2f32', src), 0x3c010204))), 127.0)),
+        ('imax', src, -127)),
    ]
 
 for bit_size in [8, 16, 32, 64]:
