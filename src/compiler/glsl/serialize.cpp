@@ -104,17 +104,25 @@ read_subroutines(struct blob_reader *metadata, struct gl_shader_program *prog)
 }
 
 static void
+write_nullable_string(struct blob *metadata, const char *str)
+{
+   blob_write_uint32(metadata, str != NULL);
+   if (str)
+      blob_write_string(metadata, str);
+}
+
+static void
 write_buffer_block(struct blob *metadata, struct gl_uniform_block *b)
 {
-   blob_write_string(metadata, b->name.string);
+   write_nullable_string(metadata, b->name.string);
    blob_write_uint32(metadata, b->NumUniforms);
    blob_write_uint32(metadata, b->Binding);
    blob_write_uint32(metadata, b->UniformBufferSize);
    blob_write_uint32(metadata, b->stageref);
 
    for (unsigned j = 0; j < b->NumUniforms; j++) {
-      blob_write_string(metadata, b->Uniforms[j].Name);
-      blob_write_string(metadata, b->Uniforms[j].IndexName);
+      write_nullable_string(metadata, b->Uniforms[j].Name);
+      write_nullable_string(metadata, b->Uniforms[j].IndexName);
       encode_type_to_blob(metadata, b->Uniforms[j].Type);
       blob_write_uint32(metadata, b->Uniforms[j].Offset);
    }
@@ -162,7 +170,8 @@ static void
 read_buffer_block(struct blob_reader *metadata, struct gl_uniform_block *b,
                   struct gl_shader_program *prog)
 {
-      b->name.string = ralloc_strdup(prog->data, blob_read_string (metadata));
+      b->name.string = blob_read_uint32(metadata) ?
+         ralloc_strdup(prog->data, blob_read_string(metadata)) : NULL;
       resource_name_updated(&b->name);
       b->NumUniforms = blob_read_uint32(metadata);
       b->Binding = blob_read_uint32(metadata);
@@ -173,14 +182,17 @@ read_buffer_block(struct blob_reader *metadata, struct gl_uniform_block *b,
          rzalloc_array(prog->data, struct gl_uniform_buffer_variable,
                        b->NumUniforms);
       for (unsigned j = 0; j < b->NumUniforms; j++) {
-         b->Uniforms[j].Name = ralloc_strdup(prog->data,
-                                             blob_read_string (metadata));
+         b->Uniforms[j].Name = blob_read_uint32(metadata) ?
+            ralloc_strdup(prog->data, blob_read_string(metadata)) : NULL;
 
-         char *index_name = blob_read_string(metadata);
-         if (strcmp(b->Uniforms[j].Name, index_name) == 0) {
-            b->Uniforms[j].IndexName = b->Uniforms[j].Name;
+         if (blob_read_uint32(metadata)) {
+            char *index_name = blob_read_string(metadata);
+            if (b->Uniforms[j].Name && strcmp(b->Uniforms[j].Name, index_name) == 0)
+               b->Uniforms[j].IndexName = b->Uniforms[j].Name;
+            else
+               b->Uniforms[j].IndexName = ralloc_strdup(prog->data, index_name);
          } else {
-            b->Uniforms[j].IndexName = ralloc_strdup(prog->data, index_name);
+            b->Uniforms[j].IndexName = b->Uniforms[j].Name;
          }
 
          b->Uniforms[j].Type = decode_type_from_blob(metadata);
@@ -852,8 +864,7 @@ static void
 write_program_resource_data(struct blob *metadata,
                             struct gl_shader_program *prog,
                             struct gl_program_resource *res,
-                            struct string_to_uint_map *uniform_idx_map,
-                            struct string_to_uint_map *blk_idx_map)
+                            struct string_to_uint_map *uniform_idx_map)
 {
    struct gl_linked_shader *sh;
 
@@ -880,11 +891,17 @@ write_program_resource_data(struct blob *metadata,
                        s_var_size - s_var_ptrs);
       break;
    }
-   case GL_UNIFORM_BLOCK:
+   case GL_UNIFORM_BLOCK: {
+      const gl_uniform_block *b = (const gl_uniform_block *)res->Data;
+      unsigned i = b - prog->data->UniformBlocks;
+      assert(i < prog->data->NumUniformBlocks);
+      blob_write_uint32(metadata, i);
+      break;
+   }
    case GL_SHADER_STORAGE_BLOCK: {
-      unsigned i;
-      string_to_uint_map_get(blk_idx_map, &i,
-                             ((gl_uniform_block *)res->Data)->name.string);
+      const gl_uniform_block *b = (const gl_uniform_block *)res->Data;
+      unsigned i = b - prog->data->ShaderStorageBlocks;
+      assert(i < prog->data->NumShaderStorageBlocks);
       blob_write_uint32(metadata, i);
       break;
    }
@@ -1044,18 +1061,6 @@ write_program_resource_list(struct blob *metadata,
    blob_write_uint32(metadata, prog->data->NumProgramResourceList);
 
    struct string_to_uint_map *uniform_idx_map = string_to_uint_map_ctor();
-   struct string_to_uint_map *ubo_idx_map = string_to_uint_map_ctor();
-   struct string_to_uint_map *ssbo_idx_map = string_to_uint_map_ctor();
-
-   for (unsigned i = 0; i < prog->data->NumUniformBlocks; i++) {
-      string_to_uint_map_put(ubo_idx_map, i,
-                             prog->data->UniformBlocks[i].name.string);
-   }
-
-   for (unsigned i = 0; i < prog->data->NumShaderStorageBlocks; i++) {
-      string_to_uint_map_put(ssbo_idx_map, i,
-                             prog->data->ShaderStorageBlocks[i].name.string);
-   }
 
    for (unsigned i = 0; i < prog->data->NumUniformStorage; i++) {
       string_to_uint_map_put(uniform_idx_map, i,
@@ -1065,21 +1070,15 @@ write_program_resource_list(struct blob *metadata,
    for (unsigned i = 0; i < prog->data->NumProgramResourceList; i++) {
       blob_write_uint32(metadata, prog->data->ProgramResourceList[i].Type);
 
-      struct string_to_uint_map *blk_idx_map =
-         prog->data->ProgramResourceList[i].Type == GL_UNIFORM_BLOCK ?
-            ubo_idx_map : ssbo_idx_map;
-
       write_program_resource_data(metadata, prog,
                                   &prog->data->ProgramResourceList[i],
-                                  uniform_idx_map, blk_idx_map);
+                                  uniform_idx_map);
       blob_write_bytes(metadata,
                        &prog->data->ProgramResourceList[i].StageReferences,
                        sizeof(prog->data->ProgramResourceList[i].StageReferences));
    }
 
    string_to_uint_map_dtor(uniform_idx_map);
-   string_to_uint_map_dtor(ubo_idx_map);
-   string_to_uint_map_dtor(ssbo_idx_map);
 }
 
 static void
