@@ -33,6 +33,7 @@ spec:
         - r300
         - radeonsi
         - radv
+        - rocket
         - softpipe
         - spirv2dxil
         - svga

@@ -32,7 +32,7 @@ variables:
 
   FEDORA_X86_64_BUILD_TAG: "20261206-cbindgen"
 
-  KERNEL_TAG: "v7.1-mesa-45e5"
+  KERNEL_TAG: "v7.1-mesa-4a81"
   KERNEL_REPO: "gfx-ci/linux"
   PKG_REPO_REV: "d73b6085"
   FIRMWARE_TAG: "0cfe64f2"

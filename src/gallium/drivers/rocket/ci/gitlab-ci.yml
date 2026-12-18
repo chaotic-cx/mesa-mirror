@@ -1,0 +1,13 @@
+include:
+  - local: 'src/gallium/drivers/rocket/ci/gitlab-ci-inc.yml'
+
+rocket-rk3588-ml:
+  extends:
+    - .lava-arm64-test-ml
+    - .lava-rk3588-rock-5b:arm64
+    - .rocket-ml-manual-rules
+    - .test-teflon
+  variables:
+    GPU_VERSION: rocket-rk3588
+    DEQP_SUITE: rocket-ml
+    HWCI_KERNEL_MODULES: rocket

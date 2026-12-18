@@ -537,7 +537,7 @@ debian-arm64-ml:
   extends:
     - debian-arm64
   variables:
-    GALLIUM_DRIVERS: "etnaviv"
+    GALLIUM_DRIVERS: "etnaviv,rocket"
     VULKAN_DRIVERS: ""
     EXTRA_OPTION: >
       -D valgrind=disabled

@@ -1,0 +1,17 @@
+.enforce-hw-jobs-rocket-rules:
+  rules:
+    - if: '$INPUT_HW_JOBS !~ /"(all|rocket)"/i'
+      when: never
+
+.rocket-ml-manual-rules:
+  stage: arm-nightly
+  extends: .no-auto-retry
+  rules:
+    - !reference [.enforce-hw-jobs-rocket-rules, rules]
+    - !reference [.test, rules]
+    - !reference [.collabora-farm-manual-rules, rules]
+    - !reference [.ml-manual-rules, rules]
+    - changes:
+        - src/gallium/drivers/rocket/**/*
+        - src/gallium/winsys/rocket/**/*
+      when: manual
