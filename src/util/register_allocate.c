@@ -76,6 +76,8 @@
 #include "blob.h"
 #include "ralloc.h"
 #include "util/bitset.h"
+#include "util/log.h"
+#include "util/os_misc.h"
 #include "u_math.h"
 #include "register_allocate.h"
 #include "register_allocate_internal.h"
@@ -587,9 +589,14 @@ ra_realloc_interference_graph(struct ra_graph *g, unsigned int alloc)
    alloc = align(alloc, BITSET_WORDBITS);
    g->nodes = rerzalloc(g, g->nodes, struct ra_node, g->alloc, alloc);
    g->nodes_extra = rerzalloc(g, g->nodes_extra, struct ra_node_extra, g->alloc, alloc);
+   uint64_t requested_word_count = BITSET_WORDS(ra_get_num_adjacency_bits(alloc));
+   if (requested_word_count > UINT_MAX) {
+      mesa_loge("%s\n", "ra failed: adjacency graph too big\n");
+      os_abort();
+   }
    g->adjacency = rerzalloc(g, g->adjacency, BITSET_WORD,
                             BITSET_WORDS(ra_get_num_adjacency_bits(g->alloc)),
-                            BITSET_WORDS(ra_get_num_adjacency_bits(alloc)));
+                            requested_word_count);
 
    /* Initialize new nodes. */
    for (unsigned i = g->alloc; i < alloc; i++) {
