@@ -265,7 +265,7 @@ template <chip CHIP>
 static inline void
 fd6_fence_write(fd_cs &cs, uint32_t val, struct fd_bo *bo, uint32_t offset)
 {
-   __event_write<CHIP>(cs, FD_CACHE_CLEAN, EV_WRITE_USER_32B, EV_DST_RAM, val, bo, offset);
+   __event_write<CHIP>(cs, FD_CACHE_FLUSH_TS, EV_WRITE_USER_32B, EV_DST_RAM, val, bo, offset);
 }
 
 template <chip CHIP>

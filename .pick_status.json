@@ -94,7 +94,7 @@
         "description": "freedreno/a6xx: Fix autotune fence writes on A7xx and A8xx",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "1f41d590595031537ab7013f3b4f11c0db9f8b20",
         "notes": null

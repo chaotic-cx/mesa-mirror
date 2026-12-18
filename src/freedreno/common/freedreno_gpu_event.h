@@ -35,6 +35,7 @@ enum fd_gpu_event : uint32_t {
     FD_FLUSH_SO_1,
     FD_FLUSH_SO_2,
     FD_FLUSH_SO_3,
+    FD_CACHE_FLUSH_TS,
     FD_CACHE_CLEAN,
     FD_CACHE_INVALIDATE,
     FD_CCU_INVALIDATE_DEPTH,
@@ -80,6 +81,7 @@ constexpr inline struct fd_gpu_event_info fd_gpu_events<chip_range(CHIP == A6XX)
     {FLUSH_SO_1, false},              /* FD_FLUSH_SO_1 */
     {FLUSH_SO_2, false},              /* FD_FLUSH_SO_2 */
     {FLUSH_SO_3, false},              /* FD_FLUSH_SO_3 */
+    {CACHE_FLUSH_TS, true},           /* FD_CACHE_FLUSH_TS */
     {CACHE_FLUSH_TS, true},           /* FD_CACHE_CLEAN */
     {CACHE_INVALIDATE, false},        /* FD_CACHE_INVALIDATE */
     {PC_CCU_INVALIDATE_DEPTH, false}, /* FD_CCU_INVALIDATE_DEPTH */
@@ -112,6 +114,7 @@ constexpr inline struct fd_gpu_event_info fd_gpu_events<chip_range(CHIP == A7XX)
     {FLUSH_SO_1, false},              /* FD_FLUSH_SO_1 */
     {FLUSH_SO_2, false},              /* FD_FLUSH_SO_2 */
     {FLUSH_SO_3, false},              /* FD_FLUSH_SO_3 */
+    {CACHE_FLUSH_TS, true},           /* FD_CACHE_FLUSH_TS */
     {CACHE_CLEAN, false},             /* FD_CACHE_CLEAN */
     {CACHE_INVALIDATE7, false},       /* FD_CACHE_INVALIDATE */
     {CCU_INVALIDATE_DEPTH, false},    /* FD_CCU_INVALIDATE_DEPTH */
@@ -146,6 +149,7 @@ constexpr inline struct fd_gpu_event_info fd_gpu_events<chip_range(CHIP >= A8XX)
     {FLUSH_SO_1, false},              /* FD_FLUSH_SO_1 */
     {FLUSH_SO_2, false},              /* FD_FLUSH_SO_2 */
     {FLUSH_SO_3, false},              /* FD_FLUSH_SO_3 */
+    {CACHE_FLUSH_TS, true},           /* FD_CACHE_FLUSH_TS */
     {CACHE_CLEAN, false},             /* FD_CACHE_CLEAN */
     {CACHE_INVALIDATE7, false},       /* FD_CACHE_INVALIDATE */
     {CCU_INVALIDATE_DEPTH, false},    /* FD_CCU_INVALIDATE_DEPTH */
