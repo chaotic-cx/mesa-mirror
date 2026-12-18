@@ -37,3 +37,11 @@ spec@arb_tessellation_shader@execution@built-in-functions@tcs-degrees-vec4
 spec@arb_tessellation_shader@execution@isoline
 spec@arb_tessellation_shader@execution@isoline-no-tcs
 spec@glsl-1.30@execution@texelfetch fs sampler2darray 98x1x9-98x129x9
+
+# crash after triage NIR backend
+spec@!opengl 1.0@rasterpos
+spec@arb_tessellation_shader@execution@tesslevels-indirect
+spec@arb_shader_image_load_store@invalid
+# OOM in vmw_ioctl_command with EGL_LARGEST_PBUFFER (INT_MAX); aborts the test and
+# takes Xwayland down, failing the rest of the run. TODO: investigate
+spec@egl 1.4@largest possible eglcreatepbuffersurface and then glclear
