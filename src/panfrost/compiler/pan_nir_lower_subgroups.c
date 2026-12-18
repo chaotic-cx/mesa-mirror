@@ -461,7 +461,9 @@ pan_nir_lower_subgroups(nir_shader *nir, uint32_t gpu_prod_id)
    assert(arch_major >= 6);
 
    /* First pass is here to lower all the subgroup ops we have optimal lowering
-    * for. */
+    * for. This requires updated divergence analysis.
+    */
+   nir_divergence_analysis(nir);
    NIR_PASS(progress, nir, nir_shader_intrinsics_pass, lower_subgroup_op,
             nir_metadata_none, &gpu_prod_id);
 
