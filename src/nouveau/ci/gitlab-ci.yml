@@ -1,7 +1,7 @@
 include:
   - local: 'src/nouveau/ci/gitlab-ci-inc.yml'
 
-nvk-ga106-vkcts-valve:
+nvk-ga106-vkcts-valve-full:
   extends:
     - .ci-tron-x86_64-test-vk
     - .nvk-vkcts
@@ -12,7 +12,7 @@ nvk-ga106-vkcts-valve:
   variables:
     CI_TRON_TIMEOUT__OVERALL__MINUTES: 63  # usual run time: 40-50min
 
-nvk-ad107-vkcts-valve:
+nvk-ad107-vkcts-valve-full:
   extends:
     - .ci-tron-x86_64-test-vk
     - .nvk-vkcts
