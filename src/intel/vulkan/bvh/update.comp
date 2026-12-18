@@ -150,16 +150,7 @@ anv_build_quad(VOID_REF dst_ptr, vk_bvh_geometry_data geom_data,
 void
 anv_build_aabb(inout vk_aabb bounds, VOID_REF src_ptr, VOID_REF dst_ptr, uint32_t geometry_id, uint32_t global_id)
 {
-   for (uint32_t vec = 0; vec < 2; vec++) {
-      for (uint32_t comp = 0; comp < 3; comp++) {
-         float coord = DEREF(INDEX(float, src_ptr, comp + vec * 3));
-
-         if (vec == 0)
-            bounds.min[comp] = coord;
-         else
-            bounds.max[comp] = coord;
-      }
-   }
+   bounds = DEREF(REF(vk_aabb)(src_ptr));
 
    vk_ir_aabb_node node;
    node.base.aabb = bounds;
