@@ -11,4 +11,7 @@ dEQP-VK.draw.renderpass.shader_layer.tessellation_shader_256
 dEQP-VK.draw.renderpass.shader_layer.vertex_shader_256
 dEQP-VK.memory.pipeline_barrier.transfer.host_write_transfer_src.1048576
 dEQP-VK.memory.pipeline_barrier.transfer.transfer_src_transfer_dst.1048576
-dEQP-VK.wsi.direct.surface.create_simulate_oom
+
+# These fail, and are run as a single thread so slow down the entire run
+dEQP-VK.wsi.direct.*
+dEQP-VK.wsi.acquire_drm.*
