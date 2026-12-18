@@ -7495,8 +7495,7 @@ iris_upload_dirty_render_state(struct iris_context *ice,
        * IndexedDrawCutIndexEnable (only used on primitive_restart).
        */
       setup_autostrip_state(ice, batch,
-                            tri_list_topology &&
-                            draw->primitive_restart);
+                            !(tri_list_topology && draw->primitive_restart));
    }
 
    /* When MSAA is enabled, instead of using BLENDFACTOR_ZERO use
@@ -11317,6 +11316,7 @@ genX(init_state)(struct iris_context *ice)
    ice->state.dirty = ~0ull;
    ice->state.stage_dirty = ~0ull;
 
+   ice->state.autostrip_state = true;
    ice->state.statistics_counters_enabled = true;
 
    ice->state.sample_mask = 0xffff;
