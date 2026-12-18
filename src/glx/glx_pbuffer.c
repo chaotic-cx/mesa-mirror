@@ -632,9 +632,18 @@ glXCreateGLXPbufferSGIX(Display * dpy, GLXFBConfigSGIX config,
                         unsigned int width, unsigned int height,
                         int *attrib_list)
 {
+   struct glx_config *cfg = (struct glx_config *) config;
+   struct glx_screen *psc;
    size_t num_pairs = 0;
-   GLXDrawable pbuffer;
+   GLXPbuffer pbuffer;
    int *attribs;
+
+   if (cfg == NULL)
+      return None;
+
+   psc = GetGLXScreenConfigs(dpy, cfg->screen);
+   if (psc == NULL)
+      return None;
 
    if (attrib_list) {
       while (attrib_list[num_pairs * 2] != None)
@@ -656,8 +665,7 @@ glXCreateGLXPbufferSGIX(Display * dpy, GLXFBConfigSGIX config,
    attribs[2 * num_pairs + 3] = height;
    attribs[2 * num_pairs + 4] = None;
 
-   pbuffer = CreateDrawable(dpy, (struct glx_config *) config, None,
-                            GLX_PBUFFER_BIT, attribs);
+   pbuffer = psc->drawable_vtable->create_pbuffer(dpy, (GLXFBConfig) config, attribs);
    free(attribs);
 
    return (GLXPbufferSGIX) pbuffer;
@@ -724,7 +732,10 @@ _GLX_PUBLIC void
 glXQueryGLXPbufferSGIX(Display * dpy, GLXPbufferSGIX drawable,
                        int attribute, unsigned int *value)
 {
-   __glXQueryDrawable(dpy, drawable, attribute, value);
+   struct glx_screen *psc = any_screen(dpy);
+
+   if (psc)
+      psc->drawable_vtable->query_drawable(dpy, drawable, attribute, value);
 }
 
 /**
