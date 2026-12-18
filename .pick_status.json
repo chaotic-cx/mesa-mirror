@@ -264,7 +264,7 @@
         "description": "iris: fix autostrip_state initialization and setting",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7d9cf48fd7e0f48c0998806959f2a5d255b1fc7e",
         "notes": null
