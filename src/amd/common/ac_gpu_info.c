@@ -292,11 +292,8 @@ ac_fill_compiler_info(struct radeon_info *info, const struct drm_amdgpu_info_dev
    }
 
    if (device_info && device_info->num_shader_visible_vgprs) {
-      /* The Gfx10 VGPR count is in Wave32, so divide it by 2 for Wave64.
-       * Gfx6-9 numbers are in Wave64. CDNA2+ also includes Accumulation VGPRs because they
-       * share the register file with VGPRs. MI100 has a separate AGPR file that isn't included.
-       */
-      if (info->gfx_level >= GFX10 || (info->gfx_level == GFX9 && info->family >= CHIP_MI200))
+      /* GFX10+ reports the VGPR count in Wave32, so divide it by 2 for Wave64. */
+      if (info->gfx_level >= GFX10)
          out->num_physical_wave64_vgprs_per_simd = device_info->num_shader_visible_vgprs / 2;
       else
          out->num_physical_wave64_vgprs_per_simd = device_info->num_shader_visible_vgprs;
@@ -304,7 +301,7 @@ ac_fill_compiler_info(struct radeon_info *info, const struct drm_amdgpu_info_dev
       if (info->family == CHIP_NAVI31 || info->family == CHIP_NAVI32 ||
           info->family == CHIP_STRIX_HALO || info->gfx_level == GFX12) {
          out->num_physical_wave64_vgprs_per_simd = 768;
-      } else if (info->gfx_level >= GFX10) {
+      } else if (info->gfx_level >= GFX10 || (!info->has_graphics && info->family >= CHIP_MI200)) {
          out->num_physical_wave64_vgprs_per_simd = 512;
       } else {
          out->num_physical_wave64_vgprs_per_simd = 256;
