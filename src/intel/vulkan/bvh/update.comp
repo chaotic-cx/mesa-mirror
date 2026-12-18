@@ -216,10 +216,12 @@ recompute_parent(BLOCK parent_block, uint32_t updated_idx,
    BLOCK current_child_block = parent_block + DEREF(parent).child_block_offset;
 
    vk_aabb cache_aabb[6];
-   for (uint32_t i = 0; i < child_count; ++i) {
-      cache_aabb[i] = (i == updated_idx) ? updated_child_bounds :
-                      DEREF(INDEX(vk_aabb, args.aabb_scratch, current_child_block + i));
-      aabb_extend(box, cache_aabb[i]);
+   for (uint32_t i = 0; i < 6; ++i) {
+      if (i < child_count) {
+         cache_aabb[i] = (i == updated_idx) ? updated_child_bounds :
+                         DEREF(INDEX(vk_aabb, args.aabb_scratch, current_child_block + i));
+         aabb_extend(box, cache_aabb[i]);
+      }
    }
 
    vk_aabb conservative_child_aabb = conservative_aabb(box);
