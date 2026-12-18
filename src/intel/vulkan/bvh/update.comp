@@ -306,15 +306,17 @@ get_child_index(uint32_t parent_raw)
 void main()
 {
    if (args.geom_data.transform != NULL) {
-      uint32_t col = gl_LocalInvocationIndex % 4;
-      uint32_t row = gl_LocalInvocationIndex / 4;
+      if (gl_LocalInvocationIndex < 16) {
+         uint32_t col = gl_LocalInvocationIndex % 4;
+         uint32_t row = gl_LocalInvocationIndex / 4;
 
-      update_transform[col][row] =
-         (row < 3) ?
-         DEREF(INDEX(float, args.geom_data.transform, col + row * 4)) :
-         (col < 3 ? 0.0 : 1.0);
+         update_transform[col][row] =
+            (row < 3) ?
+            DEREF(INDEX(float, args.geom_data.transform, col + row * 4)) :
+            (col < 3 ? 0.0 : 1.0);
+      }
+      barrier();
    }
-   barrier();
 
    uint32_t leaf_local = gl_GlobalInvocationID.x;
    if (leaf_local >= args.leaf_node_count || leaf_local >= args.primitive_count)
