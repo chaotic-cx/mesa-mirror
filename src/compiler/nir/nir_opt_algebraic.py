@@ -4053,24 +4053,21 @@ for s in [8, 16, 32, 64]:
 
    iadd = "iadd@{}".format(s)
 
-   # On Intel GPUs, the constant field for an ADD3 instruction must be either
-   # int16_t or uint16_t.
    late_optimizations.extend([
-      ((iadd, ('iadd(is_used_once)', 'a(is_not_const)', 'b(is_not_const)'), 'c(is_not_const)'), ('iadd3', a, b, c), cond),
-      ((iadd, ('iadd(is_used_once)', '#a(is_16_bits)',  'b(is_not_const)'), 'c(is_not_const)'), ('iadd3', a, b, c), cond),
-      ((iadd, ('iadd(is_used_once)', 'a(is_not_const)', 'b(is_not_const)'), '#c(is_16_bits)'),   ('iadd3', a, b, c), cond),
-      ((iadd, ('ineg', ('iadd(is_used_once)', 'a(is_not_const)', 'b(is_not_const)')), 'c(is_not_const)'), ('iadd3', ('ineg', a), ('ineg', b), c), cond),
-      ((iadd, ('ineg', ('iadd(is_used_once)', '#a(is_16_bits)',  'b(is_not_const)')), 'c(is_not_const)'), ('iadd3', ('ineg', a), ('ineg', b), c), cond),
-      ((iadd, ('ineg', ('iadd(is_used_once)', 'a(is_not_const)', 'b(is_not_const)')), '#c(is_16_bits)'),  ('iadd3', ('ineg', a), ('ineg', b), c), cond),
+      # Ideally these would use is_only_used_by_iadd but that's too aggressive
+      # and blows up register pressure on some shaders.
+      ((iadd, ('iadd(is_used_once)', a, b), c), ('iadd3', a, b, c), cond),
+      ((iadd, ('ineg(is_used_once)', ('iadd(is_used_once)', a, b)), c),
+       ('iadd3', ('ineg', a), ('ineg', b), c), cond),
 
-      ((iadd, ('ishl', a, 1), 'b(is_not_const)'), ('iadd3', a, a, b), cond),
-      ((iadd, ('ishl', a, 1), '#b(is_16_bits)' ), ('iadd3', a, a, b), cond),
-      ((iadd, ('ineg', ('ishl', a, 1)), 'b(is_not_const)'), ('iadd3', ('ineg', a), ('ineg', a), b), cond),
-      ((iadd, ('ineg', ('ishl', a, 1)), '#b(is_16_bits)' ), ('iadd3', ('ineg', a), ('ineg', a), b), cond),
+      ((iadd, ('ishl(is_only_used_by_iadd)', a, 1), b), ('iadd3', a, a, b), cond),
+      ((iadd, ('ineg(is_only_used_by_iadd)', ('ishl(is_used_once)', a, 1)), b),
+       ('iadd3', ('ineg', a), ('ineg', a), b), cond),
 
-      # Use special checks to ensure (b+b) or -(b+b) fit in 16 bits.
-      (('ishl@{}'.format(s), ('iadd', a, '#b(is_2x_16_bits)'), 1), ('iadd3', a, a, ('iadd', b, b)), cond),
-      (('ishl@{}'.format(s), ('ineg', ('iadd', a, '#b(is_neg2x_16_bits)')), 1), ('iadd3', ('ineg', a), ('ineg', a), ('ineg', ('iadd', b, b))), cond),
+      (('ishl@{}'.format(s), ('iadd(is_used_once)', a, '#b'), 1),
+       ('iadd3', a, a, ('iadd', b, b)), cond),
+      (('ishl@{}'.format(s), ('ineg(is_used_once)', ('iadd(is_used_once)', a, '#b')), 1),
+       ('iadd3', ('ineg', a), ('ineg', a), ('ineg', ('iadd', b, b))), cond),
    ])
 
 late_optimizations.extend([
