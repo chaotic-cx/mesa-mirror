@@ -140,7 +140,6 @@ get_bool_cap(struct svga_winsys_screen *sws, SVGA3dDevCapIndex cap,
    .lower_insert_word = true,                                                 \
    .float_mul_add32 = nir_float_muladd_support_keep_weak_ffma,                \
    .lower_int64_options = nir_lower_imul_2x32_64 | nir_lower_divmod64,        \
-   .lower_fdph = true,                                                        \
    .lower_flrp64 = true,                                                      \
    .lower_uniforms_to_ubo = true,                                             \
    .lower_cs_local_index_to_id = true,                                        \

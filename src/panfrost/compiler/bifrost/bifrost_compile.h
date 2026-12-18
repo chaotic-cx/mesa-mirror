@@ -90,7 +90,6 @@ bool valhall_can_merge_workgroups(nir_shader *nir);
       .lower_isign = true,                                                     \
       .lower_find_lsb = true,                                                  \
       .lower_ifind_msb = true,                                                 \
-      .lower_fdph = true,                                                      \
       .lower_fsqrt = true,                                                     \
                                                                                \
       .lower_fsign = true,                                                     \

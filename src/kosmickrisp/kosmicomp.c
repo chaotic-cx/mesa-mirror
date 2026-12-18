@@ -164,7 +164,6 @@ main(int argc, char **argv)
    };
    glsl_type_singleton_init_or_ref();
    struct nir_shader_compiler_options nir_options = {
-      .lower_fdph = 1,
    };
    mesa_shader_stage stage = stage_from_filename(argv[1]);
    if (stage == MESA_SHADER_NONE) {

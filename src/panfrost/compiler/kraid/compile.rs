@@ -26,7 +26,6 @@ fn nir_opts(arch: u8, merge_wg: bool) -> nir_shader_compiler_options {
         lower_isign: true,
         lower_find_lsb: true,
         lower_ifind_msb: true,
-        lower_fdph: true,
         lower_fsqrt: true,
 
         lower_fsign: true,

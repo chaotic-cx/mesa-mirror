@@ -50,7 +50,6 @@ etna_compiler_create(const struct etna_core_info *info)
       .lower_bitfield_insert = info->halti < 5,
       .lower_flrp32 = true,
       .lower_fmod = true,
-      .lower_fdph = true,
       .lower_insert_byte = true,
       .lower_insert_word = true,
       .lower_fdiv = true, /* !specs->has_new_transcendentals */

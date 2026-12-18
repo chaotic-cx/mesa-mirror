@@ -359,7 +359,6 @@ nv30_screen_is_format_supported(struct pipe_screen *pscreen,
    .lower_fdiv = true,\
    .lower_insert_byte = true,\
    .lower_insert_word = true,\
-   .lower_fdph = true,\
    .lower_flrp64 = true,\
    .lower_fmod = true, \
    .lower_fceil = true, \

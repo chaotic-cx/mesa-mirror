@@ -1060,8 +1060,6 @@ binop_reduce("fdot", 0, tfloat, tfloat,
              "{src0} * {src1}", "{src0} + {src1}", "{src}",
              suffix="_replicated")
 
-opcode("fdph", 1, tfloat, [3, 4], [tfloat, tfloat], False, "",
-       "src0.x * src1.x + src0.y * src1.y + src0.z * src1.z + src1.w")
 opcode("fdph_replicated", 0, tfloat, [3, 4], [tfloat, tfloat], False, "",
        "src0.x * src1.x + src0.y * src1.y + src0.z * src1.z + src1.w")
 

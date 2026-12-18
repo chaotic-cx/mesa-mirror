@@ -52,7 +52,6 @@ static const nir_shader_compiler_options midgard_nir_options = {
     * eventually */
    .lower_fsign = true,
 
-   .lower_fdph = true,
    .lower_ffract = true,
    .lower_pack_half_2x16 = true,
    .lower_pack_unorm_2x16 = true,

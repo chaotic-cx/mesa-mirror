@@ -1341,7 +1341,6 @@ svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
        !options->lower_extract_word ||
        !options->lower_insert_byte ||
        !options->lower_insert_word ||
-       !options->lower_fdph ||
        !options->lower_flrp64 ||
        !options->lower_fmod ||
        !options->lower_uadd_sat ||
@@ -1361,7 +1360,6 @@ svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
       new_options->lower_extract_word = true;
       new_options->lower_insert_byte = true;
       new_options->lower_insert_word = true;
-      new_options->lower_fdph = true;
       new_options->lower_flrp64 = true;
       new_options->lower_fmod = true;
       new_options->lower_uadd_sat = true;

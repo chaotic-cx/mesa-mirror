@@ -489,7 +489,6 @@ static const struct nir_shader_compiler_options gallivm_nir_options = {
    .lower_bitfield_extract8 = true,
    .lower_bitfield_extract16 = true,
    .lower_bitfield_extract = true,
-   .lower_fdph = true,
    .float_mul_add16 = nir_float_muladd_support_keep_weak_ffma,
    .float_mul_add32 = nir_float_muladd_support_keep_weak_ffma,
    .float_mul_add64 = nir_float_muladd_support_keep_weak_ffma,

@@ -113,7 +113,6 @@ static struct disk_cache* r300_get_disk_shader_cache(struct pipe_screen* pscreen
    .lower_extract_word = true,                \
    .lower_fceil = true,                       \
    .lower_fdiv = true,                        \
-   .lower_fdph = true,                        \
    .lower_ffloor = true,                      \
    .lower_flrp32 = true,                      \
    .lower_flrp64 = true,                      \

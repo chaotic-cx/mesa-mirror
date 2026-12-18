@@ -358,9 +358,6 @@ typedef struct nir_shader_compiler_options {
     */
    bool lower_fminmax_signed_zero;
 
-   /* lower fdph to fdot4 */
-   bool lower_fdph;
-
    /* Does the native fdot instruction replicate its result for four
     * components?  If so, then opt_algebraic_late will turn all fdotN
     * instructions into fdotN_replicated instructions.
@@ -765,6 +762,9 @@ typedef struct nir_shader_compiler_options {
 
    /** Backend supports bffmad_mixed_ir3 */
    bool has_bffmad_mixed_ir3;
+
+   /** Backend supports fdph_replicated */
+   bool has_fdph;
 
    /**
     * Is this the Intel vec4 backend?

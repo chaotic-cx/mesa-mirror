@@ -74,6 +74,7 @@ const struct nir_shader_compiler_options elk_vector_nir_options = {
     * instructions because it can optimize better for us.
     */
    .fdot_replicates = true,
+   .has_fdph = true,
 
    .lower_usub_sat = true,
    .lower_pack_snorm_2x16 = true,

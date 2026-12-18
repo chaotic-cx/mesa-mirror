@@ -99,7 +99,6 @@ bool msl_nir_lower_multisample_alpha(nir_shader *s, bool alpha_to_coverage,
 bool msl_gather_uses_per_draw_data(nir_shader *nir);
 
 static const nir_shader_compiler_options kk_nir_options = {
-   .lower_fdph = true,
    .has_fsub = true,
    .has_isub = true,
    .float_mul_add16 = nir_float_muladd_support_has_ffma,

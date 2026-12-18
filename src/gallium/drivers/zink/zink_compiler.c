@@ -1267,7 +1267,6 @@ zink_screen_init_compiler(struct zink_screen *screen)
    default_options = {
       .io_options = nir_io_has_intrinsics | nir_io_mediump_is_32bit,
       .lower_scmp = true,
-      .lower_fdph = true,
       .lower_flrp32 = true,
       .lower_fsat = true,
       .lower_hadd = true,

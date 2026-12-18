@@ -624,13 +624,10 @@ optimizations.extend([
    (('fmul', ('fadd', ('bcsel', a, ('fmul', b, c), 0), '#d'), '#e'),
     ('bcsel', a, ('fmul', ('fadd', ('fmul', b, c), d), e), ('fmul', ('fadd', d, 0.0), e))),
 
-   (('fdph', a, b), ('fdot4', ('vec4', 'a.x', 'a.y', 'a.z', 1.0), b), 'options->lower_fdph'),
-
    (('fdot4(nnan,nsz)', a, 0.0), 0.0),
    (('fdot3(nnan,nsz)', a, 0.0), 0.0),
    (('fdot2(nnan,nsz)', a, 0.0), 0.0),
 
-   (('fdot4', ('vec4', a, b,   c,   1.0), d), ('fdph',  ('vec3', a, b, c), d), '!options->lower_fdph'),
    (('fdot4(nnan,nsz)', ('vec4', a, 0.0, 0.0, 0.0), b), ('fmul', a, 'b.x')),
    (('fdot4(nnan,nsz)', ('vec4', a, b,   0.0, 0.0), c), ('fdot2', ('vec2', a, b), c)),
    (('fdot4(nnan,nsz)', ('vec4', a, b,   c,   0.0), d), ('fdot3', ('vec3', a, b, c), d)),
@@ -4118,7 +4115,7 @@ late_optimizations.extend([
    (('fdot2', a, b), ('fdot2_replicated', a, b), 'options->fdot_replicates'),
    (('fdot3', a, b), ('fdot3_replicated', a, b), 'options->fdot_replicates'),
    (('fdot4', a, b), ('fdot4_replicated', a, b), 'options->fdot_replicates'),
-   (('fdph', a, b), ('fdph_replicated', a, b), 'options->fdot_replicates'),
+   (('fdot4_replicated', ('vec4', a, b, c, 1.0), d), ('fdph_replicated', ('vec3', a, b, c), d), 'options->has_fdph'),
 
    (('~flrp', ('fadd(is_used_once)', a, b), ('fadd(is_used_once)', a, c), d), ('fadd', ('flrp', b, c, d), a)),
 

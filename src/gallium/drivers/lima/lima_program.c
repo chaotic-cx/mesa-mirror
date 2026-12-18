@@ -73,7 +73,6 @@ static const nir_shader_compiler_options fs_nir_options = {
    .lower_flrp32 = true,
    .lower_flrp64 = true,
    .lower_fsign = true,
-   .lower_fdph = true,
    .lower_insert_byte = true,
    .lower_insert_word = true,
    .lower_bitops = true,

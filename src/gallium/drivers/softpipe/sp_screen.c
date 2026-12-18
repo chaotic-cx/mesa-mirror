@@ -87,7 +87,6 @@ static const nir_shader_compiler_options sp_compiler_options = {
    .lower_extract_word = true,
    .lower_insert_byte = true,
    .lower_insert_word = true,
-   .lower_fdph = true,
    .lower_flrp64 = true,
    .lower_fmod = true,
    .lower_uniforms_to_ubo = true,

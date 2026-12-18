@@ -27,7 +27,6 @@ static const nir_shader_compiler_options options = {
    /* .fdot_replicates = true, it is replicated, but it makes things worse */
    .vertex_id_zero_based = true, /* its not implemented anyway */
    .lower_bitops = true,
-   .lower_fdph = true,
    .has_fsub = true,
    .has_isub = true,
    .no_integers = true,
