@@ -1,5 +1,15 @@
 [
     {
+        "sha": "e174899d8026b3993e9e5c345e145e42b8d05f41",
+        "description": "jay: account for EOT registers in preload demand",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "11bcc14cfe6369658bb180d80e645f220c84a84f",
         "description": "pvr: mark AXE-1-16M (33.15.11.3) as conformant",
         "nominated": false,
