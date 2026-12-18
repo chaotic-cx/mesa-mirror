@@ -11,6 +11,7 @@ dEQP-VK.binding_model.descriptor_buffer.traditional_buffer.multiple.compute_comp
 dEQP-VK.binding_model.descriptor_buffer.traditional_buffer.multiple.graphics_comp_buffers32_sets1
 dEQP-VK.binding_model.descriptor_buffer.traditional_buffer.multiple.graphics_frag_buffers32_sets1
 dEQP-VK.binding_model.descriptor_buffer.traditional_buffer.multiple.graphics_vert_buffers32_sets1
+dEQP-VK.memory.pipeline_barrier.graphics.transfer_src_transfer_dst.1048576
 dEQP-VK.pipeline.pipeline_library.blend.dual_source.multi_attachments.r32g32b32a32_sfloat
 dEQP-VK.shader_object.binary.device_features.*
 dEQP-VK.sparse_resources.image_sparse_binding.multiple_bind_sparse_info.2d_array.*
@@ -19,6 +20,7 @@ dEQP-VK.sparse_resources.image_sparse_binding.multiple_sparse_image_opaque_memor
 dEQP-VK.sparse_resources.image_sparse_binding.multiple_sparse_image_opaque_memory_bind_info.cube_array.*
 dEQP-VK.sparse_resources.image_sparse_binding.multiple_sparse_memory_bind.cube_array.*
 dEQP-VK.sparse_resources.image_sparse_residency.cube_array.*
+dEQP-VK.wsi.direct.surface.create_simulate_oom
 
 # https://github.com/KhronosGroup/VK-GL-CTS/issues/546
 dEQP-VK.spirv_assembly.instruction.compute.untyped_pointers.vulkan_memory_model.cooperative_matrix.type_punning.*

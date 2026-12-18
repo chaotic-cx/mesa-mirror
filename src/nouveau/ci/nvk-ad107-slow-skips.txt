@@ -1,0 +1,14 @@
+dEQP-VK.api.info.vulkan1p2.feature_bits_influence
+dEQP-VK.api.object_management.multithreaded_shared_resources.device
+dEQP-VK.api.object_management.multithreaded_shared_resources.device_group
+dEQP-VK.draw.dynamic_rendering.complete_secondary_cmd_buff.shader_layer.tessellation_shader_256
+dEQP-VK.draw.dynamic_rendering.complete_secondary_cmd_buff.shader_layer.vertex_shader_256
+dEQP-VK.draw.dynamic_rendering.partial_secondary_cmd_buff.shader_layer.tessellation_shader_256
+dEQP-VK.draw.dynamic_rendering.partial_secondary_cmd_buff.shader_layer.vertex_shader_256
+dEQP-VK.draw.dynamic_rendering.primary_cmd_buff.shader_layer.tessellation_shader_256
+dEQP-VK.draw.dynamic_rendering.primary_cmd_buff.shader_layer.vertex_shader_256
+dEQP-VK.draw.renderpass.shader_layer.tessellation_shader_256
+dEQP-VK.draw.renderpass.shader_layer.vertex_shader_256
+dEQP-VK.memory.pipeline_barrier.transfer.host_write_transfer_src.1048576
+dEQP-VK.memory.pipeline_barrier.transfer.transfer_src_transfer_dst.1048576
+dEQP-VK.wsi.direct.surface.create_simulate_oom
