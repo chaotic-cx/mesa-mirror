@@ -236,20 +236,17 @@ recompute_parent(BLOCK parent_block, uint32_t updated_idx,
    exp.y += int((mant.y > (255.0f / 256.0f)));
    exp.z += int((mant.z > (255.0f / 256.0f)));
 
-   i8vec3 exponent_i8 = i8vec3(exp);
-   i8vec3 exp_i8 = {max(int8_t(-128), exponent_i8.x),
-                    max(int8_t(-128), exponent_i8.y),
-                    max(int8_t(-128), exponent_i8.z)};
+   exp = clamp(exp, -128, 127);
 
    DEREF(parent).lower[0] = conservative_child_aabb.min.x;
    DEREF(parent).lower[1] = conservative_child_aabb.min.y;
    DEREF(parent).lower[2] = conservative_child_aabb.min.z;
-   DEREF(parent).exp_x = exp_i8[0];
-   DEREF(parent).exp_y = exp_i8[1];
-   DEREF(parent).exp_z = exp_i8[2];
+   DEREF(parent).exp_x = int8_t(exp[0]);
+   DEREF(parent).exp_y = int8_t(exp[1]);
+   DEREF(parent).exp_z = int8_t(exp[2]);
 
    vec3 base = conservative_child_aabb.min;
-   vec3 scale = ldexp(vec3(1.0), exp_i8 - 8);
+   vec3 scale = ldexp(vec3(1.0), exp - 8);
 
    /* This corresponds to the following fields of struct anv_internal_node:
     *
