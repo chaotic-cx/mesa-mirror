@@ -113,10 +113,11 @@ replace_with_formatted_load_buffer_amd(nir_builder *b, nir_def *old_def, nir_der
 
       /* The 64-bit result is: (xy, 0, 0, zw, sparse). */
       if (0 < old_def->num_components - is_sparse) {
-         if (2 <= result->num_components - is_sparse)
-            vec[0] = nir_pack_64_2x32(b, nir_channels(b, result, BITFIELD_MASK(2)));
-         else
-            vec[0] = undef64;
+         /* result->num_components can only be (2 or 4) + (is_sparse && sparse_used),
+          * so result->num_components >= 2 always be true.
+          */
+         vec[0] = nir_pack_64_2x32(b, nir_channels(b, result, BITFIELD_MASK(2)));
+
       }
       if (1 < old_def->num_components - is_sparse)
          vec[1] = nir_imm_int64(b, 0);
