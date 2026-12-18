@@ -1,5 +1,155 @@
 [
     {
+        "sha": "363474d759bb9af9d45b3464dd1c965b67357098",
+        "description": "ddebug: add support for dumping NIR shaders",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bc081ec89f5c31551690411dd85cb69458862a22",
+        "description": "ddebug: correctly report dd_uses_multiple_viewports for mesh shaders",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a34d77af07e40a7635b75a8c906997dbb7682bd1",
+        "description": "ddebug: report multi-viewport for nir shaders",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "145f5219907fc8eb9e01170bc3d412f05803e7fc",
+        "description": "ddebug: prepare uses_multiple_viewports-bit up front",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c8cd520a3ac009cd1184ca66c91f7d70a420fc2a",
+        "description": "ddebug: refactor dd_uses_multiple_viewports",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6bd38ca217b78f23c316c70402032b7446d67772",
+        "description": "ddebug: dd_num_active_viewports -> dd_uses_multiple_viewports",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c316799401beaecb9b1fe38ff4612e351a685983",
+        "description": "ci: Uprev Xwayland to 24.1.15",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4c1b410982565b1cbcde572adf4749ecc2b3da84",
+        "description": "SPV_INTEL_inline_assembly: Fix buffer overflow with state.vals.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f2956e896bc9e66d4f95b563f0f61d82a37c447d",
+        "description": "SPV_INTEL_inline_assembly: Fix parsing of $$ values.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1e60a66d571c0ebf5633e32f4dfa51a65d16abef",
+        "description": "vtn_bindgen2: Add wimpy/binary modes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c40ea0b15eb6c5516de059fcd5ca09f106bd0e5a",
+        "description": "nir: Generate nir_builder.cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "109e8ce7db60959db1f74bd5f24d651f3f8bfd5c",
+        "description": "vtn: Implement SPV_INTEL_inline_assembly",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e4ede3817cb70ad1595a90fd2bdc09849bfc13dd",
+        "description": "nir/validate: Add nir_validate_function()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c0db24deb135179164e7be15cc22c5f88b1c94b2",
+        "description": "nir/validate: Move abort() out of dump_errors()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1fa104db64a96cb7fcee4cac144d0eab295537b3",
+        "description": "nir: Add helpers for texop/tex_src_type names",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "e174899d8026b3993e9e5c345e145e42b8d05f41",
         "description": "jay: account for EOT registers in preload demand",
         "nominated": false,
