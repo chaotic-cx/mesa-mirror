@@ -326,6 +326,16 @@ ptn_xpd(nir_builder *b, nir_def **src)
                       nir_imm_float(b, 1.0));
 }
 
+static nir_def *
+ptn_dph(nir_builder *b, nir_def **src)
+{
+   nir_def *one = nir_imm_float(b, 1.0);
+
+   nir_def *src0 = nir_vector_insert_imm(b, src[0], one, 3);
+
+   return nir_fdot4(b, src0, src[1]);
+}
+
 static void
 ptn_kil(nir_builder *b, nir_def **src)
 {
@@ -642,7 +652,7 @@ ptn_emit_instruction(struct ptn_compile *c, struct prog_instruction *prog_inst)
       break;
 
    case OPCODE_DPH:
-      dst = nir_fdph(b, src[0], src[1]);
+      dst = ptn_dph(b, src);
       break;
 
    case OPCODE_KIL:
