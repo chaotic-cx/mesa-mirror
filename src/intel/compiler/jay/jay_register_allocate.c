@@ -791,8 +791,9 @@ pick_regs_from_block(jay_ra_state *ra,
             continue;
          }
 
-         for (unsigned i = 0; i < (I->predication - 1); ++i) {
-            cost += (I->src[I->num_srcs - i].reg != r);
+         for (unsigned i = 0; i < I->predication; ++i) {
+            jay_def src = I->src[(I->num_srcs - 1) - i];
+            cost += (src.file == file && src.reg != r);
          }
       }
 
