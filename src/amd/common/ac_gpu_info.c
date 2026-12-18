@@ -1300,11 +1300,11 @@ void ac_fill_hw_info(struct radeon_info *info, const struct drm_amdgpu_info_devi
          if (info->gfx_level >= GFX11) {
             assert(info->max_sa_per_se <= 2);
             info->cu_mask[i][j] = device_info->cu_bitmap[i % 4][(i / 4) * 2 + j];
-         } else if (info->family == CHIP_MI100) {
+         } else if (info->family == CHIP_MI100 || info->family == CHIP_MI200) {
             /* The CU bitmap in amd gpu info structure is
              * 4x4 size array, and it's usually suitable for Vega
              * ASICs which has 4*2 SE/SA layout.
-             * But for MI100, SE/SA layout is changed to 8*1.
+             * MI100 and MI200 have an 8*1 SE/SA layout.
              * To mostly reduce the impact, we make it compatible
              * with current bitmap array as below:
              *    SE4 --> cu_bitmap[0][1]
