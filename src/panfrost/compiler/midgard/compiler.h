@@ -359,16 +359,11 @@ mir_remove_instruction(struct midgard_instruction *ins)
 #define mir_next_op(ins) \
    list_first_entry(&((ins)->link), midgard_instruction, link)
 
-static inline midgard_block *
-mir_exit_block(struct list_head *blocks)
-{
-   midgard_block *last = list_last_entry(blocks, midgard_block, link);
-   assert(!last->successors[0] && !last->successors[1]);
-   return last;
-}
-
 #define mir_foreach_block(ctx, v)                                              \
    list_for_each_entry(midgard_block, v, &ctx->blocks, link)
+
+#define mir_foreach_block_rev(ctx, v)                                          \
+   list_for_each_entry_rev(midgard_block, v, &ctx->blocks, link)
 
 #define mir_foreach_block_from(ctx, from, v)                                   \
    list_for_each_entry_from(midgard_block, v, from, &ctx->blocks, link)
