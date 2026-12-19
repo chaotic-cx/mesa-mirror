@@ -410,6 +410,7 @@ visit_intrinsic(nir_intrinsic_instr *instr, struct divergence_state *state)
    case nir_intrinsic_select_active_intel:
    case nir_intrinsic_read_handle_intel:
    case nir_intrinsic_deinterleave_intel:
+   case nir_intrinsic_interleave_intel:
    case nir_intrinsic_load_ttmp_register_amd:
    case nir_intrinsic_load_scalar_arg_amd:
    case nir_intrinsic_load_ro_sink_address_poly:

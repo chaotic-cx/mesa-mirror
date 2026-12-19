@@ -2916,6 +2916,14 @@ intrinsic("gather_lanes_intel", src_comp=[0, 0], dest_comp=1, bit_sizes=src0,
 intrinsic("deinterleave_intel", src_comp=[-1], dest_comp=0, bit_sizes=[32],
           flags=[CAN_ELIMINATE, CAN_REORDER], indices=[BASE])
 
+# Given 2 convergent NIR vectors of equal length N, return a convergent vector
+# of length 2N, or a handle if 2N = 32, where even lanes are from the first
+# source and odd lanes are from the second source. This corresponds to two moves
+# with <2> strides on the destination. It is effectively the inverse of
+# deinterleave_intel. It could be implemented for other bitsizes in the future.
+intrinsic("interleave_intel", src_comp=[-1, -1], dest_comp=0,
+          bit_sizes=[32], flags=[CAN_ELIMINATE, CAN_REORDER])
+
 # Given a convergent NIR vector of length N and a subgroup size of S, replicate
 # each element (S / N) times in a row to fill a GPR. This acts like
 # gather_lanes_intel combined with a swizzle like "xxxxyyyyzzzzwwww". This
