@@ -224,10 +224,7 @@ propagate_forwards(jay_function *f)
                  !(jay_is_imm(def->src[0]) && I->src[s].negate) &&
                  (jay_num_values(I->src[s]) == jay_num_values(def->src[0]) ||
                   I->src[s].file != GPR ||
-                  def->src[0].file != UGPR ||
-                  (jay_type_size_bits(jay_src_type(I, s)) ==
-                      jay_type_size_bits(def->type) &&
-                   def->type == I->type)) &&
+                  def->src[0].file != UGPR) &&
                  !(jay_is_imm(def->src[0]) &&
                    jay_type_size_bits(jay_src_type(I, s)) == 8))) {
 
