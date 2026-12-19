@@ -101,25 +101,22 @@ lower_reduce(nir_builder *b, nir_intrinsic_instr *intr, unsigned simd_width)
    nir_def *handle = nir_select_active_intel(b, intr->src[0].ssa,
                                              .inactive_value = identity.u64);
    if (cluster_size && cluster_size < simd_width) {
-      nir_def *out[32] = {};
+      nir_def *value[16] = {};
+      unsigned clusters = simd_width / cluster_size;
+      assert(clusters <= ARRAY_SIZE(value));
 
-      for (unsigned c = 0; c < simd_width / cluster_size; ++c) {
-         nir_def *sum = nir_read_handle_intel(b, 1, handle, c * cluster_size);
+      for (unsigned c = 0; c < clusters; ++c) {
+         value[c] = nir_read_handle_intel(b, 1, handle, c * cluster_size);
 
          for (unsigned i = 1; i < cluster_size; ++i) {
             nir_def *x =
                nir_read_handle_intel(b, 1, handle, (c * cluster_size) + i);
-            sum = nir_build_alu2(b, binop, sum, x);
-         }
 
-         for (unsigned i = 0; i < cluster_size; ++i) {
-            out[(c * cluster_size) + i] = sum;
+            value[c] = nir_build_alu2(b, binop, value[c], x);
          }
       }
 
-      nir_def *lo = nir_vec(b, out, MIN2(simd_width, 16));
-      nir_def *hi = simd_width == 32 ? nir_vec(b, &out[16], 16) : lo;
-      return nir_gather_lanes_intel(b, lo, hi);
+      return nir_replicate_intel(b, nir_vec(b, value, clusters));
    } else {
       nir_def *accum = NULL;
 
