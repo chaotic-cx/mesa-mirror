@@ -33,7 +33,8 @@ index_ssa_def_cb(nir_def *def, void *state)
    unsigned nr = def->num_components;
 
    nir_intrinsic_instr *intr = nir_def_as_intrinsic_or_null(def);
-   if (intr && intr->intrinsic == nir_intrinsic_select_active_intel) {
+   if (intr && (intr->intrinsic == nir_intrinsic_select_active_intel ||
+                intr->intrinsic == nir_intrinsic_interleave_intel)) {
       nr = 32;
    }
 

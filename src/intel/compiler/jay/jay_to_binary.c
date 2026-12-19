@@ -101,7 +101,7 @@ to_gen_reg_nr(jay_shader *s,
        * by the required amount.
        */
       simd_offs = 0;
-   } else if (I->op == JAY_OPCODE_QUAD_SWAP) {
+   } else if (I->op == JAY_OPCODE_QUAD_SWAP || I->op == JAY_OPCODE_INTERLEAVE) {
       simd_offs = 0;
    }
 
@@ -375,6 +375,7 @@ static const struct {
    OP(FRC, FRC, 1),
    OP(HALT, HALT, 0),
    OP(IF, IF, 0),
+   OP(INTERLEAVE, MOV, 2),
    OP(LANE_ID_8, MOV, 0),
    OP(LZD, LZD, 1),
    OP(MAC, MAC, 2),
@@ -556,6 +557,14 @@ emit(struct jay_codegen *jc,
       unsigned factor = (f->shader->dispatch_width * jay_num_values(I->dst)) /
                         jay_num_values(I->src[0]);
       gen->src[0] = gen_restride(gen->src[0], 1, factor, 0);
+      break;
+   }
+
+   case JAY_OPCODE_INTERLEAVE: {
+      gen->dst =
+         gen_element_offset(jc->devinfo, gen_restride(gen->dst, 0, 0, 2),
+                            I->simd_offs);
+      gen->chan_offset = 0; /* It's NoMask */
       break;
    }
 

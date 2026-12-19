@@ -115,6 +115,15 @@ get_src_words(struct validate_state *validate, jay_inst *I, unsigned s)
       return jay_grf_size_B(shader) / 2;
    }
 
+   if (I->op == JAY_OPCODE_INTERLEAVE) {
+      if (I->dst.file == GPR) {
+         return jay_grf_per_gpr(shader) * jay_grf_size_B(shader) / 4;
+      } else {
+         assert(I->dst.file == UGPR);
+         return jay_num_regs(I->dst) / 2;
+      }
+   }
+
    if (I->op == JAY_OPCODE_DPAS) {
       const unsigned dpas_exec_size = 8 * reg_unit(shader->devinfo);
       const unsigned grf_size = shader->devinfo->grf_size;

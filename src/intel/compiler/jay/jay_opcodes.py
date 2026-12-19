@@ -286,6 +286,9 @@ op('replicate_u64_half', 1, 'u32', 0, ['bool hi'])
 # Deinterleave by 2x a UGPR vector
 op('deinterleave', 1, 'u16 u32 u64', 0, ['bool hi'])
 
+# Interleave 2 UGPR vectors into a GPR.
+op('interleave', 2, 'u32', Props.SHUFFLE | Props.SPLIT_SRC)
+
 # Active lanes select source 0, inactive lanes select the constant value
 op('sel_active', 1, 'u16 u32 u64', 0, ['uint64_t value'])
 

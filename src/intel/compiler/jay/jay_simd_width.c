@@ -59,6 +59,8 @@ max_simd_width(const jay_shader *shader, const jay_inst *I)
          (jay_quad_swap_direction(I) == JAY_QUAD_SWAP_HORIZONTAL) ? 2 : 4;
 
       return base / splits;
+   } else if (I->op == JAY_OPCODE_INTERLEAVE) {
+      return jay_simd_width_logical(shader, I) / 2;
    }
 
    unsigned grf_simd = shader->devinfo->ver >= 20 ? 16 : 8;
