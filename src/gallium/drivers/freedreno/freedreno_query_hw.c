@@ -130,6 +130,11 @@ fd_hw_begin_query(struct fd_context *ctx, struct fd_query *q) assert_dt
    if (batch && (ctx->active_queries || hq->provider->always))
       resume_query(batch, hq, batch->draw);
 
+   /* The sample we just took is cached in the batch, and the next draw needs
+    * to clear that cache so that the end of the query takes a new sample.
+    */
+   fd_context_dirty(ctx, FD_DIRTY_QUERY);
+
    /* add to active list: */
    assert(list_is_empty(&hq->list));
    list_addtail(&hq->list, &ctx->hw_active_queries);
@@ -147,6 +152,11 @@ fd_hw_end_query(struct fd_context *ctx, struct fd_query *q) assert_dt
 
    if (batch && (ctx->active_queries || hq->provider->always))
       pause_query(batch, hq, batch->draw);
+
+   /* Clear the cached sample on the next draw, so a later query doesn't
+    * start with this stale one.
+    */
+   fd_context_dirty(ctx, FD_DIRTY_QUERY);
 
    /* remove from active list: */
    list_delinit(&hq->list);
