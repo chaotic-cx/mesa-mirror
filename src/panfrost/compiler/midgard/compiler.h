@@ -17,6 +17,7 @@
 #include "util/set.h"
 #include "util/u_dynarray.h"
 #include "util/u_math.h"
+#include "util/u_worklist.h"
 
 #include "compiler/glsl_types.h"
 #include "compiler/nir/nir.h"
@@ -724,5 +725,15 @@ bool midgard_opt_varying_projection(compiler_context *ctx,
 bool midgard_opt_dead_code_eliminate(compiler_context *ctx);
 bool midgard_opt_dead_move_eliminate(compiler_context *ctx,
                                      midgard_block *block);
+
+/* Worklist helpers */
+
+#define mir_worklist_init(ctx, w)        u_worklist_init(w, ctx->block_source_count, ctx)
+#define mir_worklist_push_head(w, block) u_worklist_push_head(w, block, name)
+#define mir_worklist_push_tail(w, block) u_worklist_push_tail(w, block, name)
+#define mir_worklist_peek_head(w)        u_worklist_peek_head(w, midgard_block, name)
+#define mir_worklist_pop_head(w)         u_worklist_pop_head(w, midgard_block, name)
+#define mir_worklist_peek_tail(w)        u_worklist_peek_tail(w, midgard_block, name)
+#define mir_worklist_pop_tail(w)         u_worklist_pop_tail(w, midgard_block, name)
 
 #endif
