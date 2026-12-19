@@ -2909,6 +2909,20 @@ intrinsic("select_active_intel", src_comp=[1], dest_comp=1, bit_sizes=src0,
 intrinsic("gather_lanes_intel", src_comp=[0, 0], dest_comp=1, bit_sizes=src0,
           flags=[CAN_ELIMINATE, CAN_REORDER])
 
+# Given a convergent NIR vector or a handle representing one, return a
+# convergent NIR vector of half the time extracting lanes
+# (base, 2 + base, 4 + base, ...). This corresponds to a move with stride <2>.
+# It could be implemented for other bitsizes in the future.
+intrinsic("deinterleave_intel", src_comp=[-1], dest_comp=0, bit_sizes=[32],
+          flags=[CAN_ELIMINATE, CAN_REORDER], indices=[BASE])
+
+# Given a convergent NIR vector of length N and a subgroup size of S, replicate
+# each element (S / N) times in a row to fill a GPR. This acts like
+# gather_lanes_intel combined with a swizzle like "xxxxyyyyzzzzwwww". This
+# corresponds logically to a move with <1; S/N, 0> region.
+intrinsic("replicate_intel", src_comp=[0], dest_comp=1, bit_sizes=src0,
+          flags=[CAN_ELIMINATE, CAN_REORDER])
+
 # Surface index that can be used for bindless or BTI heaps
 #
 # This intrinsic is used to figure out what UBOs accesses could be promoted to
