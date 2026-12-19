@@ -101,22 +101,39 @@ lower_reduce(nir_builder *b, nir_intrinsic_instr *intr, unsigned simd_width)
    nir_def *handle = nir_select_active_intel(b, intr->src[0].ssa,
                                              .inactive_value = identity.u64);
    if (cluster_size && cluster_size < simd_width) {
-      nir_def *value[16] = {};
-      unsigned clusters = simd_width / cluster_size;
-      assert(clusters <= ARRAY_SIZE(value));
+      nir_def *vec = handle;
+      unsigned end_width = simd_width / cluster_size;
 
-      for (unsigned c = 0; c < clusters; ++c) {
-         value[c] = nir_read_handle_intel(b, 1, handle, c * cluster_size);
-
-         for (unsigned i = 1; i < cluster_size; ++i) {
-            nir_def *x =
-               nir_read_handle_intel(b, 1, handle, (c * cluster_size) + i);
-
-            value[c] = nir_build_alu2(b, binop, value[c], x);
+      if (vec->bit_size == 32) {
+         /* Implement clustered reductions with <2> strides, requiring
+          * 3*log2(cluster size) operations.
+          */
+         for (unsigned width = simd_width / 2; width >= end_width; width /= 2) {
+            nir_def *left = nir_deinterleave_intel(b, width, vec, 0);
+            nir_def *right = nir_deinterleave_intel(b, width, vec, 1);
+            vec = nir_build_alu2(b, binop, left, right);
          }
+      } else {
+         /* Implement clustered reductions without strides, not logarithmic
+          * time. We should optimize these cases in the future (TODO).
+          */
+         nir_def *value[16] = {};
+         unsigned clusters = simd_width / cluster_size;
+         assert(clusters <= ARRAY_SIZE(value));
+
+         for (unsigned c = 0; c < clusters; ++c) {
+            value[c] = nir_read_handle_intel(b, 1, handle, c * cluster_size);
+            for (unsigned i = 1; i < cluster_size; ++i) {
+               nir_def *x =
+                  nir_read_handle_intel(b, 1, handle, (c * cluster_size) + i);
+               value[c] = nir_build_alu2(b, binop, value[c], x);
+            }
+         }
+
+         vec = nir_vec(b, value, clusters);
       }
 
-      return nir_replicate_intel(b, nir_vec(b, value, clusters));
+      return nir_replicate_intel(b, vec);
    } else {
       nir_def *accum = NULL;
 
