@@ -189,32 +189,12 @@ mir_analyze_helper_requirements(compiler_context *ctx)
    }
 
    /* Propagate that up */
-
-   struct set *work_list =
-      _mesa_set_create(NULL, _mesa_hash_pointer, _mesa_key_pointer_equal);
-
-   struct set *visited =
-      _mesa_set_create(NULL, _mesa_hash_pointer, _mesa_key_pointer_equal);
-
-   struct set_entry *cur =
-      _mesa_set_add(work_list, mir_exit_block(&ctx->blocks));
-
+   bool progress;
    do {
-      midgard_block *blk = (struct midgard_block *)cur->key;
-      _mesa_set_remove(work_list, cur);
-
-      bool progress = mir_helper_block_update(deps, blk, temp_count);
-
-      if (progress || !_mesa_set_search(visited, blk)) {
-         mir_foreach_predecessor(blk, pred)
-            _mesa_set_add(work_list, pred);
-      }
-
-      _mesa_set_add(visited, blk);
-   } while ((cur = _mesa_set_next_entry(work_list, NULL)) != NULL);
-
-   _mesa_set_destroy(visited, NULL);
-   _mesa_set_destroy(work_list, NULL);
+      progress = false;
+      mir_foreach_block_rev(ctx, block)
+         progress |= mir_helper_block_update(deps, block, temp_count);
+   } while (progress);
 
    /* Set the execute bits */
 
