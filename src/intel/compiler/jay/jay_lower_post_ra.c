@@ -93,6 +93,17 @@ lower(jay_builder *b, jay_inst *I)
       return true;
    }
 
+   case JAY_OPCODE_REPLICATE: {
+      /* Due to region restrictions we need to split 64-bit */
+      if (I->type == JAY_TYPE_U64) {
+         jay_REPLICATE_U64_HALF(b, I->dst, I->src[0], false);
+         jay_REPLICATE_U64_HALF(b, I->dst, I->src[0], true);
+         return true;
+      }
+
+      return false;
+   }
+
    default:
       return false;
    }

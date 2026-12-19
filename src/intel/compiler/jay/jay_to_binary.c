@@ -358,6 +358,7 @@ static const struct {
    OP(CMP, CMP, 2),
    OP(CSEL, CSEL, 3),
    OP(CVT, MOV, 1),
+   OP(DEINTERLEAVE, MOV, 1),
    OP(DESWIZZLE_EVEN, MOV, 1),
    OP(DESWIZZLE_ODD, MOV, 2),
    OP(DP4A_SS, DP4A, 3),
@@ -400,6 +401,8 @@ static const struct {
    OP(QUAD_RIGHT, MOV, 1),
    OP(QUAD_SWAP, MOV, 1),
    OP(RELOC, MOV, 0),
+   OP(REPLICATE, MOV, 1),
+   OP(REPLICATE_U64_HALF, MOV, 1),
    OP(RNDD, RNDD, 1),
    OP(RNDE, RNDE, 1),
    OP(RNDZ, RNDZ, 1),
@@ -526,6 +529,35 @@ emit(struct jay_codegen *jc,
    case JAY_OPCODE_MOV_IMM64:
       gen->src[0] = gen_imm_uq(jay_mov_imm64_imm(I));
       break;
+
+   case JAY_OPCODE_DEINTERLEAVE:
+      gen->src[0] =
+         gen_element_offset(jc->devinfo, gen_restride(gen->src[0], 2, 1, 0),
+                            jay_deinterleave_hi(I));
+      break;
+
+   case JAY_OPCODE_REPLICATE_U64_HALF: {
+      bool hi = jay_replicate_u64_half_hi(I);
+      unsigned factor = (f->shader->dispatch_width * jay_num_values(I->dst)) /
+                        jay_num_values(I->src[0]);
+
+      unsigned dst_offs = hi;
+      unsigned src_offs = (2 * (gen->chan_offset / factor)) + hi;
+
+      gen->dst = gen_element_offset(jc->devinfo,
+                                    gen_restride(gen->dst, 0, 0, 2), dst_offs);
+      gen->src[0] =
+         gen_element_offset(jc->devinfo,
+                            gen_restride(gen->src[0], 2, factor, 0), src_offs);
+      break;
+   }
+
+   case JAY_OPCODE_REPLICATE: {
+      unsigned factor = (f->shader->dispatch_width * jay_num_values(I->dst)) /
+                        jay_num_values(I->src[0]);
+      gen->src[0] = gen_restride(gen->src[0], 1, factor, 0);
+      break;
+   }
 
    case JAY_OPCODE_RELOC: {
       util_dynarray_append(&jc->relocs,
