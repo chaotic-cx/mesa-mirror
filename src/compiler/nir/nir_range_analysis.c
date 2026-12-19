@@ -2665,10 +2665,14 @@ ssa_def_bits_used(const nir_def *def, unsigned comp, int recur)
          case nir_intrinsic_clper_shift_pan:
          case nir_intrinsic_clper_accum_pan:
          case nir_intrinsic_clper_rotate_pan:
-            if (src_idx == 1)
-               bits_used |= (nir_intrinsic_cluster_size(use_intrin) * 2) - 1;
-            else
+            if (src_idx == 1) {
+               /* The lane source is read modulo twice the hardware warp size.
+                * Mali warps are at most 16 lanes.
+                */
+               bits_used |= 2 * 16 - 1;
+            } else {
                bits_used |= ssa_def_bits_used(&use_intrin->def, comp, recur);
+            }
             break;
 
          case nir_intrinsic_reduce:
