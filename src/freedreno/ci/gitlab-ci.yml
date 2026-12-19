@@ -22,17 +22,6 @@ a306-gl:
     FDO_CI_CONCURRENT: 6
   parallel: 5
 
-a306-piglit:
-  extends:
-    - .lava-arm64-test-gl
-    - .lava-dragonboard-410c:arm64
-    - .test-piglit
-    - .collabora-freedreno-manual-rules
-  timeout: 40m
-  variables:
-    DEQP_SUITE: freedreno-a306-piglit
-    HWCI_START_WESTON: 1
-
 a306-piglit-gl:
   extends:
     - .lava-arm64-test-gl
@@ -41,7 +30,7 @@ a306-piglit-gl:
     - .collabora-freedreno-manual-rules
   variables:
     DEQP_SUITE: freedreno-a306-piglit-quick-gl
-    FDO_CI_CONCURRENT: 3
+    FDO_CI_CONCURRENT: 6
     HWCI_START_WESTON: 1
 
 a306-piglit-shader:
@@ -52,7 +41,6 @@ a306-piglit-shader:
     - .collabora-freedreno-manual-rules
   variables:
     DEQP_SUITE: freedreno-a306-piglit-quick-shader
-    FDO_CI_CONCURRENT: 6
     HWCI_START_WESTON: 1
 
 a306-traces:
