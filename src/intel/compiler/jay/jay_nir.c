@@ -165,6 +165,37 @@ lower_reduce(nir_builder *b, nir_intrinsic_instr *intr, unsigned simd_width)
 }
 
 static nir_def *
+exclusive_scan(nir_builder *b, nir_op binop, nir_def *vec, unsigned width)
+{
+   /* Base case: exclusive scan with scalar math */
+   if (width <= 8) {
+      nir_const_value identity = nir_alu_binop_identity(binop, vec->bit_size);
+      nir_def *x[8] = {
+         nir_imm_intN_t(b, identity.u64, vec->bit_size),
+         nir_channel(b, vec, 0),
+      };
+
+      for (unsigned c = 2; c < width; ++c) {
+         x[c] = nir_build_alu2(b, binop, x[c - 1], nir_channel(b, vec, c - 1));
+      }
+
+      return nir_vec(b, x, width);
+   }
+
+   /* Recursive case: first, do a pairwise sum */
+   nir_def *left = nir_deinterleave_intel(b, width / 2, vec, 0);
+   nir_def *right = nir_deinterleave_intel(b, width / 2, vec, 1);
+   nir_def *pair_sums = nir_build_alu2(b, binop, left, right);
+
+   /* Then exclusive scan the pairwise sums */
+   nir_def *lscan = exclusive_scan(b, binop, pair_sums, width / 2);
+
+   /* Finally add together */
+   nir_def *rscan = nir_build_alu2(b, binop, lscan, left);
+   return nir_interleave_intel(b, width == 32 ? 1 : width, lscan, rscan);
+}
+
+static nir_def *
 lower_scan(nir_builder *b, nir_intrinsic_instr *intr, unsigned simd_width)
 {
    bool exclusive = intr->intrinsic == nir_intrinsic_exclusive_scan;
@@ -172,6 +203,26 @@ lower_scan(nir_builder *b, nir_intrinsic_instr *intr, unsigned simd_width)
    nir_const_value identity = nir_alu_binop_identity(binop, intr->def.bit_size);
    nir_def *handle = nir_select_active_intel(b, intr->src[0].ssa,
                                              .inactive_value = identity.u64);
+
+   if (handle->bit_size == 32) {
+      nir_def *scan = exclusive_scan(b, binop, handle, simd_width);
+      nir_def *lo = scan, *hi = scan;
+
+      /* Resolve the handle if we have one */
+      if (simd_width == 32) {
+         lo = nir_read_handle_intel(b, 16, scan, 0);
+         hi = nir_read_handle_intel(b, 16, scan, 16);
+      }
+
+      scan = nir_gather_lanes_intel(b, lo, hi);
+
+      /* Our optimized implementation is for exclusive scans. To get an
+       * inclusive scan, just apply the operation once more at the end.
+       */
+      return exclusive ? scan :
+                         nir_build_alu2(b, binop, scan, intr->src[0].ssa);
+   }
+
    nir_def *out[32] = {};
    out[0] = exclusive ? nir_imm_intN_t(b, identity.u64, intr->def.bit_size) :
                         nir_read_handle_intel(b, 1, handle, 0);
