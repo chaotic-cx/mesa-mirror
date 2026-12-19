@@ -108,9 +108,9 @@ mir_free_liveness(compiler_context *ctx)
 }
 
 /* Globally, liveness analysis uses a fixed-point algorithm based on a
- * worklist. We initialize a work list with the exit block. We iterate the work
- * list to compute live_in from live_out for each block on the work list,
- * adding the predecessors of the block to the work list if we made progress.
+ * worklist. We initialize the worklist with every present block. We iterate
+ * the worklist to compute live_in from live_out for each block, adding the
+ * predecessors of the block to the worklist if we made progress.
  */
 
 void
@@ -122,50 +122,37 @@ mir_compute_liveness(compiler_context *ctx)
 
    mir_compute_temp_count(ctx);
 
-   /* Set of midgard_block */
-   struct set *work_list =
-      _mesa_set_create(NULL, _mesa_hash_pointer, _mesa_key_pointer_equal);
-
-   struct set *visited =
-      _mesa_set_create(NULL, _mesa_hash_pointer, _mesa_key_pointer_equal);
+   /* Worklist queue of midgard_block */
+   u_worklist worklist;
+   mir_worklist_init(ctx, &worklist);
 
    /* Free any previous liveness, and allocate */
-
    mir_free_liveness(ctx);
 
    mir_foreach_block(ctx, _block) {
       midgard_block *block = (midgard_block *)_block;
       block->live_in = rzalloc_array(block, uint16_t, ctx->temp_count);
       block->live_out = rzalloc_array(block, uint16_t, ctx->temp_count);
+
+      mir_worklist_push_head(&worklist, block);
    }
 
-   /* Initialize the work list with the exit block */
-   struct set_entry *cur;
-
-   cur = _mesa_set_add(work_list, mir_exit_block(&ctx->blocks));
-
    /* Iterate the work list */
-
-   do {
+   while (!u_worklist_is_empty(&worklist)) {
       /* Pop off a block */
-      midgard_block *blk = (struct midgard_block *)cur->key;
-      _mesa_set_remove(work_list, cur);
+      midgard_block *blk = mir_worklist_pop_head(&worklist);
 
       /* Update its liveness information */
       bool progress = liveness_block_update(blk, ctx->temp_count);
 
       /* If we made progress, we need to process the predecessors */
-
-      if (progress || !_mesa_set_search(visited, blk)) {
+      if (progress) {
          mir_foreach_predecessor(blk, pred)
-            _mesa_set_add(work_list, pred);
+            mir_worklist_push_tail(&worklist, pred);
       }
+   }
 
-      _mesa_set_add(visited, blk);
-   } while ((cur = _mesa_set_next_entry(work_list, NULL)) != NULL);
-
-   _mesa_set_destroy(visited, NULL);
-   _mesa_set_destroy(work_list, NULL);
+   u_worklist_fini(&worklist);
 
    /* Liveness is now valid */
    ctx->metadata |= MIDGARD_METADATA_LIVENESS;
