@@ -192,7 +192,7 @@ Dylan Baker (10):
 
 Eric Engestrom (1):
 
-- pick: make \`Fixes:`, \`Backport-to:`, and \`Cc: mesa-stable` mutually exclusive
+- pick: make \`Fixes:\`, \`Backport-to:\`, and \`Cc: mesa-stable\` mutually exclusive
 
 Eric Guo (3):
 
