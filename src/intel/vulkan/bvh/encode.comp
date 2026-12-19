@@ -436,12 +436,6 @@ main()
        */
       BLOCK first_child_block;
       if (READY_TO_WRITE(bvh_block_offset)) {
-         /* Used for finding where to encode children. Also, update dst_node_offset
-          * so other invocations know where to start encoding
-          */
-         first_child_block =
-            atomicAdd(DEREF(args.header).dst_node_offset, num_blocks_to_add);
-
          /* Yes, we are potentially calling find_children again here. This is to
           * handle an edge case where some bvh trees have nodes with only a single
           * child. This can potentially lead to lots of nodes needing to be
@@ -449,8 +443,23 @@ main()
           * rare cases we find the children again, immediately collapsing them as
           * we find them.
           */
-         if (collapsed_child_count > 6)
-            find_children(src, children, collapsed_nodes, collapsed_child_count, false);
+         if (collapsed_child_count > 6) {
+            found_child_count = find_children(src, children, collapsed_nodes,
+                                              collapsed_child_count, false);
+
+            num_blocks_to_add = 0;
+            for (uint32_t i = 0; i < found_child_count; ++i) {
+               uint32_t type = ir_id_to_type(children[i]);
+               num_blocks_to_add += (type == vk_ir_node_instance) ? 2 : 1;
+            }
+            collapsed_child_count = 0;
+         }
+
+         /* Used for finding where to encode children. Also, update dst_node_offset
+          * so other invocations know where to start encoding
+          */
+         first_child_block =
+            atomicAdd(DEREF(args.header).dst_node_offset, num_blocks_to_add);
 
          BLOCK child_offset = first_child_block;
          for (uint32_t i = 0; i < found_child_count; ++i) {
