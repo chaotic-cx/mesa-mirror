@@ -1,5 +1,165 @@
 [
     {
+        "sha": "463e59ebbbd8ac6721a284c682e244865fc5c905",
+        "description": "nir/lower_interpolation: prevent reassociation across interpolation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "adfce09daa15e8230b2459bfc4b803df06cddbdb",
+        "description": "docs/pvr: formatting fixes/improvements",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "19e61b63d0d2873e9b50aef7117c64458d7c678f",
+        "description": "torx/tests: Drop parallel compiles of models",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "15d52a4d9075f94f94bc45ac753610501ab93235",
+        "description": "torx/tests: Compile the test suite for the U85 of the Alif E8",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9b7cc2841d61e3530076dd4b652cbe1afe6173dd",
+        "description": "ethosu: Copy the coefficients directly to the BO",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6f51946c2941322c2fcf3bd567e2acfceb9ccdd2",
+        "description": "torx: Return a more specific error for device mismatches",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d4949a3caef237fc64eebef517e6bea8554f9663",
+        "description": "ethosu: Version the serialized graph",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6e4175addf166ae7d3c93df60a6d7e7f44e4bbfd",
+        "description": "torx: Add a versioned signature to Torx model files",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8c88de96745dc6ac52d26e06f3f56012b1731d80",
+        "description": "Revert \"torx: Add API to query the Mesa build ID\"",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2c3b19088096c22c937e56ceff77770f7fd0965e",
+        "description": "Revert \"torx/tests: Refuse programs compiled by another build\"",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3a97c266f80c1b2851ef3390827b0e915b8802db",
+        "description": "r300: mark viewport state dirty for swtcl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "34ca3df8d28032be40f5f6ff37053dc8e1cb340f",
+        "description": "virgl: properly initialize glsl types",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "323772f62bc6441f3995c1753d5010da82b03e6c",
+        "description": "svga: properly initialize glsl types",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9f8ccf53f9587447f2e28d29c86d12114f4d33d7",
+        "description": "r600: properly initialize glsl types",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "251aedf044e470819043b6bc4f75be42aa8a6ed3",
+        "description": "i915: properly initialize glsl types",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "61280fbb80555ab2118394081668406767faf20c",
+        "description": "softpipe: properly initialize glsl types",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "363474d759bb9af9d45b3464dd1c965b67357098",
         "description": "ddebug: add support for dumping NIR shaders",
         "nominated": false,
