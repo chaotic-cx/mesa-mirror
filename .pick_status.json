@@ -1,5 +1,755 @@
 [
     {
+        "sha": "3330365c239819d7be054920f5d0485bed909b89",
+        "description": "nvk/ci: introduce a cut-down ad107-vkcts job",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3282ba493412dfa3cfd1f95566ef0eda6beed9fd",
+        "description": "nvk/ci: rename the vkcts jobs as -full",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c29799ab8e0cd4cdc774892c263b24544b4774bb",
+        "description": "nvk/ci: reduce the parallelism of vkcts",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e7f00069b85254d176a7edd155e3ec9962fe8519",
+        "description": "nvk/ci: stop failing jobs when `errored - disabling channel` is found",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c2da245b8e5014d077d3825181950d79a79eeacc",
+        "description": "nvk/ci: move the nvk-skips.txt entries to their right place",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "267ce5b39510d5738a2a0fd2b87ced498f416f89",
+        "description": "zink/ci: turn the nvk-ad107 into a merge job",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "228937018919ecb5be039856ef5676bdf34382fa",
+        "description": "ci/ci-tron: add the -only suffix to all .ci-tron-x86_64-test-*-manual jobs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "576b2852cbe8020a08563dd254f28169036784db",
+        "description": "nouveau/ci: move nouveau compilation to the debian-x86_64 job",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fc6f86bbdd9182bc188b7b0ae716984bdb0e6685",
+        "description": "zink/ci: do not use the flake list to document the NVK VVL issues",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2cb8e8d37358242a068e7449ced9058890141538",
+        "description": "anv/bvh/encode: For skewed tree, calculate valid children",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "49f42186a8f84cf65f4c155f0424d2847b012c74",
+        "description": "glx: Enable DRI drawable queries and pixmaps on macOS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9c1bd6b81a479a84b9a4fc8ff804a6c226e2ca47",
+        "description": "jay: optimize a pattern in the BVH encode kernel",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "cdfa973b68fb2ce249194dbfba76c45767473679",
+        "description": "anv/bvh/encode: simplify node translation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "57fff98b91e04e445e034f0e6379d19379d1410d",
+        "description": "anv/bvh/encode: eliminate shuffle for type classing",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "81f5ce0a6ccaa5cfc2717d7b9da794b2ceec34a7",
+        "description": "anv/bvh/encode: eliminate pointless shuffle",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e37e6b194c14d667e836e4237e51dc224663e589",
+        "description": "anv/bvh/encode: don't shuffle counts twice",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "769d0faceb83d4ca7298c19223f1d921336d5d7d",
+        "description": "anv/bvh/encode: replace anv_shuffle with subgroupShuffle",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "acc52a36222a722061474ca68bb5d5d0ac295695",
+        "description": "anv/bvh/encode: simplify grandchildren handling",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c3d2fc5d61fc201cac7cf3fbf082de66402ecb97",
+        "description": "anv/bvh/encode: deindent find_children",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c3d4571baa171bbab761008e3561b4fb02241ac9",
+        "description": "nir: remove fdph as a core opcode",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5be9ef569f6cc140379073ef7753450a483aaecf",
+        "description": "r600/sfn: drop fdph",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bc192265b0a0336f2b96a2ea637b5e470f3c0641",
+        "description": "mesa/program: don't emit fdph",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8deb2050a6269f166f66db934d8d6bb0ff1f6c37",
+        "description": "meson: enable gallium driver and wayland platform on MacOS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "67b790a0837d03e5f8fe5713333fe68b83406972",
+        "description": "glx: Parse and report all fbconfig attributes on macOS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7b0e7e5b94295ce3b1831df05526e629f87802c5",
+        "description": "glx: Determine direct-rendering capability by driver on macOS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "46414519dbffc0965b143e50c6221fb4020b38a4",
+        "description": "glx: Drop LIBGL_DUMP_VISUALID debug printf in glXChooseVisual",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9a49168c9d66d2322783653135850d9629de53a6",
+        "description": "zink: Check DETECT_OS_APPLE instead of GLX_USE_APPLEGL in kopper",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "899fcaf23744778bb16662185c26b9df982c5365",
+        "notes": null
+    },
+    {
+        "sha": "af3318e8959a25d3c282cbf2ce7fb3bf43e35690",
+        "description": "glx: Enable direct-rendering paths in generated GLX code on macOS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c9f2ef0a98bb7ad7f1d2bbe021e6f825c378e91a",
+        "description": "glx: Check DETECT_OS_APPLE instead of GLX_USE_APPLEGL for DRI3",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a2fb06369bbd584ad460cfaef1127617fc3473a6",
+        "description": "glx: Run DRI screen teardown on macOS",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0af0d63ce1612a38267fceb68daa9714b32481e8",
+        "description": "glx: Drop dead GLX_USE_APPLEGL guard in __glXCopyContext",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1204e1e27de74da7211b2eec4dc0869760c6a5bd",
+        "description": "glx: Drop dead GLX_USE_APPLEGL guard in dri3_glx.c",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ffda44e145bfbf9a9ef368bd132360d1cc8f6d38",
+        "description": "glx: Expose glXGetScreenDriver/Config in glXGetProcAddress",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "286939ec6c4f91e58e412df21f233f079142d02e",
+        "description": "zink: Keep the Vulkan loader rpath when installing libgallium",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "c26d3301b26ace1134f4cb10ec7d4c5d6867ede1",
+        "notes": null
+    },
+    {
+        "sha": "a5976c1705b74c05b8c4c04bc0f9443a2186b51f",
+        "description": "glsl: write the uniform storage index from the resource pointer",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "3fd00d2b8a33cefc8fde3d40d5609fb2dc27b3cd",
+        "notes": null
+    },
+    {
+        "sha": "61f23fc59a60592862306a457a2258585a7258f8",
+        "description": "glsl: skip the uniform name search while there is no storage to find",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "977b002d0b21375a6bc534b210be4997b952d1ff",
+        "description": "glsl: fix crash serializing SPIR-V SSBO program binaries",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4aba0fecfa01a3151c74e760aec03a29a056df03",
+        "description": "anv/bvh/update: Move barrier in when we have transform data",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b34146a0873ca6aed732df4556f371ff4e730f89",
+        "description": "anv/bvh/update: Simplify modulo operation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ff28d505a41e64c2507b8565e4aaffdeabf035d7",
+        "description": "anv/bvh/update: Avoid 8-bit integer ops",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4f93f7f12b692f90e995dff8bedb704a23b8a622",
+        "description": "anv/bvh/update: Let loop unroll",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e719379e78b04f03039f2516bbb76fb2fd630973",
+        "description": "anv/bvh/update: We can directly deref VkAabb into vk_aabb",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "784d855a06ef799c5e21479171ba87b8da700850",
+        "description": "anv/bvh/update: Simplify vertex load little bit",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "812aefce01e03783ab08e34c9f9f4a6e1d5d894a",
+        "description": "ir3: Correct CLZ.B usage on a3xx.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "226cae9286b53e3fb70d509238674f475566e934",
+        "description": "ir3: lower a3xx bit count and bitfield reverse",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ee3cc7536154f6d539afd18b6abec50932d65fb6",
+        "description": "ir3: Move nir_lower_alu() to ir3_nir_lower_variant().",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dc1a03e1ecae9e3cf1504e83f610166a5dd0d0f4",
+        "description": "freedreno/computerator: add an a3xx backend",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6339e4236157cc5df11039aa45389776b408b566",
+        "description": "computerator: Initialize wgid to INVALID_REG.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6dfb72709f2ddbe75d9bc821a80d97287fc71640",
+        "description": "freedreno/computerator: Fix missing pvtmem reference on a6xx.",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2bff78dcab4bebab633f2e36e824f806bf2d8fc2",
+        "notes": null
+    },
+    {
+        "sha": "7d0144f8f93888c499d73a61bcbb5b5aa3a9111b",
+        "description": "freedreno/isa: describe a3xx global atomics",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bc9c086a1a4889234881ec4ccaa949d4ad63c0e8",
+        "description": "freedreno/a3xx: Define the CONSTANT_DEMOTION_ENABLE bit.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "4fe2b5afcb554da7dd77d31705a1337caeb74bba",
+        "description": "freedreno/a3xx: Add REed compute shader regs.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b715ab72ab7b72d42d08dfe379efbddd2b8eda84",
+        "description": "freedreno/a3xx: Fix the reg_size_vec4 to be 64.",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d2f5f1ee1ecbc67a38ae11231d993c22c271adf3",
+        "description": "panfrost: lower coarse derivatives in NIR",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d06dae34a9ab2c9d141a501afe1a492ff13e67b1",
+        "description": "pan/compiler: Add divergence analysis in subgroup lowering",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "ff674ebf8e0cbee23eeb4cff63a44ee6cdb3f6a0",
+        "notes": null
+    },
+    {
+        "sha": "4886ffd9b80c460b8c96e04b1e37b40abf4947b9",
+        "description": "drm-shim: print kraid shaders with -d",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "30e96a88bf34eb9729be2ad57c4c7d264392e876",
+        "description": "Uprev Piglit to 055be0967342812763dff4e402b7a5c0d7c69b02",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "cdecbbe354049144d4a13ee29c5a9903393dbfd7",
+        "description": "ci: xfiles update from nightly run",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dd913c801cee5d903c32fa06779918cf6b23a3c0",
+        "description": "meson: re-enable microsoft-enum-value diagnostic flag",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "03e375638ca6be548f735c98855f30cbddea29d8",
+        "description": "amd: fix instances of enum values being too big for MSVC",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c762cf0fed5b26c71ecbbdd021b574fc7723c9a2",
+        "description": "vulkan: fix instances of enum values being too big for MSVC",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f1d961c14351d711b2a6d01b592904c33ff22d45",
+        "description": "main: fix instances of enum values being too big for MSVC",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3b77cdcd7160bc5bb55b1993445791e3f6d87735",
+        "description": "virgl: fix compilation warnings reported by clang-cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "723e5ceb618dff85292215021bc64397e717ba03",
+        "description": "amd: fix compilation warnings reported by clang-cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "42f856a28bc3c4f664b0225d1c8d57f15377bb73",
+        "description": "util: fix compilation warnings for UNUSED with clang-cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2cfa79f100e488380b9c8b616185f2094e411e4f",
+        "description": "util: fix pointer-sign warning with clang-cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "df055c5eedda6411440626364ff2edc07a5cf0fa",
+        "description": "c11: make sure thrd_exit doesn't return with clang-cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "47f9271829af9cb22df1cfa1e054febb989cf568",
+        "description": "gallium: add missing pipe_screen_config forward declaration",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7ebe59dd6724f81a3da3d595aa238f780d1cc4c9",
+        "description": "mesa: don't use msvc-only pragma with clang-cl",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ff22af88156c9f29f1d3287d6d2fbfc854b84e32",
+        "description": "meson: remove warning about missing 'native' argument",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7ca2d98f95fdc68c67a5c70204a0192a8f8da3cd",
+        "description": "jay: run nir_opt_reassociate",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "69833f7b04c907257a47297fb8e11a212fe54ed7",
+        "description": "jay/register_allocate: fix predication tying",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "874f1f6e52d7f8a70b63cf21ba743d9d880d266c",
+        "description": "jay/assign_accumulators: fix block clearing logic",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b4028af63032724a2b9d53e27e0b6226f9453d32",
+        "description": "nir/opt_reassociate: skip if sort_by_rank=false and CSE heuristic fails",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "41b693e0d018946032c0e8f1d2a17367264eb883",
+        "description": "ci: Test Teflon on Rockchip RK3588",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "463e59ebbbd8ac6721a284c682e244865fc5c905",
         "description": "nir/lower_interpolation: prevent reassociation across interpolation",
         "nominated": false,
