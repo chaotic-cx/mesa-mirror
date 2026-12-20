@@ -87,6 +87,7 @@ static const struct spirv_capabilities implemented_capabilities = {
    .Float64 = true,
    .FloatControls2 = true,
    .FMAKHR = true,
+   .FPFastMathModeINTEL = true,
    .FragmentBarycentricKHR = true,
    .FragmentDensityEXT = true,
    .FragmentFullyCoveredEXT = true,

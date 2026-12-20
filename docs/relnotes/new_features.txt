@@ -71,3 +71,4 @@ VK_KHR_depth_clamp_zero_one on pvr
 depthClamp on pvr
 VK_EXT_depth_clamp_control on pvr
 SPV_KHR_float_controls2 on rusticl
+SPV_INTEL_fp_fast_math_mode on rusticl
