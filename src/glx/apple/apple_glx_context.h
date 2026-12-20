@@ -39,6 +39,7 @@
 #undef glTexImage2D
 #undef glTexImage3D
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <X11/Xlib.h>
 #include <GL/glx.h>
@@ -53,11 +54,10 @@ struct apple_glx_context
    CGLContextObj context_obj;
    CGLPixelFormatObj pixel_format_obj;
    struct apple_glx_drawable *drawable;
-   pthread_t thread_id;
    int screen;
    bool double_buffered;
    bool uses_stereo;
-   bool need_update;
+   atomic_bool need_update;
    bool is_current;             /* True if the context is current in some thread. */
    bool made_current;           /* True if the context has ever been made current. */
 
@@ -89,9 +89,10 @@ bool apple_glx_copy_context(void *currentptr, void *srcptr, void *destptr,
                             unsigned long mask, int *errorptr,
                             bool * x11errorptr);
 
-int apple_glx_context_surface_changed(unsigned int uid, pthread_t caller);
+int apple_glx_context_surface_changed(unsigned int uid);
 
 void apple_glx_context_update(Display * dpy, void *ptr);
+void apple_glx_context_apply_update(void *ptr);
 
 bool apple_glx_context_uses_stereo(void *ptr);
 

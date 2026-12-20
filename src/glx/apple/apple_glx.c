@@ -54,6 +54,9 @@ apple_get_dri_event_base(void)
    return dri_event_base;
 }
 
+/* Xlib invokes this callback with the display lock held.  Do no window-server work here.  Mark the surface or the
+ * contexts instead.  A GL thread applies the update later, in swap buffers or glViewport.
+ */
 static void
 surface_notify_handler(Display * dpy, unsigned int uid, int kind)
 {
@@ -67,7 +70,7 @@ surface_notify_handler(Display * dpy, unsigned int uid, int kind)
    case AppleDRISurfaceNotifyChanged:{
          int updated;
 
-         updated = apple_glx_context_surface_changed(uid, pthread_self());
+         updated = apple_glx_context_surface_changed(uid);
 
          apple_glx_log_debug("surface notify updated %d", updated);
       }
@@ -150,6 +153,8 @@ void
 apple_glx_swap_buffers(void *ptr)
 {
    struct apple_glx_context *ac = ptr;
+
+   apple_glx_context_apply_update(ac);
 
    apple_cgl.flush_drawable(ac->context_obj);
 }
