@@ -162,7 +162,6 @@ apple_glx_create_context(void **ptr, Display * dpy, int screen,
    ac->context_obj = NULL;
    ac->pixel_format_obj = NULL;
    ac->drawable = NULL;
-   ac->thread_id = pthread_self();
    ac->screen = screen;
    ac->double_buffered = false;
    ac->uses_stereo = false;
@@ -299,6 +298,7 @@ apple_glx_destroy_context(void **ptr, Display * dpy)
 
    *ptr = NULL;
 
+   apple_glx_surface_reap_destroyed();
    apple_glx_garbage_collect_drawables(dpy);
 }
 
@@ -317,6 +317,8 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    if (dpy != NULL)
       XAppleDRIResendSurfaceShape(dpy);
 
+   apple_glx_surface_reap_destroyed();
+
 #if 0
    apple_glx_log_debug("%s: oldac %p ac %p drawable 0x%lx",
                         __func__, (void *) oldac, (void *) ac, drawable);
@@ -328,7 +330,9 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
 #endif
 
    /* This a common path for GLUT and other apps, so special case it. */
-   if (ac && ac->drawable && ac->drawable->drawable == drawable) {
+   if (ac && ac->drawable && ac->drawable->drawable == drawable
+       && !(APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type
+            && atomic_load_explicit(&ac->drawable->types.surface.pending_destroy, memory_order_acquire))) {
       same_drawable = true;
 
       if (ac->is_current)
@@ -388,13 +392,20 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    }
 
    /* This is an optimisation to avoid searching for the current drawable. */
-   if (ac->drawable && ac->drawable->drawable == drawable) {
+   if (same_drawable) {
       newagd = ac->drawable;
    }
    else {
       /* Find the drawable if possible, and retain a reference to it. */
       newagd =
          apple_glx_drawable_find(drawable, APPLE_GLX_DRAWABLE_REFERENCE);
+
+      /* Do not bind to a surface the server has already destroyed; create a new one instead. */
+      if (newagd && APPLE_GLX_DRAWABLE_SURFACE == newagd->type
+          && atomic_load_explicit(&newagd->types.surface.pending_destroy, memory_order_acquire)) {
+         newagd->destroy(newagd);
+         newagd = NULL;
+      }
    }
 
    /*
@@ -410,28 +421,20 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       if (apple_glx_surface_create(dpy, ac->screen, drawable, &newagd))
          return true;
 
-      /* The drawable is referenced once by apple_glx_surface_create. */
+      /* apple_glx_surface_create() takes two references: one for the context and one for the surface itself. */
 
       /*
-       * FIXME: We actually need 2 references to prevent premature surface 
-       * destruction.  The problem is that the surface gets destroyed in 
-       * the case of the context being reused for another window, and
-       * we then lose the surface contents.  Wait for destruction of a
-       * window to destroy a surface.
-       *
-       * Note: this may leave around surfaces we don't want around, if
-       * say we are using X for raster drawing after OpenGL rendering, 
-       * but it will be compatible with the old libGL's behavior.
+       * The surface keeps its own reference, so it survives when the context moves to another window.  This may leave
+       * surfaces that nothing uses, say when an application draws with X after OpenGL rendering.  This matches the
+       * behavior of the old libGL.
        *
        * Someday the X11 and OpenGL rendering must be unified at some
-       * layer.  I suspect we can do that via shared memory and 
+       * layer.  I suspect we can do that via shared memory and
        * multiple threads in the X server (1 for each context created
-       * by a client).  This would also allow users to render from 
+       * by a client).  This would also allow users to render from
        * multiple clients to the same OpenGL surface.  In fact it could
        * all be OpenGL.
-       *
        */
-      newagd->reference(newagd);
 
       /* Save the new drawable with the context structure. */
       ac->drawable = newagd;
@@ -470,8 +473,6 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
 
    assert(NULL != ac->context_obj);
    assert(NULL != ac->drawable);
-
-   ac->thread_id = pthread_self();
 
    /* This will be set if the pending_destroy code indicates it should be: */
    ac->last_surface_window = None;
@@ -552,12 +553,12 @@ apple_glx_copy_context(void *currentptr, void *srcptr, void *destptr,
    return false;
 }
 
-/* 
- * The value returned is the total number of contexts set to update. 
- * It's meant for debugging/introspection.
+/*
+ * Called by the notify handler with the display lock held, so this only marks affected contexts for a deferred update.
+ * Returns the number of contexts marked, for debugging/introspection.
  */
 int
-apple_glx_context_surface_changed(unsigned int uid, pthread_t caller)
+apple_glx_context_surface_changed(unsigned int uid)
 {
    struct apple_glx_context *ac;
    int updated = 0;
@@ -567,27 +568,45 @@ apple_glx_context_surface_changed(unsigned int uid, pthread_t caller)
    for (ac = context_list; ac; ac = ac->next) {
       if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type
           && ac->drawable->types.surface.uid == uid) {
-
-         if (caller == ac->thread_id) {
-            apple_glx_log_debug("caller is the same thread for uid %u",
-                                 uid);
-
-            /* Workarounds for macOS 26 bugs: SkyLight moves the surface to the window bottom after an update
-             * (https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523) and ignores the shape of the surface
-             * (https://github.com/XQuartz/XQuartz/issues/505).
-             */
-            apple_glx_surface_update_context(&ac->drawable->types.surface, ac->context_obj, true);
-         }
-         else {
-            ac->need_update = true;
-            ++updated;
-         }
+         atomic_store_explicit(&ac->need_update, true, memory_order_relaxed);
+         ++updated;
       }
    }
 
    unlock_context_list();
 
    return updated;
+}
+
+/* Reap any surfaces destroyed by the server, then apply any surface update deferred by the notify handler.  Must be
+ * called on the thread using the context.
+ */
+void
+apple_glx_context_apply_update(void *ptr)
+{
+   struct apple_glx_context *ac = ptr;
+
+   apple_glx_surface_reap_destroyed();
+
+   /* Clear the flag before updating so a notification arriving mid-update sets it again. */
+   if (!atomic_exchange_explicit(&ac->need_update, false, memory_order_relaxed))
+      return;
+
+   /* The server already destroyed the surface, so there is nothing left to update. */
+   if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type
+       && atomic_load_explicit(&ac->drawable->types.surface.pending_destroy, memory_order_acquire))
+      return;
+
+   /* Workarounds for macOS 26 bugs: SkyLight moves the surface to the window bottom after an update
+    * (https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523) and ignores the shape of the surface
+    * (https://github.com/XQuartz/XQuartz/issues/505).
+    */
+   if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type)
+      apple_glx_surface_update_context(&ac->drawable->types.surface, ac->context_obj);
+   else
+      xp_update_gl_context(ac->context_obj);
+
+   apple_glx_log_debug("%s: updating context %p", __func__, ptr);
 }
 
 void
@@ -611,22 +630,10 @@ apple_glx_context_update(Display * dpy, void *ptr)
          apple_glx_log_debug("%s: surface recreation succeeded", __func__);
    }
 
-   if (ac->need_update) {
-      /* Workarounds for macOS 26 bugs: SkyLight moves the surface to the window bottom after an update
-       * (https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523) and ignores the shape of the surface
-       * (https://github.com/XQuartz/XQuartz/issues/505).
-       */
-      if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type)
-         apple_glx_surface_update_context(&ac->drawable->types.surface, ac->context_obj, false);
-      else
-         xp_update_gl_context(ac->context_obj);
-      ac->need_update = false;
-
-      apple_glx_log_debug("%s: updating context %p", __func__, ptr);
-   }
+   apple_glx_context_apply_update(ac);
 
    if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type
-       && ac->drawable->types.surface.pending_destroy) {
+       && atomic_load_explicit(&ac->drawable->types.surface.pending_destroy, memory_order_acquire)) {
       apple_glx_log_debug("%s: clearing drawable %p", __func__, ptr);
       apple_cgl.clear_drawable(ac->context_obj);
 

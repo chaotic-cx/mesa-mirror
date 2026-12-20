@@ -63,7 +63,7 @@ struct mask_pending
    struct mask_region region;
 };
 
-/* Lock order: the display lock, context_lock, layer_lock, mask_lock.
+/* Lock order: the display lock -> mask_lock; layer_lock -> mask_lock; apply_queue -> mask_lock.
  * layer_lock keeps a bind on another thread out of the layer diff in end.
  * mask_lock guards the entries and the ring.  No other lock is taken and no object is freed while it is held.
  * apply_queue runs every apply_mask, so its order is the order of the commits.  The queue takes mask_lock and no
@@ -412,10 +412,21 @@ apple_glx_surface_mask_forget(unsigned int uid)
       region_free(&pending[i]);
 
    if (e != NULL) {
-      [e->layer release];
-      [e->masked_layer release];
+      CALayer *layer = e->layer;
+      CALayer *masked_layer = e->masked_layer;
+
       region_free(&e->region);
       free(e);
+
+      /* Release layers on apply_queue, so the notify handler runs no Core Animation teardown under the display lock. */
+      if (layer != nil || masked_layer != nil) {
+         dispatch_async(apply_queue, ^{
+            @autoreleasepool {
+               [layer release];
+               [masked_layer release];
+            }
+         });
+      }
    }
 }
 
@@ -467,14 +478,13 @@ apple_glx_surface_mask_begin(void)
    return layers;
 }
 
-/* Find the layer of uid from the layers before and after the bind.  in_handler is true when the caller runs in the
- * notify handler, with the display lock held:
+/* Find the layer of uid from the layers before and after the bind:
  * 1. The one new layer that no other surface tracks.
  * 2. Else, if the tracked layer is gone, the one untracked layer with the size of the region.
  * 3. Else the tracked layer.  A rebind and an order-in keep the layer object.
  */
 void
-apple_glx_surface_mask_end(unsigned int uid, void *token, bool in_handler)
+apple_glx_surface_mask_end(unsigned int uid, void *token)
 {
    NSSet *before = token;
    NSMutableSet *after;
@@ -560,10 +570,7 @@ apple_glx_surface_mask_end(unsigned int uid, void *token, bool in_handler)
    if (missing && !__atomic_exchange_n(&missing_logged, true, __ATOMIC_RELAXED))
       apple_glx_log_info("%s: no layer found for uid %u", __func__, uid);
 
-   /* The handler holds the display lock, so it must not commit.  The other callers bind on a GL thread, and mask
-    * before the next frame shows.
-    */
-   if (found) {
-      apply_mask_on_queue(uid, !in_handler);
-   }
+   /* Callers bind on a GL thread, so apply the mask synchronously before the next frame is shown. */
+   if (found)
+      apply_mask_on_queue(uid, true);
 }

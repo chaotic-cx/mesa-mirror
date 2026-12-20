@@ -337,6 +337,9 @@ apple_glx_drawable_create(Display * dpy,
    d->reference(d);
    d->lock(d);
 
+   if (APPLE_GLX_DRAWABLE_SURFACE == d->type)
+      d->types.surface.creating = true;
+
    link_tail(d);
 
    apple_glx_log_debug("%s: new drawable %p", __func__, (void *) d);
@@ -346,7 +349,7 @@ apple_glx_drawable_create(Display * dpy,
    return false;
 }
 
-static int error_count = 0;
+static atomic_int error_count = 0;
 
 static int
 error_handler(Display * dpy, XErrorEvent * err)
@@ -523,27 +526,81 @@ apple_glx_drawable_destroy_by_type(Display * dpy,
    return false;
 }
 
-struct apple_glx_drawable *
-apple_glx_drawable_find_by_uid(unsigned int uid, int flags)
+/* Number of surfaces with destroy_deferred set, allowing reaping to skip scanning the list when none are pending. */
+static atomic_uint deferred_count;
+
+bool
+apple_glx_drawable_has_deferred_surface(void)
+{
+   return atomic_load_explicit(&deferred_count, memory_order_relaxed) != 0;
+}
+
+/*
+ * The drawables list lock keeps the drawable alive, so neither a reference nor the drawable lock is needed.  A thread
+ * creating a surface holds the drawable lock while waiting for the display lock, and the notify handler already holds
+ * the display lock.
+ */
+static void
+defer_surface_destroy(struct apple_glx_drawable *d)
+{
+   atomic_fetch_add_explicit(&deferred_count, 1, memory_order_relaxed);
+   d->types.surface.destroy_deferred = true;
+}
+
+void
+apple_glx_drawable_surface_destroyed(unsigned int uid)
 {
    struct apple_glx_drawable *d;
 
    lock_drawables_list();
 
    for (d = drawables_list; d; d = d->next) {
-      /* Only surfaces have a uid. */
       if (APPLE_GLX_DRAWABLE_SURFACE == d->type) {
-         if (d->types.surface.uid == uid) {
-            if (flags & APPLE_GLX_DRAWABLE_REFERENCE)
-               d->reference(d);
+         unsigned int d_uid = atomic_load_explicit(&d->types.surface.uid, memory_order_acquire);
 
-            if (flags & APPLE_GLX_DRAWABLE_LOCK)
-               d->lock(d);
-
-            unlock_drawables_list();
-
-            return d;
+         if (d_uid != 0 && d_uid == uid) {
+            /* Ignore duplicate destroy events so the surface's self-reference is only dropped once.  While the surface
+             * is still being created, the creating thread owns its references and will defer destruction once ready.
+             */
+            if (!atomic_exchange_explicit(&d->types.surface.pending_destroy, true, memory_order_acq_rel)
+                && !d->types.surface.creating)
+               defer_surface_destroy(d);
+            break;
          }
+      }
+   }
+
+   unlock_drawables_list();
+}
+
+void
+apple_glx_drawable_surface_ready(struct apple_glx_drawable *d)
+{
+   lock_drawables_list();
+
+   d->types.surface.creating = false;
+
+   if (atomic_load_explicit(&d->types.surface.pending_destroy, memory_order_acquire))
+      defer_surface_destroy(d);
+
+   unlock_drawables_list();
+}
+
+struct apple_glx_drawable *
+apple_glx_drawable_take_deferred_surface(void)
+{
+   struct apple_glx_drawable *d;
+
+   lock_drawables_list();
+
+   for (d = drawables_list; d; d = d->next) {
+      if (APPLE_GLX_DRAWABLE_SURFACE == d->type && d->types.surface.destroy_deferred) {
+         d->types.surface.destroy_deferred = false;
+         atomic_fetch_sub_explicit(&deferred_count, 1, memory_order_relaxed);
+
+         unlock_drawables_list();
+
+         return d;
       }
    }
 

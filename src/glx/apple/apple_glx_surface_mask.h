@@ -31,10 +31,9 @@ bool apple_glx_surface_mask_set_shape(unsigned int uid, unsigned int width, unsi
 void apple_glx_surface_mask_forget(unsigned int uid);
 
 /* Put begin before and end after each call that binds a surface, on the same thread.  end finds the layer of the
- * surface and masks it.  No Xlib call can come between them.  Set in_handler when the caller holds the display lock:
- * end then masks later, on another thread.
+ * surface and masks it.  No Xlib call can come between them.
  */
 void *apple_glx_surface_mask_begin(void);
-void apple_glx_surface_mask_end(unsigned int uid, void *token, bool in_handler);
+void apple_glx_surface_mask_end(unsigned int uid, void *token);
 
 #endif

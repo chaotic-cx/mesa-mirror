@@ -106,12 +106,12 @@ apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj 
 }
 
 void
-apple_glx_surface_update_context(const struct apple_glx_surface *s, CGLContextObj context_obj, bool in_handler)
+apple_glx_surface_update_context(const struct apple_glx_surface *s, CGLContextObj context_obj)
 {
    void *token = apple_glx_surface_mask_begin();
 
    xp_update_gl_context(context_obj);
-   apple_glx_surface_mask_end(s->uid, token, in_handler);
+   apple_glx_surface_mask_end(s->uid, token);
 
    /* Mask the layer before the flush in apple_glx_surface_fix_position() shows the frame. */
    apple_glx_surface_fix_position(s, context_obj);
@@ -132,7 +132,7 @@ surface_make_current(struct apple_glx_context *ac,
 
    token = apple_glx_surface_mask_begin();
    error = xp_attach_gl_context(ac->context_obj, s->surface_id);
-   apple_glx_surface_mask_end(s->uid, token, false);
+   apple_glx_surface_mask_end(s->uid, token);
 
    if (error) {
       fprintf(stderr, "error: xp_attach_gl_context returned: %d\n", error);
@@ -165,20 +165,22 @@ surface_destroy(Display * dpy, struct apple_glx_drawable *d)
 
    apple_glx_log_debug("%s: s->surface_id %u", __func__, s->surface_id);
 
-   apple_glx_surface_mask_forget(s->uid);
+   if (s->uid != 0)
+      apple_glx_surface_mask_forget(s->uid);
 
-   xp_error error = xp_destroy_surface(s->surface_id);
+   if (s->surface_id != 0) {
+      xp_error error = xp_destroy_surface(s->surface_id);
 
-   if (error) {
-      fprintf(stderr, "xp_destroy_surface error: %d\n", (int) error);
+      if (error) {
+         fprintf(stderr, "xp_destroy_surface error: %d\n", (int) error);
+      }
    }
 
-   /* 
-    * Check if this surface destroy came from the surface being destroyed
-    * on the server.  If s->pending_destroy is true, then it did, and 
-    * we don't want to try to destroy the surface on the server.
+   /*
+    * If s->pending_destroy is set, the server destroyed the surface, or the creation failed and the server has no
+    * surface.  Do not destroy the surface on the server again.
     */
-   if (!s->pending_destroy) {
+   if (s->uid != 0 && !atomic_load_explicit(&s->pending_destroy, memory_order_acquire)) {
       /*
        * Warning: this causes other routines to be called (potentially)
        * from surface_notify_handler.  It's probably best to not have
@@ -198,6 +200,7 @@ create_surface(Display * dpy, int screen, struct apple_glx_drawable *d)
 {
    struct apple_glx_surface *s = &d->types.surface;
    unsigned int key[2];
+   unsigned int uid;
    xp_client_id id;
 
    id = apple_glx_get_client_id();
@@ -206,17 +209,17 @@ create_surface(Display * dpy, int screen, struct apple_glx_drawable *d)
 
    assert(None != d->drawable);
 
-   s->pending_destroy = false;
-
-   if (XAppleDRICreateSurface(dpy, screen, d->drawable, id, key, &s->uid)) {
+   if (XAppleDRICreateSurface(dpy, screen, d->drawable, id, key, &uid)) {
       xp_error error;
 
-      apple_glx_surface_mask_register(s->uid);
+      atomic_store_explicit(&s->uid, uid, memory_order_release);
+      apple_glx_surface_mask_register(uid);
 
       error = xp_import_surface(key, &s->surface_id);
 
       if (error) {
          fprintf(stderr, "error: xp_import_surface returned: %d\n", error);
+         XAppleDRIDestroySurface(dpy, screen, d->drawable);
          return true;
       }
 
@@ -224,7 +227,7 @@ create_surface(Display * dpy, int screen, struct apple_glx_drawable *d)
       s->key[1] = key[1];
 
       apple_glx_log_debug("%s: created a surface for drawable 0x%lx with uid %u",
-                          __func__, d->drawable, s->uid);
+                          __func__, d->drawable, uid);
       return false;             /*success */
    }
 
@@ -245,54 +248,54 @@ apple_glx_surface_create(Display * dpy, int screen,
 
    /* apple_glx_drawable_create creates a locked and referenced object. */
 
+   /* The surface holds a second reference on itself, so that it outlives the contexts bound to it.  Take this
+    * reference before apple_glx_drawable_surface_ready(), because a deferred destroy can drop it as soon as the
+    * surface is ready.
+    */
+   d->reference(d);
+
    if (create_surface(dpy, screen, d)) {
+      /* Mark destroyed before unlocking so any concurrent lookup rejects this failed surface. */
+      atomic_store_explicit(&d->types.surface.pending_destroy, true, memory_order_release);
       d->unlock(d);
+      d->destroy(d);
       d->destroy(d);
       return true;
    }
 
    *resultptr = d;
 
+   /* Drop the drawable lock first: apple_glx_drawable_surface_ready() takes the drawables list lock. */
    d->unlock(d);
+
+   apple_glx_drawable_surface_ready(d);
 
    return false;
 }
 
 /*
- * All surfaces are reference counted, and surfaces are only created
- * when the window is made current.  When all contexts no longer reference
- * a surface drawable the apple_glx_drawable gets destroyed, and thus
- * its surface is destroyed.  
- *
- * However we can make the destruction occur a bit sooner by setting
- * pending_destroy, which is then checked for in glViewport by
- * apple_glx_context_update.
+ * Called by the notify handler with the display lock held, so this only marks the surface.  A GL thread later drops
+ * the surface's self-reference in apple_glx_surface_reap_destroyed(), and any context still bound to the surface
+ * drops its own reference in apple_glx_context_update() upon seeing pending_destroy.
  */
 void
 apple_glx_surface_destroy(unsigned int uid)
 {
+   apple_glx_drawable_surface_destroyed(uid);
+}
+
+void
+apple_glx_surface_reap_destroyed(void)
+{
    struct apple_glx_drawable *d;
 
-   d = apple_glx_drawable_find_by_uid(uid, APPLE_GLX_DRAWABLE_REFERENCE
-                                      | APPLE_GLX_DRAWABLE_LOCK);
+   if (!apple_glx_drawable_has_deferred_surface())
+      return;
 
-   if (d) {
-      d->types.surface.pending_destroy = true;
-      d->release(d);
-
-      /* 
-       * We release 2 references to the surface.  One was acquired by
-       * the find, and the other was leftover from a context, or 
-       * the surface being displayed, so the destroy() will decrease it
-       * once more.
-       *
-       * If the surface is in a context, it will take one d->destroy(d);
-       * to actually destroy it when the pending_destroy is processed
-       * by a glViewport callback (see apple_glx_context_update()).
+   while ((d = apple_glx_drawable_take_deferred_surface())) {
+      /* Drop the surface's self-reference.  Any context still bound to the surface keeps it alive via its own
+       * reference.
        */
-      if (!d->destroy(d)) {
-          /* apple_glx_drawable_find_by_uid returns a locked drawable */
-          d->unlock(d);
-      }
+      d->destroy(d);
    }
 }
