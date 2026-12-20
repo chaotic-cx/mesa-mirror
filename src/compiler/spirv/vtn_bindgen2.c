@@ -16,7 +16,6 @@
 #include <getopt.h>
 
 static int wimpy_mode;
-static int bin_mode;
 
 static const struct spirv_to_nir_options spirv_options = {
    .environment = NIR_SPIRV_OPENCL,
@@ -319,6 +318,7 @@ print_usage(char *exec_name, FILE *f)
 int
 main(int argc, char **argv)
 {
+   bool bin_mode = false;
    const char *infile;
    const char *outcfile;
    const char *outhfile;
