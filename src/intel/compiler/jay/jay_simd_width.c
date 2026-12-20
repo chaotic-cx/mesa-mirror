@@ -69,6 +69,8 @@ max_simd_width(const jay_shader *shader, const jay_inst *I)
    if (I->op == JAY_OPCODE_DESWIZZLE_ODD ||
        I->op == JAY_OPCODE_MUL_32 ||
        I->op == JAY_OPCODE_ZIP ||
+       I->op == JAY_OPCODE_SHUFFLE_UP ||
+       I->op == JAY_OPCODE_SHUFFLE_DOWN ||
        jay_clobbers_address_reg(I)) {
       return grf_simd;
    }

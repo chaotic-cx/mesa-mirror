@@ -412,6 +412,8 @@ static const struct {
    OP(SEL, SEL, 2),
    OP(SEND, SEND, 0),
    OP(SHL, SHL, 2),
+   OP(SHUFFLE_UP, MOV, 1),
+   OP(SHUFFLE_DOWN, MOV, 1),
    OP(SHR_ODD_SUBSPANS_BY_4, SHR, 1),
    OP(SHR, SHR, 2),
    OP(MOV_INDIRECT, MOV, 0),
@@ -529,6 +531,15 @@ emit(struct jay_codegen *jc,
 
    case JAY_OPCODE_MOV_IMM64:
       gen->src[0] = gen_imm_uq(jay_mov_imm64_imm(I));
+      break;
+
+   case JAY_OPCODE_SHUFFLE_UP:
+      gen->dst = gen_element_offset(jc->devinfo, gen->dst, jay_shuffle_up_k(I));
+      break;
+
+   case JAY_OPCODE_SHUFFLE_DOWN:
+      gen->src[0] =
+         gen_element_offset(jc->devinfo, gen->src[0], jay_shuffle_down_k(I));
       break;
 
    case JAY_OPCODE_DEINTERLEAVE:

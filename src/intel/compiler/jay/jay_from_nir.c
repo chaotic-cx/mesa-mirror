@@ -3041,6 +3041,16 @@ jay_emit_intrinsic(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
       break;
    }
 
+   case nir_intrinsic_shuffle_up:
+      jay_SHUFFLE_UP(b, jay_type(JAY_TYPE_U, intr->def.bit_size), dst,
+                     nj_src(b, intr->src[0]), nir_src_as_uint(intr->src[1]));
+      break;
+
+   case nir_intrinsic_shuffle_down:
+      jay_SHUFFLE_DOWN(b, jay_type(JAY_TYPE_U, intr->def.bit_size), dst,
+                       nj_src(b, intr->src[0]), nir_src_as_uint(intr->src[1]));
+      break;
+
    case nir_intrinsic_select_active_intel: {
       uint64_t inactive_val = nir_intrinsic_inactive_value(intr);
       unsigned nr = jay_num_values(dst) * jay_ugpr_per_gpr(b->shader);

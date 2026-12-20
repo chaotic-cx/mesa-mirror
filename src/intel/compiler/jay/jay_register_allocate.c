@@ -797,6 +797,14 @@ pick_regs_from_block(jay_ra_state *ra,
          }
       }
 
+      /* Shuffle up/down can't fall off the register file (since that would
+       * hang the GPU given the element offsetting we do).
+       */
+      if ((I->op == JAY_OPCODE_SHUFFLE_UP ||
+           I->op == JAY_OPCODE_SHUFFLE_DOWN) &&
+          i + size >= block.len_gpr)
+         continue;
+
       /* Any move we can coalesce, we should */
       if (I->op == JAY_OPCODE_MOV)
          cost += !tied;

@@ -276,6 +276,11 @@ op('slice_repack', 1, 'u32', Props.NO_MASK | Props.SHUFFLE, [
    'uint8_t index',
    ])
 
+
+# Shuffle up or down by a constant
+op('shuffle_up', 1, 'u16 u32', Props.SHUFFLE, ['unsigned k'])
+op('shuffle_down', 1, 'u16 u32', Props.SHUFFLE, ['unsigned k'])
+
 # Replicate individual lanes to stretch a UGPR vector into a GPR
 op('replicate', 1, 'u16 u32 u64')
 

@@ -59,6 +59,15 @@ analyze_per_inst(jay_shader *shader, unsigned base_split)
          if (!jay_is_null(x)) {
             unsigned size = util_next_power_of_two(jay_num_regs(x));
 
+            /* These sometimes need more space due to the extra constraint that
+             * they're not on block boundaries (to avoid falling off the
+             * register file).
+             */
+            if (I->op == JAY_OPCODE_SHUFFLE_UP ||
+                I->op == JAY_OPCODE_SHUFFLE_DOWN) {
+               size *= 2;
+            }
+
             if (x.file == UGPR && i < 0) {
                /* Ensure we have enough GRFs for SENDs with uniform dest &
                 * uniform source.

@@ -2645,6 +2645,21 @@ brw_nir_select_divergence_options(const struct brw_compiler *compiler,
       nir_progress(true, impl, ~nir_metadata_divergence);
 }
 
+static bool
+lower_subgroup_filter(const nir_intrinsic_instr *intr, const void *data)
+{
+   /* Jay supports constant shuffle_up/down, but we still need to lower
+    * non-constant cases to general shuffles.
+    */
+   bool jay = data;
+   return !(jay && (intr->intrinsic == nir_intrinsic_shuffle_up ||
+                    intr->intrinsic == nir_intrinsic_shuffle_down) &&
+                   nir_src_is_const(intr->src[1]) &&
+                   intr->def.bit_size > 1 &&
+                   intr->def.bit_size <= 32 &&
+                   intr->def.num_components == 1);
+}
+
 /* Does some simple lowering and runs the standard suite of optimizations
  *
  * This is intended to be called more-or-less directly after you get the
@@ -2812,6 +2827,8 @@ brw_preprocess_nir(const struct brw_compiler *compiler, nir_shader *nir,
        * read_first_invocation.
        */
       .lower_read_first_invocation = jay,
+      .filter = lower_subgroup_filter,
+      .filter_data = (const void*)(uintptr_t)jay,
 
       .lower_quad_vote = jay,
       .lower_vote_bool_eq = jay,
