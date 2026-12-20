@@ -29,3 +29,9 @@ program@execute@vstore@vstore_half-double-private,Crash
 program@execute@vstore@vstorea_half-double-global,Crash
 program@execute@vstore@vstorea_half-double-local,Crash
 program@execute@vstore@vstorea_half-double-private,Crash
+
+# piglit creates buffers with CL_MEM_KERNEL_READ_AND_WRITE, which is only
+# valid for clGetSupportedImageFormats. Remove these once piglit is uprev'ed
+# with https://gitlab.freedesktop.org/mesa/piglit/-/merge_requests/1338
+api@clcreatebuffer,Fail
+api@clenqueuereadbuffer and clenqueuewritebuffer,Fail

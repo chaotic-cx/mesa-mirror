@@ -358,3 +358,9 @@ Images (clCopyImage 2D)@2Dto3D,Fail
 Images (clCopyImage 3D),Fail
 Images (clCopyImage 3D)@3Dto2D,Fail
 Images (clCopyImage 3D)@3Dto2Darray,Fail
+
+# piglit creates buffers with CL_MEM_KERNEL_READ_AND_WRITE, which is only
+# valid for clGetSupportedImageFormats. Remove these once piglit is uprev'ed
+# with https://gitlab.freedesktop.org/mesa/piglit/-/merge_requests/1338
+api@clcreatebuffer,Fail
+api@clenqueuereadbuffer and clenqueuewritebuffer,Fail

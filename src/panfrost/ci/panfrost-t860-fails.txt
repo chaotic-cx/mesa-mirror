@@ -661,3 +661,8 @@ dEQP-GLES2.functional.texture.specification.basic_teximage2d.a16f_cube,Fail
 program@execute@builtin@builtin-short-hadd-1.0.generated,Crash
 program@execute@builtin@builtin-short-rhadd-1.0.generated,Crash
 
+# piglit creates buffers with CL_MEM_KERNEL_READ_AND_WRITE, which is only
+# valid for clGetSupportedImageFormats. Remove these once piglit is uprev'ed
+# with https://gitlab.freedesktop.org/mesa/piglit/-/merge_requests/1338
+api@clcreatebuffer,Fail
+api@clenqueuereadbuffer and clenqueuewritebuffer,Fail

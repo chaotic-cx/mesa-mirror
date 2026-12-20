@@ -336,3 +336,9 @@ Images (Kernel 2D uint)@2Darray,Fail
 SPIRV new,Fail
 SPIRV new@op_neg_half,Fail
 SPIRV new@op_spec_constant_half_simple,Fail
+
+# piglit creates buffers with CL_MEM_KERNEL_READ_AND_WRITE, which is only
+# valid for clGetSupportedImageFormats. Remove these once piglit is uprev'ed
+# with https://gitlab.freedesktop.org/mesa/piglit/-/merge_requests/1338
+api@clcreatebuffer,Fail
+api@clenqueuereadbuffer and clenqueuewritebuffer,Fail

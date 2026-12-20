@@ -147,3 +147,9 @@ spec@!opengl 1.1@depthstencil-default_fb-drawpixels-float-and-ushort samples=8,F
 glx@glx_ext_no_config_context@no fbconfig,Crash
 spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d,Crash
 spec@arb_stencil_texturing@glblitframebuffer corrupts state@gl_texture_1d_array,Crash
+
+# piglit creates buffers with CL_MEM_KERNEL_READ_AND_WRITE, which is only
+# valid for clGetSupportedImageFormats. Remove these once piglit is uprev'ed
+# with https://gitlab.freedesktop.org/mesa/piglit/-/merge_requests/1338
+api@clcreatebuffer,Fail
+api@clenqueuereadbuffer and clenqueuewritebuffer,Fail

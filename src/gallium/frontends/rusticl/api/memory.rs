@@ -128,6 +128,12 @@ fn validate_mem_flags_create(
         return Err(CL_INVALID_VALUE);
     }
 
+    // CL_MEM_KERNEL_READ_AND_WRITE: This flag is only used by clGetSupportedImageFormats to query
+    // image formats that may be both read from and written to by the same kernel instance.
+    if flags & cl_mem_flags::from(CL_MEM_KERNEL_READ_AND_WRITE) != 0 {
+        return Err(CL_INVALID_VALUE);
+    }
+
     // CL_INVALID_VALUE if CL_MEM_IMMUTABLE_EXT is set in flags and CL_MEM_READ_WRITE,
     // CL_MEM_WRITE_ONLY, or CL_MEM_HOST_WRITE_ONLY is set in flags
     if flags & cl_mem_flags::from(CL_MEM_IMMUTABLE_EXT) != 0 {
