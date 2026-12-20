@@ -33,6 +33,7 @@
 #include <assert.h>
 #include <pthread.h>
 #include <string.h>
+#include <X11/Xproto.h>
 #include "apple_glx.h"
 #include "apple_glx_context.h"
 #include "apple_glx_drawable.h"
@@ -370,75 +371,167 @@ apple_glx_drawable_create(Display * dpy,
    return false;
 }
 
+/* Serializes garbage-collection passes, which share the state below and the Xlib error handler.  Callers use trylock
+ * rather than blocking to avoid stalling concurrent context destruction and prevent lock-order inversions across
+ * multiple displays.  A caller that loses the trylock leaves a request for the running pass.
+ *
+ * The error handler can run on any thread that reads from a display, so it only counts the BadWindow or BadDrawable
+ * error of the collector's own XGetGeometry request and passes every other error to the application's handler.
+ */
+static pthread_mutex_t collector_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int error_count = 0;
+static atomic_bool collect_requested = false;
+static _Atomic(Display *) probe_display;
+static atomic_ulong probe_drawable;
+static _Atomic(XErrorHandler) previous_handler;
 
 static int
 error_handler(Display * dpy, XErrorEvent * err)
 {
-   if (err->error_code == BadWindow) {
-      ++error_count;
+   XErrorHandler previous;
+
+   if (dpy == atomic_load_explicit(&probe_display, memory_order_acquire) && err->request_code == X_GetGeometry
+       && err->resourceid == atomic_load_explicit(&probe_drawable, memory_order_acquire)
+       && (err->error_code == BadWindow || err->error_code == BadDrawable)) {
+      atomic_fetch_add_explicit(&error_count, 1, memory_order_relaxed);
+      return 0;
    }
 
-   return 0;
+   previous = atomic_load_explicit(&previous_handler, memory_order_acquire);
+
+   /* An application that restores this handler as its own previous handler must not make it call itself. */
+   return previous && previous != error_handler ? previous(dpy, err) : 0;
 }
 
-void
-apple_glx_garbage_collect_drawables(Display * dpy)
+/* Collect the unreferenced drawables of dpy.  The caller holds collector_lock. */
+static void
+collect_drawables(Display * dpy)
 {
-   struct apple_glx_drawable *d, *dnext;
+   struct gc_candidate
+   {
+      struct apple_glx_drawable *d;
+      bool dead;
+   } *candidates;
+   struct apple_glx_drawable *d;
+   unsigned int count = 0, n = 0, i;
    Window root;
    int x, y;
    unsigned int width, height, bd, depth;
-   int (*old_handler) (Display *, XErrorEvent *);
 
+   /*
+    * XGetGeometry acquires the display lock, whereas the notify handler acquires the drawables list lock while holding
+    * the display lock.  Snapshot unreferenced candidates for dpy under the list lock with a temporary reference on
+    * each, then issue the X requests after releasing the list lock.
+    */
+   lock_drawables_list();
 
-   if (NULL == drawables_list)
+   for (d = drawables_list; d; d = d->next) {
+      if (d->display == dpy && atomic_load_explicit(&d->reference_count, memory_order_acquire) == 0)
+         ++count;
+   }
+
+   if (count == 0) {
+      unlock_drawables_list();
       return;
+   }
 
-   old_handler = XSetErrorHandler(error_handler);
+   candidates = malloc(count * sizeof(*candidates));
+
+   if (candidates) {
+      for (d = drawables_list; d && n < count; d = d->next) {
+         int expected = 0;
+
+         if (d->display != dpy)
+            continue;
+
+         /* Claim only unreferenced drawables (0 -> 1); skip any still referenced elsewhere. */
+         if (atomic_compare_exchange_strong_explicit(&d->reference_count, &expected, 1, memory_order_acq_rel,
+                                                     memory_order_acquire)) {
+            candidates[n].d = d;
+            candidates[n].dead = false;
+            ++n;
+         }
+      }
+   }
+
+   unlock_drawables_list();
+
+   if (n == 0) {
+      free(candidates);
+      return;
+   }
 
    XSync(dpy, False);
 
-   lock_drawables_list();
+   atomic_store_explicit(&probe_display, dpy, memory_order_release);
+   atomic_store_explicit(&previous_handler, XSetErrorHandler(error_handler), memory_order_release);
 
-   for (d = drawables_list; d;) {
-      dnext = d->next;
+   for (i = 0; i < n; i++) {
+      d = candidates[i].d;
+      atomic_store_explicit(&error_count, 0, memory_order_relaxed);
+      atomic_store_explicit(&probe_drawable, d->drawable, memory_order_release);
 
-      if (atomic_load_explicit(&d->reference_count, memory_order_acquire) > 0) {
-         /* 
-          * Skip this, because some context still retains a reference 
-          * to the drawable.
-          */
-         d = dnext;
-         continue;
-      }
-
-      error_count = 0;
-
-      /* 
-       * Mesa uses XGetWindowAttributes, but some of these things are 
+      /*
+       * Mesa uses XGetWindowAttributes, but some of these things are
        * most definitely not Windows, and that's against the rules.
        * XGetGeometry on the other hand is legal with a Pixmap and Window.
        */
       XGetGeometry(dpy, d->drawable, &root, &x, &y, &width, &height, &bd,
                    &depth);
 
-      if (error_count > 0) {
-         /*
-          * Note: this may not actually destroy the drawable.
-          * If another context retains a reference to the drawable
-          * after the reference count test above. 
-          */
-         (void) destroy_drawable(d);
-         error_count = 0;
-      }
-
-      d = dnext;
+      if (atomic_exchange_explicit(&error_count, 0, memory_order_relaxed) > 0)
+         candidates[i].dead = true;
    }
 
-   XSetErrorHandler(old_handler);
+   XSetErrorHandler(atomic_load_explicit(&previous_handler, memory_order_acquire));
+   atomic_store_explicit(&probe_display, NULL, memory_order_release);
 
-   unlock_drawables_list();
+   for (i = 0; i < n; i++) {
+      d = candidates[i].d;
+
+      if (candidates[i].dead) {
+         /* Drop our temporary reference, destroying the drawable unless another thread referenced it since. */
+         (void) d->destroy(d);
+      }
+      else {
+         /* Release our temporary reference under the list lock to preserve the 1 -> 0 locking rule. */
+         lock_drawables_list();
+         d->release(d);
+         unlock_drawables_list();
+      }
+   }
+
+   free(candidates);
+}
+
+/*
+ * A caller that finds collector_lock taken sets collect_requested instead of waiting.  The thread that holds the lock
+ * repeats its pass for its own display until the flag stays clear, so a drawable that became unreferenced after that
+ * pass took its snapshot is still collected.  The thread checks the flag again after it drops the lock.  A request
+ * that arrives after that check finds the lock free on the requester's second trylock.
+ *
+ * A request does not name a display, because a display that the application closes must not be used later.  A
+ * request from another display repeats the pass for the display of the thread that holds the lock.
+ */
+void
+apple_glx_garbage_collect_drawables(Display * dpy)
+{
+   if (pthread_mutex_trylock(&collector_lock) != 0) {
+      atomic_store_explicit(&collect_requested, true, memory_order_seq_cst);
+
+      if (pthread_mutex_trylock(&collector_lock) != 0)
+         return;
+   }
+
+   do {
+      do {
+         atomic_store_explicit(&collect_requested, false, memory_order_seq_cst);
+         collect_drawables(dpy);
+      } while (atomic_load_explicit(&collect_requested, memory_order_seq_cst));
+
+      pthread_mutex_unlock(&collector_lock);
+   } while (atomic_load_explicit(&collect_requested, memory_order_seq_cst)
+            && pthread_mutex_trylock(&collector_lock) == 0);
 }
 
 unsigned int
