@@ -70,3 +70,4 @@ GL_EXT_vertex_array_bgra on etnaviv/HALTI0
 VK_KHR_depth_clamp_zero_one on pvr
 depthClamp on pvr
 VK_EXT_depth_clamp_control on pvr
+SPV_KHR_float_controls2 on rusticl
