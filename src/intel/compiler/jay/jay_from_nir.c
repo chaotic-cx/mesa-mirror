@@ -714,17 +714,6 @@ jay_emit_alu(struct nir_to_jay_state *nj, nir_alu_instr *alu)
       jay_ADD(b, type, dst, src[0], jay_negate(src[1]))->saturate = true;
       break;
 
-   case nir_op_ihadd:
-   case nir_op_uhadd: {
-      /* AVG(x, y) - ((x ^ y) & 1) */
-      jay_def avg = jay_alloc_def(b, dst.file, 32, 1);
-      jay_def bfn = jay_alloc_def(b, dst.file, 32, 1);
-      jay_AVG(b, type, avg, src[0], src[1]);
-      jay_BFN(b, JAY_TYPE_U32, bfn, 1, src[0], src[1], UTIL_LUT3(a & (b ^ c)));
-      jay_ADD(b, type, dst, avg, jay_negate(bfn));
-      break;
-   }
-
    case nir_op_unpack_64_2x32_split_x:
       jay_MOV(b, dst, jay_extract(src[0], 0));
       break;
