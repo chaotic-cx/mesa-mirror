@@ -44,6 +44,7 @@ struct offset_stage {
    float scale;
    float units;
    float clamp;
+   bool saturate;
 };
 
 
@@ -115,10 +116,20 @@ do_offset_tri(struct draw_stage *stage,
    /*
     * Note: we're applying the offset and clamping per-vertex.
     * Ideally, the offset is applied per-fragment prior to fragment shading.
+    *
+    * With depth clamping, vertex depths outside [0,1] are valid and the
+    * depth is clamped per fragment later.  Clamping the vertices here would
+    * change the plane the triangle is interpolated on.
     */
-   v0[2] = SATURATE(v0[2] + zoffset);
-   v1[2] = SATURATE(v1[2] + zoffset);
-   v2[2] = SATURATE(v2[2] + zoffset);
+   if (offset->saturate) {
+      v0[2] = SATURATE(v0[2] + zoffset);
+      v1[2] = SATURATE(v1[2] + zoffset);
+      v2[2] = SATURATE(v2[2] + zoffset);
+   } else {
+      v0[2] += zoffset;
+      v1[2] += zoffset;
+      v2[2] += zoffset;
+   }
 
    stage->next->tri(stage->next, header);
 }
@@ -172,6 +183,8 @@ offset_first_tri(struct draw_stage *stage,
       assert(!"invalid fill_mode in offset_first_tri()");
       do_offset = rast->offset_tri;
    }
+
+   offset->saturate = !rast->depth_clamp;
 
    if (do_offset) {
       offset->scale = rast->offset_scale;
