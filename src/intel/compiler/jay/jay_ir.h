@@ -94,6 +94,14 @@ jay_normalize_uflag(enum jay_file x)
 #define JAY_NUM_UGPR                 (1024)
 #define JAY_REG_BITS                 (16)
 
+/* Reserved subregisters of a0 (in 16-bit register units). */
+enum jay_address_subreg {
+   JAY_ADDR_SEND_DESC = 0,
+   JAY_ADDR_SEND_EX_DESC = 2,
+   JAY_ADDR_SPILL = 4,
+   JAY_ADDR_SHUFFLE_1X1 = 6,
+};
+
 /*
  * Represents the size of a single Jay index.
  */

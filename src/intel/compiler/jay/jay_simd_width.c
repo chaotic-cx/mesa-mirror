@@ -210,12 +210,13 @@ pass(jay_function *func)
          I->op = JAY_OPCODE_MUL_32_PART;
       } else if (I->op == JAY_OPCODE_SHUFFLE) {
          /* Use a dedicated address register for 1x1 indirects to avoid
-          * interfering with a0.0 and a0.2 users. This affects UGPR spilling.
+          * interfering with other existing users (see jay_address_subreg).
+          * This affects UGPR spilling.
           */
          bool VxH = !jay_is_uniform(I->src[1]);
          bool use_movi = movi_promotable(func->shader, I);
          unsigned nr = VxH ? jay_simd_width_physical(func->shader, I) : 1;
-         unsigned addr = VxH ? 0 : 4;
+         unsigned addr = VxH ? 0 : JAY_ADDR_SHUFFLE_1X1;
 
          jay_def a0 = jay_bare_regs(J_ADDRESS, 16, addr, nr);
          assert(jay_num_regs(I->src[1]) == 1);

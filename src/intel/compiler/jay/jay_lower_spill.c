@@ -12,7 +12,7 @@
 #include "jay_private.h"
 
 /* We reserve an address register for spilling by ABI */
-#define ADDRESS_REG jay_bare_reg(J_ADDRESS, 32, 2)
+#define ADDRESS_REG jay_bare_reg(J_ADDRESS, 32, JAY_ADDR_SPILL)
 
 /* We use 32-bit spill slots per lane */
 #define SPILL_STRIDE (4)

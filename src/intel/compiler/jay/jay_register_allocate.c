@@ -1602,6 +1602,17 @@ jay_register_allocate_function(jay_function *f)
          }
       }
 
+      if (I->op == JAY_OPCODE_SEND) {
+         if (I->src[0].file == J_ADDRESS) {
+            /* DESC is already at a0.0, so just check it is right. */
+            assert(I->src[0].reg == JAY_ADDR_SEND_DESC);
+         }
+         if (I->src[1].file == J_ADDRESS) {
+            def[jay_base_index(I->src[1])]->dst.reg = JAY_ADDR_SEND_EX_DESC;
+            I->src[1].reg = JAY_ADDR_SEND_EX_DESC;
+         }
+      }
+
       bool is_sendg = I->op == JAY_OPCODE_SEND && !jay_is_null(I->src[2]);
 
       for (unsigned s_start = 0, s_end = 1; s_start < I->num_srcs;
@@ -1741,6 +1752,8 @@ jay_register_allocate(jay_shader *s)
 
       s->num_regs[file] *= factor;
    }
+
+   s->num_regs[J_ADDRESS] *= 2;
 
    /* Lower to 16-bit just before RA. This could be improved in the future. */
    jay_lower_to_16b(s);
