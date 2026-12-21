@@ -304,6 +304,7 @@ apple_glx_pbuffer_query(GLXPbuffer p, int attr, unsigned int *value)
       }
 
       d->unlock(d);
+      d->destroy(d);
    }
 
    return result;
@@ -322,6 +323,7 @@ apple_glx_pbuffer_set_event_mask(GLXDrawable drawable, unsigned long mask)
       d->types.pbuffer.event_mask = mask;
       result = true;
       d->unlock(d);
+      d->destroy(d);
    }
 
    return result;
@@ -339,6 +341,7 @@ apple_glx_pbuffer_get_event_mask(GLXDrawable drawable, unsigned long *mask)
       *mask = d->types.pbuffer.event_mask;
       result = true;
       d->unlock(d);
+      d->destroy(d);
    }
 
    return result;

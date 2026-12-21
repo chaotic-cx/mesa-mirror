@@ -228,6 +228,7 @@ apple_glx_pixmap_query(GLXPixmap pixmap, int attr, unsigned int *value)
       }
 
       d->unlock(d);
+      d->destroy(d);
    }
 
    return result;

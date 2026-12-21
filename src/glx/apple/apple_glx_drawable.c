@@ -38,6 +38,18 @@
 #include "apple_glx_drawable.h"
 #include "appledri.h"
 
+/*
+ * Locking rules:
+ * The notify handler runs with the display lock held and acquires only three locks: the drawables list lock, the
+ * context list lock, and the surface mask lock.  Therefore, no thread may acquire the display lock or a drawable lock
+ * while holding any of these three locks.
+ *
+ * - The drawables list lock protects list links and reference_count transitions to or from zero.
+ * - A drawable lock protects the drawable's fields, except the ones that the header names.  The creating thread holds
+ *   it until initialization completes and may acquire the display lock while doing so.
+ * - reference_count is atomic.  Lookup functions take a reference under the list lock, release the list lock, and only
+ *   then acquire the drawable lock.
+ */
 static pthread_mutex_t drawables_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct apple_glx_drawable *drawables_list = NULL;
 
@@ -115,37 +127,55 @@ drawable_unlock(struct apple_glx_drawable *d)
 }
 
 
+/* reference_count is atomic so callers holding the drawables list lock never need the drawable lock (a creating thread
+ * can wait for the display lock while holding the drawable lock, whereas the notify handler takes the list lock under
+ * the display lock).
+ */
 static void
 reference_drawable(struct apple_glx_drawable *d)
 {
-   d->lock(d);
-   d->reference_count++;
-   d->unlock(d);
+   atomic_fetch_add_explicit(&d->reference_count, 1, memory_order_acq_rel);
 }
 
 static void
 release_drawable(struct apple_glx_drawable *d)
 {
-   d->lock(d);
-   d->reference_count--;
-   d->unlock(d);
+   atomic_fetch_sub_explicit(&d->reference_count, 1, memory_order_acq_rel);
 }
 
-/* The drawables list must be locked prior to calling this. */
-/* Return true if the drawable was destroyed. */
+/* Wait for any in-progress drawable creation to finish.  Call this without the drawables list lock, while holding a
+ * reference that was acquired under that lock.  With APPLE_GLX_DRAWABLE_LOCK, return with the drawable lock held.
+ *
+ * The creating thread holds the drawable lock until initialization completes, so taking the lock waits for that
+ * thread.  The lock and unlock below do not pair on every path.  This code takes the lock once and drops it only if
+ * the caller did not ask for it.  This is equivalent to the simpler form
+ *
+ *    d->lock(d);
+ *    d->unlock(d);
+ *    if (flags & APPLE_GLX_DRAWABLE_LOCK)
+ *       d->lock(d);
+ *
+ * but it avoids the second lock round-trip for the callers that want the lock.
+ */
+static void
+wait_for_drawable(struct apple_glx_drawable *d, int flags)
+{
+   d->lock(d);
+
+   if (!(flags & APPLE_GLX_DRAWABLE_LOCK))
+      d->unlock(d);
+}
+
+/* The drawables list must be locked prior to calling this.  The list lock is released while running the destroy
+ * callback, so other threads may modify the list during destruction.  Returns true if the drawable was destroyed.
+ */
 static bool
 destroy_drawable(struct apple_glx_drawable *d)
 {
    int err;
 
-   d->lock(d);
-
-   if (d->reference_count > 0) {
-      d->unlock(d);
+   if (atomic_load_explicit(&d->reference_count, memory_order_acquire) > 0)
       return false;
-   }
-
-   d->unlock(d);
 
    if (d->previous) {
       d->previous->next = d->next;
@@ -163,19 +193,20 @@ destroy_drawable(struct apple_glx_drawable *d)
 
    unlock_drawables_list();
 
+   /* d is now unlinked and unreachable.  Wait for any thread still holding d->mutex (for example, an in-progress
+    * creation), and do not hold d->mutex across the destroy callback.
+    */
+   wait_for_drawable(d, 0);
+
    if (d->callbacks.destroy) {
       /*
        * Warning: this causes other routines to be called (potentially)
-       * from surface_notify_handler.  It's probably best to not have
-       * any locks at this point locked.
+       * from surface_notify_handler.  The drawables list lock and d->mutex are not held here.
        */
       d->callbacks.destroy(d->display, d);
    }
 
    apple_glx_log_debug("%s: freeing %p", __func__, (void *) d);
-
-   /* Stupid recursive locks */
-   while (pthread_mutex_unlock(&d->mutex) == 0);
 
    err = pthread_mutex_destroy(&d->mutex);
    if (err) {
@@ -200,21 +231,15 @@ destroy_drawable_callback(struct apple_glx_drawable *d)
 {
    bool result;
 
-   d->lock(d);
+   /* Decrement the reference count under the drawables list lock; otherwise a concurrent lookup could take and drop a
+    * reference before the unlink, causing both threads to destroy the drawable.
+    */
+   lock_drawables_list();
 
-   apple_glx_log_debug("%s: %p ->reference_count before -- %d", __func__,
-                       (void *) d, d->reference_count);
-
-   d->reference_count--;
-
-   if (d->reference_count > 0) {
-      d->unlock(d);
+   if (atomic_fetch_sub_explicit(&d->reference_count, 1, memory_order_acq_rel) > 1) {
+      unlock_drawables_list();
       return false;
    }
-
-   d->unlock(d);
-
-   lock_drawables_list();
 
    result = destroy_drawable(d);
 
@@ -253,11 +278,7 @@ common_init(Display * dpy, GLXDrawable drawable, struct apple_glx_drawable *d)
       abort();
    }
 
-   /* 
-    * There are some patterns that require a recursive mutex,
-    * when working with locks that protect the apple_glx_drawable,
-    * and reference functions like ->reference, and ->release.
-    */
+   /* Use a recursive mutex to protect drawable fields across nested helpers. */
    err = pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
 
    if (err) {
@@ -383,19 +404,14 @@ apple_glx_garbage_collect_drawables(Display * dpy)
    for (d = drawables_list; d;) {
       dnext = d->next;
 
-      d->lock(d);
-
-      if (d->reference_count > 0) {
+      if (atomic_load_explicit(&d->reference_count, memory_order_acquire) > 0) {
          /* 
           * Skip this, because some context still retains a reference 
           * to the drawable.
           */
-         d->unlock(d);
          d = dnext;
          continue;
       }
-
-      d->unlock(d);
 
       error_count = 0;
 
@@ -450,13 +466,13 @@ apple_glx_drawable_find_by_type(GLXDrawable drawable, int type, int flags)
 
    for (d = drawables_list; d; d = d->next) {
       if (d->type == type && d->drawable == drawable) {
-         if (flags & APPLE_GLX_DRAWABLE_REFERENCE)
+         if (flags & (APPLE_GLX_DRAWABLE_REFERENCE | APPLE_GLX_DRAWABLE_LOCK))
             d->reference(d);
 
-         if (flags & APPLE_GLX_DRAWABLE_LOCK)
-            d->lock(d);
-
          unlock_drawables_list();
+
+         if (flags & (APPLE_GLX_DRAWABLE_REFERENCE | APPLE_GLX_DRAWABLE_LOCK))
+            wait_for_drawable(d, flags);
 
          return d;
       }
@@ -476,13 +492,13 @@ apple_glx_drawable_find(GLXDrawable drawable, int flags)
 
    for (d = drawables_list; d; d = d->next) {
       if (d->drawable == drawable) {
-         if (flags & APPLE_GLX_DRAWABLE_REFERENCE)
+         if (flags & (APPLE_GLX_DRAWABLE_REFERENCE | APPLE_GLX_DRAWABLE_LOCK))
             d->reference(d);
 
-         if (flags & APPLE_GLX_DRAWABLE_LOCK)
-            d->lock(d);
-
          unlock_drawables_list();
+
+         if (flags & (APPLE_GLX_DRAWABLE_REFERENCE | APPLE_GLX_DRAWABLE_LOCK))
+            wait_for_drawable(d, flags);
 
          return d;
       }
@@ -513,7 +529,7 @@ apple_glx_drawable_destroy_by_type(Display * dpy,
          d->release(d);
 
          apple_glx_log_debug("%s d->reference_count %d",
-                             __func__, d->reference_count);
+                             __func__, atomic_load_explicit(&d->reference_count, memory_order_relaxed));
 
          destroy_drawable(d);
          unlock_drawables_list();
@@ -535,11 +551,6 @@ apple_glx_drawable_has_deferred_surface(void)
    return atomic_load_explicit(&deferred_count, memory_order_relaxed) != 0;
 }
 
-/*
- * The drawables list lock keeps the drawable alive, so neither a reference nor the drawable lock is needed.  A thread
- * creating a surface holds the drawable lock while waiting for the display lock, and the notify handler already holds
- * the display lock.
- */
 static void
 defer_surface_destroy(struct apple_glx_drawable *d)
 {
@@ -547,6 +558,7 @@ defer_surface_destroy(struct apple_glx_drawable *d)
    d->types.surface.destroy_deferred = true;
 }
 
+/* The drawables list lock keeps the drawable alive, so this takes neither a reference nor the drawable lock. */
 void
 apple_glx_drawable_surface_destroyed(unsigned int uid)
 {
