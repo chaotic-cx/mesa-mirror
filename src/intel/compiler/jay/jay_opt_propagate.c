@@ -26,7 +26,7 @@ propagate_cmod(jay_function *func, jay_inst *I, jay_inst **defs)
    jay_inst *def = NULL;
 
    /* TODO: Generalize cmod propagation */
-   if (jay_type_size_bits(cmp_type) != 32)
+   if (!jay_is_null(I->dst) || jay_type_size_bits(cmp_type) != 32)
       return false;
 
    /* Pattern match `cmp ssa, 0` or `cmp 0, ssa`. */
