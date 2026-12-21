@@ -282,7 +282,13 @@ recompute_parent(BLOCK parent_block, uint32_t updated_idx,
       }
    }
 
-   /* offsetof(struct anv_internal_node, lower_x) == 28 */ 
+   /* Mark unused children invalid: lower_x = 0x80, upper_x = 0. */
+   uint mask = (1u << ((child_count * 8u) & 31u)) - 1u;
+
+   quantized_child_bounds[0] |= !(child_count >= 4u) ? 0x80808080u & ~mask : 0u;
+   quantized_child_bounds[1] |=  (child_count >= 4u) ? 0x8080u     & ~mask : 0x8080u;
+
+   /* offsetof(struct anv_internal_node, lower_x) == 28 */
    REF(uint32_t) qwords = REF(uint32_t)(OFFSET(parent, 28));
    for (uint32_t i = 0; i < 9; i++) {
       DEREF(INDEX(uint32_t, qwords, i)) = quantized_child_bounds[i];
