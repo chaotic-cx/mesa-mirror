@@ -126,6 +126,28 @@ propagate_not(jay_inst *I, unsigned s, jay_inst *mod)
    }
 }
 
+static bool
+fuse_cmp_dst(jay_inst *sel, jay_inst **defs)
+{
+   jay_inst *cmp = defs[jay_index(sel->src[2])];
+   unsigned bits = jay_type_size_bits(sel->type);
+   assert(!sel->predication);
+
+   if (cmp->op == JAY_OPCODE_CMP &&
+       (jay_is_null(cmp->dst) && !cmp->predication) &&
+       (jay_is_imm(sel->src[0]) &&
+        jay_as_uint(sel->src[0]) == BITFIELD_MASK(bits)) &&
+       (jay_is_imm(sel->src[1]) && jay_as_uint(sel->src[1]) == 0) &&
+       jay_type_size_bits(cmp->type) == bits &&
+       !sel->src[2].negate) {
+
+      cmp->dst = sel->dst;
+      return true;
+   }
+
+   return false;
+}
+
 /**
  * Fuse demote(cmp(x, y) != 0) to demote(x CMP y).
  */
@@ -243,7 +265,13 @@ propagate_forwards(jay_function *f)
          }
       }
 
-      if (I->op == JAY_OPCODE_CMP && propagate_cmod(f, I, defs)) {
+      if ((I->op == JAY_OPCODE_CMP && propagate_cmod(f, I, defs)) ||
+          (I->op == JAY_OPCODE_SEL && fuse_cmp_dst(I, defs))) {
+
+         /* Null out the op so we don't try to later fuse with the dead instr.
+          * This can happen for cmod+sel chains like "x & y != 0 ? -1 : 0"
+          */
+         I->op = JAY_OPCODE_NOP;
          jay_remove_instruction(I);
       }
    }
