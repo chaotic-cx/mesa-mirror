@@ -50,7 +50,10 @@ enum
    APPLE_GLX_DRAWABLE_PIXMAP
 };
 
-/* The flag for the find routine. */
+/* Flags for the apple_glx_drawable_find* routines.  Passing either flag waits for any in-progress creation to finish
+ * and returns the drawable with a new reference; APPLE_GLX_DRAWABLE_LOCK also returns it locked.  Callers must drop
+ * the reference with destroy() (after calling unlock() if locked).
+ */
 enum
 {
    APPLE_GLX_DRAWABLE_LOCK = 2,
@@ -124,9 +127,9 @@ struct apple_glx_drawable
 
    struct apple_glx_drawable_callbacks callbacks;
 
-   /* 
-    * This mutex protects the reference count and any other drawable data.
-    * It's used to prevent an early release of a drawable.
+   /*
+    * Protects the drawable's fields, except reference_count and the surface fields uid, pending_destroy, creating and
+    * destroy_deferred.  Held by the creating thread until initialization completes.
     */
    pthread_mutex_t mutex;
    void (*lock) (struct apple_glx_drawable * agd);
