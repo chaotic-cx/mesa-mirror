@@ -7,10 +7,139 @@
 #include "nak_private.h"
 #include "nir_builder.h"
 
+struct lower_mesh_ctx {
+   const struct nak_compiler *nak;
+
+   uint32_t max_vertices_out;
+   uint32_t max_primitives_out;
+   bool has_task_shader;
+
+   BITSET_DECLARE(skew_vert_attr_used, NAK_ATTR_SPH_END);
+   BITSET_DECLARE(skew_prim_attr_used, NAK_ATTR_SPH_END);
+};
+
+#define NAK_MESH_SKEW_GROUP_COUNT 32
+
+static uint32_t
+nak_mesh_skew_attr_used_index(uint32_t base_addr)
+{
+   assert(base_addr < NAK_ATTR_SPH_END);
+
+   return base_addr / 4;
+}
+
+static void
+nak_mesh_skew_attr_mark_used(struct lower_mesh_ctx *ctx,
+                             uint32_t base_addr,
+                             uint32_t range,
+                             bool per_primitive)
+{
+   if (base_addr == 0)
+      return;
+
+   const uint32_t start_bit_idx = nak_mesh_skew_attr_used_index(base_addr);
+   const uint32_t end_bit_idx = nak_mesh_skew_attr_used_index(base_addr + range);
+
+   if (per_primitive)
+      BITSET_SET_RANGE(ctx->skew_prim_attr_used, start_bit_idx, end_bit_idx - 1);
+   else
+      BITSET_SET_RANGE(ctx->skew_vert_attr_used, start_bit_idx, end_bit_idx - 1);
+}
+
+static uint32_t
+nak_mesh_skew_vert_group_size(const struct lower_mesh_ctx *ctx)
+{
+   return BITSET_COUNT(ctx->skew_vert_attr_used) * 4 * NAK_MESH_SKEW_GROUP_COUNT;
+}
+
+static uint32_t
+nak_mesh_skew_vert_total_size(const struct lower_mesh_ctx *ctx)
+{
+   return nak_mesh_skew_vert_group_size(ctx) * DIV_ROUND_UP(ctx->max_vertices_out, NAK_MESH_SKEW_GROUP_COUNT);
+}
+
+static uint32_t
+nak_mesh_skew_prim_group_size(const struct lower_mesh_ctx *ctx)
+{
+   return BITSET_COUNT(ctx->skew_prim_attr_used) * 4 * NAK_MESH_SKEW_GROUP_COUNT;
+}
+
+static uint32_t
+nak_mesh_skew_prim_total_size(const struct lower_mesh_ctx *ctx)
+{
+   return nak_mesh_skew_prim_group_size(ctx) * DIV_ROUND_UP(ctx->max_primitives_out, NAK_MESH_SKEW_GROUP_COUNT);
+}
+
+static uint32_t
+nak_mesh_skew_total_size(const struct lower_mesh_ctx *ctx)
+{
+   return nak_mesh_skew_vert_total_size(ctx) + nak_mesh_skew_prim_total_size(ctx);
+}
+
+static uint32_t
+nak_mesh_skew_offset(const struct lower_mesh_ctx *ctx,
+                     gl_varying_slot slot,
+                     uint32_t base_addr,
+                     bool per_primitive)
+{
+   const uint32_t bit_idx = nak_mesh_skew_attr_used_index(base_addr);
+
+   uint32_t bit_count;
+
+   if (per_primitive)
+      bit_count = BITSET_PREFIX_SUM(ctx->skew_prim_attr_used, bit_idx);
+   else
+      bit_count = BITSET_PREFIX_SUM(ctx->skew_vert_attr_used, bit_idx);
+
+   uint32_t size = bit_count * 4 * NAK_MESH_SKEW_GROUP_COUNT;
+
+   return size;
+}
+
+static bool
+gather_mesh_outputs_intrin(nir_builder *b,
+                           nir_intrinsic_instr *intrin,
+                           void *cb_data)
+{
+   struct lower_mesh_ctx *ctx = cb_data;
+
+   if (intrin->intrinsic != nir_intrinsic_store_per_primitive_output &&
+       intrin->intrinsic != nir_intrinsic_store_per_vertex_output)
+      return false;
+
+   nir_def *offset = intrin->src[2].ssa;
+   nir_io_semantics sem = nir_intrinsic_io_semantics(intrin);
+   uint32_t component = nir_intrinsic_component(intrin);
+   uint32_t base_addr = nak_varying_mesh_skew_attr_addr(ctx->nak, sem.location);
+
+   /* Skip non SPH attributes */
+   if (base_addr == 0)
+      return false;
+
+   base_addr += 4 * component;
+
+   uint32_t range;
+   if (nir_src_is_const(nir_src_for_ssa(offset))) {
+      uint32_t const_offset = nir_src_as_uint(nir_src_for_ssa(offset));
+
+      /* Tighten the range */
+      base_addr += const_offset * 16;
+      range = 4 * intrin->num_components;
+   } else {
+      range = (sem.num_slots - 1) * 16 + intrin->num_components * 4;
+   }
+
+   const bool is_per_primitive =
+      intrin->intrinsic == nir_intrinsic_store_per_primitive_output;
+   nak_mesh_skew_attr_mark_used(ctx, base_addr, range, is_per_primitive);
+
+   return false;
+}
+
 static bool
 lower_mesh_io_intrin(nir_builder *b,
                     nir_intrinsic_instr *intrin,
-                    const struct lower_mesh_intrinsics_ctx *ctx)
+                    const struct lower_mesh_ctx *ctx)
 {
    b->cursor = nir_before_instr(&intrin->instr);
 
@@ -307,7 +436,7 @@ lower_mesh_intrin(nir_builder *b,
                   nir_intrinsic_instr *intrin,
                   void *cb_data)
 {
-   const struct lower_mesh_intrinsics_ctx *ctx = cb_data;
+   const struct lower_mesh_ctx *ctx = cb_data;
 
    /* Shared memory is after attributes on mesh shaders */
    const uint32_t shared_memory_base = nak_mesh_skew_total_size(ctx);
@@ -324,6 +453,7 @@ lower_mesh_intrin(nir_builder *b,
    case nir_intrinsic_load_workgroup_index:
       return lower_load_workgroup_index(b, intrin, !ctx->has_task_shader);
    case nir_intrinsic_load_num_workgroups:
+      assert(ctx->has_task_shader);
       return lower_load_num_workgroups(b, intrin);
    case nir_intrinsic_load_shared:
       return lower_load_shared(b, intrin, shared_memory_base);
@@ -338,6 +468,27 @@ lower_mesh_intrin(nir_builder *b,
    default:
       return false;
    }
+}
+
+bool
+nak_nir_lower_mesh_intrinsics(nir_shader *nir,
+                              const struct nak_compiler *nak,
+                              const struct nak_mesh_key *mesh_key)
+{
+   struct lower_mesh_ctx ctx = {
+      .nak = nak,
+      .max_vertices_out = nir->info.mesh.max_vertices_out,
+      .max_primitives_out = nir->info.mesh.max_primitives_out,
+      .has_task_shader = mesh_key->has_task_shader,
+   };
+
+   nir_shader_intrinsics_pass(nir, gather_mesh_outputs_intrin,
+                              nir_metadata_all, &ctx);
+
+   return nir_shader_intrinsics_pass(nir, lower_mesh_intrin,
+                                     nir_metadata_block_index |
+                                     nir_metadata_dominance,
+                                     &ctx);
 }
 
 struct lower_emulated_attributes_state {
@@ -509,15 +660,6 @@ nak_nir_lower_mesh_emulated_attributes(nir_shader *nir)
    }
 
    return progress;
-}
-
-bool
-nak_nir_lower_mesh_intrinsics(nir_shader *nir,
-                              struct lower_mesh_intrinsics_ctx *ctx)
-{
-   return nir_shader_intrinsics_pass(
-      nir, lower_mesh_intrin, nir_metadata_block_index | nir_metadata_dominance,
-      ctx);
 }
 
 static bool

@@ -284,79 +284,10 @@ struct nak_nir_isbe_flags {
    uint32_t pad : 27;
 };
 
-struct lower_mesh_intrinsics_ctx {
-   const struct nak_compiler *nak;
-
-   uint32_t max_vertices_out;
-   uint32_t max_primitives_out;
-   bool has_task_shader;
-
-   BITSET_DECLARE(skew_vert_attr_used, NAK_ATTR_SPH_END);
-   BITSET_DECLARE(skew_prim_attr_used, NAK_ATTR_SPH_END);
-};
-
-#define NAK_MESH_SKEW_GROUP_COUNT 32
-
-static uint32_t
-nak_mesh_skew_attr_used_index(uint32_t base_addr)
-{
-   assert(base_addr < NAK_ATTR_SPH_END);
-
-   return base_addr / 4;
-}
-
-static uint32_t
-nak_mesh_skew_vert_group_size(const struct lower_mesh_intrinsics_ctx *ctx)
-{
-   return BITSET_COUNT(ctx->skew_vert_attr_used) * 4 * NAK_MESH_SKEW_GROUP_COUNT;
-}
-
-static uint32_t
-nak_mesh_skew_vert_total_size(const struct lower_mesh_intrinsics_ctx *ctx)
-{
-   return nak_mesh_skew_vert_group_size(ctx) * DIV_ROUND_UP(ctx->max_vertices_out, NAK_MESH_SKEW_GROUP_COUNT);
-}
-
-static uint32_t
-nak_mesh_skew_prim_group_size(const struct lower_mesh_intrinsics_ctx *ctx)
-{
-   return BITSET_COUNT(ctx->skew_prim_attr_used) * 4 * NAK_MESH_SKEW_GROUP_COUNT;
-}
-
-static uint32_t
-nak_mesh_skew_prim_total_size(const struct lower_mesh_intrinsics_ctx *ctx)
-{
-   return nak_mesh_skew_prim_group_size(ctx) * DIV_ROUND_UP(ctx->max_primitives_out, NAK_MESH_SKEW_GROUP_COUNT);
-}
-
-static uint32_t
-nak_mesh_skew_total_size(const struct lower_mesh_intrinsics_ctx *ctx)
-{
-   return nak_mesh_skew_vert_total_size(ctx) + nak_mesh_skew_prim_total_size(ctx);
-}
-
-static uint32_t
-nak_mesh_skew_offset(const struct lower_mesh_intrinsics_ctx *ctx,
-                     gl_varying_slot slot,
-                     uint32_t base_addr,
-                     bool per_primitive)
-{
-   const uint32_t bit_idx = nak_mesh_skew_attr_used_index(base_addr);
-
-   uint32_t bit_count;
-
-   if (per_primitive)
-      bit_count = BITSET_PREFIX_SUM(ctx->skew_prim_attr_used, bit_idx);
-   else
-      bit_count = BITSET_PREFIX_SUM(ctx->skew_vert_attr_used, bit_idx);
-
-   uint32_t size = bit_count * 4 * NAK_MESH_SKEW_GROUP_COUNT;
-
-   return size;
-}
-
 bool nak_nir_lower_mesh_emulated_attributes(nir_shader *nir);
-bool nak_nir_lower_mesh_intrinsics(nir_shader *nir, struct lower_mesh_intrinsics_ctx *ctx);
+bool nak_nir_lower_mesh_intrinsics(nir_shader *nir,
+                                   const struct nak_compiler *nak,
+                                   const struct nak_mesh_key *mesh_key);
 bool nak_nir_lower_task_intrinsics(nir_shader *nir);
 
 enum nak_interp_mode {
