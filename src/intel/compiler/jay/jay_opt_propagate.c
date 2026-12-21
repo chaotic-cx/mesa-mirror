@@ -269,6 +269,7 @@ propagate_fsat(jay_inst *I, jay_inst *fsat)
    /* saturate(saturate(x)) = saturate(x) */
    I->saturate |= fsat->saturate;
    I->dst = fsat->dst;
+   I->uniform = fsat->uniform;
    I->cond_flag = fsat->cond_flag;
    I->conditional_mod = fsat->conditional_mod;
    return true;
