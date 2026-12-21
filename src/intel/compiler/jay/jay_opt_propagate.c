@@ -364,8 +364,9 @@ propagate_backwards(jay_function *f)
       if (use->type ==
              (flag ? JAY_TYPE_U1 : jay_type_rebase(I->type, JAY_TYPE_U)) &&
           I->op != JAY_OPCODE_PHI_DST &&
-          jay_is_null(I->cond_flag) &&
-          !I->predication && !use->predication &&
+          (jay_is_null(I->cond_flag) || !uses[jay_index(I->cond_flag)]) &&
+          !I->predication &&
+          !use->predication &&
           use->op == JAY_OPCODE_MOV &&
           use->dst.file != J_ADDRESS &&
           jay_num_values(use->dst) == jay_num_values(use->src[0]) &&
@@ -375,6 +376,16 @@ propagate_backwards(jay_function *f)
          *(flag ? &I->cond_flag : &I->dst) = use->dst;
          I->uniform = use->uniform;
          jay_remove_instruction(use);
+
+         /* If we are propagating the dst and there is a dead flag, replace it
+          * with another dead flag with the right file to pass validation.
+          */
+         if (!flag && !jay_is_null(I->cond_flag)) {
+            jay_builder b = jay_init_builder(f, jay_before_inst(I));
+            I->cond_flag = jay_alloc_def(&b, I->uniform ? UFLAG : FLAG,
+                                         jay_flag_bits(f), 1);
+         }
+
          continue;
       }
    }
