@@ -434,7 +434,7 @@
         "description": "panvk: Stop opening nonexistent render nodes",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "9e872e242754bdd3873a9663e12ab05aeea0aa96",
         "notes": null
