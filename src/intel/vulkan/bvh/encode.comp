@@ -264,7 +264,7 @@ encode_internal_node(uint32_t child, uint32_t child_block_offset_from_internal_n
 uint32_t
 find_children(vk_ir_box_node src, inout uint32_t children[6],
               inout uint32_t collapsed_nodes[6],
-              out uint32_t collapsed_child_count, bool defer_collapse)
+              out uint32_t collapsed_child_count)
 {
    uint32_t found_child_count = 0;
    collapsed_child_count = 0;
@@ -274,7 +274,6 @@ find_children(vk_ir_box_node src, inout uint32_t children[6],
       if (src.children[i] != VK_BVH_INVALID_NODE)
          children[found_child_count++] = src.children[i];
 
-   /* For this node, try to collapse binary to 6-ary children */
    while (found_child_count < 6) {
       /* find vk_ir_node_internal children with largest surface areas */
       int32_t collapsed_child_index = -1;
@@ -298,11 +297,8 @@ find_children(vk_ir_box_node src, inout uint32_t children[6],
          break;
       }
 
-      /* If deferred, save nodes to collapse later */
-      if (defer_collapse && collapsed_child_count < 6)
-         collapsed_nodes[collapsed_child_count] =
-            ir_id_to_offset(children[collapsed_child_index]);
-      collapsed_child_count++;
+      collapsed_nodes[collapsed_child_count++] =
+         ir_id_to_offset(children[collapsed_child_index]);
 
       /* Once I found a good vk_ir_node_internal child, try to connect myself
        * to this child's children, i.e. my grandchildren. Grandchildren can be
@@ -316,10 +312,7 @@ find_children(vk_ir_box_node src, inout uint32_t children[6],
          /* Ensure grandchildren[0] has our replacement */
          grandchildren[0] = grandchildren[1];
 
-         /* If there are no valid children, then I don't consider this child as
-          * my child anymore. This is possible depending on how and when
-          * lbvh/ploc algorithm marks a node as VK_BVH_INVALID_NODE.
-          */
+         /* If there are no valid children, remove this child. */
          if (grandchildren[0] == VK_BVH_INVALID_NODE) {
             grandchildren[0] = children[--found_child_count];
          }
@@ -332,9 +325,6 @@ find_children(vk_ir_box_node src, inout uint32_t children[6],
       }
 
       children[collapsed_child_index] = grandchildren[0];
-
-      if (!defer_collapse)
-         DEREF(child_node).bvh_offset = VK_NULL_BVH_OFFSET;
    }
    return found_child_count;
 }
@@ -400,7 +390,7 @@ main()
     */
    if (ASSIGNED_NODE_TO_ENCODE) {
       found_child_count = find_children(src, children, collapsed_nodes,
-                                        collapsed_child_count, true);
+                                        collapsed_child_count);
 
       /* Count the number of instance children found. For each one found,
        * it contributes to 2 blocks to dst_node_offset
@@ -436,25 +426,6 @@ main()
        */
       BLOCK first_child_block;
       if (READY_TO_WRITE(bvh_block_offset)) {
-         /* Yes, we are potentially calling find_children again here. This is to
-          * handle an edge case where some bvh trees have nodes with only a single
-          * child. This can potentially lead to lots of nodes needing to be
-          * collapsed, overflowing the 6-element buffer allocated. To handle these
-          * rare cases we find the children again, immediately collapsing them as
-          * we find them.
-          */
-         if (collapsed_child_count > 6) {
-            found_child_count = find_children(src, children, collapsed_nodes,
-                                              collapsed_child_count, false);
-
-            num_blocks_to_add = 0;
-            for (uint32_t i = 0; i < found_child_count; ++i) {
-               uint32_t type = ir_id_to_type(children[i]);
-               num_blocks_to_add += (type == vk_ir_node_instance) ? 2 : 1;
-            }
-            collapsed_child_count = 0;
-         }
-
          /* Used for finding where to encode children. Also, update dst_node_offset
           * so other invocations know where to start encoding
           */
