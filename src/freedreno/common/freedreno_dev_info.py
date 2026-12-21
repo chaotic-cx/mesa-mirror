@@ -42,6 +42,7 @@ class CCUColorCacheFraction(Enum):
     THREE_QUARTER = 3  # a8xx_gen2 and later
 
 quirk_names = {
+    "QCTDD04741152": "prede_jp_sync",
     "QCTDD05884411": "stencil_toggle",
     "QCTDD06363318": "movs_half",
     "QCTDD07824087": "alias_fp_hp",

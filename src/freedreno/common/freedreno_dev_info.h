@@ -605,6 +605,8 @@ struct fd_dev_info {
       /* Set RB_DBG_ECO_CNTL b24 for 2d blits
        */
       bool QCTDD04536579 : 1;
+      /* PREDE must not be immediately followed by (jp)(ss) or (jp)(sy). */
+      bool QCTDD04741152_prede_jp_sync : 1;
       /* Two back-to-back draws in EARLY_Z_LATE_Z mode with D32_SFLOAT_S8_UINT
        * depth/stencil, which differ in whether stencil test is enabled, may
        * hang the GPU.

@@ -1268,6 +1268,26 @@ mark_xvergence_points(struct ir3 *ir)
    }
 }
 
+/* QCTDD04741152: if instruction following prede has (jp)(ss) or (jp)(sy) insert a nop. */
+static void
+fixup_prede_jp_sync(struct ir3 *ir)
+{
+   struct ir3_instruction *prev = NULL;
+   foreach_block (block, &ir->block_list) {
+      struct ir3_instruction *first = ir3_block_get_first_instr(block);
+      if (!first)
+         continue;
+
+      if (prev && prev->opc == OPC_PREDE && (first->flags & IR3_INSTR_JP) &&
+          (first->flags & (IR3_INSTR_SS | IR3_INSTR_SY))) {
+         struct ir3_builder build = ir3_builder_at(ir3_after_instr(prev));
+         ir3_NOP(&build);
+      }
+
+      prev = list_last_entry(&block->instr_list, struct ir3_instruction, node);
+   }
+}
+
 static void
 invert_branch(struct ir3_instruction *branch)
 {
@@ -2685,10 +2705,13 @@ ir3_legalize(struct ir3 *ir, struct ir3_shader_variant *so, int *max_bary,
 
    ir3_insert_alias_tex(ir);
    align_aliases(ir);
+   mark_xvergence_points(ir);
+
+   if (IR3_QUIRK(ir->compiler, QCTDD04741152_prede_jp_sync))
+      fixup_prede_jp_sync(ir);
+
    ir3_count_instructions(ir);
    resolve_jumps(ir);
-
-   mark_xvergence_points(ir);
 
    ralloc_free(ctx);
 
