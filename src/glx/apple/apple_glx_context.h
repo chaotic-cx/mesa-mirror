@@ -58,6 +58,12 @@ struct apple_glx_context
    bool double_buffered;
    bool uses_stereo;
    atomic_bool need_update;
+   /* Cached surface uid for drawable, so the notify handler never dereferences drawable.  Set up when the
+    * context is created.  After that, set_drawable() writes it and the notify handler reads it, both under the context
+    * list lock.
+    */
+   bool has_surface_uid;
+   unsigned int surface_uid;
    bool is_current;             /* True if the context is current in some thread. */
    bool made_current;           /* True if the context has ever been made current. */
 
