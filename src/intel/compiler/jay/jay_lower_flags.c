@@ -33,6 +33,7 @@ pass(jay_function *f)
                                          I->predication ||
                                          I->zero_inactive ||
                                          !I->uniform ||
+                                         !jay_is_null(I->dst) ||
                                          jay_type_size_bits(I->type) != 32)) {
 
          BITSET_SET(arf, jay_index(I->cond_flag));
@@ -155,7 +156,9 @@ pass(jay_function *f)
 
       b.cursor = jay_after_inst(I);
 
-      /* Broadcast the flag. This may require lowering away a cmod. */
+      /* Broadcast the flag. This may require lowering away a cmod, or
+       * duplicating a CMP to strip the destination.
+       */
       if (uflag) {
          /* "Explicit ARF operands must be null, accumulator, or scalar for
           * float and 64-bit regioning restrictions."
@@ -166,6 +169,13 @@ pass(jay_function *f)
 
          if (jay_is_null(I->dst)) {
             I->broadcast_flag = true;
+         } else if (I->op == JAY_OPCODE_CMP) {
+            jay_inst *clone = jay_clone_inst(&b, I, I->num_srcs);
+            clone->dst = jay_null();
+            clone->broadcast_flag = true;
+            jay_builder_insert(&b, clone);
+
+            I->cond_flag = jay_alloc_def(&b, FLAG, flag_bits, 1);
          } else {
             jay_inst *cmp =
                jay_CMP(&b, I->type, I->conditional_mod, jay_null(), I->dst, 0);
@@ -185,7 +195,7 @@ pass(jay_function *f)
       }
 
       if (I->cond_flag.file == UGPR) {
-         assert(I->op == JAY_OPCODE_CMP && I->uniform);
+         assert(I->op == JAY_OPCODE_CMP && I->uniform && jay_is_null(I->dst));
          I->dst = jay_alloc_def(&b, UGPR, flag_bits, 32 / flag_bits);
          I->broadcast_flag = false;
          jay_MOV(&b, I->cond_flag, jay_extract(I->dst, 0))->type =
