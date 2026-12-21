@@ -3660,7 +3660,7 @@ struct anv_descriptor_set_binding_layout {
    uint32_t descriptor_surface_offset;
 
    /* Offset into the descriptor buffer where the sampler descriptor lives */
-   uint16_t descriptor_sampler_offset;
+   uint32_t descriptor_sampler_offset;
 
    /* Pre computed surface stride (with multiplane descriptor, the descriptor
     * includes all the planes)
