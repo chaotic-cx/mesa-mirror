@@ -1,0 +1,641 @@
+Mesa 26.3.3 Release Notes / 2026-12-21
+======================================
+
+Mesa 26.3.3 is a bug fix release which fixes bugs found since the 26.3.2 release.
+
+Mesa 26.3.3 implements the OpenGL 4.6 API, but the version reported by
+glGetString(GL_VERSION) or glGetIntegerv(GL_MAJOR_VERSION) /
+glGetIntegerv(GL_MINOR_VERSION) depends on the particular driver being used.
+Some drivers don't support all the features required in OpenGL 4.6. OpenGL
+4.6 is **only** available if requested at context creation.
+Compatibility contexts may report a lower version depending on each driver.
+
+Mesa 26.3.3 implements the OpenCL 3.1 API, but the version reported by
+the CL_DEVICE_VERSION, CL_DEVICE_NUMERIC_VERSION and CL_DEVICE_OPENCL_C_ALL_VERSIONS
+clGetDeviceInfo queries depends on the particular driver being used.
+
+Mesa 26.3.3 implements the Vulkan 1.4 API, but the version reported by
+the apiVersion property of the VkPhysicalDeviceProperties struct
+depends on the particular driver being used.
+
+SHA checksums
+-------------
+
+::
+
+    TBD.
+
+
+New features
+------------
+
+- None
+
+
+Bug fixes
+---------
+
+- Confidential issue #16625
+- Confidential issue #16626
+- Confidential issue #16644
+- Confidential issue #16789
+- Confidential issue #17089
+- Confidential issue #17117
+- Confidential issue #17164
+- Confidential issue #17190
+- Confidential issue #17319
+- Confidential issue #17320
+- RADV: Blender line draws are culled or not rasterized in some camera configurations
+- [ANV][LNL] - Crimson Desert (3321460) - Only rectangular solid color blocks are rendered in-game
+- [ANV][MTL] Mesa 26.3.1 regression: ARC Raiders yellow rendering corruption; 26.2.7 works
+- [anv][TGL] GPU hang in Counter-Strike 2 (rcs0 preemption timeout), works on Mesa 26.1.8, hangs on 26.2.2/26.2.3
+- [anv][iris] Vulkan-OpenGL image interop broken
+- anv: Dune: Awakening terrain artifacts on Xe2 (B570) since d67c53b53f0 (L3 flush with indirect)
+- anv: MEMORY_READ barrier doesn't flush generated indirect draws
+- anv: SBE PointSpriteTextureCoordinateEnable is never cleared, so later point draws read gl_PointCoord instead of a varying
+- anv: Wayland WSI dma-buf plane 0 overlaps CCS plane since 26.3, KWin rejects with linux-dmabuf out_of_bounds
+- asahi/vulkan (hk): LINEAR dmabuf import ignores VkSubresourceLayout.offset, NV12 video imported per plane shows luma as chroma (mpv gpu-next, FFmpeg hwmap)
+- d3d12 (OpenGLOn12): GPU shared memory grows ~1 GB/s per frame with Sodium/Embeddium "compact vertex format" (16-bit packed vertex attributes)
+- d3d12: Clean up hardcoded 4s in compiler stack for I/O vector size(Follow-up from "d3d12: GL4.4")
+- glthread: glGetIntegerv(GL_MATRIX_MODE) returns 0 until the first glMatrixMode call
+- iris: gbm_bo_get_modifier() returns garbage for gbm_bo_create() buffers since 26.3 (Ys tiling, uninitialized modifier)
+- lavapipe: vkGetImageSubresourceLayout reports memory plane 0 for VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT of DRM-modifier NV12 images
+- llvmpipe: Heap buffer overflow because of row_stride not set for index/level=0 in lp_jit_texture_from_pipe
+- llvmpipe: stack smashing (SIGABRT) in llvmpipe_can_create_resource on oversized texture sizes
+- pvr: All GL programs on musl libc crash due to segmentation fault
+- radv/RDNA2: image loads after a workgroup barrier return stale data with VK_EXT_descriptor_heap (nir_lower_memory_model skips image_heap_* intrinsics)
+- radv/gfx8 (Polaris 11): Vulkan frames from Flatpak apps (Mesa 26.2.x) shown pixel-swizzled in gamescope since host Mesa 26.3.1
+- radv: GFX11 SQ_WGP counters sample WGP 0 of shader array 0 four times (VK_KHR_performance_query)
+- radv: H.264 Vulkan Video encode predicts top 16x8 of macroblock (0,0) from black in some P frames (Phoenix, VCN 4; ffmpeg h264_vulkan, standalone repro)
+- radv: anti-lag runaway underpacing after a sudden GPU load change (60 → 20 FPS for 20–50 s, GPU mostly idle)
+- radv: gl_CullPrimitiveEXT = true does not cull in depth-prepass render w/task+mesh shader and w/o fragment shader
+- rusticl: sin/cos/tan/sincos/half_sin/half_cos fail with "Internal compilation error: nir_shader not fully linked"
+- v3d: u_blitter "Caught recursion" and SIGSEGV when a texture clear runs while an imported SAND texture is bound
+- v3dv: vkCmdEndQuery on performance queries leaks sync file fds (Raspberry Pi 5)
+
+
+Changes
+-------
+
+Abir Deol (2):
+
+- lavapipe: look up queue family pNext structs per element
+- lavapipe: use the aspect's format for depth/stencil copies to memory
+
+Alexei Karpenko (1):
+
+- freedreno/a6xx: Fix autotune fence writes on A7xx and A8xx
+
+Ali Milhim (3):
+
+- ir3/ra: compare reloaded defs when merging live-in predicates
+- ir3/legalize: keep (ss)/(sy) of jumps removed by opt_jump
+- ir3/cf: only fold when all uses convert to the same size
+
+Alyssa Rosenzweig (4):
+
+- jay: always add lane_id to GS URB indexing calculation
+- jay: fix non-UGPR bf16
+- jay/assign_accumulators: fix block clearing logic
+- jay/register_allocate: fix predication tying
+
+Andreas Urbán (1):
+
+- v3dv: fix fd handling when ending a performance query
+
+Ashish Chauhan (1):
+
+- pvr: make insert_mid_frag_barrier_event per-arch
+
+Benjamin Cheng (1):
+
+- radv/video_enc: align recon pics on pre-VCN5
+
+Birk Skyum (3):
+
+- freedreno: mark resources imported from memobj as valid
+- freedreno: wait on in_fence_fd before linear transfer_map on shared resources
+- tu: don't close vm_bind_fence_fd before finishing remaining BOs
+
+Caio Oliveira (3):
+
+- anv: Use separate scratch pool buckets for 1K and 2K
+- brw/cse: Add surface_index to mem_inst_match()
+- brw: Handle VARYING_BIT_PRIMITIVE_ID when using previous stage VUE map
+
+Christian Gmeiner (1):
+
+- nir: Handle depth and stencil input attachment loads in divergence analysis
+
+Cryolitia PukNgae (1):
+
+- freedreno/a6xx: synchronize GMEM blits before framebuffer fetch
+
+Daniel Almeida (3):
+
+- nvk/video: keep the bit pattern of negative picture order counts
+- nvk/video: treat a NULL pPictureResource as a deactivated DPB slot
+- nvk/video: skip out of range bind indices
+
+Daniel Drake (2):
+
+- etnaviv/ml: Use one input channel for V7 addition bias corrections
+- etnaviv/ml: Use the unsigned zero points in the V7 addition bias
+
+Daniel Schürmann (2):
+
+- nir/range_analysis: track visited components when walking loop phis
+- glsl/lower_precision: visit array indices before moving lowered dereferences
+
+Danylo Piliaiev (2):
+
+- tu: Disable UBWC for d24s8+msaa on A640
+- tu: Don't load dynamic descriptor offsets for the empty FS
+
+Dave Airlie (1):
+
+- gallivm: handle compact tcs output fetch
+
+David Airlie (2):
+
+- nir/sweep: pass rubbish to impl to make sure things are swept
+- lavapipe: reset blend state independent flag after memset
+
+David Rosca (1):
+
+- r600/uvd: Implement destroy_fence
+
+Dhruv Mark Collins (2):
+
+- tu: Emit GPU-patched vis stream packets into IB2s
+- tu: Use the depth attachment's sample count for imageless FDM offsets
+
+Dmitry Osipenko (1):
+
+- intel/virtio: Support v3 ring allocation
+
+Dylan Baker (22):
+
+- docs: update calendar for 26.3.2
+- docs: Add SHA sums for 26.3.2
+- .pick_status.json: Update to e477dde09799fb47da6317844fe397d85053894c
+- .pick_status.json: Mark 4fa3294238ac68c1ccab58e7a94d6d83dac98ca7 as denominated
+- .pick_status.json: Mark 7f1be0966c8807a3bfd48163b12cea7cda29f658 as denominated
+- .pick_status.json: Mark e9b12c2774a7075cd5624ea44bc4aa5564cb7f5f as denominated
+- .pick_status.json: Mark f8f2d8e75c8fd332cbcbe95c1b61756ec517f7a7 as backported
+- .pick_status.json: Mark a7e9a3b98e586dcc54e8c07cc43b1b2de51bb71e as backported
+- .pick_status.json: Updates notes for af38c52bc86f9393eea710ab9caf45d349a11d75
+- .pick_status.json: Updates notes for f4a8b6abf139b5042ac96bbd7f8968b15e07b53f
+- .pick_status.json: Update to 75f1cf64e0c793b5b29dea76f7442a3f542098eb
+- .pick_status.json: Mark 01be7cb03e217cbbc96e9988b352ee0279813468 as denominated
+- .pick_status.json: Mark 7e9e07b80fcaa3af002a8409df83ecc330b221de as denominated
+- .pick_status.json: Mark dc4d2685f2a7eebf62fd277f56fdc987f3d152d8 as denominated
+- .pick_status.json: Update to 09b61e57cc0e96ab9c3f6edc624fd808c5eea9e9
+- drirc: parse files in /etc/drirc.d/* as well as /etc/drirc
+- .pick_status.json: Update to 11bcc14cfe6369658bb180d80e645f220c84a84f
+- .pick_status.json: Update to e174899d8026b3993e9e5c345e145e42b8d05f41
+- .pick_status.json: Update to 363474d759bb9af9d45b3464dd1c965b67357098
+- .pick_status.json: Update to 463e59ebbbd8ac6721a284c682e244865fc5c905
+- docs: Fix escaping of \`\\`` in relnotes
+- .pick_status.json: Update to 3330365c239819d7be054920f5d0485bed909b89
+
+Emma Anholt (1):
+
+- nir: Correct 64-bit constant evaluation of i/ubitfield_extract.
+
+Erik Faye-Lund (15):
+
+- dri: remove redundant gl-version override
+- st/mesa: require graphics for gl
+- gallium/aux: remove non-existent function declaration
+- virgl: plug leaks around shader-compilation
+- freedreno: remove prototype of removed function
+- noop: check correct screen
+- noop: finalize_nir is optional
+- noop: free nir shaders
+- ttn: fix source-sizes
+- ttn: set image dimension and array
+- ttn: set types on image intrinsics
+- ttn: respect the nir_images_as_deref cap
+- llvmpipe/fs: remove dead code
+- softpipe: avoid crashing with null gs-tokens
+- draw: remove redundant copy
+
+Faith Ekstrand (1):
+
+- vulkan: Make vk_buffer_alignment inline
+
+Frank Binns (3):
+
+- pvr: fix pvr_srv_winsys_device_info_init() return value
+- pvr: fix error path in pvr_drm_winsys_create()
+- pvr: advertise support for transformFeedbackQueries
+
+Georg Lehmann (12):
+
+- nir/opt_algebraic: fix signed pow pattern
+- nir/opt_algebraic: make some scmp pattern nan correct
+- nir/opt_algebraic: fix 64bit shift optimization
+- nir/opt_algebraic: remove incorrect idiv pattern
+- nir/opt_algebraic: remove incorrect ifind_msb pattern
+- nir/opt_algebraic: fix nan correctness in fadd distribution
+- nir/opcodes: fix non 32bit bitfield_insert
+- nir/opcodes: fix ldexp definition
+- nir/opcodes: fix fpow definition
+- nir/opt_algebraic: fix non constant shfr pattern
+- nir/opt_algebraic: fix bfe/bfm d3d cleanup patterns
+- nir/opt_large_constants: check offset for all component
+
+George G (1):
+
+- anv: check for a render node before opening it
+
+Gunnar Marten (1):
+
+- anv: expose video maintenance1/2 whenever video is enabled
+
+Iago Toral Quiroga (1):
+
+- vulkan: fix rasterization order access tracking
+
+Ian Romanick (3):
+
+- nir/algebraic: Fix late optimization of ibfe with two constants
+- nir/algebraic: Use BFM in some BFE optimizations
+- nir/algebraic: INTMIN is negative
+
+Icenowy Zheng (4):
+
+- pvr: extract submit related structures to a new header
+- pvr: keep transfer submit struct as part of transfer ctx
+- pvr: fix offset for single-plane image views on multi-plane images
+- pvr: fix occlusion query indices for multivew
+
+Janne Grunau (1):
+
+- hk: Use per plane offset specified in DRM format create info
+
+Jeongik Cha (1):
+
+- gfxstream: wait for imported dma-buf attachment before vkAllocateMemory
+
+Jeremy Huddleston (9):
+
+- gallivm: mangle the names of host symbols mapped into ORC JITDylibs
+- glx/apple: Place the OpenGL surface after each context bind
+- glx/apple: Add an environment switch to turn off the OS workarounds
+- glx/apple: fall back to the software renderer for offscreen pixel formats
+- util: use an assembler-local label in the AArch64 streaming memcpy asm
+- glx/apple: Report "applegl" as the screen driver name
+- glx/apple: Accept a NULL config and attribute list in applegl_create_pbuffer
+- gallivm: map ORC JIT memory regions with MAP_JIT on macOS
+- gallivm: map MCJIT memory regions with MAP_JIT on macOS
+
+Job Noorman (1):
+
+- ir3: make sure ir3_context_error is actually NORETURN
+
+Jocelyn Falempe (1):
+
+- gallivm/nir/soa: Fix first_active_invocation() on big endian
+
+Jose Maria Casanova Crespo (6):
+
+- broadcom/compiler: visit each def once when checking for registers
+- broadcom/compiler: avoid unifa with offsets from conditional TMU lookups
+- broadcom/compiler: convert to LCSSA before the divergence analysis
+- v3d: unbind the textures around the blitter clears
+- v3d: flush the jobs reading the destination of a fast TLB blit
+- v3d: don't drop the last row in the sand8 luma blit
+
+Juan A. Suarez Romero (1):
+
+- v3d: use clear count to clear bitset
+
+Kajal Kajal (5):
+
+- rusticl/program: don't panic when rebuilding kernels of failed builds
+- rusticl/memory: migrate all layers of array images between devices
+- rusticl/memory: migrate content for write only accesses as well
+- rusticl/memory: use the destination offset in Buffer::copy_rect
+- rusticl/memory: fix the contiguous rows check of buffer rects
+
+Karmjit Mahil (1):
+
+- nir: Fix typo in try_fold_txd_to_txl()
+
+Karol Herbst (1):
+
+- rusticl/nir: add workaround for missing libclc function
+
+Khem Raj (1):
+
+- meson: check TLSDESC support with a shared library
+
+Lars-Ivar Hesselberg Simonsen (2):
+
+- pan: Use preload abstraction for blend shader regs
+- pan/bi/ra: Ensure blend shaders can read sample_id
+
+Leon Perianu (3):
+
+- pvr: handle null pCounterBuffers in transform feedback
+- pvr: use the correct hw render info when clearing attachments
+- pvr: clear attachments when starting a new hardware render
+
+Lionel Landwerlin (25):
+
+- intel: fixup PointCoord programming on Anv
+- anv: limit dynamic offsets updates to max number of dynamic buffers
+- anv: workaround missing barrier between on Dune: Awakening
+- anv: add missing CS stall for indirect data before secondary command buffers
+- anv: fix generated draws for was 16011107343/22018402687
+- anv: fix missing vb flush on gfx9 ring buffer generated draws
+- anv: fix drawid VB tracking with generated draws on Gfx9
+- anv: fix generation batch potential BT pool reallocations
+- anv: only apply flushes after 3DSTATE_VERTEX_BUFFERS is emitted
+- anv: bump vb_size tracking to 64bit
+- anv: add missing index buffer tracking for 32bit gfx9 workaround
+- anv: fix VB0 tracking with generated draws ring_bo mode
+- anv: only emit compute related workaround for simple shader with compute shaders
+- anv: emit an empty 3DPRIMITIVE in generated draws if indirect draw count = 0
+- anv: flush render target cache after generation shaders on Gfx9
+- anv: add Wa_1508744258/Wa_14024015672 tracking across secondary command buffers
+- anv: fix VB/gfx reprogramming after secondary execution
+- anv: fix compute scratch tracking after secondary cmdbuffer on Gfx12.5-30
+- anv: fix compute pipeline dirty tracking after secondary on pre Gfx12.5
+- anv: add missing condition for feedback loop programming update
+- anv: fix missing condition for flushing RT writes
+- anv: fix 3DSTATE_PS_EXTRA::PixelShaderHasUAV programming
+- anv: ensure correct update of surface/sampler offsets in push constant data
+- anv: simplify SBA programming
+- anv: fix binding mode tracking after secondary execution
+
+Lorenzo Rossi (1):
+
+- kraid/ra: Pick the first candidate when everything has maximum cost
+
+Lukas Lipp (2):
+
+- spirv: allow QuadDerivativesKHR outside of fragment shaders
+- nir: don't poison float to int conversions just below the minimum
+
+Mary Guillemard (1):
+
+- agx: Ensure dest_end is in range in try_kill_early_sources
+
+Mateus Seiboth (1):
+
+- nouveau: check the bind flags, not the usage, for the linear pitch
+
+Matt Turner (28):
+
+- radv: report perf counter cache hit ratios as percentages
+- radv: fix the VRAM write size perf counter on GFX10.3+
+- ac/perfcounters: mark GESE as a per-SE block
+- radv: fix the register offset of perf counter passes after the first
+- ac/perfcounters: only count the counters with select registers
+- ac/perfcounters: fix the MCVML2 counter registers on GFX11 and GFX12
+- ac/perfcounters: add a shader array index to ac_pc_emit_instance
+- ac/perfcounters: add ac_pc_get_instance_index
+- radv: sample perf counters from every shader array
+- ac/perfcounters: derive the SQ_WGP instance count from the WGPs per SA
+- ac/perfcounters: only use the even SQ_WGP selects on GFX11+
+- radv: divide SALU Busy by the number of SIMDs
+- ac/spm: use the perf counter instance mapping for GRBM_GFX_INDEX
+- ac/spm: select SQ_WGP muxsel instances two per WGP on GFX11+
+- ac/spm: make every SE segment the same length on GFX11+
+- ac/spm: program the SQ_WGP selects for all four low instance bits on GFX11+
+- ac/spm: compute the SPM wire from the block's wires per module
+- ac/spm: interleave the GL2C muxsel instances on GFX11+
+- mesa: clear last_vert_prog with the linked shaders
+- mesa: allow glGet of GL_TIMESTAMP in OpenGL ES 2.0
+- st/mesa: let textures fall back to a sampler-only format again
+- util/u_idalloc: visit the first ID of every sparse segment
+- util/u_idalloc: keep sparse allocations inside their segment
+- util/u_idalloc: don't grow a sparse segment for a range that won't fit
+- util/u_idalloc: don't grow a sparse segment past its range on reserve
+- mesa: don't overwrite ATI fragment shaders when name allocation fails
+- util/u_idalloc: fail sparse ranges larger than a segment
+- mesa: release the query ID when glCreatePerfQueryINTEL() fails
+
+Matthew Schwartz (1):
+
+- loader/wayland: lock the outstanding presentation feedback list
+
+Michael Cheng (1):
+
+- brw: fix the forced dual-SIMD16 threshold check
+
+MostlyKIGuess (1):
+
+- intel/isl: keep tile padding on display surfaces
+
+Natalie Vock (1):
+
+- radv/rt: Respect write mask for hit attrib/payload stores
+
+Pavel Ondračka (1):
+
+- nir/opt_shrink_vectors: keep phi components read by if conditions
+
+Piero-93 (1):
+
+- iris: don't use an uninitialized modifier in get_handle
+
+Pierre-Eric Pelloux-Prayer (4):
+
+- ac/perfcounters: add ac_pc_emit_shaders
+- ac/perfcounters: add ac_pc_emit_instance
+- ac/perfcounters: add ac_pc_emit_select
+- ac/perfcounters: add ac_pc_emit_sample
+
+Rhys Perry (3):
+
+- aco: fix small_vec::size_type
+- nir/memory_model: handle all image intrinsics
+- nir/shared_vars_to_subgroup: run to-lcssa outside of linearize_write_cfg
+
+Ruijing Dong (1):
+
+- ac/vcn_dec: Reject streams deeper than the session bit depth
+
+Ryan Brue (1):
+
+- anv: don't link secondaries recorded before INTEL_MEASURE was enabled
+
+Ryan Neph (1):
+
+- anv: Disable sparseResidencyNonResidentStrict on gen12
+
+Samuel Pitoiset (18):
+
+- radv: fix inherited pipeline statistics/occlusion queries with secondaries
+- ac: fix off-by-one guardband computation
+- nir: consider VARYING_SLOT_CULL_PRIMITIVE as a sysval output
+- vulkan: use the cloned initial sample locations in CmdBeginRenderPass2
+- vulkan: only consider ds resolve modes if there is a ds attachment with MSRTSS
+- Revert "radv: remove a very old way to import RadeonSI images"
+- radv: clear the EOP fence in ME to fix random GPU hangs
+- ac/nir: fix determining the number of components per stream for legacy GS
+- radv: fix copying embedded samplers from mapping info with GPL
+- vulkan: fix lowering row major matrices with descriptor heaps
+- radv: fix depth clipping with ESO when the feature isn't enabled
+- radv: treat blending of all attachments as disabled if logic op is enabled
+- radv: fix provoking vertex with geometry shaders
+- radv: fix precise occlusion queries with MSAA and HiZ on GFX12
+- radv: disable TMZ with SDMA
+- radv: fix dirtying DB_SHADER_CONTROL when binding a new PS epilog
+- radv: fix RADV_GF12_HIZ_WA_FULL_REZ with PS epilogs
+- radv: fix the null export workaround with PS epilogs
+
+Sangeetha Pokala (1):
+
+- freedreno: report YUV dmabuf formats as external-only
+
+Sushma Venkatesh Reddy (1):
+
+- anv: Add dri option to scale copy offsets for uncompressed to BC copies
+
+Tapani Pälli (5):
+
+- iris: make sure we set 4K alignment for external resources
+- iris: remove unsupported tiling flags for shared resources
+- anv: disable aliasing from images for devices with aux map
+- anv: fix src and dst access flags
+- iris: add Yf tiling to modifier mapping for iris resources
+
+Timothy Arceri (4):
+
+- st/mesa: use the right level of an image's storage
+- st/mesa: don't reuse the texture size when it has too few levels
+- glsl: fail to link when a block member clashes with another uniform
+- glsl: count block and uniform storage in separate name sets
+
+Timur Kristóf (1):
+
+- ac/cmdbuf: Execute SURFACE_SYNC on PFP on GFX6 too
+
+Tjabooo (1):
+
+- nir/range_analysis: fix ishr uub of possibly negative sources
+
+Tomeu Vizoso (2):
+
+- ethosu: Lower strided slice as sum pooling on U85
+- torx: Remove the DQ/Q pair a removed clone leaves
+
+Trigger Huang (1):
+
+- vulkan/graphics_state: fix replacing incomplete render pass state
+
+Tupili Krishna Gowtham Reddy (1):
+
+- freedreno/drm: close the fd opened by fd_device_open()
+
+Utku Iseri (1):
+
+- panvk: fix timestamp query copy barrier
+
+Valentine Burley (6):
+
+- tu: Disable layered FDM and viewport index with SW multiviev
+- tu: Allow multisampling for cube-compatible with MSRTSS
+- mesa: Don't pass a sample count of 1 to drivers for MSRTT
+- tu: Avoid GMEM blit-event resolves for 4444 and 1555 formats
+- freedreno: Avoid GMEM blit-event resolves for 4444 and 1555 formats
+- tu: Actually advertise VK_EXT_pipeline_robustness
+
+Vinson Lee (1):
+
+- glx/apple: Fix __builtin_available guard in apple_glx_surface_fix_position
+
+Willie Abrams (1):
+
+- venus/wsi: match the X11 device without PCI
+
+Woody Chow (1):
+
+- nir: avoid double-rounding 16-bit ffma constant folding
+
+ZhangHengxu (1):
+
+- radv: free empty GPU hang report chunks
+
+Zmicier Prybysh (1):
+
+- ethosu: Don't fold channel padding into convolutions
+
+dneto (1):
+
+- spirv: fix lowering matrix multiply of transposes
+
+hamb3r (46):
+
+- microsoft/compiler: Drop redundant TES input retention in is_dead_in_variable()
+- microsoft/compiler: Use nir_variable_count_slots() for IO liveness masks
+- microsoft/compiler: Use DXIL_IO_ROW_COMPONENTS for I/O vector width
+- d3d12: Use DXIL_IO_ROW_COMPONENTS for I/O vector width
+- microsoft, d3d12: Widen TES inputs to match wider HS output signatures
+- d3d12: Use atomic bitmask writes for local BO state masks
+- d3d12: Properly initialize d3d12_desired_resource_state
+- dzn: Enable bindless for Vulkan 1.2 descriptor indexing sub-features
+- dzn: Re-upload push constants after root signature changes
+- dzn: Re-apply dynamic depth bias after PSO changes
+- dzn: Truncate sub-32-bit UINT clears and guard float round-trip
+- dzn: Avoid double dzn_meta_finish() on dzn_meta_init() failure
+- wgl: use core profile for forward-compatible OpenGL 3.0/3.1 contexts
+- dzn: Propagate D3D12 device-removed state on submit and memory failures
+- d3d12: Keep valid_buffer_range in sync across copies, replaces, and TC maps
+- d3d12: fix PRIMITIVES_GENERATED query_resolve accumulation
+- d3d12: fix SO overflow multi-slot and rollover accumulation
+- d3d12: Extract copy_back_fake_so_target() helper
+- d3d12: Add d3d12_launch_grid_internal() and handle draw transform failures
+- d3d12: Propagate compute transform failures in fake SO copy-back
+- d3d12: Handle compute transform dispatch failures in queries
+- d3d12: Clean up subqueries on failure in d3d12_create_query
+- d3d12: Check create_query and get_query_result in d3d12_get_timestamp
+- d3d12: flush stream output fill buffer before SOSetTargets
+- d3d12: upload SO fill buffer counts via stream_uploader
+- d3d12: Avoid destroying queries while holding submit_mutex
+- d3d12/wgl: adopt resource_from_handle reference on swapchain resize
+- d3d12: Dirty compute shader stage in d3d12_memory_barrier()
+- d3d12: Fix off-by-one Y coordinate in flipped MSAA stencil resolve
+- d3d12: Release IDXCoreAdapterList in choose_dxcore_adapter
+- d3d12: Set ctx->has_commands on QBO availability WriteBufferImmediate
+- d3d12: Invalidate bindings when writing QBO availability
+- d3d12: Use cmdlist2 for QBO availability WriteBufferImmediate
+- d3d12: Disable predication around QBO availability WriteBufferImmediate
+- d3d12: Close Win32 shared handle opened by name in d3d12_open_fence
+- d3d12: Fix fallback constant alpha blend factor selection
+- d3d12: Scope initial_api_prim across primconvert and blits
+- d3d12: Lower FS gl_PrimitiveID for decomposed quads
+- util/vbuf: skip zero-count multidraw subdraws cleanly
+- util/vbuf: release all upload buffers rolled over during draw
+- glsl/nir: Initialize xfb_buffer from varyings[0] when linking XFB
+- dzn: Close Win32 handle opened by name in dzn_device_memory_create
+- dzn: Clamp descriptor copy count to remaining descriptorCount
+- dzn: Fix meta blit FS hash table insertion
+- dzn: Require attachment support for input attachment image usage
+- dzn: Fix extended-usage format queries and MSAA image creation
+
+jhrhaoyunqi (1):
+
+- aco: disable strict aliasing
+
+rajaryan1492007 (1):
+
+- lavapipe: map MEMORY_PLANE_*_BIT_EXT aspects to image planes
+
+sung (5):
+
+- llvmpipe: don't use the linear sampler for views starting above level 0
+- mesa: pass one level for multisample textures to TestProxyTexImage
+- st/mesa: don't pass too many levels to can_create_resource
+- glthread: initialize MatrixMode to GL_MODELVIEW
+- vulkan/frame_pacer: use the time any queue is busy as the frame time
+
+tobias (2):
+
+- aco: initialize Program::debug.func and debug.private_data
+- intel/elk: Don't emit jumps that do not fit in 16 bits
