@@ -784,6 +784,7 @@ a7xx_base = GPUProps(
         has_separate_chroma_filter = True,
         has_sample_locations = True,
         has_lpac = True,
+        has_bv = True,
         has_getfiberid = True,
         has_movs = True,
         has_dp2acc = True,
@@ -1105,7 +1106,7 @@ add_gpus([
         GPUId(chip_id=0xffff07010000, name="FD710"), # Default no-speedbin fallback
     ], A6xxGPUInfo(
         CHIP.A7XX,
-        [a7xx_base, a7xx_gen1],
+        [a7xx_base, a7xx_gen1, GPUProps(has_bv = False)],
         gmem_size = 512 * 1024,
         num_ccu = 1,
         tile_align_w = 64,
@@ -1125,7 +1126,7 @@ add_gpus([
         GPUId(chip_id=0xffff43020000, name="FD720"), # Default no-speedbin fallback
     ], A6xxGPUInfo(
         CHIP.A7XX,
-        [a7xx_base, a7xx_gen1],
+        [a7xx_base, a7xx_gen1, GPUProps(has_bv = False)],
         gmem_size = 1024 * 1024,
         num_ccu = 2,
         tile_align_w = 64,
@@ -1145,7 +1146,7 @@ add_gpus([
         GPUId(chip_id=0xffff43020100, name="Adreno (TM) 722"),
     ], A6xxGPUInfo(
         CHIP.A7XX,
-        [a7xx_base, a7xx_gen1],
+        [a7xx_base, a7xx_gen1, GPUProps(has_bv = False)],
         gmem_size = 1024 * 1024,
         num_ccu = 2,
         tile_align_w = 64,

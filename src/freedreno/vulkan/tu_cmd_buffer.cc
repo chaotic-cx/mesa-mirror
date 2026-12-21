@@ -2582,7 +2582,7 @@ tu_init_bin_preamble(struct tu_device *device)
 
    device->bin_preamble_entry = tu_cs_end_sub_stream(&device->sub_cs, &preamble_cs);
 
-   if (device->physical_device->info->chip >= 7) {
+   if (device->physical_device->info->props.has_bv) {
       result = tu_cs_begin_sub_stream(&device->sub_cs, 256, &preamble_cs);
       if (result != VK_SUCCESS)
          return vk_startup_errorf(device->instance, result, "bin restore");
@@ -2720,7 +2720,7 @@ tu_init_hw(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
                                         sizeof(uint32_t)) |
                   CP_SET_AMBLE_2_TYPE(BIN_PREAMBLE_AMBLE_TYPE));
 
-   if (CHIP >= A7XX) {
+   if (phys_dev->info->props.has_bv) {
       tu7_thread_control(cs, CP_SET_THREAD_BV);
 
       tu_cs_emit_pkt7(cs, CP_SET_AMBLE, 3);
@@ -2729,7 +2729,9 @@ tu_init_hw(struct tu_cmd_buffer *cmd, struct tu_cs *cs)
       tu_cs_emit(cs, CP_SET_AMBLE_2_DWORDS(cmd->device->bin_preamble_bv_entry.size /
                                            sizeof(uint32_t)) |
                      CP_SET_AMBLE_2_TYPE(BIN_PREAMBLE_AMBLE_TYPE));
+   }
 
+   if (CHIP >= A7XX) {
       tu7_thread_control(cs, CP_SET_THREAD_BOTH);
 
       tu7_set_pred_mask(cs, (1u << TU_PREDICATE_VTX_STATS_RUNNING) |

@@ -225,6 +225,9 @@ struct fd_dev_info {
 
       bool has_lpac;
 
+      /* Separate bin visibility pipe for concurrent binning. */
+      bool has_bv;
+
       /* True if getfiberid, getlast.w8, brcst.active, and quad_shuffle
        * instructions are supported which are necessary to support
        * subgroup quad and arithmetic operations.
