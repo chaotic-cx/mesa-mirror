@@ -362,7 +362,7 @@ propagate_backwards(jay_function *f)
 
       /* Fold UGPR->{GPR, FLAG} and UFLAG->FLAG copies coming out of NIR. */
       if (use->type ==
-             (flag ? JAY_TYPE_U1 : canonicalize_for_bit_compare(I->type)) &&
+             (flag ? JAY_TYPE_U1 : jay_type_rebase(I->type, JAY_TYPE_U)) &&
           I->op != JAY_OPCODE_PHI_DST &&
           jay_is_null(I->cond_flag) &&
           !I->predication && !use->predication &&
