@@ -497,6 +497,10 @@ static void
 nvk_lower_nir_late(struct nvk_device *dev, nir_shader *nir,
                    const struct nak_mesh_key *mesh_key)
 {
+   const struct nvk_physical_device *pdev = nvk_device_physical(dev);
+
+   NIR_PASS(_, nir, nvk_nir_lower_sysvals, pdev, mesh_key);
+
    if (mesa_shader_stage_uses_workgroup(nir->info.stage)) {
       if (nir->info.stage == MESA_SHADER_TASK)
          NIR_PASS(_, nir, nvk_nir_lower_task_shader);
