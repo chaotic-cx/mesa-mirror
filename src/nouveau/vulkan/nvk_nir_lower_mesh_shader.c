@@ -69,14 +69,14 @@ lower_set_vertex_and_primitive_count_intrin(nir_builder *b,
 }
 
 bool
-nvk_nir_lower_mesh_shader(nir_shader *nir, VkShaderCreateFlagsEXT shader_flags)
+nvk_nir_lower_mesh_shader(nir_shader *nir, const struct nak_mesh_key *mesh_key)
 {
    if (nir->info.stage != MESA_SHADER_MESH)
       return false;
 
    bool progress = false;
 
-   if ((shader_flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT) == 0)
+   if (mesh_key->has_task_shader)
       progress |= nvk_nir_lower_common_task_payload(nir);
 
    progress |= nir_shader_intrinsics_pass(

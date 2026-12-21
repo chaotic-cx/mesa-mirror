@@ -494,13 +494,14 @@ nvk_lower_nir(struct nvk_device *dev, nir_shader *nir,
 }
 
 static void
-nvk_lower_nir_late(nir_shader *nir, VkShaderCreateFlagsEXT shader_flags)
+nvk_lower_nir_late(struct nvk_device *dev, nir_shader *nir,
+                   const struct nak_mesh_key *mesh_key)
 {
    if (mesa_shader_stage_uses_workgroup(nir->info.stage)) {
       if (nir->info.stage == MESA_SHADER_TASK)
          NIR_PASS(_, nir, nvk_nir_lower_task_shader);
       else if (nir->info.stage == MESA_SHADER_MESH)
-         NIR_PASS(_, nir, nvk_nir_lower_mesh_shader, shader_flags);
+         NIR_PASS(_, nir, nvk_nir_lower_mesh_shader, mesh_key);
 
       if (nir->info.zero_initialize_shared_memory && nir->info.shared_size > 0) {
          uint32_t alignment;
@@ -1149,15 +1150,6 @@ nvk_compile_shader(struct nvk_device *dev,
                   cbuf_map);
    }
 
-   nvk_lower_nir_late(nir, info->flags);
-   shader->cbuf_map = *cbuf_map;
-
-   struct nak_fs_key fs_key_tmp, *fs_key = NULL;
-   if (nir->info.stage == MESA_SHADER_FRAGMENT) {
-      nvk_populate_fs_key(&fs_key_tmp, state);
-      fs_key = &fs_key_tmp;
-   }
-
    struct nak_mesh_key mesh_key_tmp, *mesh_key = NULL;
    if (nir->info.stage == MESA_SHADER_MESH) {
       mesh_key_tmp = (struct nak_mesh_key) {
@@ -1165,6 +1157,15 @@ nvk_compile_shader(struct nvk_device *dev,
             !(info->flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT),
       };
       mesh_key = &mesh_key_tmp;
+   }
+
+   nvk_lower_nir_late(dev, nir, mesh_key);
+   shader->cbuf_map = *cbuf_map;
+
+   struct nak_fs_key fs_key_tmp, *fs_key = NULL;
+   if (nir->info.stage == MESA_SHADER_FRAGMENT) {
+      nvk_populate_fs_key(&fs_key_tmp, state);
+      fs_key = &fs_key_tmp;
    }
 
    result = nvk_compile_nir(dev, nir, info->internal_flags, info->robustness,
