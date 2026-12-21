@@ -383,6 +383,8 @@ static const struct {
    { "add (8) r0:d r1.10<4;4,2>:d r2:d", SAME_ERROR, { .ge = 200 } },
    { "add (8) r0:d r1:d r2.10<4;4,2>:d", SAME_ERROR, { .ge = 200 } },
 
+   { "mov (16) r0:ud r[a0.6]<1;1,0>:ud", VALID },
+
 
    { "add (8) r0<2>.:d r1<4;4,1>.x:d r2<4;4,1>.x:d {Align16}",
      "In Align16 mode, destination horizontal stride must be 1.", { .eq = 90 }
