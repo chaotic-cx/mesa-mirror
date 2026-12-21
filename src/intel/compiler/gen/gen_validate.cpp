@@ -1038,7 +1038,6 @@ private:
             continue;
 
          const unsigned element_size = gen_type_size_bytes(inst->src[i].type);
-         const unsigned subreg = inst->src[i].subnr;
          const unsigned vstride = inst->src[i].region.vstride;
          const unsigned width = inst->src[i].region.width;
          const unsigned hstride = inst->src[i].region.hstride;
@@ -1068,8 +1067,9 @@ private:
             }
          }
 
-         if (inst->src[i].file == GEN_GRF) {
-            unsigned rowbase = subreg;
+         /* For indirect sources, subnr selects an address register. */
+         if (inst->src[i].file == GEN_GRF && !inst->src[i].indirect) {
+            unsigned rowbase = inst->src[i].subnr;
 
             for (unsigned y = 0; y < inst->exec_size / MAX2(width, 1u); y++) {
                bool spans_grfs = false;
