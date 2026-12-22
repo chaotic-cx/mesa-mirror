@@ -404,7 +404,7 @@
         "description": "nvk: Re-emit viewports/scissors when counts change",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "1e3e85056b9a830241a4fef4e76b1d241cd13e21",
         "notes": null
