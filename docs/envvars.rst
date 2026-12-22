@@ -445,6 +445,12 @@ Core Mesa environment variables
       * - ``ctxroll``
         - Context rolls
         - ``RADV``
+      * - ``gamma``
+        - Dump of the RADV internal BVH and ray history format
+        - ``RADV``
+      * - ``ranges``
+        - Accumulate u_trace tracepoint range durations over multiple frames
+        - ``RADV``
       * - ``rdp``
         - Radeon Developer Panel connection. Implicitly enables ``rgp``.
         - ``RADV``
@@ -1536,6 +1542,8 @@ RADV driver environment variables
       enable LLVM compiler backend. Only available in debug builds.
    ``allbos``
       force all allocated buffers to be referenced in submissions
+   ``blitinfo``
+      print information about compute shader based meta blits
    ``bo_history``
       dump the BO history to /tmp/radv_bo_history.log after each BO operations
    ``checkir``
@@ -1560,6 +1568,9 @@ RADV driver environment variables
       show GPU-related information
    ``metashaders``
       dump internal meta shaders
+   ``nirdebuginfo``
+      annotate NIR with source locations from the SPIR-V debug information, and
+      dump that annotated source instead of regular NIR when dumping shaders
    ``noatocdithering``
       disable dithering for alpha to coverage
    ``nobinning``
@@ -1570,6 +1581,8 @@ RADV driver environment variables
       disable Delta Color Compression (DCC) on images
    ``nodisplaydcc``
       disable Delta Color Compression (DCC) on displayable images
+   ``nodma``
+      don't use a private SDMA queue for PRIME blits on GFX9+
    ``noeso``
       disable VK_EXT_shader_object
    ``nofastclears``
@@ -1866,6 +1879,20 @@ RADV driver environment variables
 
    decrease the resolution used for dumping the ray history resolution when capturing
    RRA traces. This allows for dumping every Nth invocation along each dispatch dimension.
+
+.. envvar:: RADV_RRA_TRACE_COPY_AFTER_BUILD
+
+   copy acceleration structures to a separate buffer after each build when
+   capturing RRA traces (enabled by default).
+
+.. envvar:: RADV_BVH_STATS_FILE
+
+   write statistics about every built acceleration structure as CSV to the given file
+
+.. envvar:: RADV_PRINTF_BUFFER_SIZE
+
+   size in bytes of the buffer used for shader printf output (default value is
+   0, which disables shader printf)
 
 .. envvar:: RADV_PROFILE_PSTATE
 
