@@ -34,19 +34,25 @@
 #include <stdarg.h>
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <inttypes.h>
 #include "appledri.h"
 #include "apple_glx.h"
 #include "apple_glx_context.h"
 #include "apple_cgl.h"
+#include "xpcommon.h"
 
-static bool initialized = false;
+/* __glXInitialize() creates the display state without a lock, so several threads can run apple_init_glx() for their
+ * first use of GLX at once.  init_lock makes the one-time setup run once.  It is released before any Xlib call.
+ */
+static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
+static atomic_bool initialized = false;
 static int dri_event_base = 0;
 
 int
 apple_get_dri_event_base(void)
 {
-   if (!initialized) {
+   if (!atomic_load_explicit(&initialized, memory_order_acquire)) {
       fprintf(stderr,
               "error: dri_event_base called before apple_init_glx!\n");
       abort();
@@ -102,21 +108,6 @@ apple_glx_os_workarounds_enabled(void)
    return os_workarounds_enabled;
 }
 
-xp_client_id
-apple_glx_get_client_id(void)
-{
-   static xp_client_id id;
-
-   if (0 == id) {
-      if ((XP_Success != xp_init(XP_IN_BACKGROUND)) ||
-          (Success != xp_get_client_id(&id))) {
-         return 0;
-      }
-   }
-
-   return id;
-}
-
 /* Return true if an error occurred. */
 bool
 apple_init_glx(Display * dpy)
@@ -130,21 +121,26 @@ apple_init_glx(Display * dpy)
    if (!XAppleDRIQueryVersion(dpy, &major, &minor, &patch))
       return true;
 
-   if (initialized)
-      return false;
+   if (!atomic_load_explicit(&initialized, memory_order_acquire)) {
+      pthread_mutex_lock(&init_lock);
 
-   apple_glx_log_init();
+      if (!atomic_load_explicit(&initialized, memory_order_relaxed)) {
+         apple_glx_log_init();
 
-   apple_glx_log_info("Initializing libGL.");
+         apple_glx_log_info("Initializing libGL.");
 
-   apple_cgl_init();
-   (void) apple_glx_get_client_id();
+         apple_cgl_init();
+         (void) apple_xp_client_id();
 
-   XAppleDRISetSurfaceNotifyHandler(surface_notify_handler);
+         XAppleDRISetSurfaceNotifyHandler(surface_notify_handler);
 
-   /* This should really be per display. */
-   dri_event_base = eventBase;
-   initialized = true;
+         /* This should really be per display. */
+         dri_event_base = eventBase;
+         atomic_store_explicit(&initialized, true, memory_order_release);
+      }
+
+      pthread_mutex_unlock(&init_lock);
+   }
 
    return false;
 }

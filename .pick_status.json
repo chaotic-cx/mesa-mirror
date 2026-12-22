@@ -934,7 +934,7 @@
         "description": "glx/apple: Run xp_init once, from one thread at a time",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "1f1928db001527c3dcf1d78d6a5d2ef8f519327b",
         "notes": null

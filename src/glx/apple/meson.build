@@ -28,6 +28,8 @@ files_libappleglx = files(
   'apple_xgl_api_stereo.c',
   'apple_xgl_api_viewport.c',
   'glx_empty.c',
+  'xpcommon.c',
+  'xpcommon.h',
 )
 
 dep_xplugin = null_dep
