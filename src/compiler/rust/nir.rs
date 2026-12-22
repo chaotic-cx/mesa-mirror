@@ -128,6 +128,12 @@ impl nir_def {
     pub fn all_uses_are_fsat(&self) -> bool {
         unsafe { nir_def_all_uses_are_fsat(self as *const _) }
     }
+
+    pub fn only_used_by_instr(&self, instr: &nir_instr) -> bool {
+        unsafe {
+            nir_def_only_used_by_instr(self as *const _, instr as *const _)
+        }
+    }
 }
 
 pub trait AsDef {
