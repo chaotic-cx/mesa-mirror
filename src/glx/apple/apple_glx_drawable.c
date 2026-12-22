@@ -82,25 +82,6 @@ unlock_drawables_list(void)
    }
 }
 
-struct apple_glx_drawable *
-apple_glx_find_drawable(Display * dpy, GLXDrawable drawable)
-{
-   struct apple_glx_drawable *i, *agd = NULL;
-
-   lock_drawables_list();
-
-   for (i = drawables_list; i; i = i->next) {
-      if (i->drawable == drawable) {
-         agd = i;
-         break;
-      }
-   }
-
-   unlock_drawables_list();
-
-   return agd;
-}
-
 static void
 drawable_lock(struct apple_glx_drawable *agd)
 {

@@ -156,10 +156,6 @@ struct apple_glx_drawable
 
 struct apple_glx_context;
 
-/* May return NULL if not found */
-struct apple_glx_drawable *apple_glx_find_drawable(Display * dpy,
-                                                   GLXDrawable drawable);
-
 /* Returns true on error and locks the agd result with a reference. */
 bool apple_glx_drawable_create(Display * dpy,
                                int screen,
