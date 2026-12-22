@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <pthread.h>
 
 #include <GL/gl.h>
 
@@ -32,10 +33,7 @@
 struct _glapi_table * __ogl_framework_api = NULL;
 struct _glapi_table * __applegl_api = NULL;
 
-static void _apple_glapi_create_table(void) {
-    if (__applegl_api)
-        return;
-
+static void create_table_once(void) {
     __ogl_framework_api = _glapi_create_table_from_handle(apple_cgl_get_dl_handle(), "gl");
     assert(__ogl_framework_api);
 
@@ -48,6 +46,12 @@ static void _apple_glapi_create_table(void) {
     _glapi_table_patch(__applegl_api, "CopyPixels", __applegl_glCopyPixels);
     _glapi_table_patch(__applegl_api, "DrawBuffers", __applegl_glDrawBuffer);
     _glapi_table_patch(__applegl_api, "Viewport", __applegl_glViewport);
+}
+
+static void _apple_glapi_create_table(void) {
+    static pthread_once_t table_once = PTHREAD_ONCE_INIT;
+
+    pthread_once(&table_once, create_table_once);
 }
 
 void apple_mesa_glapi_set_dispatch(void) {
