@@ -243,6 +243,12 @@ lower_alu_instr_width(nir_builder *b, nir_instr *instr, void *_data)
        */
       return NULL;
 
+   case nir_op_fnormalize2_etna:
+   case nir_op_fnormalize3_etna:
+   case nir_op_fnormalize4_etna:
+      /* Every channel of the result reads all channels of the source. */
+      return NULL;
+
    case nir_op_pack_half_2x16: {
       if (!b->shader->options->lower_pack_half_2x16)
          return NULL;

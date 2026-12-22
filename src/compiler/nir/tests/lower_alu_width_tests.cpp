@@ -53,4 +53,13 @@ TEST_F(nir_lower_alu_width_test, fdot_order)
    EXPECT_EQ(nir_src_as_float(store->src[1]), 2.5521177519070385e+38);
 }
 
+TEST_F(nir_lower_alu_width_test, fnormalize_etna_kept)
+{
+   nir_fnormalize2_etna(b, nir_imm_vec2(b, 1.0, 2.0));
+   nir_fnormalize3_etna(b, nir_imm_vec3(b, 1.0, 2.0, 3.0));
+   nir_fnormalize4_etna(b, nir_imm_vec4(b, 1.0, 2.0, 3.0, 4.0));
+
+   EXPECT_FALSE(nir_lower_alu_width(b->shader, NULL, NULL));
+}
+
 }

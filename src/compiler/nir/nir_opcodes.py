@@ -1443,6 +1443,35 @@ dst = (base & ~mask) | ((insert << offset) & mask);
 opcode("lea_etna", 0, tuint32, [0, 0, 0], [tuint32, tuint32, tuint32], False,
        "", "src0 + (src1 << (src2 & 31))")
 
+# Etnaviv-specific normalize, with the semantics of OpenCL normalize().
+# The hardware sequence (norm_dp, rsq, norm_mul) avoids the overflow
+# and underflow issues of dot(v, v) in fp32.
+#
+# A zero vector produces a zero vector. Infinite components are treated
+# as 1 or -1, and all other components as zero.
+#
+# The expression reads four components. NIR passes 0 for components
+# that are not part of the opcode.
+for n in range(2, 5):
+   unop_horiz(f"fnormalize{n}_etna", n, tfloat32, n, tfloat32, """
+double v[] = {src0.x, src0.y, src0.z, src0.w};
+double len2 = 0.0;
+for (unsigned i = 0; i < 4; i++)
+   len2 += v[i] * v[i];
+if (isinf(len2)) {
+   len2 = 0.0;
+   for (unsigned i = 0; i < 4; i++) {
+      v[i] = copysign(isinf(v[i]) ? 1.0 : 0.0, v[i]);
+      len2 += v[i] * v[i];
+   }
+}
+double scale = len2 == 0.0 ? 1.0 : 1.0 / sqrt(len2);
+dst.x = v[0] * scale;
+dst.y = v[1] * scale;
+dst.z = v[2] * scale;
+dst.w = v[3] * scale;
+""")
+
 quadop_horiz("vec4", 4, 1, 1, 1, 1, """
 dst.x = src0.x;
 dst.y = src1.x;
