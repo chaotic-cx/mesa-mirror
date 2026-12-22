@@ -384,20 +384,19 @@ lower_cmat_load_store(nir_builder *b, nir_intrinsic_instr *intrin,
       (desc.use != GLSL_CMAT_USE_B);
 
    if (memory_layout_matches_register_layout) {
-      /* In the row-major arrangement, data is loaded a dword at a time
-       * instead of a single element at a time. For this reason the stride is
-       * divided by the packing factor.
+      /* Memory has the same layout as the packed slice, so data is accessed
+       * a dword at a time instead of a single element at a time.  Divide
+       * the stride by the packing factor to convert to packed-dword units.
        */
       i_stride = nir_udiv_imm(b, stride, info->packing_factor);
    } else {
-      /* In the column-major arrangement, data is loaded a single element at a
-       * time. Because the data elements are transposed, the step direction
-       * that moves a single (packed) element in the row-major arrangement has
-       * to explicitly step over the packing factor count of elements. For
-       * this reason the stride is multiplied by the packing factor.
+      /* Memory is transposed relative to the packed slice, so data is
+       * accessed a single element at a time.  Stepping between packed
+       * dwords along the stride direction skips over packing_factor
+       * elements, so multiply the stride by the packing factor.
        *
-       * NOTE: The unscaled stride is also still needed when stepping from one
-       * packed element to the next. This occurs in the for-j loop below.
+       * NOTE: The unscaled stride is also still needed when stepping between
+       * elements within a packed dword in the for-j loop below.
        */
       i_stride = nir_imul_imm(b, stride, info->packing_factor);
    }
