@@ -175,6 +175,7 @@ static const struct debug_control radv_queue_disable_options[] = {
    {"venc", RADV_QUEUE_DISABLE_VIDEO_ENC},
    {"transfer", RADV_QUEUE_DISABLE_TRANSFER},
    {"sparse", RADV_QUEUE_DISABLE_SPARSE},
+   {NULL, 0},
 };
 // clang-format on
 
