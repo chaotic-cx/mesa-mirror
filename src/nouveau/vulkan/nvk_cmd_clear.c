@@ -156,6 +156,7 @@ nvk_CmdClearAttachments(VkCommandBuffer commandBuffer,
 {
    VK_FROM_HANDLE(nvk_cmd_buffer, cmd, commandBuffer);
    const struct vk_dynamic_graphics_state *dyn = &cmd->vk.dynamic_graphics_state;
+   const struct nvk_rendering_state *render = &cmd->state.gfx.render;
 
    struct nv_push *p = nvk_cmd_buffer_push(cmd, 4 + attachmentCount * 4);
 
@@ -177,13 +178,15 @@ nvk_CmdClearAttachments(VkCommandBuffer commandBuffer,
 
    bool clear_depth = false, clear_stencil = false;
    for (uint32_t i = 0; i < attachmentCount; i++) {
-      if (pAttachments[i].aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      if (pAttachments[i].aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT &&
+          render->depth_att.vk_format != VK_FORMAT_UNDEFINED) {
          P_IMMD(p, NV9097, SET_Z_CLEAR_VALUE,
                 fui(pAttachments[i].clearValue.depthStencil.depth));
          clear_depth = true;
       }
 
-      if (pAttachments[i].aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) {
+      if (pAttachments[i].aspectMask & VK_IMAGE_ASPECT_STENCIL_BIT &&
+          render->stencil_att.vk_format != VK_FORMAT_UNDEFINED) {
          P_IMMD(p, NV9097, SET_STENCIL_CLEAR_VALUE,
                 pAttachments[i].clearValue.depthStencil.stencil & 0xff);
          clear_stencil = true;
