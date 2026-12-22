@@ -77,13 +77,8 @@ try_coalesce(nir_builder *b, nir_def *reg, nir_alu_instr *vec,
    /* If we are going to do a reswizzle, then the vecN operation must be the
     * only use of the source value.
     */
-   nir_foreach_use_including_if(src, vec->src[start_idx].src.ssa) {
-      if (nir_src_is_if(src))
-         return 0;
-
-      if (nir_src_use_instr(src) != &vec->instr)
-         return 0;
-   }
+   if (!nir_def_only_used_by_instr(vec->src[start_idx].src.ssa, &vec->instr))
+      return 0;
 
    nir_alu_instr *src_alu = nir_src_as_alu(vec->src[start_idx].src);
    if (!src_alu)
