@@ -1107,11 +1107,7 @@ lower_alu(struct etna_compile *c, nir_alu_instr *alu)
       nir_def *ssa = alu->src[i].src.ssa;
 
       /* check that vecN instruction is only user of this */
-      bool need_mov = false;
-      nir_foreach_use_including_if(use_src, ssa) {
-         if (nir_src_is_if(use_src) || nir_src_use_instr(use_src) != &alu->instr)
-            need_mov = true;
-      }
+      bool need_mov = !nir_def_only_used_by_instr(ssa, &alu->instr);
 
       nir_instr *instr = nir_def_instr(ssa);
       switch (instr->type) {
