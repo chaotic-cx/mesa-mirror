@@ -372,7 +372,7 @@ radv_parse_vrs_rates(const char *str)
 static const char *
 radv_get_force_vrs_config_file(void)
 {
-   return os_get_option("RADV_FORCE_VRS_CONFIG_FILE");
+   return os_get_option_secure("RADV_FORCE_VRS_CONFIG_FILE");
 }
 
 static enum radv_force_vrs
@@ -1613,11 +1613,10 @@ radv_CreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCr
     * RADV_FORCE_VRS is mainly for testing.
     */
    if (pdev->info.gfx_level >= GFX10_3) {
-      if (pdev->info.gfx_level == GFX10_3 && !pdev->info.has_dedicated_vram &&
-          os_get_option("RADV_FORCE_VRS_CONFIG_FILE")) {
-         const char *file = radv_get_force_vrs_config_file();
+      const char *vrs_config_file = radv_get_force_vrs_config_file();
 
-         device->force_vrs = radv_parse_force_vrs_config_file(file);
+      if (pdev->info.gfx_level == GFX10_3 && !pdev->info.has_dedicated_vram && vrs_config_file) {
+         device->force_vrs = radv_parse_force_vrs_config_file(vrs_config_file);
 
          if (radv_device_init_notifier(device)) {
             device->force_vrs_enabled = true;

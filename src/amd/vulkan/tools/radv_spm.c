@@ -95,7 +95,7 @@ radv_spm_init(struct radv_device *device)
    }
 
    /* Optional user config: RADV_SPM_COUNTERS_CONFIG=/path/to/file. */
-   const char *config_path = getenv("RADV_SPM_COUNTERS_CONFIG");
+   const char *config_path = os_get_option_secure("RADV_SPM_COUNTERS_CONFIG");
    if (config_path && config_path[0]) {
       if (!ac_spm_user_config_load(config_path, pc, &device->spm_user_config))
          return false;

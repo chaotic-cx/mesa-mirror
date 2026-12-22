@@ -857,6 +857,7 @@ static char *
 radv_create_dump_dir()
 {
 #ifndef _WIN32
+   const char *home = os_get_option_secure("HOME");
    char dump_dir[256], buf_time[128];
    struct tm *timep, result;
    time_t raw_time;
@@ -865,7 +866,7 @@ radv_create_dump_dir()
    timep = os_localtime(&raw_time, &result);
    strftime(buf_time, sizeof(buf_time), "%Y.%m.%d_%H.%M.%S", timep);
 
-   snprintf(dump_dir, sizeof(dump_dir), "%s/" RADV_DUMP_DIR "_%d_%s", debug_get_option("HOME", "."), getpid(),
+   snprintf(dump_dir, sizeof(dump_dir), "%s/" RADV_DUMP_DIR "_%d_%s", home ? home : ".", getpid(),
             buf_time);
    if (mkdir(dump_dir, 0774) && errno != EEXIST) {
       fprintf(stderr, "radv: can't create directory '%s' (%i).\n", dump_dir, errno);
