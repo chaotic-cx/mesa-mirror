@@ -4,6 +4,8 @@
  */
 #include "util/macros.h"
 
+#include <stdbool.h>
+
 #ifndef U_OVERFLOW_H
 #define U_OVERFLOW_H
 
