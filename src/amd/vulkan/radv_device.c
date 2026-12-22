@@ -52,7 +52,7 @@
 static bool
 radv_trap_handler_enabled()
 {
-   return !!os_get_option("RADV_TRAP_HANDLER");
+   return debug_get_bool_option("RADV_TRAP_HANDLER", false);
 }
 
 VKAPI_ATTR VkResult VKAPI_CALL
