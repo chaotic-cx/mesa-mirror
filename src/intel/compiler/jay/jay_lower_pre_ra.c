@@ -229,8 +229,12 @@ lower_immediates(jay_builder *b, jay_inst *I, struct hash_table_u64 *constants)
             allowed = s < 2;
          }
 
-         /* RA expects real register sources for pack */
-         allowed &= (I->op != JAY_OPCODE_PACK);
+         /* RA expects real register sources for pack/unpack.  GPR cases are
+          * handled by lower_packing().
+          */
+         if (I->op == JAY_OPCODE_PACK || I->op == JAY_OPCODE_UNPACK) {
+            allowed = I->dst.file == GPR;
+         }
 
          if (!allowed) {
             I->src[s] = lower_imm_to_ugpr(b, I, s, constants);
@@ -325,6 +329,73 @@ lower_send_desc_address_registers(jay_builder *b, jay_inst *I)
    }
 }
 
+/*
+ * Add any necessary MOVs for PACK and UNPACK sources so that when 16-bit
+ * lowering happens (after partitioning and spilling), no new defs need to
+ * be allocated.
+ */
+static void
+lower_packing(jay_function *f)
+{
+   /* Map each UNPACK output to its 32-bit source and half:
+    *
+    *    r1:r2 = unpack.u16 r0   -->   r1 = {r0, 0}, r2 = {r0, 1}
+    */
+   uint64_t *unpack_alias = calloc(f->ssa_alloc, sizeof(*unpack_alias));
+
+   jay_foreach_inst_in_func(f, block, I) {
+      if (I->op == JAY_OPCODE_UNPACK) {
+         if (I->src[0].file != I->dst.file) {
+            jay_builder b = jay_init_builder(f, jay_before_inst(I));
+            jay_def def = jay_alloc_def(&b, I->dst.file, 32, 1);
+            jay_MOV(&b, def, I->src[0]);
+            jay_replace_src(&I->src[0], def);
+         }
+
+         uint32_t src_idx = jay_index(I->src[0]);
+         jay_foreach_comp(I->dst, c) {
+            unpack_alias[jay_channel(I->dst, c)] =
+               ((uint64_t) src_idx << 1) | c;
+         }
+      } else if (I->op == JAY_OPCODE_PACK) {
+         assert(I->dst.file == GPR || I->dst.file == UGPR ||
+                I->dst.file == FLAG);
+         jay_builder b = jay_init_builder(f, jay_before_inst(I));
+         enum jay_file src_file = I->uniform ? UGPR : GPR;
+
+         if (I->src[0].file != src_file || I->src[1].file != src_file) {
+            for (unsigned s = 0; s < 2; ++s) {
+               if (I->src[s].file != src_file) {
+                  jay_def def = jay_alloc_def(&b, src_file, 16, 1);
+                  jay_MOV(&b, def, I->src[s])->type = JAY_TYPE_U16;
+                  jay_replace_src(&I->src[s], def);
+               }
+            }
+         } else {
+            /* Both sources are pre-existing defs in src_file.  Split
+             * duplicates so 16-bit lowering can form a valid collect:
+             *
+             *    r5 = pack.u32 r1, r1   -->   r6 = mov.u16 r1
+             *                                 r5 = pack.u32 r1, r6
+             *
+             * Distinct UNPACKs of the same 32-bit half will also be remapped
+             * to the same SSA index by 16-bit lowering, so split those too.
+             */
+            uint32_t s0 = jay_index(I->src[0]);
+            uint32_t s1 = jay_index(I->src[1]);
+            if (s0 == s1 ||
+                (unpack_alias[s0] && unpack_alias[s0] == unpack_alias[s1])) {
+               jay_def copy = jay_alloc_def(&b, src_file, 16, 1);
+               jay_MOV(&b, copy, I->src[1])->type = JAY_TYPE_U16;
+               jay_replace_src(&I->src[1], copy);
+            }
+         }
+      }
+   }
+
+   free(unpack_alias);
+}
+
 void
 jay_lower_pre_ra(jay_shader *s)
 {
@@ -340,6 +411,7 @@ jay_lower_pre_ra(jay_shader *s)
 
       struct u_sparse_bitset phi_srcs;
       u_sparse_bitset_init(&phi_srcs, f->ssa_alloc, NULL);
+      bool needs_lower_packing = false;
 
       jay_foreach_block(f, block) {
          if (f->prioritize_pressure) {
@@ -375,9 +447,16 @@ jay_lower_pre_ra(jay_shader *s)
             b.cursor = f->prioritize_pressure ? jay_before_inst(I) :
                                                 jay_before_function(f);
             lower_immediates(&b, I, constants);
+            needs_lower_packing |=
+               I->op == JAY_OPCODE_PACK ||
+               (I->op == JAY_OPCODE_UNPACK && I->src[0].file != I->dst.file);
          }
 
          lower_repeated_phi_srcs(f, block, &phi_srcs);
+      }
+
+      if (needs_lower_packing) {
+         lower_packing(f);
       }
 
       u_sparse_bitset_free(&phi_srcs);

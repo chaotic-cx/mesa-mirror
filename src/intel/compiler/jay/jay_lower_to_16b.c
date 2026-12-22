@@ -72,6 +72,7 @@ pass(jay_function *f)
       }
 
       if (I->op == JAY_OPCODE_UNPACK) {
+         assert(I->src[0].file == I->dst.file);
          remap[jay_channel(I->dst, 0)] = jay_channel(I->src[0], 0);
          remap[jay_channel(I->dst, 1)] = jay_channel(I->src[0], 1);
          jay_remove_instruction(I);
@@ -102,19 +103,11 @@ pass(jay_function *f)
          jay_set_phi_src_index(clone, jay_phi_src_index(clone) + 1);
          jay_builder_insert(&b, clone);
       } else if (I->op == JAY_OPCODE_PACK) {
+         enum jay_file src_file = I->uniform ? UGPR : GPR;
+         assert(I->src[0].file == src_file && I->src[1].file == src_file);
+         assert(!jay_defs_equivalent(I->src[0], I->src[1]));
+
          b.cursor = jay_before_inst(I);
-
-         if (I->dst.file == GPR) {
-            I->src[0] = jay_as_gpr(&b, I->src[0]);
-            I->src[1] = jay_as_gpr(&b, I->src[1]);
-         }
-
-         if (jay_defs_equivalent(I->src[0], I->src[1])) {
-            jay_def copy = jay_alloc_def(&b, I->src[0].file, 16, 1);
-            jay_MOV(&b, copy, I->src[1])->type = JAY_TYPE_U16;
-            I->src[1] = copy;
-         }
-
          I->op = JAY_OPCODE_MOV;
          I->src[0] = jay_collect_two(&b, I->src[0], I->src[1]);
          jay_shrink_isa_sources(I, 1);

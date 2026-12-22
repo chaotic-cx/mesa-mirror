@@ -224,6 +224,12 @@ propagate_forwards(jay_function *f)
             continue;
 
          if (def->op == JAY_OPCODE_MOV) {
+            /* 16-bit lowering aliases UNPACK outputs directly onto its source
+             * halves, so the source must stay an SSA register in dst.file.
+             */
+            if (I->op == JAY_OPCODE_UNPACK && def->src[0].file != I->dst.file)
+               continue;
+
             /* Default values must have the same file as their dest, do not
              * propagate invalid there.
              *
