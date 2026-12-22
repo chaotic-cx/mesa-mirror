@@ -34,12 +34,9 @@
 #include <GL/gl.h>
 #include <X11/Xlib.h>
 
-#define XP_NO_X_HEADERS
-#include <Xplugin.h>
-
 #include "apple_glx_log.h"
+#include "xpcommon.h"
 
-xp_client_id apple_glx_get_client_id(void);
 bool apple_glx_os_workarounds_enabled(void);
 bool apple_init_glx(Display * dpy);
 void apple_glx_swap_buffers(Display * dpy, void *ptr);

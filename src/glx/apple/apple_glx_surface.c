@@ -85,7 +85,7 @@ apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj 
       if (!apple_glx_os_workarounds_enabled())
          return;
 
-      cid = apple_glx_get_client_id();
+      cid = apple_xp_client_id();
       if (cid == 0)
          return;
 
@@ -203,7 +203,7 @@ create_surface(Display * dpy, int screen, struct apple_glx_drawable *d)
    unsigned int uid;
    xp_client_id id;
 
-   id = apple_glx_get_client_id();
+   id = apple_xp_client_id();
    if (0 == id)
       return true;
 
