@@ -414,7 +414,7 @@
         "description": "vulkan: Remove blit src_region_size > 0 assert",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "cda469428da584a73413eba6140d8e08a7a5ebbb",
         "notes": null
