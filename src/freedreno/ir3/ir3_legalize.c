@@ -1090,7 +1090,7 @@ remove_unused_block(struct ir3_block *old_target)
    }
 }
 
-static bool
+static void
 retarget_jump(struct ir3_instruction *instr, struct ir3_block *new_target)
 {
    struct ir3_block *old_target = instr->cat0.target;
@@ -1111,13 +1111,6 @@ retarget_jump(struct ir3_instruction *instr, struct ir3_block *new_target)
    ir3_block_remove_predecessor(old_target, cur_block);
 
    instr->cat0.target = new_target;
-
-   if (old_target->predecessors_count == 0) {
-      remove_unused_block(old_target);
-      return true;
-   }
-
-   return false;
 }
 
 static bool
@@ -1158,12 +1151,7 @@ opt_jump(struct ir3 *ir)
          struct ir3_block *tblock = resolve_dest_block(instr->cat0.target);
          if (tblock != instr->cat0.target) {
             progress = true;
-
-            /* Exit early if we deleted a block to avoid iterator
-             * weirdness/assert fails
-             */
-            if (retarget_jump(instr, tblock))
-               return true;
+            retarget_jump(instr, tblock);
          }
       }
 
@@ -1211,6 +1199,17 @@ opt_jump(struct ir3 *ir)
             progress = true;
             break;
          }
+      }
+   }
+
+   foreach_block_safe (block, &ir->block_list) {
+      /* Don't remove the end block since it can legitimately have 0
+       * predecessors when kill_sched added a branch to it.
+       */
+      if (block != ir3_start_block(ir) && block != ir3_end_block(ir) &&
+          block->predecessors_count == 0) {
+         remove_unused_block(block);
+         progress = true;
       }
    }
 
