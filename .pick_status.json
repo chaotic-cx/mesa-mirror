@@ -934,7 +934,7 @@
         "description": "intel/compiler: fixup brw_nir_opt_systolic_vectorize",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "c3cdcd09ed8e07bf14477dcd6101efe72c3d665b",
         "notes": null
