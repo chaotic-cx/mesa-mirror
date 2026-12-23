@@ -13,7 +13,6 @@
 #include "apple_glx_log.h"
 #include "xpcommon.h"
 
-bool apple_glx_os_workarounds_enabled(void);
 bool apple_init_glx(Display * dpy);
 void apple_glx_swap_buffers(Display * dpy, void *ptr);
 void apple_glx_waitx(Display * dpy, void *ptr);

@@ -11,6 +11,7 @@
 #include "apple_glx_drawable.h"
 #include "apple_glx_surface_mask.h"
 #include "apple_cgl.h"
+#include "apple_os_workarounds.h"
 
 static bool surface_make_current(struct apple_glx_context *ac,
                                  struct apple_glx_drawable *d);
@@ -58,7 +59,7 @@ apple_glx_surface_fix_position(const struct apple_glx_surface *s, CGLContextObj 
       xp_client_id cid;
       CGRect bounds, window_bounds;
 
-      if (!apple_glx_os_workarounds_enabled())
+      if (!apple_os_workarounds_enabled())
          return;
 
       cid = apple_xp_client_id();

@@ -17,6 +17,7 @@
 #include "apple_glx_context.h"
 #include "apple_glx_surface_mask.h"
 #include "apple_cgl.h"
+#include "apple_os_workarounds.h"
 #include "xpcommon.h"
 
 /* __glXInitialize() creates the display state without a lock, so several threads can run apple_init_glx() for their
@@ -65,27 +66,6 @@ surface_notify_handler(Display * dpy, unsigned int uid, int kind)
    }
 }
 
-static bool os_workarounds_enabled;
-
-static void
-os_workarounds_init(void)
-{
-   os_workarounds_enabled = getenv("APPLEGL_DISABLE_OS_WORKAROUNDS") == NULL;
-}
-
-/* The workarounds for OS bugs have no upper OS version bound.  Setting APPLEGL_DISABLE_OS_WORKAROUNDS in the
- * environment turns them off.  This lets us test and validate newer OS versions without the workarounds.
- */
-bool
-apple_glx_os_workarounds_enabled(void)
-{
-   static pthread_once_t once = PTHREAD_ONCE_INIT;
-
-   pthread_once(&once, os_workarounds_init);
-
-   return os_workarounds_enabled;
-}
-
 static Bool
 surface_shape_handler(Display * dpy, unsigned int uid, unsigned int width, unsigned int height, int nboxes,
                       const short *boxes)
@@ -130,7 +110,7 @@ apple_init_glx(Display * dpy)
 
    /* The server sends the visible region of each surface from AppleDRI 1.1 on. */
    if ((major > 1 || (major == 1 && minor >= 1)) &&
-       apple_glx_os_workarounds_enabled() && apple_glx_surface_mask_enable())
+       apple_os_workarounds_enabled() && apple_glx_surface_mask_enable())
       XAppleDRISelectSurfaceShape(dpy, True);
 
    return false;
