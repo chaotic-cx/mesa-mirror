@@ -55,7 +55,7 @@ struct rc_regalloc_state {
 };
 
 struct register_info {
-   struct live_intervals Live[4];
+   struct rc_live_interval Live;
 
    unsigned int Used : 1;
    unsigned int Allocated : 1;
@@ -89,7 +89,7 @@ struct rc_class {
 int rc_find_class(const struct rc_class *classes, unsigned int writemask,
                   unsigned int max_writemask_count);
 
-unsigned int rc_overlap_live_intervals_array(struct live_intervals *a, struct live_intervals *b);
+bool rc_live_intervals_overlap(const struct rc_live_interval *a, const struct rc_live_interval *b);
 
 static inline unsigned int
 reg_get_index(int reg)

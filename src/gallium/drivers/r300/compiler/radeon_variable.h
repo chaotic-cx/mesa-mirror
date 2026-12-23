@@ -14,7 +14,7 @@ struct radeon_compiler;
 struct rc_reader_data;
 struct rc_readers;
 
-struct live_intervals {
+struct rc_live_interval {
    int Start;
    int End;
    int Used;
@@ -27,7 +27,7 @@ struct rc_variable {
    struct rc_instruction *Inst;
    unsigned int ReaderCount;
    struct rc_reader *Readers;
-   struct live_intervals Live[4];
+   struct rc_live_interval Live;
 
    /* A friend is a variable that shares a reader with another variable.
     */

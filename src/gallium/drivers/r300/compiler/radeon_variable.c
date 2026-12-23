@@ -92,7 +92,9 @@ rc_variable_change_dst(struct rc_variable *var, unsigned int new_index, unsigned
 }
 
 /**
- * Compute the live intervals for var and its friends.
+ * Compute a live interval for each definition. The register allocator checks
+ * for overlap between any two components, and all the component lifetimes of
+ * a definition include its writer.
  */
 void
 rc_variable_compute_live_intervals(struct rc_variable *var)
@@ -102,10 +104,8 @@ rc_variable_compute_live_intervals(struct rc_variable *var)
       unsigned int start = var->Inst->IP;
 
       for (i = 0; i < var->ReaderCount; i++) {
-         unsigned int chan;
-         unsigned int chan_start = start;
-         unsigned int chan_end = var->Readers[i].Inst->IP;
-         unsigned int mask = var->Readers[i].WriteMask;
+         unsigned int read_start = start;
+         unsigned int read_end = var->Readers[i].Inst->IP;
          struct rc_instruction *inst;
 
          /* Extend the live interval of T0 to the start of the
@@ -118,7 +118,7 @@ rc_variable_compute_live_intervals(struct rc_variable *var)
           */
          if (var->Readers[i].Inst->IP < start) {
             struct rc_instruction *bgnloop = rc_match_endloop(var->Readers[i].Inst);
-            chan_start = bgnloop->IP;
+            read_start = bgnloop->IP;
          }
 
          /* Extend the live interval of T0 to the start of the
@@ -146,27 +146,23 @@ rc_variable_compute_live_intervals(struct rc_variable *var)
             rc_opcode op = rc_get_flow_control_inst(inst);
             if (op == RC_OPCODE_ENDLOOP) {
                struct rc_instruction *bgnloop = rc_match_endloop(inst);
-               if (bgnloop->IP < chan_start) {
-                  chan_start = bgnloop->IP;
+               if (bgnloop->IP < read_start) {
+                  read_start = bgnloop->IP;
                }
             } else if (op == RC_OPCODE_BGNLOOP) {
                struct rc_instruction *endloop = rc_match_bgnloop(inst);
-               if (endloop->IP > chan_end) {
-                  chan_end = endloop->IP;
+               if (endloop->IP > read_end) {
+                  read_end = endloop->IP;
                }
             }
          }
 
-         for (chan = 0; chan < 4; chan++) {
-            if ((mask >> chan) & 0x1) {
-               if (!var->Live[chan].Used || chan_start < var->Live[chan].Start) {
-                  var->Live[chan].Start = chan_start;
-               }
-               if (!var->Live[chan].Used || chan_end > var->Live[chan].End) {
-                  var->Live[chan].End = chan_end;
-               }
-               var->Live[chan].Used = 1;
-            }
+         if (var->Readers[i].WriteMask) {
+            if (!var->Live.Used || read_start < var->Live.Start)
+               var->Live.Start = read_start;
+            if (!var->Live.Used || read_end > var->Live.End)
+               var->Live.End = read_end;
+            var->Live.Used = true;
          }
       }
       var = var->Friend;
@@ -524,12 +520,9 @@ rc_variable_list_get_writers_one_reader(struct util_dynarray *var_list, unsigned
 void
 rc_variable_print(struct rc_variable *var)
 {
-   unsigned int i;
    while (var) {
-      fprintf(stderr, "%u: TEMP[%u].%u: ", var->Inst->IP, var->Dst.Index, var->Dst.WriteMask);
-      for (i = 0; i < 4; i++) {
-         fprintf(stderr, "chan %u: start=%u end=%u ", i, var->Live[i].Start, var->Live[i].End);
-      }
+      fprintf(stderr, "%u: TEMP[%u].%u: start=%u end=%u ", var->Inst->IP, var->Dst.Index,
+              var->Dst.WriteMask, var->Live.Start, var->Live.End);
       fprintf(stderr, "%u readers\n", var->ReaderCount);
       if (var->Friend) {
          fprintf(stderr, "Friend: \n\t");

@@ -27,22 +27,15 @@ scan_read_callback(void *data, struct rc_instruction *inst, rc_register_file fil
 {
    struct regalloc_state *s = data;
    struct register_info *reg;
-   unsigned int i;
 
-   if (file != RC_FILE_INPUT)
+   if (file != RC_FILE_INPUT || !mask)
       return;
 
    s->Input[index].Used = 1;
    reg = &s->Input[index];
-
-   for (i = 0; i < 4; i++) {
-      if (!((mask >> i) & 0x1)) {
-         continue;
-      }
-      reg->Live[i].Used = 1;
-      reg->Live[i].Start = 0;
-      reg->Live[i].End = s->LoopEnd > inst->IP ? s->LoopEnd : inst->IP;
-   }
+   reg->Writemask |= mask;
+   reg->Live.Used = true;
+   reg->Live.End = MAX2(s->LoopEnd, inst->IP);
 }
 
 static void
@@ -279,17 +272,6 @@ do_advanced_regalloc(struct regalloc_state *s)
       rc_for_all_reads_mask(inst, scan_read_callback, s);
    }
 
-   /* Compute the writemask for inputs. */
-   for (i = 0; i < s->NumInputs; i++) {
-      unsigned int chan, writemask = 0;
-      for (chan = 0; chan < 4; chan++) {
-         if (s->Input[i].Live[chan].Used) {
-            writemask |= (1 << chan);
-         }
-      }
-      s->Input[i].Writemask = writemask;
-   }
-
    graph = ra_alloc_interference_graph(ra_state->regs, node_count + s->NumInputs);
 
    for (node_index = 0; node_index < node_count; node_index++) {
@@ -305,7 +287,7 @@ do_advanced_regalloc(struct regalloc_state *s)
       }
       for (node_index = 0; node_index < node_count; node_index++) {
          struct rc_variable *var = rc_variable_list_element(variables, node_index);
-         if (rc_overlap_live_intervals_array(s->Input[i].Live, var->Live)) {
+         if (rc_live_intervals_overlap(&s->Input[i].Live, &var->Live)) {
             ra_add_node_interference(graph, node_index, node_count + input_node);
          }
       }

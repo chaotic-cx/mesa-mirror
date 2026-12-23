@@ -249,7 +249,7 @@ const struct rc_class rc_class_list_fp[] = {
    }};
 
 static void
-print_live_intervals(struct live_intervals *src)
+print_live_intervals(const struct rc_live_interval *src)
 {
    if (!src || !src->Used) {
       DBG("(null)");
@@ -259,42 +259,18 @@ print_live_intervals(struct live_intervals *src)
    DBG("(%i,%i)", src->Start, src->End);
 }
 
-static int
-overlap_live_intervals(struct live_intervals *a, struct live_intervals *b)
+bool
+rc_live_intervals_overlap(const struct rc_live_interval *a, const struct rc_live_interval *b)
 {
+   bool overlap = a->Used && b->Used && a->Start < b->End && b->Start < a->End;
    if (VERBOSE) {
       DBG("overlap_live_intervals: ");
       print_live_intervals(a);
       DBG(" to ");
       print_live_intervals(b);
-      DBG("\n");
+      DBG(": %s\n", overlap ? "overlap" : "no overlap");
    }
-
-   if (!a->Used || !b->Used) {
-      DBG("    unused interval\n");
-      return 0;
-   }
-
-   if (a->Start > b->Start) {
-      if (a->Start < b->End) {
-         DBG("    overlap\n");
-         return 1;
-      }
-   } else if (b->Start > a->Start) {
-      if (b->Start < a->End) {
-         DBG("    overlap\n");
-         return 1;
-      }
-   } else { /* a->Start == b->Start */
-      if (a->Start != a->End && b->Start != b->End) {
-         DBG("    overlap\n");
-         return 1;
-      }
-   }
-
-   DBG("    no overlap\n");
-
-   return 0;
+   return overlap;
 }
 
 int
@@ -314,20 +290,6 @@ rc_find_class(const struct rc_class *classes, unsigned int writemask,
       }
    }
    return -1;
-}
-
-unsigned int
-rc_overlap_live_intervals_array(struct live_intervals *a, struct live_intervals *b)
-{
-   unsigned int a_chan, b_chan;
-   for (a_chan = 0; a_chan < 4; a_chan++) {
-      for (b_chan = 0; b_chan < 4; b_chan++) {
-         if (overlap_live_intervals(&a[a_chan], &b[b_chan])) {
-            return 1;
-         }
-      }
-   }
-   return 0;
 }
 
 #if VERBOSE
@@ -370,7 +332,7 @@ rc_build_interference_graph(struct ra_graph *graph, struct util_dynarray *variab
          while (var_a) {
             struct rc_variable *var_b = rc_variable_list_element(variables, b_index);
             while (var_b) {
-               if (rc_overlap_live_intervals_array(var_a->Live, var_b->Live)) {
+               if (rc_live_intervals_overlap(&var_a->Live, &var_b->Live)) {
                   ra_add_node_interference(graph, node_index, b_index);
                }
                var_b = var_b->Friend;
