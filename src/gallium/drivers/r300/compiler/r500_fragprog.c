@@ -33,7 +33,7 @@ r500_transform_IF_instr(struct radeon_compiler *c, struct rc_instruction *inst_i
 
       /* Make sure it is safe for the writers to write to
        * ALU Result */
-      util_dynarray_foreach(writer_list, struct rc_variable *, writer_ptr) {
+      util_dynarray_foreach (writer_list, struct rc_variable *, writer_ptr) {
          struct rc_instruction *inst;
          writer = *writer_ptr;
          /* We are going to modify the destination register
@@ -93,7 +93,7 @@ r500_transform_IF_instr(struct radeon_compiler *c, struct rc_instruction *inst_i
    } else {
       rc_compare_func compare_func = RC_COMPARE_FUNC_NEVER;
       unsigned int preserve_opcode = 0;
-      util_dynarray_foreach(writer_list, struct rc_variable *, writer_ptr) {
+      util_dynarray_foreach (writer_list, struct rc_variable *, writer_ptr) {
          writer = *writer_ptr;
          switch (writer->Inst->U.I.Opcode) {
          case RC_OPCODE_SEQ:

@@ -206,7 +206,7 @@ variable_get_class(struct rc_variable *variable, const struct rc_class *classes)
          can_change_writemask = 0;
       }
    }
-   util_dynarray_foreach(readers, struct rc_reader *, reader_ptr) {
+   util_dynarray_foreach (readers, struct rc_reader *, reader_ptr) {
       struct rc_reader *r = *reader_ptr;
       if (r->Inst->Type == RC_INSTRUCTION_PAIR) {
          if (r->U.P.Arg->Source == RC_PAIR_PRESUB_SRC) {

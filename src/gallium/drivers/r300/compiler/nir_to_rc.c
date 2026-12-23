@@ -5,7 +5,6 @@
 
 #include <stdio.h>
 
-#include "nir_to_rc.h"
 #include "compiler/nir/nir.h"
 #include "compiler/nir/nir_builder.h"
 #include "compiler/nir/nir_deref.h"
@@ -21,6 +20,7 @@
 #include "util/u_debug.h"
 #include "util/u_math.h"
 #include "util/u_memory.h"
+#include "nir_to_rc.h"
 #include "r300_nir.h"
 #include "r300_screen.h"
 
@@ -67,7 +67,7 @@ static unsigned ntr_rc_register_index(struct ntr_compile *c, int index);
 static struct rc_dst_register
 ntr_temp(struct ntr_compile *c)
 {
-   return (struct rc_dst_register) {
+   return (struct rc_dst_register){
       .File = RC_FILE_TEMPORARY,
       .Index = ntr_rc_register_index(c, c->num_temps++),
       .WriteMask = RC_MASK_XYZW,
@@ -89,7 +89,7 @@ ntr_rc_register_index(struct ntr_compile *c, int index)
 static struct rc_dst_register
 ntr_dst_register(struct ntr_compile *c, rc_register_file file, int index)
 {
-   return (struct rc_dst_register) {
+   return (struct rc_dst_register){
       .File = file,
       .Index = ntr_rc_register_index(c, index),
       .WriteMask = RC_MASK_XYZW,
@@ -106,7 +106,7 @@ ntr_writemask(struct rc_dst_register dst, unsigned writemask)
 static struct ntr_alu_dst
 ntr_alu_dst(struct rc_dst_register reg, rc_saturate_mode saturate)
 {
-   return (struct ntr_alu_dst) {
+   return (struct ntr_alu_dst){
       .reg = reg,
       .saturate = saturate,
    };
@@ -128,7 +128,7 @@ ntr_set_dst_index(struct ntr_compile *c, struct rc_dst_register *dst, int index)
 static struct rc_src_register
 ntr_src_register(struct ntr_compile *c, rc_register_file file, int index)
 {
-   return (struct rc_src_register) {
+   return (struct rc_src_register){
       .File = file,
       .Index = ntr_rc_register_index(c, index),
       .Swizzle = RC_SWIZZLE_XYZW,
@@ -145,7 +145,7 @@ ntr_set_src_index(struct ntr_compile *c, struct rc_src_register *src, int index)
 static struct rc_src_register
 ntr_src_from_dst(struct rc_dst_register dst)
 {
-   return (struct rc_src_register) {
+   return (struct rc_src_register){
       .File = dst.File,
       .Index = dst.Index,
       .Swizzle = RC_SWIZZLE_XYZW,
@@ -241,7 +241,9 @@ ntr_emit_rc_instruction(struct ntr_compile *c, rc_opcode opcode,
    const struct rc_opcode_info *opcode_info = rc_get_opcode_info(opcode);
    assert(opcode_info->NumSrcRegs <= 3);
    assert(opcode_info->HasDstReg == (dst != NULL));
-   assert(opcode_info->NumSrcRegs >= (src2 ? 3 : src1 ? 2 : src0 ? 1 : 0));
+   assert(opcode_info->NumSrcRegs >= (src2 ? 3 : src1 ? 2
+                                              : src0  ? 1
+                                                      : 0));
 
    struct rc_instruction *rc_inst =
       rc_insert_new_instruction(c->compiler, c->compiler->Program.Instructions.Prev);
@@ -1030,9 +1032,7 @@ ntr_emit_alu(struct ntr_compile *c, nir_alu_instr *instr)
             dst.reg.WriteMask = RC_MASK_XYZW;
             src[0] = ntr_scalar(src[0], 0);
             for (unsigned i = 1; i < 3; i++) {
-               src[i] = nir_src_comp_as_float(instr->src[i].src, instr->src[i].swizzle[0]) == 0.0 ?
-                        (struct rc_src_register) {.Swizzle = RC_SWIZZLE_0000} :
-                        ntr_negate(ntr_scalar(src[i], 0));
+               src[i] = nir_src_comp_as_float(instr->src[i].src, instr->src[i].swizzle[0]) == 0.0 ? (struct rc_src_register){.Swizzle = RC_SWIZZLE_0000} : ntr_negate(ntr_scalar(src[i], 0));
             }
          }
          /* Implement this as if !(src0 < 0.0) was identical to src0 >= 0.0. */
@@ -1710,7 +1710,7 @@ ntr_lower_backend_tex_cube(nir_builder *b, nir_def *coord, nir_def *factor,
    nir_def *major = nir_fmax(b, ax, max_yz);
    nir_def *offset = nir_fmul(b, major, nir_fsub(b, one, scale));
    nir_def *lowered = nir_fadd(b, nir_fmul(b, xyz, scale),
-                              nir_fmul(b, basis, offset));
+                               nir_fmul(b, basis, offset));
 
    if (upper_factor) {
       nir_def *upper = nir_channel(b, upper_factor, 0);
@@ -2294,8 +2294,8 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
                                                       : c->num_outputs;
       for (unsigned i = 0; i < ARRAY_SIZE(c->fs_output_color_index); i++) {
          fc->OutputColor[i] = c->fs_output_color_index[i] >= 0
-                                ? c->fs_output_color_index[i]
-                                : c->num_outputs;
+                                 ? c->fs_output_color_index[i]
+                                 : c->num_outputs;
       }
    } else if (s->info.stage == MESA_SHADER_VERTEX) {
       rc.v->num_inputs = s->num_inputs;

@@ -932,7 +932,7 @@ merge_movs_cmp(struct radeon_compiler *c, struct rc_instruction *inst, struct rc
    float select[4];
    for (unsigned chan = 0; chan < 4; chan++)
       select[chan] = alu[0]->DstReg.WriteMask & (1 << chan) ? -1.0f : 0.0f;
-   cur->U.I.SrcReg[0] = (struct rc_src_register) {
+   cur->U.I.SrcReg[0] = (struct rc_src_register){
       .File = RC_FILE_CONSTANT,
       .Index = rc_constants_add_immediate_vec4(&c->Program.Constants, select),
       .Swizzle = RC_SWIZZLE_XYZW,

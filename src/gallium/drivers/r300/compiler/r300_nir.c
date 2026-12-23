@@ -6,10 +6,10 @@
 #include "r300_nir.h"
 
 #include "compiler/nir/nir_builder.h"
-#include "r300_screen.h"
 #include "util/log.h"
 #include "util/u_endian.h"
 #include "util/u_math.h"
+#include "r300_screen.h"
 
 static bool
 r300_nir_stub_deriv_instr(nir_builder *b, nir_intrinsic_instr *intr, void *data)
@@ -443,7 +443,8 @@ r300_check_fs_inputs(nir_shader *s)
 
    if (num_coord_inputs > 8) {
       return ralloc_asprintf(s, "Fragment shader uses %u coordinate interpolators, "
-                            "but R300/R400 support only 8.", num_coord_inputs);
+                                "but R300/R400 support only 8.",
+                             num_coord_inputs);
    }
 
    return NULL;
@@ -490,7 +491,7 @@ r300_nir_add_wpos(nir_shader *nir, nir_variable **wpos_var_out)
       return nir_no_progress(impl);
 
    int last_var = -1;
-   nir_foreach_shader_out_variable(var, nir) {
+   nir_foreach_shader_out_variable (var, nir) {
       if (var->data.location >= VARYING_SLOT_VAR0 &&
           var->data.location < VARYING_SLOT_PATCH0) {
          int slot = var->data.location - VARYING_SLOT_VAR0;
@@ -509,8 +510,8 @@ r300_nir_add_wpos(nir_shader *nir, nir_variable **wpos_var_out)
 
    nir_builder b = nir_builder_create(impl);
 
-   nir_foreach_block(block, impl) {
-      nir_foreach_instr_safe(instr, block) {
+   nir_foreach_block (block, impl) {
+      nir_foreach_instr_safe (instr, block) {
          if (instr->type != nir_instr_type_intrinsic)
             continue;
          nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);

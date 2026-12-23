@@ -337,7 +337,7 @@ calc_score_r300(struct schedule_instruction *sinst)
    }
 }
 
-#define NO_READ_TEX_SCORE (1 << 16)
+#define NO_READ_TEX_SCORE     (1 << 16)
 #define PRESUB_NOP_SCORE_R300 2
 #define PRESUB_NOP_SCORE_R500 3
 
@@ -354,8 +354,8 @@ calc_score_readers(struct schedule_instruction *sinst)
       if (get_tex_read_count(sinst) == 0) {
          sinst->Score |= NO_READ_TEX_SCORE;
          /* One point here lets a merged pair beat a single RGB or
-	  * alpha instruction with one more temporary read. This usually
-	  * lead to unlocking more pairing options later.
+          * alpha instruction with one more temporary read. This usually
+          * lead to unlocking more pairing options later.
           */
          if (sinst->PairedInst)
             sinst->Score++;
@@ -414,9 +414,9 @@ instruction_reads_presub_from_prev(struct rc_instruction *inst)
    unsigned read_mask = presub_read_mask(&inst->U.P.RGB) | presub_read_mask(&inst->U.P.Alpha);
 
    return sub_instruction_reads_presub_from_prev(&inst->U.P.RGB, &prev->U.P.RGB,
-                                                read_mask & RC_MASK_XYZ) ||
+                                                 read_mask & RC_MASK_XYZ) ||
           sub_instruction_reads_presub_from_prev(&inst->U.P.Alpha, &prev->U.P.Alpha,
-                                                read_mask & RC_MASK_W);
+                                                 read_mask & RC_MASK_W);
 }
 
 /**
@@ -467,9 +467,9 @@ commit_update_writes(struct schedule_state *s, struct schedule_instruction *sins
 static void
 notify_sem_wait(struct schedule_state *s)
 {
-   util_dynarray_foreach(&s->PendingTEX, struct schedule_instruction *, pending_ptr) {
+   util_dynarray_foreach (&s->PendingTEX, struct schedule_instruction *, pending_ptr) {
       struct schedule_instruction *pending = *pending_ptr;
-      util_dynarray_foreach(&pending->TexReaders, struct schedule_instruction *, reader_ptr) {
+      util_dynarray_foreach (&pending->TexReaders, struct schedule_instruction *, reader_ptr) {
          struct schedule_instruction *reader = *reader_ptr;
          reader->TexReadCount--;
       }

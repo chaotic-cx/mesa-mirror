@@ -52,7 +52,7 @@ rc_variable_change_dst(struct rc_variable *var, unsigned int new_index, unsigned
 
    readers = rc_variable_readers_union(var);
 
-   util_dynarray_foreach(readers, struct rc_reader *, reader_ptr) {
+   util_dynarray_foreach (readers, struct rc_reader *, reader_ptr) {
       struct rc_reader *reader = *reader_ptr;
       if (reader->Inst->Type == RC_INSTRUCTION_NORMAL) {
          reader->U.I.Src->Index = new_index;
@@ -227,7 +227,7 @@ rc_variable(struct radeon_compiler *c, unsigned int DstFile, unsigned int DstInd
 static void
 get_variable_helper(struct util_dynarray *variable_list, struct rc_variable *variable)
 {
-   util_dynarray_foreach(variable_list, struct rc_variable *, variable_ptr) {
+   util_dynarray_foreach (variable_list, struct rc_variable *, variable_ptr) {
       struct rc_variable *var;
       for (var = *variable_ptr; var; var = var->Friend) {
          if (readers_intersect(var, variable)) {
@@ -413,7 +413,7 @@ rc_variable_readers_union(struct rc_variable *var)
       for (i = 0; i < var->ReaderCount; i++) {
          struct rc_reader *a = &var->Readers[i];
          unsigned int match = 0;
-         util_dynarray_foreach(readers, struct rc_reader *, reader_ptr) {
+         util_dynarray_foreach (readers, struct rc_reader *, reader_ptr) {
             struct rc_reader *b = *reader_ptr;
             if (a->Inst->Type != b->Inst->Type) {
                continue;
@@ -471,7 +471,7 @@ rc_variable_list_get_writers(struct util_dynarray *var_list, unsigned int src_ty
 {
    struct util_dynarray *writer_list = NULL;
 
-   util_dynarray_foreach(var_list, struct rc_variable *, variable_ptr) {
+   util_dynarray_foreach (var_list, struct rc_variable *, variable_ptr) {
       struct rc_variable *var = *variable_ptr;
       while (var) {
          if (variable_writes_src(var, src_type, src)) {

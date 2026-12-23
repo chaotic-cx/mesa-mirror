@@ -33,20 +33,20 @@ enum rc_program_type { RC_VERTEX_PROGRAM,
  * \warning Array, Size, Reserved have to be lvalues and may be evaluated
  * several times.
  */
-#define rc_array_reserve(pool, type, array, size, reserved, num)           \
-   do {                                                                    \
-      unsigned int _num = (num);                                           \
-      if ((size) + _num > (reserved)) {                                    \
-         unsigned int newreserve = (reserved) * 2;                         \
-         type *newarray;                                                   \
-         if (newreserve < _num)                                            \
-            newreserve = 4 * _num; /* arbitrary heuristic */               \
-         newarray = linear_alloc_array((pool), type, newreserve);          \
-         if (size)                                                         \
-            memcpy(newarray, (array), (size) * sizeof(type));              \
-         (array) = newarray;                                               \
-         (reserved) = newreserve;                                          \
-      }                                                                    \
+#define rc_array_reserve(pool, type, array, size, reserved, num)  \
+   do {                                                           \
+      unsigned int _num = (num);                                  \
+      if ((size) + _num > (reserved)) {                           \
+         unsigned int newreserve = (reserved) * 2;                \
+         type *newarray;                                          \
+         if (newreserve < _num)                                   \
+            newreserve = 4 * _num; /* arbitrary heuristic */      \
+         newarray = linear_alloc_array((pool), type, newreserve); \
+         if (size)                                                \
+            memcpy(newarray, (array), (size) * sizeof(type));     \
+         (array) = newarray;                                      \
+         (reserved) = newreserve;                                 \
+      }                                                           \
    } while (0)
 
 struct radeon_compiler {

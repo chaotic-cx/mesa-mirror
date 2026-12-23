@@ -37,7 +37,7 @@ rc_convert_rgb_alpha(struct radeon_compiler *c)
 
    variables = rc_get_variables(c);
 
-   util_dynarray_foreach(variables, struct rc_variable *, variable_ptr) {
+   util_dynarray_foreach (variables, struct rc_variable *, variable_ptr) {
       struct rc_variable *var = *variable_ptr;
 
       if (var->Inst->U.I.DstReg.File != RC_FILE_TEMPORARY) {
