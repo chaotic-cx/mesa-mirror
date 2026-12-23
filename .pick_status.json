@@ -22944,7 +22944,7 @@
         "description": "wgl: create drop-in wglCreateContextAttribsARB() contexts directly",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 2,
         "main_sha": null,
         "because_sha": "3194fe93629100b3f370a8a789f70a2a168253de",
         "notes": null
