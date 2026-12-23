@@ -5826,7 +5826,7 @@ opt_fma_mix_acc(opt_ctx& ctx, aco_ptr<Instruction>& instr)
 
    bool is_add = false;
    for (unsigned i = 0; i < 2; i++) {
-      uint32_t one = instr->valu().opsel_hi[i] ? 0x3800 : 0x3f800000;
+      uint32_t one = instr->valu().opsel_hi[i] ? 0x3C00 : 0x3f800000;
       is_add = instr->operands[i].constantEquals(one) && !instr->valu().neg[i] &&
                !instr->valu().opsel_lo[i];
       if (is_add) {
