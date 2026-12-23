@@ -12,6 +12,7 @@
 #include "apple_glx_surface_mask.h"
 #include "apple_cgl.h"
 #include "apple_os_workarounds.h"
+#include "xpcommon.h"
 
 static bool surface_make_current(struct apple_glx_context *ac,
                                  struct apple_glx_drawable *d);
@@ -42,8 +43,8 @@ update_viewport_and_scissor(Display * dpy, GLXDrawable drawable)
  * SkyLight on macOS 26 and later places the layer of an OpenGL surface at the bottom of the window each time
  * CGLUpdateContext() binds the surface.  It skips a set of the same bounds after that.  A move of one pixel and
  * back makes SkyLight place the layer from the real bounds.  The moves change nothing when SkyLight already places
- * the layer correctly.  Call this after xp_update_gl_context() and after xp_attach_gl_context().  The move blanks
- * the layer until the next flush, so the function flushes the drawable.
+ * the layer correctly.  Call this after apple_xp_update_gl_context() and apple_xp_attach_gl_context().  The move
+ * blanks the layer until the next flush, so the function flushes the drawable.
  */
 /* These CoreGraphics functions are not public API, so no header declares them.  The workaround for the macOS 26 bug
  * needs them.
@@ -87,7 +88,7 @@ apple_glx_surface_update_context(const struct apple_glx_surface *s, CGLContextOb
 {
    void *token = apple_glx_surface_mask_begin();
 
-   xp_update_gl_context(context_obj);
+   apple_xp_update_gl_context(context_obj);
    apple_glx_surface_mask_end(s->uid, token);
 
    /* Mask the layer before the flush in apple_glx_surface_fix_position() shows the frame. */
@@ -108,7 +109,7 @@ surface_make_current(struct apple_glx_context *ac,
                        __func__, (void *) ac->context_obj, s->surface_id);
 
    token = apple_glx_surface_mask_begin();
-   error = xp_attach_gl_context(ac->context_obj, s->surface_id);
+   error = apple_xp_attach_gl_context(ac->context_obj, s->surface_id);
    apple_glx_surface_mask_end(s->uid, token);
 
    if (error) {

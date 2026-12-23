@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "apple_os_workarounds.h"
 #include "xpcommon.h"
 
 /* __glXInitialize() creates the display state without a lock, so several threads can reach the first call at once, and
@@ -71,4 +72,28 @@ apple_xp_client_id(void)
    pthread_mutex_unlock(&client_id_lock);
 
    return id;
+}
+
+xp_error
+apple_xp_attach_gl_context(void *cgl_ctx, xp_surface_id sid)
+{
+   xp_error error;
+
+   apple_os_workarounds_cgl_drawable_lock();
+   error = xp_attach_gl_context(cgl_ctx, sid);
+   apple_os_workarounds_cgl_drawable_unlock();
+
+   return error;
+}
+
+xp_error
+apple_xp_update_gl_context(void *cgl_ctx)
+{
+   xp_error error;
+
+   apple_os_workarounds_cgl_drawable_lock();
+   error = xp_update_gl_context(cgl_ctx);
+   apple_os_workarounds_cgl_drawable_unlock();
+
+   return error;
 }

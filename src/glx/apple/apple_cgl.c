@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <dlfcn.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <dlfcn.h>
 
 #include "apple_cgl.h"
 #include "apple_glx.h"
+#include "apple_os_workarounds.h"
 #include "util/os_misc.h"
 
 #ifndef OPENGL_FRAMEWORK_PATH
@@ -20,7 +22,58 @@ static void *dl_handle = NULL;
 
 struct apple_cgl_api apple_cgl;
 
-static bool initialized = false;
+/* Unwrapped OpenGL.framework entry points called by the workaround wrappers below. */
+static struct apple_cgl_api real_cgl;
+
+static CGLError
+workaround_clear_drawable(CGLContextObj ctx)
+{
+   CGLError error;
+
+   apple_os_workarounds_cgl_drawable_lock();
+   error = real_cgl.clear_drawable(ctx);
+   apple_os_workarounds_cgl_drawable_unlock();
+
+   return error;
+}
+
+static CGLError
+workaround_destroy_context(CGLContextObj ctx)
+{
+   CGLError error;
+
+   apple_os_workarounds_cgl_drawable_lock();
+   error = real_cgl.destroy_context(ctx);
+   apple_os_workarounds_cgl_drawable_unlock();
+
+   return error;
+}
+
+static CGLError
+workaround_set_off_screen(CGLContextObj ctx, GLsizei width, GLsizei height,
+                          GLint rowbytes, void *baseaddr)
+{
+   CGLError error;
+
+   apple_os_workarounds_cgl_drawable_lock();
+   error = real_cgl.set_off_screen(ctx, width, height, rowbytes, baseaddr);
+   apple_os_workarounds_cgl_drawable_unlock();
+
+   return error;
+}
+
+static CGLError
+workaround_set_pbuffer(CGLContextObj ctx, CGLPBufferObj pbuffer, GLenum face,
+                       GLint level, GLint screen)
+{
+   CGLError error;
+
+   apple_os_workarounds_cgl_drawable_lock();
+   error = real_cgl.set_pbuffer(ctx, pbuffer, face, level, screen);
+   apple_os_workarounds_cgl_drawable_unlock();
+
+   return error;
+}
 
 static void *
 sym(void *h, const char *name)
@@ -37,14 +90,11 @@ sym(void *h, const char *name)
    return s;
 }
 
-void
-apple_cgl_init(void)
+static void
+cgl_init_once(void)
 {
    void *h;
    const char *opengl_framework_path;
-
-   if (initialized)
-      return;
 
    opengl_framework_path = os_get_option("OPENGL_FRAMEWORK_PATH");
    if (!opengl_framework_path) {
@@ -97,7 +147,21 @@ apple_cgl_init(void)
    apple_cgl.destroy_pbuffer = sym(h, "CGLDestroyPBuffer");
    apple_cgl.set_pbuffer = sym(h, "CGLSetPBuffer");
 
-   initialized = true;
+   if (apple_os_workarounds_enabled()) {
+      real_cgl = apple_cgl;
+      apple_cgl.clear_drawable = workaround_clear_drawable;
+      apple_cgl.destroy_context = workaround_destroy_context;
+      apple_cgl.set_off_screen = workaround_set_off_screen;
+      apple_cgl.set_pbuffer = workaround_set_pbuffer;
+   }
+}
+
+void
+apple_cgl_init(void)
+{
+   static pthread_once_t once = PTHREAD_ONCE_INIT;
+
+   pthread_once(&once, cgl_init_once);
 }
 
 void *

@@ -30,6 +30,7 @@
 #include "apple_visual.h"
 #include "apple_cgl.h"
 #include "apple_glx_drawable.h"
+#include "xpcommon.h"
 
 #include "util/u_debug.h"
 
@@ -601,7 +602,7 @@ apple_glx_context_apply_update(void *ptr)
    if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type)
       apple_glx_surface_update_context(&ac->drawable->types.surface, ac->context_obj);
    else
-      xp_update_gl_context(ac->context_obj);
+      apple_xp_update_gl_context(ac->context_obj);
 
    apple_glx_log_debug("%s: updating context %p", __func__, ptr);
 }

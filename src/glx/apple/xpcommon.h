@@ -22,4 +22,10 @@
  */
 xp_client_id apple_xp_client_id(void);
 
+/* Wrappers for xp_attach_gl_context() (which calls CGLSetSurface()) and xp_update_gl_context() (which calls
+ * CGLUpdateContext()) that hold the CGL drawable workaround lock from apple_os_workarounds.h around each call.
+ */
+xp_error apple_xp_attach_gl_context(void *cgl_ctx, xp_surface_id sid);
+xp_error apple_xp_update_gl_context(void *cgl_ctx);
+
 #endif /* APPLE_XPCOMMON_H */
