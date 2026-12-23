@@ -814,7 +814,7 @@
         "description": "aco: fix fp16 one constant in opt_fma_mix_acc",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "be7c137229ceceffcac6d427ed5c7017a013f9b3",
         "notes": null
