@@ -344,8 +344,13 @@ export_fs_mrtz(isel_context* ctx, const struct aco_ps_epilog_info* info, Temp de
       if (alpha.id()) {
          assert(format == V_028710_SPI_SHADER_32_AR || format == V_028710_SPI_SHADER_32_ABGR);
          assert(ctx->program->gfx_level >= GFX11 || info->alpha_to_one);
-         values[3] = Operand(alpha);
-         enabled_channels |= 0x8;
+         if (format == V_028710_SPI_SHADER_32_AR && ctx->program->gfx_level >= GFX10) {
+            values[1] = Operand(alpha);
+            enabled_channels |= 0x2;
+         } else {
+            values[3] = Operand(alpha);
+            enabled_channels |= 0x8;
+         }
       }
    }
 
