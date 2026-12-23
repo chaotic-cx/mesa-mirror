@@ -130,6 +130,23 @@ cmd_buffer_flush_compute_state(struct anv_cmd_buffer *cmd_buffer,
     */
    genX(cmd_buffer_apply_pipe_flushes)(cmd_buffer);
 
+#if GFX_VERx10 >= 125
+   /* All the information provided by CFE_STATE is now in COMPUTE_WALKER_2 */
+   const bool emit_cfe_state =
+      GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit;
+   if (emit_cfe_state) {
+      genX(cmd_buffer_ensure_cfe_state)(
+         cmd_buffer,
+         indirect_set != NULL ?
+         indirect_set->max_scratch :
+         comp_state->shader->bin->info.total_scratch,
+         (indirect_set == NULL &&
+          comp_state->shader->bin->info.ray_queries) ?
+         device->physical->drirc.perf.cs_ray_query_overdispatch :
+         device->physical->drirc.perf.cs_overdispatch);
+   }
+#endif
+
    if (indirect_set != NULL || comp_state->pipeline_dirty) {
 #if GFX_VERx10 < 125
       /* From the Sky Lake PRM Vol 2a, MEDIA_VFE_STATE:
@@ -146,7 +163,6 @@ cmd_buffer_flush_compute_state(struct anv_cmd_buffer *cmd_buffer,
                                 ANV_PIPE_CS_STALL_BIT,
                                 "flush compute state");
       genX(cmd_buffer_apply_pipe_flushes)(cmd_buffer);
-#endif
 
 #define anv_batch_emit_cs(batch, cmd, field) ({                         \
             void *__dst = anv_batch_emit_dwords(                        \
@@ -162,27 +178,11 @@ cmd_buffer_flush_compute_state(struct anv_cmd_buffer *cmd_buffer,
             __dst;                                                      \
          })
 
-#if GFX_VERx10 >= 125
-      /* All the information provided by CFE_STATE is now in COMPUTE_WALKER_2 */
-      const bool emit_cfe_state =
-         GFX_VERx10 < 350 || !device->physical->uses_efficient_64bit;
-      if (emit_cfe_state) {
-         genX(cmd_buffer_ensure_cfe_state)(
-            cmd_buffer,
-            indirect_set != NULL ?
-            indirect_set->max_scratch :
-            comp_state->shader->bin->info.total_scratch,
-            (indirect_set == NULL &&
-             comp_state->shader->bin->info.ray_queries) ?
-            device->physical->drirc.perf.cs_ray_query_overdispatch :
-            device->physical->drirc.perf.cs_overdispatch);
-      }
-#else
       if (indirect_set == NULL)
          anv_batch_emit_cs(&cmd_buffer->batch, GENX(MEDIA_VFE_STATE), cs.gfx9.vfe);
-#endif
 
 #undef anv_batch_emit_cs
+#endif
 
       /* Changing the pipeline affects the push constants layout (different
        * amount of cross/per thread allocations). The allocation is also
