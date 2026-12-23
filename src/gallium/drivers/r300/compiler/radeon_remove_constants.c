@@ -95,115 +95,48 @@ place_constant_in_free_slot(struct const_remap_state *s, unsigned i)
    s->new_constants.Count++;
 }
 
-static void
-place_immediate_in_free_slot(struct const_remap_state *s, unsigned i)
+/* Pack the vector into an existing or a fresh immediate. Either way,
+ * fill channels from X to W and reuse repeated values.
+ */
+static bool
+place_vector_immediate(struct const_remap_state *s, unsigned i, unsigned j)
 {
-   assert(util_bitcount(s->is_used_as_vector[i]) > 1);
+   struct const_remap *remap = &s->inv_remap_table[i];
+   struct rc_constant_list *list = &s->new_constants;
+   bool fresh = j == list->Count;
+   bool changed = i != j;
 
-   unsigned count = s->new_constants.Count;
-   bool remapped = count != i;
-   s->new_constants.Constants[count] = s->constants[i];
-   s->new_constants.Constants[count].UseMask = 0;
+   /* Only update the slot if all the channels fit. */
+   struct rc_constant slot = fresh ? s->constants[i] : list->Constants[j];
+   if (fresh)
+      slot.UseMask = 0;
 
-   /* Deduplicate repeated values within the immediate, leaving
-    * free channels for later merging via try_merge_vec_immediate. */
-   for (unsigned chan = 0; chan < 4; chan++) {
-      if (!(s->is_used_as_vector[i] & (1 << chan)))
-         continue;
-      float val = s->constants[i].u.Immediate[chan];
-      bool found = false;
-      for (unsigned slot_chan = 0; slot_chan < 4; slot_chan++) {
-         if ((s->new_constants.Constants[count].UseMask & (1 << slot_chan)) &&
-             s->new_constants.Constants[count].u.Immediate[slot_chan] == val) {
-            s->inv_remap_table[i].index[chan] = count;
-            s->inv_remap_table[i].swizzle[chan] = slot_chan;
-            remapped |= slot_chan != chan;
-            found = true;
+   u_foreach_bit (chan, s->is_used_as_vector[i]) {
+      float value = s->constants[i].u.Immediate[chan];
+      unsigned k;
+      for (k = 0; k < 4; k++) {
+         if (!(slot.UseMask & (1 << k))) {
+            slot.u.Immediate[k] = value;
+            slot.UseMask |= 1 << k;
             break;
          }
+         if (slot.u.Immediate[k] == value)
+            break;
       }
-      if (!found) {
-         unsigned new_chan = ffs(~s->new_constants.Constants[count].UseMask) - 1;
-         s->new_constants.Constants[count].u.Immediate[new_chan] = val;
-         s->new_constants.Constants[count].UseMask |= (1 << new_chan);
-         s->inv_remap_table[i].index[chan] = count;
-         s->inv_remap_table[i].swizzle[chan] = new_chan;
-         remapped |= new_chan != chan;
-      }
+      if (k == 4)
+         return false;
+
+      remap->index[chan] = j;
+      remap->swizzle[chan] = k;
+      changed |= k != chan;
    }
-   if (remapped)
+
+   list->Constants[j] = slot;
+   if (fresh)
+      list->Count++;
+   if (changed)
       s->is_identity = false;
-   s->new_constants.Count++;
-}
-
-/* Try to merge a vec-used immediate into an already-placed slot by matching
- * values and filling free channels. */
-static bool
-try_merge_vec_immediate(struct const_remap_state *s, unsigned i)
-{
-   uint8_t vec_mask = s->is_used_as_vector[i];
-
-   for (unsigned j = 0; j < s->new_constants.Count; j++) {
-      if (s->new_constants.Constants[j].Type != RC_CONSTANT_IMMEDIATE)
-         continue;
-
-      /* Work on a local copy so we don't corrupt state on failure. */
-      uint8_t new_chan[4];
-      uint8_t slot_used = s->new_constants.Constants[j].UseMask;
-      float slot_vals[4];
-      memcpy(slot_vals, s->new_constants.Constants[j].u.Immediate, sizeof(slot_vals));
-
-      bool ok = true;
-      for (unsigned chan = 0; chan < 4; chan++) {
-         new_chan[chan] = 4;
-         if (!(vec_mask & (1 << chan)))
-            continue;
-
-         float val = s->constants[i].u.Immediate[chan];
-
-         /* First look for an existing (or tentatively placed) channel with
-          * the same value. */
-         bool found = false;
-         for (unsigned slot_chan = 0; slot_chan < 4; slot_chan++) {
-            if ((slot_used & (1 << slot_chan)) && slot_vals[slot_chan] == val) {
-               new_chan[chan] = slot_chan;
-               found = true;
-               break;
-            }
-         }
-         if (!found) {
-            /* Put the value in a free channel. */
-            uint8_t free_chan = ffs(~slot_used) - 1;
-            if (free_chan > 3) {
-               ok = false;
-               break;
-            }
-
-            new_chan[chan] = free_chan;
-            slot_vals[free_chan] = val;
-            slot_used |= (1 << free_chan);
-         }
-      }
-
-      if (!ok)
-         continue;
-
-      /* Write newly-claimed channels and update remap tables. */
-      for (unsigned chan = 0; chan < 4; chan++) {
-         if (!(vec_mask & (1 << chan)))
-            continue;
-         if (!(s->new_constants.Constants[j].UseMask & (1 << new_chan[chan]))) {
-            s->new_constants.Constants[j].u.Immediate[new_chan[chan]] =
-               s->constants[i].u.Immediate[chan];
-            s->new_constants.Constants[j].UseMask |= (1 << new_chan[chan]);
-         }
-         s->inv_remap_table[i].index[chan] = j;
-         s->inv_remap_table[i].swizzle[chan] = new_chan[chan];
-      }
-      s->is_identity = false;
-      return true;
-   }
-   return false;
+   return true;
 }
 
 static void
@@ -323,18 +256,15 @@ rc_remove_unused_constants(struct radeon_compiler *c)
                      (!c->is_r500 &&
                       s->new_constants.Count + num_vec_imm > R300_PFS_NUM_CONST_REGS);
 
-   /* Place vec-used immediates first. Place_immediate_in_free_slot deduplicates
-    * repeated values within the immediate, leaving free channels in the new slot.
-    * Subsequent vec immediates can then merge into those free channels via
-    * try_merge_vec_immediate, naturally building a shared value palette. */
+   /* Try existing immediate slots first when space is tight. */
+   unsigned first_imm = s->new_constants.Count;
    for (unsigned i = 0; i < c->Program.Constants.Count; i++) {
-      if (constants[i].Type == RC_CONSTANT_IMMEDIATE &&
-          util_bitcount(s->constants[i].UseMask) > 0 &&
-          util_bitcount(s->is_used_as_vector[i]) > 0) {
-         if (aggressive && try_merge_vec_immediate(s, i))
-            continue;
-         place_immediate_in_free_slot(s, i);
-      }
+      if (!s->is_used_as_vector[i])
+         continue;
+
+      unsigned j = aggressive ? first_imm : s->new_constants.Count;
+      while (!place_vector_immediate(s, i, j))
+         j++;
    }
 
    /* Scalar-only channels fill the remaining free channels of already-placed
