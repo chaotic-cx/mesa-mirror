@@ -4703,6 +4703,7 @@ genX(CmdExecuteCommands)(
       if (secondary->state.compute.cfe_state_emitted) {
          container->state.compute.scratch_size = secondary->state.compute.scratch_size;
          container->state.compute.over_dispatch = secondary->state.compute.over_dispatch;
+         container->state.compute.cfe_state_emitted = true;
       }
 
       if (secondary->state.compute.shader)
