@@ -36,6 +36,12 @@
  */
 #define XEHP_SYSTOLIC_CHANNEL_BITS 32
 
+struct state {
+   const struct intel_device_info *devinfo;
+   bool modified;
+   struct hash_table *ht;
+};
+
 /**
  * Key structure for identifying chains of dot products that can be
  * vectorized.  Contains the operands for \c XEHP_SYSTOLIC_DEPTH
@@ -362,12 +368,14 @@ build_matrix(nir_builder *b, nir_def *rows, unsigned n, const char *name)
  */
 static nir_deref_instr *
 build_a_matrix(nir_builder *b, const struct dp_entry *ent0, nir_def *loc,
-               unsigned n, const struct intel_device_info *devinfo)
+               unsigned n, struct state *state)
 {
    const nir_intrinsic_instr *load_a0 = nir_def_as_intrinsic(ent0->key.a[0]);
    nir_def *load_a0_addr = hoist_def(load_a0->src[1].ssa, loc);
    if (!load_a0_addr)
       return NULL;
+
+   state->modified = true;
 
    if (nir_def_instr(load_a0->src[0].ssa)->index > loc->index)
       return NULL;
@@ -395,7 +403,7 @@ build_a_matrix(nir_builder *b, const struct dp_entry *ent0, nir_def *loc,
     *   Z@GRF2:  r_2 r_6
     *   W@GRF3:  r_3 r_7
     */
-   assert(XEHP_SYSTOLIC_WIDTH(devinfo) == 2 * XEHP_SYSTOLIC_DEPTH);
+   assert(XEHP_SYSTOLIC_WIDTH(state->devinfo) == 2 * XEHP_SYSTOLIC_DEPTH);
    nir_def *subgroup_id = nir_load_subgroup_invocation(b);
    nir_def *subgroup_offset =
       nir_iadd(b, nir_imul(b, nir_iand(b, subgroup_id, nir_imm_int(b, 0x7)),
@@ -447,13 +455,15 @@ permuted_a_matrix_row(unsigned n, unsigned i)
  */
 static nir_deref_instr *
 build_b_matrix(nir_builder *b, const struct dp_entry *ent0, nir_def *loc,
-               unsigned m)
+               unsigned m, struct state *state)
 {
     nir_def *defs_b[NIR_MAX_VEC_COMPONENTS];
     for (unsigned i = 0; i < m; i++) {
        struct nir_def *def = hoist_def(ent0->key.b[i], loc);
        if (!def)
           return NULL;
+
+       state->modified = true;
 
        defs_b[i] = nir_channel(b, ent0->key.b[i], ent0->key.b_comp[i]);
     }
@@ -540,7 +550,7 @@ rewrite_scalar_results_with_matrix(nir_builder *b, const struct dp_entry *ent0,
  * Returns true if vectorization was successful.
  */
 static bool
-emit_dpas(const struct intel_device_info *devinfo,
+emit_dpas(struct state *state,
           const struct dp_entry *ent0, const struct dp_entry *ent1,
           unsigned n, unsigned m)
 {
@@ -573,14 +583,16 @@ emit_dpas(const struct intel_device_info *devinfo,
       return false;
 
    /* Construct the A matrix. */
-   nir_deref_instr *deref_a = build_a_matrix(&b, ent0, loc, n, devinfo);
+   nir_deref_instr *deref_a = build_a_matrix(&b, ent0, loc, n, state);
    if (!deref_a)
       return false;
 
-   /* Construct the B matrix. */
-   nir_deref_instr *deref_b = build_b_matrix(&b, ent0, loc, m);
+   /* Construct the B matrix, return progress because deref_a has been
+    * emitted.
+    */
+   nir_deref_instr *deref_b = build_b_matrix(&b, ent0, loc, m, state);
    if (!deref_b)
-      return false;
+      return true;
 
    /* Emit the DPAS instruction that multiplies matrices A and B and
     * adds them to D.
@@ -770,12 +782,11 @@ classify_dot_products_from_block(void *ctx, nir_block *block)
  * multiplication.
  */
 static bool
-vectorize_sequential_dot_products(const struct intel_device_info *devinfo,
-                                  struct hash_table *ht)
+vectorize_sequential_dot_products(struct state *state)
 {
    bool progress = false;
 
-   hash_table_foreach(ht, entry) {
+   hash_table_foreach(state->ht, entry) {
       const struct list_head *list = entry->data;
       const struct dp_entry *ent0 = NULL;
       unsigned i = 0;
@@ -790,7 +801,7 @@ vectorize_sequential_dot_products(const struct intel_device_info *devinfo,
             i++;
          } else {
             /* Apply vectorization optimization to previous sequence. */
-            if (emit_dpas(devinfo, ent0,
+            if (emit_dpas(state, ent0,
                           list_entry(ent1->head.prev, struct dp_entry, head),
                           i, XEHP_SYSTOLIC_DEPTH))
                progress = true;
@@ -804,7 +815,7 @@ vectorize_sequential_dot_products(const struct intel_device_info *devinfo,
       assert(ent0);
 
       /* Apply vectorization optimization to the final sequence. */
-      if (emit_dpas(devinfo, ent0,
+      if (emit_dpas(state, ent0,
                     list_last_entry(list, struct dp_entry, head),
                     i, XEHP_SYSTOLIC_DEPTH))
          progress = true;
@@ -860,6 +871,10 @@ brw_nir_opt_systolic_vectorize(nir_shader *shader,
 
    nir_shader_clear_pass_flags(shader);
 
+   struct state state = {
+      .devinfo = devinfo,
+   };
+
    nir_foreach_function_impl(impl, shader) {
       bool progress_impl = false;
 
@@ -883,13 +898,14 @@ brw_nir_opt_systolic_vectorize(nir_shader *shader,
          /* Bin chains of dot products with matching A and B arguments
           * up to a swizzle of the A vector.
           */
-         struct hash_table *ht = classify_dot_products_from_block(blk_ctx, block);
+         state.ht = classify_dot_products_from_block(blk_ctx, block);
 
+         state.modified = false;
          /* Identify sequences of chains from the same bin with
           * consecutive A components and vectorize them into a matrix
           * multiplication.
           */
-         progress_impl |= vectorize_sequential_dot_products(devinfo, ht);
+         progress_impl |= vectorize_sequential_dot_products(&state) || state.modified;
 
          ralloc_free(blk_ctx);
       }
