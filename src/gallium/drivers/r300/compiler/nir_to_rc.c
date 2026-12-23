@@ -19,20 +19,10 @@
 #include "pipe/p_state.h"
 #include "util/compiler.h"
 #include "util/u_debug.h"
-#include "util/u_dynarray.h"
 #include "util/u_math.h"
 #include "util/u_memory.h"
 #include "r300_nir.h"
 #include "r300_screen.h"
-
-struct ntr_immediate {
-   float values[4];
-};
-
-struct ntr_state_constant {
-   unsigned rc_state;
-   unsigned sampler;
-};
 
 struct ntr_compile {
    nir_shader *s;
@@ -59,16 +49,6 @@ struct ntr_compile {
 
    /* RC-side state for direct emission. */
    struct radeon_compiler *compiler;
-   /* one struct ntr_immediate per NIR load_const */
-   struct util_dynarray immediates;
-   /* one struct ntr_state_constant per private state load */
-   struct util_dynarray state_constants;
-   /* UBO size in vec4s (0 if no UBO) */
-   unsigned ubo_size;
-   /* offset for RC_CONSTANT_STATE indices in the compiler's constants table */
-   unsigned state_offset;
-   /* offset for IMMEDIATE indices in the compiler's constants table */
-   unsigned immediate_offset;
 
    /* FS output tracking. */
    int fs_output_color_index[4];
@@ -221,36 +201,18 @@ ntr_src_indirect(struct rc_src_register src)
    return src;
 }
 
-static unsigned
-ntr_add_state_constant(struct ntr_compile *c, unsigned rc_state, unsigned sampler)
-{
-   assert(rc_state <= RC_STATE_R300_VIEWPORT_OFFSET);
-
-   unsigned index = 0;
-   util_dynarray_foreach (&c->state_constants, struct ntr_state_constant, state) {
-      if (state->rc_state == rc_state && state->sampler == sampler)
-         return index;
-      index++;
-   }
-
-   struct ntr_state_constant *state =
-      util_dynarray_grow(&c->state_constants, struct ntr_state_constant, 1);
-   state->rc_state = rc_state;
-   state->sampler = sampler;
-
-   return index;
-}
-
 static nir_def *
 ntr_load_state_constant(struct ntr_compile *c, nir_builder *b,
                         unsigned rc_state, unsigned sampler,
                         unsigned num_components)
 {
-   unsigned index = ntr_add_state_constant(c, rc_state, sampler);
+   assert(rc_state <= RC_STATE_R300_VIEWPORT_OFFSET);
+   unsigned index = rc_constants_add_state(&c->compiler->Program.Constants, rc_state, sampler);
+
    /* This is a private marker consumed by ntr_emit_load_uniform, not a user
     * uniform. Real uniforms were already lowered to UBOs before r300 inserts
     * these state loads, so there should be no other load_uniform intrinsics
-    * and base here encodes the state constant table index.
+    * and base here encodes the RC constant index.
     */
    return nir_load_uniform(b, num_components, 32, nir_imm_int(b, 0),
                            .base = index,
@@ -661,7 +623,16 @@ ntr_setup_uniforms(struct ntr_compile *c)
       assert(ubo == 0 && size == 0);
       size = glsl_get_explicit_size(var->interface_type, false);
    }
-   c->ubo_size = size ? DIV_ROUND_UP(size, 16) : 0;
+
+   struct rc_constant_list *constants = &c->compiler->Program.Constants;
+   for (unsigned i = 0; i < DIV_ROUND_UP(size, 16); i++) {
+      struct rc_constant constant = {
+         .Type = RC_CONSTANT_EXTERNAL,
+         .UseMask = RC_MASK_XYZW,
+         .u.External = i,
+      };
+      rc_constants_add(constants, &constant);
+   }
 }
 
 static void
@@ -690,21 +661,17 @@ ntr_setup_registers(struct ntr_compile *c)
 static struct rc_src_register
 ntr_get_load_const_src(struct ntr_compile *c, nir_load_const_instr *instr)
 {
-   int num_components = instr->def.num_components;
-
-   /* Always emit a full vec4 immediate per load_const and let the
-    * RC backend's constant packing handle it later.
-    */
-   float values[4] = {0};
+   /* Let RC pack immediates after optimization. */
+   struct rc_constant constant = {
+      .Type = RC_CONSTANT_IMMEDIATE,
+      .UseMask = RC_MASK_XYZW,
+   };
    assert(instr->def.bit_size == 32);
-   for (int i = 0; i < num_components; i++)
-      values[i] = uif(instr->value[i].u32);
+   for (unsigned i = 0; i < instr->def.num_components; i++)
+      constant.u.Immediate[i] = uif(instr->value[i].u32);
 
-   unsigned index = util_dynarray_num_elements(&c->immediates, struct ntr_immediate);
-   struct ntr_immediate *slot =
-      util_dynarray_grow(&c->immediates, struct ntr_immediate, 1);
-   memcpy(slot->values, values, sizeof(values));
-   return ntr_src_register(c, RC_FILE_CONSTANT, c->immediate_offset + index);
+   unsigned index = rc_constants_add(&c->compiler->Program.Constants, &constant);
+   return ntr_src_register(c, RC_FILE_CONSTANT, index);
 }
 
 static struct rc_src_register
@@ -1143,13 +1110,12 @@ static void
 ntr_emit_load_uniform(struct ntr_compile *c, nir_intrinsic_instr *instr)
 {
    unsigned index = nir_intrinsic_base(instr);
-   assert(index < util_dynarray_num_elements(&c->state_constants,
-                                             struct ntr_state_constant));
+   assert(index < c->compiler->Program.Constants.Count);
+   assert(c->compiler->Program.Constants.Constants[index].Type == RC_CONSTANT_STATE);
    assert(nir_src_is_const(instr->src[0]));
    assert(ntr_src_as_uint(c, instr->src[0]) == 0);
 
-   struct rc_src_register src =
-      ntr_src_register(c, RC_FILE_CONSTANT, c->state_offset + index);
+   struct rc_src_register src = ntr_src_register(c, RC_FILE_CONSTANT, index);
    ntr_store(c, &instr->def, src);
 }
 
@@ -1565,64 +1531,17 @@ ntr_emit_cf_list(struct ntr_compile *c, struct exec_list *list)
 }
 
 static void
-ntr_add_constants(struct ntr_compile *c)
-{
-   /* Add UBO constants first (they show up before immediates in the
-    * compiler's constants table; the immediate offset compensates for
-    * this). */
-   for (unsigned i = 0; i < c->ubo_size; i++) {
-      struct rc_constant constant;
-      memset(&constant, 0, sizeof(constant));
-      constant.Type = RC_CONSTANT_EXTERNAL;
-      constant.UseMask = RC_MASK_XYZW;
-      constant.u.External = i;
-      rc_constants_add(&c->compiler->Program.Constants, &constant);
-   }
-   assert(c->compiler->Program.Constants.Count == c->state_offset);
-
-   util_dynarray_foreach (&c->state_constants, struct ntr_state_constant, state) {
-      struct rc_constant constant;
-      memset(&constant, 0, sizeof(constant));
-      constant.Type = RC_CONSTANT_STATE;
-      constant.UseMask = RC_MASK_XYZW;
-      constant.u.State[0] = state->rc_state;
-      constant.u.State[1] = state->sampler;
-      rc_constants_add(&c->compiler->Program.Constants, &constant);
-   }
-   assert(c->compiler->Program.Constants.Count == c->immediate_offset);
-
-   util_dynarray_foreach (&c->immediates, struct ntr_immediate, imm) {
-      struct rc_constant constant;
-      constant.Type = RC_CONSTANT_IMMEDIATE;
-      constant.UseMask = RC_MASK_XYZW;
-      for (unsigned j = 0; j < 4; j++)
-         constant.u.Immediate[j] = imm->values[j];
-      rc_constants_add(&c->compiler->Program.Constants, &constant);
-   }
-}
-
-static void
 ntr_emit_impl(struct ntr_compile *c, nir_function_impl *impl)
 {
    c->ssa_temp = rzalloc_array(c, struct rc_src_register, impl->ssa_alloc);
    c->reg_temp = rzalloc_array(c, struct rc_dst_register, impl->ssa_alloc);
 
    ntr_setup_registers(c);
-
-   ntr_setup_uniforms(c);
-   c->state_offset = c->compiler->Program.Constants.Count + c->ubo_size;
-   c->immediate_offset =
-      c->state_offset + util_dynarray_num_elements(&c->state_constants,
-                                                   struct ntr_state_constant);
    ntr_setup_inputs(c);
    ntr_setup_outputs(c);
 
    /* Emit RC instructions directly. */
    ntr_emit_cf_list(c, &impl->body);
-
-   /* Add constants referenced by the emitted RC instructions. */
-   ntr_add_constants(c);
-
 }
 
 static unsigned
@@ -2194,10 +2113,9 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
    bool is_r500 = r300_screen(screen)->caps.is_r500;
    c = rzalloc(NULL, struct ntr_compile);
    c->compiler = compiler;
+   c->s = s;
    c->lower_fabs = !is_r500 && s->info.stage == MESA_SHADER_VERTEX;
    c->addr_reg = ntr_writemask(ntr_dst_register(c, RC_FILE_ADDRESS, 0), RC_MASK_X);
-   util_dynarray_init(&c->immediates, c);
-   util_dynarray_init(&c->state_constants, c);
    for (unsigned i = 0; i < ARRAY_SIZE(c->fs_output_color_index); i++)
       c->fs_output_color_index[i] = -1;
    c->fs_output_depth_index = -1;
@@ -2208,6 +2126,11 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
    } else {
       c->semantics = &rc.v->outputs;
    }
+
+   /* Uniforms come first. Append state constants during lowering and
+    * immediates as we emit instructions.
+    */
+   ntr_setup_uniforms(c);
 
    if (s->info.stage == MESA_SHADER_FRAGMENT) {
       static const nir_lower_sysvals_to_varyings_options sysval_options = {
@@ -2358,7 +2281,6 @@ nir_to_rc(struct nir_shader *s, struct pipe_screen *screen,
       nir_print_shader(s, stderr);
    }
 
-   c->s = s;
    /* Emit the main function */
    nir_function_impl *impl = nir_shader_get_entrypoint(c->s);
    ntr_emit_impl(c, impl);
