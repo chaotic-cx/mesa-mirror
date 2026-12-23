@@ -804,7 +804,7 @@
         "description": "aco: fix MRTZ alpha channel for 32_AR on GFX10+",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d160252270876859b05ec44e21bb1e0612cb3b97",
         "notes": null
