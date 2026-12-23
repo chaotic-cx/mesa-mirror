@@ -1795,6 +1795,18 @@ struct anv_physical_device {
     VkResult                                    drirc_status;
 };
 
+static inline uint32_t
+anv_cs_over_dispatch(const struct anv_physical_device *pdevice,
+                     bool uses_systolic,
+                     bool ray_queries)
+{
+   if (uses_systolic)
+      return pdevice->drirc.perf.cs_systolic_overdispatch;
+   if (ray_queries)
+      return pdevice->drirc.perf.cs_ray_query_overdispatch;
+   return pdevice->drirc.perf.cs_overdispatch;
+}
+
 static inline const struct anv_va_range *
 anv_physical_device_get_bindless_surface_state_pool_va(const struct anv_physical_device *pdevice)
 {

@@ -140,10 +140,11 @@ cmd_buffer_flush_compute_state(struct anv_cmd_buffer *cmd_buffer,
          indirect_set != NULL ?
          indirect_set->max_scratch :
          comp_state->shader->bin->info.total_scratch,
-         (indirect_set == NULL &&
-          comp_state->shader->bin->info.ray_queries) ?
-         device->physical->drirc.perf.cs_ray_query_overdispatch :
-         device->physical->drirc.perf.cs_overdispatch);
+         anv_cs_over_dispatch(
+            device->physical,
+            uses_systolic,
+            indirect_set == NULL &&
+            comp_state->shader->bin->info.ray_queries));
    }
 #endif
 
