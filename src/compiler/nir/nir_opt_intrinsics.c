@@ -736,6 +736,25 @@ opt_intrinsics_intrin(nir_builder *b, nir_intrinsic_instr *intrin)
       progress |= try_opt_atomic_exchange_to_store(b, intrin);
       progress |= try_opt_atomic_to_load(b, intrin);
       return progress;
+   case nir_intrinsic_slice_pack_intel:
+   case nir_intrinsic_slice_unpack_intel: {
+      nir_intrinsic_op inverse =
+         intrin->intrinsic == nir_intrinsic_slice_pack_intel
+            ? nir_intrinsic_slice_unpack_intel
+            : nir_intrinsic_slice_pack_intel;
+      nir_intrinsic_instr *prev = nir_src_as_intrinsic(intrin->src[0]);
+      if (!prev || prev->intrinsic != inverse ||
+          prev->instr.block != intrin->instr.block)
+         return false;
+
+      nir_def *orig = prev->src[0].ssa;
+      if (orig->num_components != intrin->def.num_components ||
+          orig->bit_size != intrin->def.bit_size)
+         return false;
+
+      nir_def_replace(&intrin->def, orig);
+      return true;
+   }
    default:
       return false;
    }
