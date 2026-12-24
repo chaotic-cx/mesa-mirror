@@ -48,9 +48,9 @@ struct vk_image {
    VkImageCreateFlags2KHR create_flags;
    VkImageType image_type;
 
-   /* format is from VkImageCreateInfo::format or
-    * VkExternalFormatANDROID::externalFormat.  This works because only one of
-    * them can be defined and the runtime uses VkFormat for external formats.
+   /* format is from VkImageCreateInfo::format or the VkFormat that
+    * VkExternalFormatANDROID::externalFormat maps to.  This works because
+    * only one of them can be defined.
     */
    VkFormat format;
 

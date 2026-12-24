@@ -138,6 +138,8 @@ bool vk_android_rp_attachment_has_external_format(
 
 VkFormat vk_android_get_external_format(const void *pnext);
 
+bool vk_android_external_format_swaps_cbcr(const void *pnext);
+
 bool vk_android_is_efr_rp(struct vk_device *device,
                           const VkRenderPassCreateInfo2 *info);
 
@@ -251,6 +253,12 @@ static inline VkFormat
 vk_android_get_external_format(const void *pnext)
 {
    return VK_FORMAT_UNDEFINED;
+}
+
+static inline bool
+vk_android_external_format_swaps_cbcr(const void *pnext)
+{
+   return false;
 }
 
 static inline bool

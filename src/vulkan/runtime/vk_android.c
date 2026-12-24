@@ -1036,6 +1036,7 @@ vk_android_drm_format_to_vk_format(uint32_t drm_fourcc)
       /* Assuming that U and V planes are swapped earlier */
       return VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM;
    case DRM_FORMAT_NV12:
+   case DRM_FORMAT_NV21:
       return VK_FORMAT_G8_B8R8_2PLANE_420_UNORM;
    case DRM_FORMAT_P010:
       return VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16;
@@ -1051,6 +1052,14 @@ vk_android_drm_format_to_vk_format(uint32_t drm_fourcc)
    default:
       return VK_FORMAT_UNDEFINED;
    }
+}
+
+/* externalFormat is a DRM fourcc for gralloc formats, otherwise a VkFormat */
+static VkFormat
+vk_android_external_format_to_vk_format(uint64_t external_format)
+{
+   VkFormat format = vk_android_drm_format_to_vk_format(external_format);
+   return format != VK_FORMAT_UNDEFINED ? format : (VkFormat)external_format;
 }
 
 static VkResult
@@ -1103,7 +1112,8 @@ get_ahb_buffer_format_properties2(
 
    p->format = vk_ahb_format_to_image_format(desc.format);
 
-   VkFormat external_format = p->format;
+   VkFormat vk_format = p->format;
+   uint64_t external_format = p->format;
 
    if (p->format != VK_FORMAT_UNDEFINED)
       goto finish;
@@ -1133,11 +1143,14 @@ get_ahb_buffer_format_properties2(
       return VK_ERROR_INVALID_EXTERNAL_HANDLE;
    }
 
-   external_format = vk_android_drm_format_to_vk_format(info.drm_fourcc);
-   if (external_format == VK_FORMAT_UNDEFINED) {
+   vk_format = vk_android_drm_format_to_vk_format(info.drm_fourcc);
+   if (vk_format == VK_FORMAT_UNDEFINED) {
       mesa_loge("Unsupported external DRM format: %d", info.drm_fourcc);
       return VK_ERROR_INVALID_EXTERNAL_HANDLE;
    }
+
+   /* Keep the fourcc, the VkFormat can't tell NV12 from NV21 */
+   external_format = info.drm_fourcc;
 
    struct u_gralloc_buffer_color_info color_info;
    if (u_gralloc_get_buffer_color_info(vk_android_get_ugralloc(), &gr_handle,
@@ -1175,7 +1188,7 @@ get_ahb_buffer_format_properties2(
 finish:
 
    device->physical->dispatch_table.GetPhysicalDeviceFormatProperties2(
-      (VkPhysicalDevice)device->physical, external_format, &format_properties);
+      (VkPhysicalDevice)device->physical, vk_format, &format_properties);
 
    p->formatFeatures = format_properties.formatProperties.optimalTilingFeatures;
    p->externalFormat = external_format;
@@ -1247,8 +1260,8 @@ vk_common_GetAndroidHardwareBufferPropertiesANDROID(
 
    if (format_resolve) {
       assert(format_prop2->externalFormat != VK_FORMAT_UNDEFINED);
-      format_resolve->colorAttachmentFormat =
-         vk_external_format_to_efr_format((VkFormat)format_prop2->externalFormat);
+      format_resolve->colorAttachmentFormat = vk_external_format_to_efr_format(
+         vk_android_external_format_to_vk_format(format_prop2->externalFormat));
 
       if (format_resolve->colorAttachmentFormat != VK_FORMAT_UNDEFINED) {
          format_prop2->formatFeatures |= VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BIT;
@@ -1385,7 +1398,16 @@ vk_android_get_external_format(const void *pnext)
 {
    const VkExternalFormatANDROID *info =
       vk_find_struct_const(pnext, EXTERNAL_FORMAT_ANDROID);
-   return info ? (VkFormat)info->externalFormat : VK_FORMAT_UNDEFINED;
+   return info ? vk_android_external_format_to_vk_format(info->externalFormat)
+               : VK_FORMAT_UNDEFINED;
+}
+
+bool
+vk_android_external_format_swaps_cbcr(const void *pnext)
+{
+   const VkExternalFormatANDROID *info =
+      vk_find_struct_const(pnext, EXTERNAL_FORMAT_ANDROID);
+   return info && info->externalFormat == DRM_FORMAT_NV21;
 }
 
 static bool

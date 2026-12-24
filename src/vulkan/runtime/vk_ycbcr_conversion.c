@@ -58,6 +58,12 @@ vk_common_CreateSamplerYcbcrConversion(VkDevice _device,
    if (external_format != VK_FORMAT_UNDEFINED) {
       assert(pCreateInfo->format == VK_FORMAT_UNDEFINED);
       state->format = external_format;
+
+      /* NV21 is imported as NV12, so swap the Cb and Cr components back. */
+      if (vk_android_external_format_swaps_cbcr(pCreateInfo->pNext)) {
+         state->mapping[0] = VK_COMPONENT_SWIZZLE_B;
+         state->mapping[2] = VK_COMPONENT_SWIZZLE_R;
+      }
    } else {
       /* The Vulkan 1.1.95 spec says:
        *

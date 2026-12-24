@@ -947,11 +947,15 @@ vn_CreateSamplerYcbcrConversion(
       assert(pCreateInfo->format == VK_FORMAT_UNDEFINED);
 
       local_info = *pCreateInfo;
-      local_info.format = ext_info->externalFormat;
+      local_info.format = vk_android_get_external_format(pCreateInfo->pNext);
       local_info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
       local_info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
       local_info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
       local_info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+      if (vk_android_external_format_swaps_cbcr(pCreateInfo->pNext)) {
+         local_info.components.r = VK_COMPONENT_SWIZZLE_B;
+         local_info.components.b = VK_COMPONENT_SWIZZLE_R;
+      }
       pCreateInfo = &local_info;
 
       assert(pCreateInfo->format != VK_FORMAT_UNDEFINED);
