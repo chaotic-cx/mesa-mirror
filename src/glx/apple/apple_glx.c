@@ -47,7 +47,7 @@ surface_notify_handler(Display * dpy, unsigned int uid, int kind)
 
    switch (kind) {
    case AppleDRISurfaceNotifyDestroyed:
-      apple_glx_log_debug("%s: surface destroyed %u", __func__, uid);
+      apple_log_debug("%s: surface destroyed %u", __func__, uid);
       apple_glx_surface_mask_forget(uid);
       apple_glx_surface_destroy(uid);
       break;
@@ -57,7 +57,7 @@ surface_notify_handler(Display * dpy, unsigned int uid, int kind)
 
          updated = apple_glx_context_surface_changed(uid);
 
-         apple_glx_log_debug("surface notify updated %d", updated);
+         apple_log_debug("surface notify updated %d", updated);
       }
       break;
 
@@ -90,9 +90,7 @@ apple_init_glx(Display * dpy)
       pthread_mutex_lock(&init_lock);
 
       if (!atomic_load_explicit(&initialized, memory_order_relaxed)) {
-         apple_glx_log_init();
-
-         apple_glx_log_info("Initializing libGL.");
+         apple_log_info("Initializing libGL.");
 
          apple_cgl_init();
          (void) apple_xp_client_id();

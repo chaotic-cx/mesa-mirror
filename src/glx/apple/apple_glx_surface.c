@@ -144,7 +144,7 @@ order_surface(const struct apple_glx_surface *s, CGSOrderOp op)
 
    err = CGSOrderSurface(cid, s->key[0], s->key[1], op, 0);
    if (err != kCGErrorSuccess) {
-      apple_glx_log_error("%s: CGSOrderSurface op %d failed: %d", __func__, (int) op, (int) err);
+      apple_log_error("%s: CGSOrderSurface op %d failed: %d", __func__, (int) op, (int) err);
       return false;
    }
 
@@ -223,8 +223,8 @@ surface_make_current(struct apple_glx_context *ac,
 
    assert(APPLE_GLX_DRAWABLE_SURFACE == d->type);
 
-   apple_glx_log_debug("%s: ac->context_obj %p s->surface_id %u",
-                       __func__, (void *) ac->context_obj, s->surface_id);
+   apple_log_debug("%s: ac->context_obj %p s->surface_id %u",
+                   __func__, (void *) ac->context_obj, s->surface_id);
 
    /* Show the surface again before attaching the context. */
    d->lock(d);
@@ -260,7 +260,7 @@ surface_make_current(struct apple_glx_context *ac,
       ac->made_current = true;
    }
 
-   apple_glx_log_debug("%s: drawable 0x%lx", __func__, d->drawable);
+   apple_log_debug("%s: drawable 0x%lx", __func__, d->drawable);
 
    return false;
 }
@@ -270,7 +270,7 @@ surface_destroy(Display * dpy, struct apple_glx_drawable *d)
 {
    struct apple_glx_surface *s = &d->types.surface;
 
-   apple_glx_log_debug("%s: s->surface_id %u", __func__, s->surface_id);
+   apple_log_debug("%s: s->surface_id %u", __func__, s->surface_id);
 
    if (s->uid != 0)
       apple_glx_surface_mask_forget(s->uid);
@@ -296,8 +296,8 @@ surface_destroy(Display * dpy, struct apple_glx_drawable *d)
       XAppleDRIDestroySurface(d->display, DefaultScreen(d->display),
                               d->drawable);
 
-      apple_glx_log_debug("%s: destroyed a surface for drawable 0x%lx uid %u",
-                          __func__, d->drawable, s->uid);
+      apple_log_debug("%s: destroyed a surface for drawable 0x%lx uid %u",
+                      __func__, d->drawable, s->uid);
    }
 }
 
@@ -333,8 +333,8 @@ create_surface(Display * dpy, int screen, struct apple_glx_drawable *d)
       s->key[0] = key[0];
       s->key[1] = key[1];
 
-      apple_glx_log_debug("%s: created a surface for drawable 0x%lx with uid %u",
-                          __func__, d->drawable, uid);
+      apple_log_debug("%s: created a surface for drawable 0x%lx with uid %u",
+                      __func__, d->drawable, uid);
       return false;             /*success */
    }
 

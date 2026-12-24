@@ -13,7 +13,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "appledri.h"
-#include "apple_glx_log.h"
+#include "apple_log.h"
 #include "apple_glx_surface_mask.h"
 #include "apple_os_workarounds.h"
 
@@ -224,7 +224,7 @@ apply_mask(unsigned int uid)
 
    /* The server does not send the region again unless the client asks. */
    if (copy_failed) {
-      apple_glx_log_error("%s: out of memory, uid %u", __func__, uid);
+      apple_log_error("%s: out of memory, uid %u", __func__, uid);
       XAppleDRIRequestSurfaceShapeResend();
    }
 
@@ -249,8 +249,8 @@ apply_mask(unsigned int uid)
       if (old != NULL)
          CFRelease(old);
 
-      apple_glx_log_debug("%s: uid %u generation %llu boxes %d", __func__, uid,
-                          (unsigned long long) generation, r.known ? r.nboxes : -1);
+      apple_log_debug("%s: uid %u generation %llu boxes %d", __func__, uid,
+                      (unsigned long long) generation, r.known ? r.nboxes : -1);
    }
 
    free(r.boxes);
@@ -369,7 +369,7 @@ apple_glx_surface_mask_set_shape(unsigned int uid, unsigned int width, unsigned 
    region_free(&old);
 
    if (!kept)
-      apple_glx_log_debug("%s: lost a region, uid %u", __func__, uid);
+      apple_log_debug("%s: lost a region, uid %u", __func__, uid);
 
    /* The region can come after the bind, so mask the tracked layer.  This runs in the notify handler. */
    if (found)
@@ -568,7 +568,7 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
    }
 
    if (missing && !__atomic_exchange_n(&missing_logged, true, __ATOMIC_RELAXED))
-      apple_glx_log_info("%s: no layer found for uid %u", __func__, uid);
+      apple_log_info("%s: no layer found for uid %u", __func__, uid);
 
    /* Callers bind on a GL thread, so apply the mask synchronously before the next frame is shown. */
    if (found)

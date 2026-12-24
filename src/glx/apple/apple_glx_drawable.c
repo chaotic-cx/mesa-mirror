@@ -164,7 +164,7 @@ destroy_drawable(struct apple_glx_drawable *d)
       d->callbacks.destroy(d->display, d);
    }
 
-   apple_glx_log_debug("%s: freeing %p", __func__, (void *) d);
+   apple_log_debug("%s: freeing %p", __func__, (void *) d);
 
    err = pthread_mutex_destroy(&d->mutex);
    if (err) {
@@ -321,7 +321,7 @@ apple_glx_drawable_create(Display * dpy,
 
    link_tail(d);
 
-   apple_glx_log_debug("%s: new drawable %p", __func__, (void *) d);
+   apple_log_debug("%s: new drawable %p", __func__, (void *) d);
 
    *agdResult = d;
 
@@ -578,8 +578,8 @@ apple_glx_drawable_destroy_by_type(Display * dpy,
           */
          d->release(d);
 
-         apple_glx_log_debug("%s d->reference_count %d",
-                             __func__, atomic_load_explicit(&d->reference_count, memory_order_relaxed));
+         apple_log_debug("%s d->reference_count %d",
+                         __func__, atomic_load_explicit(&d->reference_count, memory_order_relaxed));
 
          destroy_drawable(d);
          unlock_drawables_list();

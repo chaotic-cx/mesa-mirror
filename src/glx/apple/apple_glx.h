@@ -10,7 +10,7 @@
 #include <GL/gl.h>
 #include <X11/Xlib.h>
 
-#include "apple_glx_log.h"
+#include "apple_log.h"
 #include "xpcommon.h"
 
 bool apple_init_glx(Display * dpy);

@@ -231,8 +231,8 @@ apple_glx_create_context(void **ptr, Display * dpy, int screen,
 
    *ptr = ac;
 
-   apple_glx_log_debug("%s: ac %p ac->context_obj %p",
-                       __func__, (void *) ac, (void *) ac->context_obj);
+   apple_log_debug("%s: ac %p ac->context_obj %p",
+                   __func__, (void *) ac, (void *) ac->context_obj);
 
    unlock_context_list();
 
@@ -299,12 +299,12 @@ apple_glx_destroy_context(void **ptr, Display * dpy)
    if (NULL == ac)
       return;
 
-   apple_glx_log_debug("%s: ac %p ac->context_obj %p",
-                        __func__, (void *) ac, (void *) ac->context_obj);
+   apple_log_debug("%s: ac %p ac->context_obj %p",
+                   __func__, (void *) ac, (void *) ac->context_obj);
 
    if (apple_cgl.get_current_context() == ac->context_obj) {
-      apple_glx_log_error("%s: context ac->context_obj %p is still current at time of destruction!",
-                          __func__, (void *) ac->context_obj);
+      apple_log_error("%s: context ac->context_obj %p is still current at time of destruction!",
+                      __func__, (void *) ac->context_obj);
       if (apple_cgl.set_current_context(NULL)) {
          abort();
       }
@@ -377,13 +377,13 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
    apple_glx_surface_reap_destroyed();
 
 #if 0
-   apple_glx_log_debug("%s: oldac %p ac %p drawable 0x%lx",
-                        __func__, (void *) oldac, (void *) ac, drawable);
+   apple_log_debug("%s: oldac %p ac %p drawable 0x%lx",
+                   __func__, (void *) oldac, (void *) ac, drawable);
 
-   apple_glx_log_debug("%s: oldac->context_obj %p ac->context_obj %p",
-                        __func__,
-                        (void *) (oldac ? oldac->context_obj : NULL),
-                        (void *) (ac ? ac->context_obj : NULL));
+   apple_log_debug("%s: oldac->context_obj %p ac->context_obj %p",
+                   __func__,
+                   (void *) (oldac ? oldac->context_obj : NULL),
+                   (void *) (ac ? ac->context_obj : NULL));
 #endif
 
    /* Switching to another context: keep the old window's last frame visible unless this call also releases the
@@ -420,7 +420,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
 
          /* Detach the CGL context from the surface before releasing and hiding it. */
          if (apple_cgl.clear_drawable(oldac->context_obj))
-            apple_glx_log_error("%s: error while clearing the drawable of the released context", __func__);
+            apple_log_error("%s: error while clearing the drawable of the released context", __func__);
 
          context_unbind_drawable_and_hide(oldac);
 
@@ -448,12 +448,12 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
       ac->last_surface_window = None;
 
       if (error) {
-         apple_glx_log_error("%s: drawable is None, error is: %d",
-                              __func__, error);
+         apple_log_error("%s: drawable is None, error is: %d",
+                         __func__, error);
 
          context_drop_failed_bind(ac, oldac);
       } else {
-         apple_glx_log_debug("%s: drawable is None", __func__);
+         apple_log_debug("%s: drawable is None", __func__);
 
          ac->is_current = true;
       }
@@ -531,7 +531,7 @@ apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
     */
 
    if (same_drawable && ac->is_current) {
-      apple_glx_log_debug("same_drawable and ac->is_current");
+      apple_log_debug("same_drawable and ac->is_current");
       return false;
    }
 
@@ -683,7 +683,7 @@ apple_glx_context_apply_update(void *ptr)
    else
       apple_xp_update_gl_context(ac->context_obj);
 
-   apple_glx_log_debug("%s: updating context %p", __func__, ptr);
+   apple_log_debug("%s: updating context %p", __func__, ptr);
 }
 
 void
@@ -702,23 +702,23 @@ apple_glx_context_update(Display * dpy, void *ptr)
          apple_glx_make_current_context(dpy, ac, ac, ac->last_surface_window);
 
       if (failed)
-         apple_glx_log_error("%s: surface recreation failed", __func__);
+         apple_log_error("%s: surface recreation failed", __func__);
       else
-         apple_glx_log_debug("%s: surface recreation succeeded", __func__);
+         apple_log_debug("%s: surface recreation succeeded", __func__);
    }
 
    apple_glx_context_apply_update(ac);
 
    if (ac->drawable && APPLE_GLX_DRAWABLE_SURFACE == ac->drawable->type
        && atomic_load_explicit(&ac->drawable->types.surface.pending_destroy, memory_order_acquire)) {
-      apple_glx_log_debug("%s: clearing drawable %p", __func__, ptr);
+      apple_log_debug("%s: clearing drawable %p", __func__, ptr);
       apple_cgl.clear_drawable(ac->context_obj);
 
       if (ac->drawable) {
          struct apple_glx_drawable *d = ac->drawable;
 
-         apple_glx_log_debug("%s: attempting to destroy drawable %p (ac->drawable->drawable is 0x%lx)",
-                             __func__, ptr, d->drawable);
+         apple_log_debug("%s: attempting to destroy drawable %p (ac->drawable->drawable is 0x%lx)",
+                         __func__, ptr, d->drawable);
 
          ac->last_surface_window = d->drawable;
 
@@ -754,8 +754,8 @@ apple_glx_context_set_swap_interval(void *ptr, int interval)
 
    error = apple_cgl.set_parameter(ac->context_obj, kCGLCPSwapInterval, &value);
    if (kCGLNoError != error) {
-      apple_glx_log_error("%s: CGLSetParameter failed: %s", __func__,
-                          apple_cgl.error_string(error));
+      apple_log_error("%s: CGLSetParameter failed: %s", __func__,
+                      apple_cgl.error_string(error));
       return false;
    }
 
@@ -774,8 +774,8 @@ apple_glx_context_get_swap_interval(void *ptr, int *interval)
 
    error = apple_cgl.get_parameter(ac->context_obj, kCGLCPSwapInterval, &value);
    if (kCGLNoError != error) {
-      apple_glx_log_error("%s: CGLGetParameter failed: %s", __func__,
-                          apple_cgl.error_string(error));
+      apple_log_error("%s: CGLGetParameter failed: %s", __func__,
+                      apple_cgl.error_string(error));
       return false;
    }
 

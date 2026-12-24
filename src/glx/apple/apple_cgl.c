@@ -116,7 +116,7 @@ cgl_init_once(void)
 
    apple_cgl.get_version(&apple_cgl.version_major, &apple_cgl.version_minor);
 
-   apple_glx_log_info("CGL major %d minor %d", apple_cgl.version_major, apple_cgl.version_minor);
+   apple_log_info("CGL major %d minor %d", apple_cgl.version_major, apple_cgl.version_minor);
 
    if (1 != apple_cgl.version_major) {
       fprintf(stderr, "WARNING: the CGL major version has changed!\n"

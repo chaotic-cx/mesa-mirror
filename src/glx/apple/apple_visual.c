@@ -82,7 +82,7 @@ apple_visual_choose_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * m
 
    switch (accel) {
    case ACCEL_SOFTWARE:
-      apple_glx_log_debug("Software rendering requested.  Using kCGLRendererGenericFloatID.");
+      apple_log_debug("Software rendering requested.  Using kCGLRendererGenericFloatID.");
       attr[numattr++] = kCGLPFARendererID;
       attr[numattr++] = kCGLRendererGenericFloatID;
       break;
@@ -90,7 +90,7 @@ apple_visual_choose_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * m
       attr[numattr++] = kCGLPFAAccelerated;
       break;
    case ACCEL_AUTO:
-      apple_glx_log_debug("Software rendering is not being excluded.  Not using kCGLPFAAccelerated.");
+      apple_log_debug("Software rendering is not being excluded.  Not using kCGLPFAAccelerated.");
       break;
    }
 
@@ -176,15 +176,15 @@ apple_visual_choose_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * m
    error = apple_cgl.choose_pixel_format(attr, pfobj, &vsref);
 
    if (error != kCGLNoError) {
-      apple_glx_log_error("CGLChoosePixelFormat error: %s",
-                          apple_cgl.error_string(error));
+      apple_log_error("CGLChoosePixelFormat error: %s",
+                      apple_cgl.error_string(error));
       *pfobj = NULL;
       return error;
    }
 
    if (!*pfobj || vsref == 0) {
-      apple_glx_log_error("No matching pixelformats found, "
-                          "perhaps try setting LIBGL_ALLOW_SOFTWARE=true");
+      apple_log_error("No matching pixelformats found, "
+                      "perhaps try setting LIBGL_ALLOW_SOFTWARE=true");
       if (*pfobj) {
          apple_cgl.destroy_pixel_format(*pfobj);
          *pfobj = NULL;
@@ -251,7 +251,7 @@ apple_visual_create_pfobj(CGLPixelFormatObj * pfobj, const struct glx_config * m
       }
 
       /* Offscreen rendering needs a renderer that CGLSetOffScreen accepts.  The software renderer is the one that works. */
-      apple_glx_log_info("Hardware offscreen rendering is unavailable.  Using software rendering.");
+      apple_log_info("Hardware offscreen rendering is unavailable.  Using software rendering.");
 
       error = apple_visual_choose_pfobj(pfobj, mode, major_version, minor_version, profile_mask,
                                         double_buffered, uses_stereo, offscreen, ACCEL_SOFTWARE);
