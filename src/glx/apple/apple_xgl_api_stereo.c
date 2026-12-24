@@ -76,7 +76,7 @@ __applegl_glDrawBuffers(GLsizei n, const GLenum * bufs)
             have_back = true;
          }
          else if (GL_FRONT == bufs[i]) {
-            have_back = true;
+            have_front = true;
          }
          else {
             newbuf[outi++] = bufs[i];
