@@ -2652,6 +2652,15 @@ pub fn svm_alloc(
         return Err(CL_INVALID_VALUE);
     }
 
+    // CL_MEM_SVM_FINE_GRAIN_BUFFER or CL_MEM_SVM_ATOMICS is specified in flags and these are not
+    // supported by at least one device in context.
+    if flags.are_any_bits_set(CL_MEM_SVM_ATOMICS)
+        || flags.are_any_bits_set(CL_MEM_SVM_FINE_GRAIN_BUFFER)
+            && !c.devs.iter().all(|dev| dev.system_svm_supported())
+    {
+        return Err(CL_INVALID_VALUE);
+    }
+
     // When alignment is 0, the size of the largest supported type is used.
     // In the case of the full profile, that's `long16`.
     let alignment = NonZeroU64::new(alignment.into())
@@ -2666,7 +2675,6 @@ pub fn svm_alloc(
     c.alloc_svm_ptr(size, alignment)
 
     // Values specified in flags do not follow rules described for supported values in the SVM Memory Flags table.
-    // CL_MEM_SVM_FINE_GRAIN_BUFFER or CL_MEM_SVM_ATOMICS is specified in flags and these are not supported by at least one device in context.
     // The values specified in flags are not valid, i.e. don’t match those defined in the SVM Memory Flags table.
     // the OpenCL implementation cannot support the specified alignment for at least one device in context.
     // There was a failure to allocate resources.
