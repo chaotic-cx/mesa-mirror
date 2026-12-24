@@ -1802,6 +1802,16 @@ jay_source_last_use_bit(const jay_def *srcs, unsigned src_idx)
       jay_validate(shader, #pass);                                             \
    } while (0)
 
+#define JAY_TRY_PASS(shader, pass, ...)                                        \
+   ({                                                                          \
+      bool _ok = pass(shader, ##__VA_ARGS__);                                  \
+      if (_ok) {                                                               \
+         jay_archive(shader, #pass, __COUNTER__);                              \
+         jay_validate(shader, #pass);                                          \
+      }                                                                        \
+      _ok;                                                                     \
+   })
+
 #define JAY_DEFINE_FUNCTION_PASS(name, per_func)                               \
    void name(jay_shader *s)                                                    \
    {                                                                           \

@@ -58,7 +58,7 @@ void jay_spill(jay_function *func,
                unsigned limit);
 void jay_partition_grf(jay_shader *shader);
 void jay_print_partition(FILE *fp, jay_shader *s);
-void jay_register_allocate(jay_shader *s);
+bool jay_register_allocate(jay_shader *s);
 void jay_assign_flags(jay_shader *s);
 void jay_assign_accumulators(jay_shader *s);
 

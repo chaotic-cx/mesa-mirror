@@ -1740,7 +1740,7 @@ jay_register_allocate_function(jay_function *f)
    }
 }
 
-void
+bool
 jay_register_allocate(jay_shader *s)
 {
    s->num_regs[ACCUM] = 8 / jay_grf_per_gpr(s);
@@ -1761,7 +1761,28 @@ jay_register_allocate(jay_shader *s)
    /* Lower to 16-bit just before RA. This could be improved in the future. */
    jay_lower_to_16b(s);
 
+   /* Bail before RA if post-schedule MEM demand already exceeds the per-thread
+    * scratch limit.
+    */
+   uint64_t max_scratch = s->devinfo->max_scratch_size_per_thread;
+   uint64_t max_spill = (uint64_t) s->dispatch_width * s->num_regs[MEM] * 2;
+   if (max_spill > 0 && s->info.total_scratch + max_spill > max_scratch) {
+      uint64_t min_scratch = s->info.total_scratch;
+      jay_foreach_function(s, f) {
+         /* jay_lower_to_16b() already recomputed liveness and last-use. */
+         jay_calculate_register_demands(f);
+         min_scratch += (uint64_t) s->dispatch_width * f->demand[MEM] * 4;
+      }
+
+      if (min_scratch > max_scratch) {
+         s->info.total_scratch = MIN2(min_scratch, UINT32_MAX);
+         return false;
+      }
+   }
+
    jay_foreach_function(s, f) {
       jay_register_allocate_function(f);
    }
+
+   return true;
 }

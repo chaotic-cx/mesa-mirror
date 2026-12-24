@@ -5134,7 +5134,16 @@ jay_compile_simd(const struct intel_device_info *devinfo,
       jay_print(stderr, s);
    }
 
-   JAY_PASS(s, jay_register_allocate);
+   if (!JAY_TRY_PASS(s, jay_register_allocate)) {
+      *params->error_str =
+         ralloc_asprintf(params->mem_ctx,
+                         "SIMD%u shader requires at least %u bytes of scratch, "
+                         "but the device supports at most %u bytes",
+                         simd_width, s->info.total_scratch,
+                         devinfo->max_scratch_size_per_thread);
+      ralloc_free(s);
+      return NULL;
+   }
 
    /* We currently only support up to 2MB of scratch space.  If we need to
     * support more eventually, the documentation suggests that we could allocate
