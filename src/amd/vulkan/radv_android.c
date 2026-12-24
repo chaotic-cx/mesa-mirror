@@ -293,11 +293,9 @@ VkFormat
 radv_select_android_external_format(const void *next, VkFormat default_format)
 {
 #if RADV_SUPPORT_ANDROID_HARDWARE_BUFFER
-   const VkExternalFormatANDROID *android_format = vk_find_struct_const(next, EXTERNAL_FORMAT_ANDROID);
-
-   if (android_format && android_format->externalFormat) {
-      return (VkFormat)android_format->externalFormat;
-   }
+   VkFormat format = vk_android_get_external_format(next);
+   if (format != VK_FORMAT_UNDEFINED)
+      return format;
 #endif
 
    return default_format;
