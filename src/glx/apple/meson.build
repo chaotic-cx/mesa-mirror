@@ -21,8 +21,6 @@ files_libappleglx = files(
   'apple_glx_pixmap.c',
   'apple_glx_surface.c',
   'apple_glx_swap_interval.c',
-  'apple_os_workarounds.c',
-  'apple_os_workarounds.h',
   'apple_visual.c',
   'apple_visual.h',
   'apple_xgl_api.h',
@@ -41,6 +39,8 @@ if with_dri_platform == 'apple'
   files_libappleglx += files(
     'apple_glx_surface_mask.h',
     'apple_glx_surface_mask.m',
+    'apple_os_workarounds.h',
+    'apple_os_workarounds.m',
   )
   dep_xplugin = meson.get_compiler('c').find_library('Xplugin')
   dep_coregraphics = dependency('appleframeworks', modules : ['CoreGraphics', 'Foundation', 'QuartzCore'])

@@ -31,4 +31,19 @@ bool apple_os_workarounds_enabled(void);
 void apple_os_workarounds_cgl_drawable_lock(void);
 void apple_os_workarounds_cgl_drawable_unlock(void);
 
+#ifdef __OBJC__
+#import <Foundation/Foundation.h>
+
+@class CALayer;
+
+/* https://github.com/XQuartz/XQuartz/issues/505: SkyLight has no public map from a surface to its layer.  Return a
+ * set of all bound surface layers in this process.  Returns an empty set when OS workarounds are disabled or the layer
+ * SPI is unavailable, and nil on allocation failure.
+ *
+ * Holds the CATransaction lock while inspecting each context's root layer and copying its sublayers.  This is a leaf
+ * lock ordered after all AppleGL/GLX locks.
+ */
+NSSet<CALayer *> *apple_os_workarounds_copy_surface_layers(void);
+#endif
+
 #endif /* APPLE_OS_WORKAROUNDS_H */
