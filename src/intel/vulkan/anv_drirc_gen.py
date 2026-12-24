@@ -83,6 +83,9 @@ def declare_options(android_version):
         B("anv_force_exact_glsl_fma", False,
           "Disallow contract/reassociation for GLSLstd450Fma.",
           c_name="force_exact_glsl_fma"),
+        B("anv_force_nan_preserve_min_max", False,
+          "Treat FMax/FMin/FClamp like NMax/NMin/NClamp.",
+          c_name="force_nan_preserve_min_max"),
 
         # Workaround various driver
         B("always_flush_cache", False,
