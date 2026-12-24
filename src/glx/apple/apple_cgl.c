@@ -10,7 +10,7 @@
 #include <stdlib.h>
 
 #include "apple_cgl.h"
-#include "apple_glx.h"
+#include "apple_log.h"
 #include "apple_os_workarounds.h"
 #include "util/os_misc.h"
 
