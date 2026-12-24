@@ -1449,14 +1449,14 @@ radv_init_shader_upload_queue(struct radv_device *device)
    const struct vk_device_dispatch_table *disp = &device->vk.dispatch_table;
    VkResult result = VK_SUCCESS;
 
-   result = ws->ctx_create(ws, RADEON_CTX_PRIORITY_MEDIUM, &device->shader_upload.hw_ctx);
-   if (result != VK_SUCCESS)
-      return result;
    mtx_init(&device->shader_upload.hw_ctx_mutex, mtx_plain);
-
    mtx_init(&device->shader_upload.dma_submission_list_mutex, mtx_plain);
    cnd_init(&device->shader_upload.dma_submission_list_cond);
    list_inithead(&device->shader_upload.dma_submissions);
+
+   result = ws->ctx_create(ws, RADEON_CTX_PRIORITY_MEDIUM, &device->shader_upload.hw_ctx);
+   if (result != VK_SUCCESS)
+      return result;
 
    for (unsigned i = 0; i < RADV_SHADER_UPLOAD_CS_COUNT; i++) {
       struct radv_shader_dma_submission *submission = calloc(1, sizeof(struct radv_shader_dma_submission));
@@ -1510,11 +1510,10 @@ radv_destroy_shader_upload_queue(struct radv_device *device)
 
    cnd_destroy(&device->shader_upload.dma_submission_list_cond);
    mtx_destroy(&device->shader_upload.dma_submission_list_mutex);
+   mtx_destroy(&device->shader_upload.hw_ctx_mutex);
 
-   if (device->shader_upload.hw_ctx) {
-      mtx_destroy(&device->shader_upload.hw_ctx_mutex);
+   if (device->shader_upload.hw_ctx)
       ws->ctx_destroy(device->shader_upload.hw_ctx);
-   }
 }
 
 static bool
