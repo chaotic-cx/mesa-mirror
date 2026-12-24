@@ -44,7 +44,8 @@ static void create_table_once(void) {
 
     _glapi_table_patch(__applegl_api, "ReadPixels", __applegl_glReadPixels);
     _glapi_table_patch(__applegl_api, "CopyPixels", __applegl_glCopyPixels);
-    _glapi_table_patch(__applegl_api, "DrawBuffers", __applegl_glDrawBuffer);
+    _glapi_table_patch(__applegl_api, "DrawBuffer", __applegl_glDrawBuffer);
+    _glapi_table_patch(__applegl_api, "DrawBuffers", __applegl_glDrawBuffers);
     _glapi_table_patch(__applegl_api, "Viewport", __applegl_glViewport);
 }
 
