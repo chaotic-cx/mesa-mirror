@@ -288,11 +288,14 @@ impl Context {
         size: NonZeroU64,
         mut alignment: NonZeroU64,
     ) -> CLResult<*mut c_void> {
+        // clSVMAlloc will fail if alignment is not a power of two.
+        if !alignment.is_power_of_two() {
+            return Err(CL_INVALID_VALUE);
+        }
+
         // TODO: choose better alignment in regards to huge pages
         alignment = cmp::max(alignment, NonZeroU64::new(0x1000).unwrap());
 
-        // clSVMAlloc will fail if alignment is not a power of two.
-        // `from_size_align()` verifies this condition is met.
         let layout = Layout::from_size_align(size.get() as usize, alignment.get() as usize)
             .or(Err(CL_INVALID_VALUE))?;
 
