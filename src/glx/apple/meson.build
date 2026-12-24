@@ -35,8 +35,8 @@ dep_coregraphics = null_dep
 if with_dri_platform == 'apple'
   # Only Darwin enables the Objective-C compiler, and src/glx/meson.build configures this directory on every platform.
   files_libappleglx += files(
-    'apple_glx_surface_mask.h',
-    'apple_glx_surface_mask.m',
+    'apple_surface_mask.h',
+    'apple_surface_mask.m',
     'apple_os_workarounds.h',
     'apple_os_workarounds.m',
   )

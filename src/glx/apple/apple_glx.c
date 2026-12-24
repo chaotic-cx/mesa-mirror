@@ -15,7 +15,7 @@
 #include "appledri.h"
 #include "apple_glx.h"
 #include "apple_glx_context.h"
-#include "apple_glx_surface_mask.h"
+#include "apple_surface_mask.h"
 #include "apple_cgl.h"
 #include "apple_os_workarounds.h"
 #include "xpcommon.h"
@@ -48,7 +48,7 @@ surface_notify_handler(Display * dpy, unsigned int uid, int kind)
    switch (kind) {
    case AppleDRISurfaceNotifyDestroyed:
       apple_log_debug("%s: surface destroyed %u", __func__, uid);
-      apple_glx_surface_mask_forget(uid);
+      apple_surface_mask_forget(uid);
       apple_glx_surface_destroy(uid);
       break;
 
@@ -70,7 +70,7 @@ static Bool
 surface_shape_handler(Display * dpy, unsigned int uid, unsigned int width, unsigned int height, int nboxes,
                       const short *boxes)
 {
-   return apple_glx_surface_mask_set_shape(uid, width, height, nboxes, boxes) ? True : False;
+   return apple_surface_mask_set_shape(uid, width, height, nboxes, boxes) ? True : False;
 }
 
 /* Return true if an error occurred. */
@@ -108,7 +108,8 @@ apple_init_glx(Display * dpy)
 
    /* The server sends the visible region of each surface from AppleDRI 1.1 on. */
    if ((major > 1 || (major == 1 && minor >= 1)) &&
-       apple_os_workarounds_enabled() && apple_glx_surface_mask_enable())
+       apple_os_workarounds_enabled() &&
+       apple_surface_mask_enable())
       XAppleDRISelectSurfaceShape(dpy, True);
 
    return false;

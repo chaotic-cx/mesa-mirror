@@ -12,10 +12,9 @@
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 
-#include "appledri.h"
 #include "apple_log.h"
-#include "apple_glx_surface_mask.h"
 #include "apple_os_workarounds.h"
+#include "apple_surface_mask.h"
 
 /* Regions for surfaces that have no entry yet.  The handler can get the region before the thread that creates the
  * surface registers it.
@@ -40,6 +39,7 @@ struct mask_entry
    CFTypeRef layer;             /* retained CALayer */
    CFTypeRef masked_layer;      /* retained CALayer, the layer of the last mask */
    uint64_t mask_generation;    /* the region of the last mask */
+   apple_surface_mask_resend_fn request_resend; /* asks the owner of the surface for the region again */
 };
 
 struct mask_pending
@@ -54,7 +54,7 @@ struct mask_pending
  *   GLX lock -> layer_lock -> { CGL drawable lock, mask_lock, CATransaction lock }
  *   GLX drawable lock -> mask_lock
  *   GLX drawable lock -> CATransaction lock
- *   (apple_glx_surface_mask_set_hidden acquires these sequentially, dropping mask_lock before committing)
+ *   (apple_surface_mask_set_hidden acquires these sequentially, dropping mask_lock before committing)
  *   display lock -> mask_lock
  *   apply_queue -> mask_lock
  *
@@ -82,13 +82,13 @@ mask_in_use(void)
 }
 
 bool
-apple_glx_surface_mask_enable(void)
+apple_surface_mask_enable(void)
 {
    if (@available(macOS 26.0, *)) {
       /* One queue for all displays: enable runs once for each display. */
       static dispatch_once_t queue_once;
       dispatch_once(&queue_once, ^{
-         apply_queue = dispatch_queue_create("org.xquartz.glx.surface-mask", DISPATCH_QUEUE_SERIAL);
+         apply_queue = dispatch_queue_create("org.xquartz.surface-mask", DISPATCH_QUEUE_SERIAL);
       });
       if (apply_queue == NULL)
          return false;
@@ -201,6 +201,7 @@ apply_mask(unsigned int uid)
    CFTypeRef old = NULL;
    uint64_t generation = 0;
    bool copy_failed = false;
+   apple_surface_mask_resend_fn request_resend = NULL;
 
    memset(&r, 0, sizeof(r));
 
@@ -217,15 +218,18 @@ apply_mask(unsigned int uid)
          memcpy(r.boxes, e->region.boxes, (size_t) r.nboxes * 4 * sizeof(short));
       if (r.boxes != NULL || !r.known || r.nboxes == 0)
          layer = (__bridge CALayer *) e->layer;
-      else
+      else {
          copy_failed = true;
+         request_resend = e->request_resend;
+      }
    }
    pthread_mutex_unlock(&mask_lock);
 
    /* The server does not send the region again unless the client asks. */
    if (copy_failed) {
       apple_log_error("%s: out of memory, uid %u", __func__, uid);
-      XAppleDRIRequestSurfaceShapeResend();
+      if (request_resend != NULL)
+         request_resend();
    }
 
    if (layer != nil) {
@@ -275,7 +279,7 @@ apply_mask_on_queue(unsigned int uid, bool wait)
 }
 
 void
-apple_glx_surface_mask_register(unsigned int uid)
+apple_surface_mask_register(unsigned int uid, apple_surface_mask_resend_fn request_resend)
 {
    struct mask_entry *e;
    bool lost;
@@ -288,6 +292,7 @@ apple_glx_surface_mask_register(unsigned int uid)
    if (e == NULL)
       return;
    e->uid = uid;
+   e->request_resend = request_resend;
 
    pthread_mutex_lock(&mask_lock);
    if (find_entry(uid) != NULL) {
@@ -313,13 +318,13 @@ apple_glx_surface_mask_register(unsigned int uid)
    entries = e;
    pthread_mutex_unlock(&mask_lock);
 
-   if (lost)
-      XAppleDRIRequestSurfaceShapeResend();
+   if (lost && request_resend != NULL)
+      request_resend();
 }
 
 bool
-apple_glx_surface_mask_set_shape(unsigned int uid, unsigned int width, unsigned int height, int nboxes,
-                                 const short *boxes)
+apple_surface_mask_set_shape(unsigned int uid, unsigned int width, unsigned int height, int nboxes,
+                             const short *boxes)
 {
    struct mask_entry *e;
    struct mask_region r, old;
@@ -379,7 +384,7 @@ apple_glx_surface_mask_set_shape(unsigned int uid, unsigned int width, unsigned 
 }
 
 void
-apple_glx_surface_mask_forget(unsigned int uid)
+apple_surface_mask_forget(unsigned int uid)
 {
    struct mask_entry *e = NULL, **p;
    struct mask_region pending[RING_SIZE];
@@ -429,7 +434,7 @@ apple_glx_surface_mask_forget(unsigned int uid)
 }
 
 bool
-apple_glx_surface_mask_set_hidden(unsigned int uid, bool hidden)
+apple_surface_mask_set_hidden(unsigned int uid, bool hidden)
 {
    if (!mask_in_use())
       return false;
@@ -461,7 +466,7 @@ apple_glx_surface_mask_set_hidden(unsigned int uid, bool hidden)
 }
 
 void *
-apple_glx_surface_mask_begin(void)
+apple_surface_mask_begin(void)
 {
    NSSet<CALayer *> *layers;
 
@@ -483,7 +488,7 @@ apple_glx_surface_mask_begin(void)
  * 3. Else the tracked layer.  A rebind and an order-in keep the layer object.
  */
 void
-apple_glx_surface_mask_end(unsigned int uid, void *token)
+apple_surface_mask_end(unsigned int uid, void *token)
 {
    CALayer *__unsafe_unretained *layers = NULL;
    CALayer *__unsafe_unretained chosen = nil;
