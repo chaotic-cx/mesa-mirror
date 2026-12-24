@@ -618,6 +618,13 @@ foreach platform : _platforms
   pre_args += '-DHAVE_@0@_PLATFORM'.format(platform.to_upper())
 endforeach
 
+# Build the glapi table helpers that wrap a dispatch table of another OpenGL library:
+# _glapi_create_table_from_handle() and _glapi_table_patch().
+with_glapi_gentable = with_dri and ['apple', 'windows'].contains(with_dri_platform)
+if with_glapi_gentable
+  pre_args += '-DHAVE_GLAPI_GENTABLE'
+endif
+
 if with_platform_android and get_option('platform-sdk-version') >= 29
   # By default the NDK compiler, at least, emits emutls references instead of
   # ELF TLS, even when building targeting newer API levels.  Make it actually do

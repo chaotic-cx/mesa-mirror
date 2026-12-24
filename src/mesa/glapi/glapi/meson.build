@@ -13,7 +13,7 @@ bridge_glapi_files = files(
 )
 bridge_glapi_files += glapi_mapi_tmp_h
 
-if with_dri and ['apple', 'windows'].contains(with_dri_platform)
+if with_glapi_gentable
   bridge_glapi_files += [glapi_gentable_c, main_dispatch_h]
 endif
 
