@@ -21,6 +21,7 @@
 #include <pthread.h>
 #include <assert.h>
 #include "glxclient.h"
+#include "apple_glx_glapi.h"
 #include "apple_glx.h"
 #include "glxconfig.h"
 #include "apple_cgl.h"
@@ -63,7 +64,7 @@ pbuffer_make_current(struct apple_glx_context *ac,
    }
 
    if (!ac->made_current) {
-      apple_glapi_oglfw_viewport_scissor(0, 0, pbuf->width, pbuf->height);
+      apple_glx_glapi_viewport_scissor(0, 0, pbuf->width, pbuf->height);
       ac->made_current = true;
    }
 

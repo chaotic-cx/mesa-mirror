@@ -6,6 +6,7 @@
 #include <CoreGraphics/CGGeometry.h>
 #include <CoreGraphics/CGError.h>
 #include "glxclient.h"
+#include "apple_glx_glapi.h"
 #include "apple_glx.h"
 #include "appledri.h"
 #include "apple_glx_drawable.h"
@@ -35,7 +36,7 @@ update_viewport_and_scissor(Display * dpy, GLXDrawable drawable)
 
    XGetGeometry(dpy, drawable, &root, &x, &y, &width, &height, &bd, &depth);
 
-   apple_glapi_oglfw_viewport_scissor(0, 0, width, height);
+   apple_glx_glapi_viewport_scissor(0, 0, width, height);
 }
 
 /* Workaround for a macOS 26 bug.  See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523

@@ -167,5 +167,6 @@ apple_cgl_init(void)
 void *
 apple_cgl_get_dl_handle(void)
 {
+   apple_cgl_init();
    return dl_handle;
 }

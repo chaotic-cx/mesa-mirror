@@ -39,6 +39,7 @@
 #include "glxclient.h"
 #include "glxextensions.h"
 #include "apple/apple_glx_context.h"
+#include "apple/apple_glx_glapi.h"
 #include "apple/apple_glx.h"
 #include "dri_common.h"
 #include "glx_error.h"
@@ -69,7 +70,7 @@ applegl_bind_context(
 
    apple_glx_log_debug("%s: apple_glx_make_current_context succeeded", __func__);
 
-   apple_mesa_glapi_set_dispatch();
+   apple_glx_glapi_set_dispatch();
 
    return Success;
 }
@@ -115,7 +116,7 @@ applegl_rebind_context(struct glx_context *gc, struct glx_context *old,
 
    apple_glx_log_debug("%s: apple_glx_make_current_context succeeded", __func__);
 
-   apple_mesa_glapi_set_dispatch();
+   apple_glx_glapi_set_dispatch();
 
    return Success;
 }

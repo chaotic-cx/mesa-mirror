@@ -11,6 +11,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <assert.h>
+#include "apple_glx_glapi.h"
 #include "apple_glx.h"
 #include "apple_cgl.h"
 #include "apple_visual.h"
@@ -56,7 +57,7 @@ pixmap_make_current(struct apple_glx_context *ac,
    }
 
    if (!ac->made_current) {
-      apple_glapi_oglfw_viewport_scissor(0, 0, p->width, p->height);
+      apple_glx_glapi_viewport_scissor(0, 0, p->width, p->height);
       ac->made_current = true;
    }
 

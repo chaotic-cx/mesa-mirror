@@ -1,5 +1,5 @@
 /*
- * GLX implementation that uses Apple's OpenGL.framework
+ * Apple OpenGL.framework dispatch table
  *
  * Copyright (c) 2007-2011 Apple Inc.
  * Copyright (c) 2004 Torrey T. Lyons. All Rights Reserved.
@@ -15,54 +15,27 @@
  */
 
 #include <assert.h>
-#include <dlfcn.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdio.h>
 #include <pthread.h>
 
-#include <GL/gl.h>
-
 #include "glapi.h"
-#include "dispatch.h"
 
-#include "apple_glx.h"
-#include "apple_xgl_api.h"
+#include "apple_glapi.h"
 #include "apple_cgl.h"
 
-struct _glapi_table * __ogl_framework_api = NULL;
-struct _glapi_table * __applegl_api = NULL;
+static struct _glapi_table *ogl_framework_api;
 
-static void create_table_once(void) {
-    __ogl_framework_api = _glapi_create_table_from_handle(apple_cgl_get_dl_handle(), "gl");
-    assert(__ogl_framework_api);
-
-    size_t glapi_table_size = _gloffset_COUNT * sizeof(_glapi_proc*);
-    __applegl_api = malloc(glapi_table_size);
-    assert(__applegl_api);
-    memcpy(__applegl_api, __ogl_framework_api, glapi_table_size);
-
-    _glapi_table_patch(__applegl_api, "ReadPixels", __applegl_glReadPixels);
-    _glapi_table_patch(__applegl_api, "CopyPixels", __applegl_glCopyPixels);
-    _glapi_table_patch(__applegl_api, "DrawBuffer", __applegl_glDrawBuffer);
-    _glapi_table_patch(__applegl_api, "DrawBuffers", __applegl_glDrawBuffers);
-    _glapi_table_patch(__applegl_api, "Viewport", __applegl_glViewport);
+static void
+create_table_once(void)
+{
+   ogl_framework_api = _glapi_create_table_from_handle(apple_cgl_get_dl_handle(), "gl");
+   assert(ogl_framework_api);
 }
 
-static void _apple_glapi_create_table(void) {
-    static pthread_once_t table_once = PTHREAD_ONCE_INIT;
+struct _glapi_table *
+apple_glapi_get_table(void)
+{
+   static pthread_once_t table_once = PTHREAD_ONCE_INIT;
 
-    pthread_once(&table_once, create_table_once);
-}
-
-void apple_mesa_glapi_set_dispatch(void) {
-    _apple_glapi_create_table();
-    _mesa_glapi_set_dispatch(__applegl_api);
-}
-
-void apple_glapi_oglfw_viewport_scissor(GLint x, GLint y, GLsizei width, GLsizei height) {
-    _apple_glapi_create_table();
-
-    CALL_Viewport(__ogl_framework_api, (x, y, width, height));
-    CALL_Scissor(__ogl_framework_api, (x, y, width, height));
+   pthread_once(&table_once, create_table_once);
+   return ogl_framework_api;
 }
