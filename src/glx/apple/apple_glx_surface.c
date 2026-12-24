@@ -120,6 +120,11 @@ surface_make_current(struct apple_glx_context *ac,
    /* Each bind places the layer at the window bottom, and a child window can get no change notification after it. */
    apple_glx_surface_fix_position(s, ac->context_obj);
 
+   /* CGLSetSurface() no longer sizes the backing store to the surface bounds.
+    * Because the server's AppleDRISurfaceNotifyChanged event arrives before
+    * this context is bound to the surface, nothing else schedules an update.
+    */
+   atomic_store_explicit(&ac->need_update, true, memory_order_relaxed);
 
    if (!ac->made_current) {
       /* 
