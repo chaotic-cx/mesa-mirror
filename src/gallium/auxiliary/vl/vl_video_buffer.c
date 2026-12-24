@@ -252,6 +252,9 @@ vl_video_buffer_destroy(struct pipe_video_buffer *buffer)
 
    vl_video_buffer_update_context(buffer, NULL);
 
+   for (unsigned i = 0; i < VL_NUM_COMPONENTS; ++i)
+      pipe_resource_reference(&buf->resources[i], NULL);
+
    FREE(buffer);
 }
 
