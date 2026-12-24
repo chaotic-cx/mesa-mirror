@@ -50,8 +50,8 @@ struct mask_entry
    unsigned int uid;
    struct mask_region region;
    uint64_t generation;         /* goes up with each new region */
-   CALayer *layer;              /* retained */
-   CALayer *masked_layer;       /* retained, the layer of the last mask */
+   CFTypeRef layer;             /* retained CALayer */
+   CFTypeRef masked_layer;      /* retained CALayer, the layer of the last mask */
    uint64_t mask_generation;    /* the region of the last mask */
 };
 
@@ -124,7 +124,7 @@ is_tracked(CALayer *layer, const struct mask_entry *self)
    struct mask_entry *e;
 
    for (e = entries; e != NULL; e = e->next) {
-      if (e != self && e->layer == layer)
+      if (e != self && (__bridge CALayer *) e->layer == layer)
          return true;
    }
 
@@ -162,7 +162,7 @@ region_copy(struct mask_region *r, unsigned int width, unsigned int height, int 
    return true;
 }
 
-/* Return an autoreleased mask for the region, or nil for no mask. */
+/* Return a mask for the region, or nil for no mask. */
 static CALayer *
 make_mask(const struct mask_region *r)
 {
@@ -210,7 +210,7 @@ apply_mask(unsigned int uid)
 
    pthread_mutex_lock(&mask_lock);
    e = find_entry(uid);
-   if (e != NULL && e->region.valid && e->layer != nil &&
+   if (e != NULL && e->region.valid && e->layer != NULL &&
        (e->layer != e->masked_layer || e->generation != e->mask_generation)) {
       generation = e->generation;
       r = e->region;
@@ -220,7 +220,7 @@ apply_mask(unsigned int uid)
       if (r.boxes != NULL)
          memcpy(r.boxes, e->region.boxes, (size_t) r.nboxes * 4 * sizeof(short));
       if (r.boxes != NULL || !r.known || r.nboxes == 0)
-         layer = [e->layer retain];
+         layer = (__bridge CALayer *) e->layer;
       else
          copy_failed = true;
    }
@@ -244,17 +244,14 @@ apply_mask(unsigned int uid)
       pthread_mutex_lock(&mask_lock);
       e = find_entry(uid);
       if (e != NULL) {
-         old = e->masked_layer;
-         e->masked_layer = [layer retain];
+         old = CFBridgingRelease(e->masked_layer);
+         e->masked_layer = CFBridgingRetain(layer);
          e->mask_generation = generation;
       }
       pthread_mutex_unlock(&mask_lock);
 
       apple_glx_log_debug("%s: uid %u generation %llu boxes %d", __func__, uid,
                           (unsigned long long) generation, r.known ? r.nboxes : -1);
-
-      [old release];
-      [layer release];
    }
 
    free(r.boxes);
@@ -412,25 +409,27 @@ apple_glx_surface_mask_forget(unsigned int uid)
       region_free(&pending[i]);
 
    if (e != NULL) {
-      CALayer *layer = e->layer;
-      CALayer *masked_layer = e->masked_layer;
+      CFTypeRef layer = e->layer;
+      CFTypeRef masked_layer = e->masked_layer;
 
       region_free(&e->region);
       free(e);
 
       /* Release layers on apply_queue, so the notify handler runs no Core Animation teardown under the display lock. */
-      if (layer != nil || masked_layer != nil) {
+      if (layer != NULL || masked_layer != NULL) {
          dispatch_async(apply_queue, ^{
             @autoreleasepool {
-               [layer release];
-               [masked_layer release];
+               if (layer != NULL)
+                  CFRelease(layer);
+               if (masked_layer != NULL)
+                  CFRelease(masked_layer);
             }
          });
       }
    }
 }
 
-/* Return the surface layers of this process in a retained set, or nil. */
+/* Return the surface layers of this process, or nil. */
 static NSMutableSet *
 surface_layers(void)
 {
@@ -475,7 +474,7 @@ apple_glx_surface_mask_begin(void)
    if (layers == nil)
       pthread_mutex_unlock(&layer_lock);
 
-   return layers;
+   return (__bridge_retained void *) layers;
 }
 
 /* Find the layer of uid from the layers before and after the bind:
@@ -486,9 +485,8 @@ apple_glx_surface_mask_begin(void)
 void
 apple_glx_surface_mask_end(unsigned int uid, void *token)
 {
-   NSSet *before = token;
-   NSMutableSet *after;
-   CALayer **layers = NULL, *chosen = nil, *old = nil;
+   CALayer *__unsafe_unretained *layers = NULL;
+   CALayer *__unsafe_unretained chosen = nil;
    CGSize *sizes = NULL;
    bool *is_new = NULL, found = false, missing = false;
    NSUInteger count, i, n = 0, matches;
@@ -498,11 +496,15 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
       return;
 
    @autoreleasepool {
+      NSSet *before = (__bridge_transfer NSSet *) token;
+      NSMutableSet *after;
+      CALayer *old = nil;
+
       /* Read the layers here, so that no Core Animation call runs under mask_lock. */
       after = surface_layers();
       count = [after count];
       if (count > 0) {
-         layers = calloc(count, sizeof(*layers));
+         layers = (CALayer *__unsafe_unretained *) calloc(count, sizeof(*layers));
          sizes = calloc(count, sizeof(*sizes));
          is_new = calloc(count, sizeof(*is_new));
          if (layers != NULL && sizes != NULL && is_new != NULL) {
@@ -524,7 +526,7 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
 
          matches = 0;
          for (i = 0; i < n; i++) {
-            if (layers[i] == e->layer)
+            if (layers[i] == (__bridge CALayer *) e->layer)
                tracked_present = true;
             if (is_new[i] && !is_tracked(layers[i], e)) {
                chosen = layers[i];
@@ -548,23 +550,20 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
             }
          }
 
-         if (chosen != nil && chosen != e->layer) {
-            old = e->layer;
-            e->layer = [chosen retain];
+         if (chosen != nil && chosen != (__bridge CALayer *) e->layer) {
+            old = CFBridgingRelease(e->layer);
+            e->layer = CFBridgingRetain(chosen);
          }
 
-         missing = e->region.valid && e->layer == nil;
+         missing = e->region.valid && e->layer == NULL;
       }
       pthread_mutex_unlock(&mask_lock);
+      pthread_mutex_unlock(&layer_lock);
 
-      [old release];
       free(layers);
       free(sizes);
       free(is_new);
-      [after release];
-      [before release];
-
-      pthread_mutex_unlock(&layer_lock);
+      (void) old;
    }
 
    if (missing && !__atomic_exchange_n(&missing_logged, true, __ATOMIC_RELAXED))

@@ -51,7 +51,7 @@ libappleglx = static_library(
   [files_libappleglx, main_dispatch_h],
   include_directories: [inc_mesa, inc_glx, inc_src, inc_include, inc_glapi, inc_gallium, inc_loader],
   c_args: ['-DGL_SILENCE_DEPRECATION'],
-  objc_args: ['-DGL_SILENCE_DEPRECATION'],
+  objc_args: ['-DGL_SILENCE_DEPRECATION', '-fobjc-arc'],
   dependencies: [dep_xext, dep_xplugin, dep_coregraphics],
   gnu_symbol_visibility : 'hidden',
   build_by_default: false,
