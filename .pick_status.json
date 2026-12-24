@@ -284,7 +284,7 @@
         "description": "glx/apple: Fix glDrawBuffer and glDrawBuffers wrapper registration",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "d3540b405b975450b9c2f9d8eb273be062cbf73a",
         "notes": null
