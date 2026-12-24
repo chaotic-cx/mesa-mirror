@@ -22,8 +22,8 @@
 #include <X11/extensions/Xext.h>
 #include <X11/extensions/extutil.h>
 #ifdef GLX_USE_APPLEGL
-#include "apple/apple_glx.h"
-#include "apple/apple_visual.h"
+#include "apple/applegl/apple_glx.h"
+#include "apple/applegl/apple_visual.h"
 #endif
 #include "glxextensions.h"
 

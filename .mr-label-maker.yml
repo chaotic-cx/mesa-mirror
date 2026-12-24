@@ -162,6 +162,7 @@ merge_requests:
         '^src/amd/llvm/': ['AMD common']
         '^src/amd/registers/': ['AMD common']
         '^src/amd/vulkan/': ['RADV']
+        '^src/apple/': ['macOS']
         '^src/asahi/': ['asahi']
         '^src/broadcom/drm-shim/v3d': ['v3d']
         '^src/broadcom/vulkan/': ['v3dv']

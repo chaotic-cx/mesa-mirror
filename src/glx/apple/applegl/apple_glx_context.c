@@ -30,6 +30,7 @@
 #include "apple_visual.h"
 #include "apple_cgl.h"
 #include "apple_glx_drawable.h"
+#include "xp_workarounds.h"
 #include "xpcommon.h"
 
 #include "util/u_debug.h"

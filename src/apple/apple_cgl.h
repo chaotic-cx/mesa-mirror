@@ -32,7 +32,7 @@ struct apple_cgl_api
 
      CGLError(*set_current_context) (CGLContextObj ctx);
      CGLContextObj(*get_current_context) (void);
-   const char *(*error_string) (CGLError error);
+     const char *(*error_string) (CGLError error);
 
      CGLError(*set_parameter) (CGLContextObj ctx, CGLContextParameter pname,
                                const GLint * params);

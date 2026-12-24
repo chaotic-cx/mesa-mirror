@@ -38,9 +38,9 @@
 
 #include "glxclient.h"
 #include "glxextensions.h"
-#include "apple/apple_glx_context.h"
-#include "apple/apple_glx_glapi.h"
-#include "apple/apple_glx.h"
+#include "apple/applegl/apple_glx_context.h"
+#include "apple/applegl/apple_glx_glapi.h"
+#include "apple/applegl/apple_glx.h"
 #include "dri_common.h"
 #include "glx_error.h"
 

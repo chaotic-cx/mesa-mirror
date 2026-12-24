@@ -135,6 +135,10 @@ if with_gallium and (with_glx != 'disabled' or with_egl)
     subdir('mesa/state_tracker/tests')
   endif
 endif
+if with_dri_platform == 'apple'
+  subdir('apple')
+endif
+
 if with_glx == 'dri'
   subdir('glx')
 endif

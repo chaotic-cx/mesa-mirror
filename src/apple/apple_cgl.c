@@ -11,6 +11,7 @@
 
 #include "apple_cgl.h"
 #include "apple_log.h"
+#include "apple_cgl_workarounds.h"
 #include "apple_os_workarounds.h"
 #include "util/os_misc.h"
 
@@ -30,9 +31,9 @@ workaround_clear_drawable(CGLContextObj ctx)
 {
    CGLError error;
 
-   apple_os_workarounds_cgl_drawable_lock();
+   apple_cgl_workarounds_drawable_lock();
    error = real_cgl.clear_drawable(ctx);
-   apple_os_workarounds_cgl_drawable_unlock();
+   apple_cgl_workarounds_drawable_unlock();
 
    return error;
 }
@@ -42,9 +43,9 @@ workaround_destroy_context(CGLContextObj ctx)
 {
    CGLError error;
 
-   apple_os_workarounds_cgl_drawable_lock();
+   apple_cgl_workarounds_drawable_lock();
    error = real_cgl.destroy_context(ctx);
-   apple_os_workarounds_cgl_drawable_unlock();
+   apple_cgl_workarounds_drawable_unlock();
 
    return error;
 }
@@ -55,9 +56,9 @@ workaround_set_off_screen(CGLContextObj ctx, GLsizei width, GLsizei height,
 {
    CGLError error;
 
-   apple_os_workarounds_cgl_drawable_lock();
+   apple_cgl_workarounds_drawable_lock();
    error = real_cgl.set_off_screen(ctx, width, height, rowbytes, baseaddr);
-   apple_os_workarounds_cgl_drawable_unlock();
+   apple_cgl_workarounds_drawable_unlock();
 
    return error;
 }
@@ -68,9 +69,9 @@ workaround_set_pbuffer(CGLContextObj ctx, CGLPBufferObj pbuffer, GLenum face,
 {
    CGLError error;
 
-   apple_os_workarounds_cgl_drawable_lock();
+   apple_cgl_workarounds_drawable_lock();
    error = real_cgl.set_pbuffer(ctx, pbuffer, face, level, screen);
-   apple_os_workarounds_cgl_drawable_unlock();
+   apple_cgl_workarounds_drawable_unlock();
 
    return error;
 }

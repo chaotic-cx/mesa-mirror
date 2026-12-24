@@ -13,7 +13,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "apple_log.h"
-#include "apple_os_workarounds.h"
+#include "apple_cgl_workarounds.h"
 #include "apple_surface_mask.h"
 
 /* Regions for surfaces that have no entry yet.  The handler can get the region before the thread that creates the
@@ -59,8 +59,8 @@ struct mask_pending
  *   apply_queue -> mask_lock
  *
  * layer_lock keeps a bind on another thread out of the layer diff in end, and encloses the CGL drawable lock taken by
- * the bind between begin and end.  The CATransaction lock in apple_os_workarounds_copy_surface_layers() is a leaf lock.
- * mask_lock guards the entries and the ring.  No other lock is taken and no object is freed while it is held.
+ * the bind between begin and end.  The CATransaction lock in apple_cgl_workarounds_copy_surface_layers() is a leaf
+ * lock.  mask_lock guards the entries and the ring.  No other lock is taken and no object is freed while it is held.
  * apply_queue runs every apply_mask, so its order is the order of the commits.  The queue takes mask_lock and no
  * Xlib lock.  The notify handler holds the display lock and must not wait for a commit, so it only queues the block.
  */
@@ -475,7 +475,7 @@ apple_surface_mask_begin(void)
 
    pthread_mutex_lock(&layer_lock);
 
-   layers = apple_os_workarounds_copy_surface_layers();
+   layers = apple_cgl_workarounds_copy_surface_layers();
    if (layers == nil)
       pthread_mutex_unlock(&layer_lock);
 
@@ -506,7 +506,7 @@ apple_surface_mask_end(unsigned int uid, void *token)
       CFTypeRef old = NULL;
 
       /* Read the layers here, so that no Core Animation call runs under mask_lock. */
-      after = apple_os_workarounds_copy_surface_layers();
+      after = apple_cgl_workarounds_copy_surface_layers();
       count = [after count];
       if (count > 0) {
          layers = (CALayer *__unsafe_unretained *) calloc(count, sizeof(*layers));

@@ -13,6 +13,7 @@
 #include "apple_surface_mask.h"
 #include "apple_cgl.h"
 #include "apple_os_workarounds.h"
+#include "xp_workarounds.h"
 #include "xpcommon.h"
 
 static bool surface_make_current(struct apple_glx_context *ac,
