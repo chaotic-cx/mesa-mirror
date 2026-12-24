@@ -25,38 +25,34 @@ extern struct _glapi_table * __ogl_framework_api;
  * These are special functions for stereoscopic support 
  * differences in MacOS X.
  */
+#define MAX_STEREO_DRAW_BUFFERS 32
+
 void
 __applegl_glDrawBuffer(GLenum mode)
 {
    struct glx_context * gc = __glXGetCurrentContext();
 
-   if (gc != &dummyContext && apple_glx_context_uses_stereo(gc->driContext)) {
+   if (gc != &dummyContext && gc->driContext &&
+       apple_glx_context_uses_stereo(gc->driContext)) {
       GLenum buf[2];
-      GLsizei n = 0;
 
       switch (mode) {
       case GL_BACK:
          buf[0] = GL_BACK_LEFT;
          buf[1] = GL_BACK_RIGHT;
-         n = 2;
-         break;
+         CALL_DrawBuffers(__ogl_framework_api, (2, buf));
+         return;
       case GL_FRONT:
          buf[0] = GL_FRONT_LEFT;
          buf[1] = GL_FRONT_RIGHT;
-         n = 2;
-         break;
-
+         CALL_DrawBuffers(__ogl_framework_api, (2, buf));
+         return;
       default:
-         buf[0] = mode;
-         n = 1;
          break;
       }
+   }
 
-      CALL_DrawBuffers(__ogl_framework_api, (n, buf));
-   }
-   else {
-      CALL_DrawBuffer(__ogl_framework_api, (mode));
-   }
+   CALL_DrawBuffer(__ogl_framework_api, (mode));
 }
 
 
@@ -65,8 +61,10 @@ __applegl_glDrawBuffers(GLsizei n, const GLenum * bufs)
 {
    struct glx_context * gc = __glXGetCurrentContext();
 
-   if (gc != &dummyContext && apple_glx_context_uses_stereo(gc->driContext)) {
-      GLenum newbuf[n + 2];
+   if (n > 0 && n <= MAX_STEREO_DRAW_BUFFERS && bufs != NULL &&
+       gc != &dummyContext && gc->driContext &&
+       apple_glx_context_uses_stereo(gc->driContext)) {
+      GLenum newbuf[MAX_STEREO_DRAW_BUFFERS + 2];
       GLsizei i, outi = 0;
       bool have_back = false;
       bool have_front = false;
@@ -94,8 +92,8 @@ __applegl_glDrawBuffers(GLsizei n, const GLenum * bufs)
       }
 
       CALL_DrawBuffers(__ogl_framework_api, (outi, newbuf));
+      return;
    }
-   else {
-      CALL_DrawBuffers(__ogl_framework_api, (n, bufs));
-   }
+
+   CALL_DrawBuffers(__ogl_framework_api, (n, bufs));
 }
