@@ -1547,7 +1547,7 @@ visit_load_constant(isel_context* ctx, nir_intrinsic_instr* instr)
 
    unsigned base = nir_intrinsic_base(instr);
    unsigned range = nir_intrinsic_range(instr);
-   uint64_t num_records = MIN2(base + range, ctx->shader->constant_data_size);
+   uint64_t num_records = align(MIN2(base + range, ctx->shader->constant_data_size), 4);
 
    uint32_t desc[4];
    ac_build_raw_buffer_descriptor(ctx->options->gfx_level,
