@@ -418,7 +418,7 @@ glXCreateContext(Display * dpy, XVisualInfo * vis,
    struct glx_config *config = NULL;
    int renderType = GLX_RGBA_TYPE;
 
-#if defined(GLX_DIRECT_RENDERING) || defined(GLX_USE_APPLEGL)
+#ifdef GLX_DIRECT_RENDERING
    struct glx_screen *const psc = GetGLXScreenConfigs(dpy, vis->screen);
 
    if (psc)
