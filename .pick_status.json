@@ -1084,7 +1084,7 @@
         "description": "anv/drirc: use anv_force_nan_preserve_min_max for DOOM: The Dark Ages",
         "nominated": true,
         "nomination_type": 4,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": null,
         "notes": null
