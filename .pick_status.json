@@ -684,7 +684,7 @@
         "description": "anv: Update topology when the patch control points change",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "e9fa840eed242812914dfd33d6c0c42d4e3d2197",
         "notes": null
