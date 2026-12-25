@@ -869,14 +869,16 @@ cmd_buffer_emit_xfb_buffers(struct anv_cmd_buffer *cmd_buffer)
 #endif
 
          if (cmd_buffer->state.gfx.xfb_enabled &&
-             xfb->addr != 0 && xfb->size != 0) {
+             xfb->addr != 0 && xfb->size >= 4) {
             sob.MOCS = xfb->mocs;
             sob.SurfaceBaseAddress = anv_address_from_u64(cmd_buffer->device->info,
                                                            xfb->addr);
             sob.SOBufferEnable = true;
             sob.StreamOffsetWriteEnable = false;
-            /* Size is in DWords - 1 */
-            sob.SurfaceSize = DIV_ROUND_UP(xfb->size, 4) - 1;
+            /* Size is in DWords - 1. Round down so that the hardware does
+             * not write past the end of the bound range.
+             */
+            sob.SurfaceSize = xfb->size / 4 - 1;
          } else {
             sob.MOCS = anv_mocs(device, NULL, 0);
          }
