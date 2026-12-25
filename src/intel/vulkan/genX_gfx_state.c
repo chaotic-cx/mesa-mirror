@@ -2489,7 +2489,8 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
       update_provoking_vertex(hw_state, dyn, gfx);
 
    if ((gfx->dirty & ANV_CMD_DIRTY_DS) ||
-       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_IA_PRIMITIVE_TOPOLOGY))
+       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_IA_PRIMITIVE_TOPOLOGY) ||
+       BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_TS_PATCH_CONTROL_POINTS))
       update_topology(hw_state, dyn, gfx);
 
    if ((gfx->dirty & ANV_CMD_DIRTY_VS) ||
@@ -2605,7 +2606,8 @@ cmd_buffer_flush_gfx_runtime_state(struct anv_gfx_dynamic_state *hw_state,
    if (gfx->dirty & ANV_CMD_DIRTY_PRERASTER_SHADERS ||
        (INTEL_WA_16029281427_GFX_VER &&
         (BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_IA_PRIMITIVE_RESTART_ENABLE) ||
-         BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_IA_PRIMITIVE_TOPOLOGY)))) {
+         BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_IA_PRIMITIVE_TOPOLOGY) ||
+         BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_TS_PATCH_CONTROL_POINTS)))) {
       update_vfg_distribution_mode(hw_state, dyn, device, gfx);
    }
 
