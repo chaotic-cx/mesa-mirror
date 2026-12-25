@@ -1,5 +1,1205 @@
 [
     {
+        "sha": "14add24d6bee5c73feec77925fec4059091baf05",
+        "description": "glx/apple: Hide a window surface when its last context releases it",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "002380a630ba173d2d95a0ca431bce28ffbd57c6",
+        "description": "glx/apple: Track active context count on window surfaces",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9cbed45d8333d636b1394319fce891e785a4da25",
+        "description": "glx/apple: Mark a context current after a bind to no drawable",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1ef3f48028ec909ec1129e2cae48a4163bffc2db",
+        "description": "glx/apple: Leave no context current after a failed bind",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e116b9519a9d69f5dd6c9589f264e4b53aaf250e",
+        "description": "glx/apple: Release the drawable of the old context on a switch",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "da751e1c92f518f9d25cf1f17f697e0fbb41f041",
+        "description": "glx/apple: Implement rebind for same-backend context switches",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "cf9debb6397a6c23fd6377e557e5f7ac1a19b895",
+        "notes": null
+    },
+    {
+        "sha": "505c6eaf6b5ac3c19e0f50ce54b5dfd4e2ddbf23",
+        "description": "glx: Switch indirect contexts with a single MakeCurrent request",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "cf9debb6397a6c23fd6377e557e5f7ac1a19b895",
+        "notes": null
+    },
+    {
+        "sha": "da0ec92e710959127b7f9a9c17f1dc2f24ed69b6",
+        "description": "glx: Add optional rebind callback for same-backend context switches",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "cf9debb6397a6c23fd6377e557e5f7ac1a19b895",
+        "notes": null
+    },
+    {
+        "sha": "403b9afd0505fadee676215765f63e3c74ee6b2f",
+        "description": "glx: Do not use the MakeCurrent reply tag after a failed request",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "68412d5006586f8b5814d85f76985b9d632f36df",
+        "notes": null
+    },
+    {
+        "sha": "3577aa11a57349f6f41aa58486e320327d8c5a8c",
+        "description": "glx/apple: Update the CGL context after attaching a legacy surface",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f34bb012bd20e01836fad006dc0ae587c132ece9",
+        "description": "glx: Dispatch shared GLX extension entry points through vtables",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e99b71e85bcc7d11cc5c3241160febd35662f983",
+        "description": "anv: Disable overdispatch by default for systolic compute shaders",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "26468b33e3a8ac6335f0bf724bcd00cae27dd043",
+        "description": "anv: Don't gate CFE_STATE emission on pipeline_dirty",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "bd5b39bee6a1b95ea93b472db203a04928d9e6e6",
+        "notes": null
+    },
+    {
+        "sha": "eb5bc3e7559b9e2d6c472b3850b43329fe188190",
+        "description": "anv: Fix CFE_STATE overdispatch tracking in command buffers",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "bd5b39bee6a1b95ea93b472db203a04928d9e6e6",
+        "notes": null
+    },
+    {
+        "sha": "378259423449d7b45f335ae4c6b4b7d10ba61549",
+        "description": "v3d: enable sample rate shading on V3D 7.1.10",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "332b313547f454034a10a92bd03f71a1cc46625c",
+        "notes": null
+    },
+    {
+        "sha": "37685b9c3e315ed372fd2415a8270c52450d0c0a",
+        "description": "glx/apple: Fix glDrawBuffer and glDrawBuffers wrapper registration",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "d3540b405b975450b9c2f9d8eb273be062cbf73a",
+        "notes": null
+    },
+    {
+        "sha": "0bd51489e309908cf3a94a602bd78d6455cf2c7d",
+        "description": "glx/apple: Harden stereo glDrawBuffer and glDrawBuffers wrappers",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a49ed6ac952b8b7572839817a8daf09f296e7863",
+        "description": "glx/apple: Fix front buffer mapping in glDrawBuffers wrapper",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bac924725e3748bd6a2ccdcbc7234f2df29717fa",
+        "description": "radv: invalidate L2 after writing the GFX12 streamout counters",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "558fc062d59b646dd74d0fbefa108f0f737e3950",
+        "description": "radv: align the gfx12 streamout state to the L2 cache line size",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "afe4417302913cefee143a390ae54b4f5198ac8c",
+        "description": "radeonsi: skip nir_opt_group_loads for ACO",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3060a4563800e4cd21adb3abe188addff31322e7",
+        "description": "glx/apple: Lock CATransaction while reading surface layers",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "8314cf0c2f04e05c8fc757abedd54feb815dc768",
+        "notes": null
+    },
+    {
+        "sha": "842cc4860e78df52efe9a8c1de2c84c7484e0cfe",
+        "description": "glx/apple: Enable ARC for libappleglx",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e45853481c82da41afa81bc69d3c4e22e53b3937",
+        "description": "glx/apple: Lock CGL calls that attach or release drawables",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2ca58a3a78defce0e7a918e72922b512d160243a",
+        "description": "glx/apple: Move the OS workaround switch to apple_os_workarounds.c",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d1eb884bd6105b69a6bf487d8cbb391cc4e9a1a4",
+        "description": "glx/apple: Create the glapi table once",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f725b21c8d5c0e3498ff119969902a69f859c844",
+        "description": "iris: fix autostrip_state initialization and setting",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "7d9cf48fd7e0f48c0998806959f2a5d255b1fc7e",
+        "notes": null
+    },
+    {
+        "sha": "8b3940659b8a4c17dc5e585d3d072896f29053f0",
+        "description": "rust/nir: Add nir_def::only_used_by_instr(..)",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "397df78e96d68a4b5e30a2e6f32fa9f5ef125bff",
+        "description": "etnaviv: Use nir_def_only_used_by_instr(..)",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d8d9893587932156167072c2165c40d793362685",
+        "description": "nir: Use nir_def_only_used_by_instr(..)",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "84428ac3cd7f473e8eff975a912f06e2979ac21c",
+        "description": "nir: Add nir_def_only_used_by_instr(..)",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "01ab6fbb3dc1a23cc10868b960edb4bbb7e9111a",
+        "description": "pan/bi: Use DELTA/DAVG for derivatives on G71",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "52317e2603505791274c46fe57d060bda11cbfd4",
+        "description": "pan/bi: prepare for G71 DELTA/DAVG instructions",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a2bb9fb2b3e2ded61623912bd0f4e36f92e677d1",
+        "description": "st/mesa: fix double-free of base_serialized_nir",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "f2f640f3c7b6931ff27564b863c8e1d2d55fd8a1",
+        "notes": null
+    },
+    {
+        "sha": "052ceeea8d4d9fc5d95fe6ec4be4a90b20b2dd68",
+        "description": "radeonsi: prevent compute from discarding DCC fast-clear on GFX10-11",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "24659a95a4dab35d877ec3b9a3a948d05dd9bc31",
+        "description": "radv: fix missing NULL terminator in radv_queue_disable_options",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d6fe6993cb048cce562e93b30404b579b9892089",
+        "description": "radv: parse RADV_TRAP_HANDLER as a boolean",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "21bebb4bd7dafb3fdcf3731c9e078c848741a7da",
+        "description": "radv: use os_get_option_secure() for more envvars",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0b34499f23b5256e4f81b91ccc68706c2e2cefc6",
+        "description": "docs: add missing documentation for some RADV envvars/options",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "00565adda105ca45a9d202614ef339cc17060846",
+        "description": "nvk: Don't clear unbound depth/stencil",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "caa845873cf450920adb912f56bcb5ce3cea95fe",
+        "description": "nvk: Re-emit viewports/scissors when counts change",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "1e3e85056b9a830241a4fef4e76b1d241cd13e21",
+        "notes": null
+    },
+    {
+        "sha": "67b20b5606e688164f6a67586378e594523a2f9e",
+        "description": "vulkan: Remove blit src_region_size > 0 assert",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "cda469428da584a73413eba6140d8e08a7a5ebbb",
+        "notes": null
+    },
+    {
+        "sha": "29e53eee1b206b16b9edf5df9f124bee6e152f97",
+        "description": "nvk: Invalidate instruction cache in case the shader heap is dirty",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d80d079fe9fa2890f4120c6f199f3900975a6730",
+        "description": "panvk: Stop opening nonexistent render nodes",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "9e872e242754bdd3873a9663e12ab05aeea0aa96",
+        "notes": null
+    },
+    {
+        "sha": "bd5b39bee6a1b95ea93b472db203a04928d9e6e6",
+        "description": "anv: make overdispatch configurable by drirc",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "91fbc6971564b377ec81868c45db95e34e41ff27",
+        "description": "anv: fix default CFE_STATE::DynamicStackIDControl programming",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "12f81eaa88d5422219e78b4ed34eee9fd3451eb2",
+        "notes": null
+    },
+    {
+        "sha": "9677ca31ef5bf2a05ac2b93a87f7936a4fdfd5e8",
+        "description": "tu: Enable SSBO emulation for Assassin's Creed Syndicate",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6ba18dfde6c2698bd0f5f895e54c3fa6b56d53b0",
+        "description": "glx/apple: Replace the license text with an SPDX identifier",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "874418e5f76675444b6d3c9ef3fce68019c8a9fb",
+        "description": "Revert \"ci: unscheduled Vmware farm disable\"",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e5ffd07c040ccfbd03d7c6d695c3ea0e1870d4a3",
+        "description": "svga/ci: update piglit fails/skips for the NIR shader backend",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0db4b3b3d66574bfe6e977f440b9d7c4c84e541e",
+        "description": "etnaviv: Flush the TS cache in the texture barrier",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "d61a9143948a45d6b6075e598affc1bb847b890a",
+        "notes": null
+    },
+    {
+        "sha": "ae241328cebcd10792b973b6045615d3b517c1e1",
+        "description": "nir: Lower global invocation ID in nir_lower_workgroup_size(..)",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ecb7a9e1848ccb655333d52c13dd140aee1bcaa",
+        "notes": null
+    },
+    {
+        "sha": "3a366124ea569c3adf8302dd5ecd426006d745a8",
+        "description": "nir/lower_workgroup_size: Return early at target size",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d1968c6c4e599c1950344ba55b134e2212747700",
+        "description": "nir: Fix endless loop when both local ID lowerings are enabled",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "2ecb7a9e1848ccb655333d52c13dd140aee1bcaa",
+        "notes": null
+    },
+    {
+        "sha": "8d26bccd9d8a072d6c22c838d2b8cc0775a0f992",
+        "description": "brw/anv: Use native SIMD32 TraceRay for efficient 64bit mode queries",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3a49e5f819dbe5bdfd801f0fdfb0629c01116a68",
+        "description": "brw/anv: Prepare ray query lowering for explicit stack layouts",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6084999b4c812b7e76685b9246baac0941ba19e6",
+        "description": "brw: Set synchronous TraceRay stack IDs for efficient 64bit mode",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "039a14cbdb0886fc3828848bfa72af52a225e9e8",
+        "description": "anv/64bit: Fix address calculation for pushed descriptors",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2e4e9c078b470db0e61c9f64285fa03911c2c19f",
+        "description": "anv/brw: Add and use ray tracing KSP64 for efficient 64bit mode",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "34284f3534a92e5c453750f77b0084cbbd2e283b",
+        "description": "anv: Set use_efficient_64bit for rt-trivial-ret and rt-null-ahs",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "812010ea243171e5bb7adf35b71f11f66b513825",
+        "notes": null
+    },
+    {
+        "sha": "d5bbf5bfbfb961ba2347888bcbbf07921c8f74b1",
+        "description": "brw: Reuse async RT stack offset calculation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d00a336806646e28d89b2b1ac469c76dd1c8db7f",
+        "description": "brw: Reduce 64bit math in brw_nir_rt_sync_stack_addr()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "0c5d8c2e9065ba97d0f1632a768746de37db2150",
+        "description": "brw: Implement the sector layout for RT stacks in efficient 64bit mode",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "154763abb5c07061f186742da550b3a588cebb22",
+        "description": "brw: Unify ray query stack copies",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9cdad284c53e1a6f8b373859b317040e6b34b359",
+        "description": "brw/64bit: Leave StkAddrMode clear for async Trace Ray",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2068128f1551c8e5e2258baec52f4d8344b6df6c",
+        "description": "brw/64bit: Fix the payload read size of RT messages",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9ad571a898553cae67e0822f3911272937f7f7fc",
+        "description": "brw/64bit: Fix over allocation of the BTD payload",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fa8a76de9b3e1ba2c7c83199357cc98662f22f6d",
+        "description": "anv/64bit: Fix 2 compute walker 2 values in cmd_buffer_trace_rays()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7f2a03c1b5e7a8bc1105d189f12743e265f60ac1",
+        "description": "tu: Preserve VS state invalidation when uploading indirect driver_params UBO",
+        "nominated": false,
+        "nomination_type": 2,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": "69f1f21f0258a77046dbaeb8ed7a8ad37a683006",
+        "notes": null
+    },
+    {
+        "sha": "b374f8b63e04633fcc0a5001c92dd766639e2cda",
+        "description": "freedreno: Use 32x16 GMEM tile alignment on A710, A720 and A722",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "65dba12a48e7d33740f4801dc29bc1b40892ab02",
+        "description": "tu: Skip the BV bin preamble on A710, A720 and A722",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "803731f7ed4aa8e8265fe0aff08b85efb3f3c7e9",
+        "notes": null
+    },
+    {
+        "sha": "dda9bd997e49480f1cf7bbce4354b5796943f68e",
+        "description": "pco: Add support for compile time statistics",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "29ddd5a986e50468fdd6e94fdaeb36002938a92b",
+        "description": "freedreno/ir3: Work around QCTDD04741152 on a6xx gen1-gen3",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9a1ef2ce4c320a19cf8508de222d241c806d2f71",
+        "description": "radv/amdgpu: drop the unused per-context user fence",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ec5742c87057b8e282168f4618d89f56b43516b8",
+        "description": "tu: Enable buffer range emulation for modern Ubisoft Anvil games",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5f81e7dfc6f8cd61eef24a4e5bed64e1b0d6dfd6",
+        "description": "radv: use EXECUTE_INDIRECT_V2 for device generated commands on GFX12",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "8ef529a115ff54027a9b66de229def0096f530be",
+        "description": "radv: add the per-queue buffer of EXECUTE_INDIRECT_V2",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "9ddcb5563a876f29761cec3d0804190b4dab9319",
+        "description": "ac/gpu_info: add has_execute_indirect_v2",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d050e9730a0541f00759b84ca0144c58669a9452",
+        "description": "draw: don't clamp offset vertex depths with depth clamping",
+        "nominated": true,
+        "nomination_type": 1,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d278d77309833cedbd99efce2a754591b42b13c3",
+        "description": "anv: use 32bit offset for sampler descriptor set location",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "7c76125db25db9bdf5521baf7c848ccd4bd37b5f",
+        "notes": null
+    },
+    {
+        "sha": "2cbc51c8be900172a1f1ef54d6e67c5416e1b11f",
+        "description": "glx/apple: Run xp_init once, from one thread at a time",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "1f1928db001527c3dcf1d78d6a5d2ef8f519327b",
+        "notes": null
+    },
+    {
+        "sha": "410402205e4a54f6b596f30afbfa48903b2a574b",
+        "description": "freedreno/ci: drop newly passing r600 create release buffer bug xfail",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ca8237152672a0380a06ad16a3b620e380f231cb",
+        "description": "docs: list freedreno for coarse-grain buffer SVM",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dbd698d8bd0ffbe6f95595d961ce359b9815e2c6",
+        "description": "freedreno: register resource_assign_vma",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "343c2a819f3b8900cff98df14f3b42af75513719",
+        "description": "freedreno: register VM allocation callbacks",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "de981bfcb8d5b3f38cef6d94a03b30e5b70127e6",
+        "description": "freedreno: report VA bounds through screen caps",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d2addb2edfa4c7227e06b55e082dde503a1b70bb",
+        "description": "freedreno: support PIPE_RESOURCE_FLAG_FRONTEND_VM",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "14181e97116def968813fb6b911f2d0e349c772a",
+        "description": "freedreno/drm: add support for assigning BO IOVAs",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "eb36dbf494d69b9b22763fea8be716c47bc1c01e",
+        "description": "freedreno/drm: add core BO support for FD_BO_NO_VMA",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "942464ded0ba89f2ee62a88c43eae8fa6d7ca296",
+        "description": "freedreno/drm: support FD_BO_NO_VMA in MSM",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1d6ed9f51bbc5f87e1ff6c1d736cd6b2371e0119",
+        "description": "freedreno/drm: defer frontend VM range release until unbound",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "925dc1776d1a9aa16692fd9dc480ee7c9b296405",
+        "description": "freedreno/drm: add fixed-range IOVA reservations",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f2c11909709157e9e5e23b66be313ae4a831ef4a",
+        "description": "freedreno/drm: expose userspace IOVA VA range",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a18fea81d4257f71be2b58ae805fd3f7e6a277e5",
+        "description": "freedreno: bypass staging uploads for global buffers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1899173358d60ec910f2c73150d614bea23305a0",
+        "description": "freedreno: keep global buffer storage stable",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2b0069541e7be73fe5d68ed4ff98c631c025ebc1",
+        "description": "freedreno: treat global buffers as externally modified",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "34712635e2cb6e0d87f2b2fe15e0cfab7895ae11",
+        "description": "freedreno: track pipe_grid_info globals in compute batches",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "754123b470d5e9b10891412dfbdbb11b67d5269c",
+        "description": "freedreno: document the nouservm debug option",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b036085191cb3b8d5e2c7a150639f4dcf67c994a",
+        "description": "freedreno/msm: probe and enable userspace IOVA allocation",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b743d35f9fc01e22898f8d10f11e606ff915966e",
+        "description": "freedreno/msm: retry GEM allocation after reaping zombies",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "c4ba2536a9c1b6d74ad34760eac2732a6bb66d48",
+        "description": "freedreno/msm: add userspace IOVA BO setup",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "45d3a5c9ececce25915cdd5d7469d442a2cb7cdf",
+        "description": "freedreno/msm: retain BOs until IOVA reservations can be freed",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "3664461259352e66a5ec1932287f7336eeefb976",
+        "description": "freedreno/msm: introduce msm_bo_set_iova()",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "5b2901cff2871e78bd7e9c15491116d277341582",
+        "description": "freedreno: ensure imported BO sizes are page-aligned",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f25217ff3927c5150704099d6e873a6f74eed943",
+        "description": "freedreno: determine BO size for handle imports",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "fbe8d1a34373ec735d463774e1d06df104137333",
+        "description": "freedreno: prepare common userspace IOVA initialization",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "452b612a17e3954dc2be04b8b6f7cb5e8c96b87d",
+        "description": "freedreno/msm: factor out common BO construction",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "42230869c5478ca58a81f796f1de99cc1c3b5f93",
+        "description": "freedreno: plumb allocation flags through fd_dev_alloc_iova",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2920bb779f1e8a1b2574c5c89d39c502e70fe653",
+        "description": "freedreno: clean up address_space_lock on destroy",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "2a437c70f301cb918bb7cf49c97096a261c13135",
+        "description": "freedreno/virtio: use common fd_device IOVA allocator",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6027c75bdfa8105b3b5e05929fb2050b0a4f6743",
+        "description": "freedreno/drm: add common per-device IOVA allocator helpers",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "e8a86fbc967918ed8a6c8708b18ca232ef93bcca",
+        "description": "util: include stdbool.h in u_overflow.h",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "6be795dce2b70b8ddaf82e656932b622b81d9ca7",
+        "description": "relnotes: Add shasums for 26.3.3",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d88ce454d7234bec4dc89082dcb70060cac5089c",
+        "description": "docs: update calendar for 26.3.3",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "368bfd17d3bd8f6ff87fde78a776052b4fb2dbae",
+        "description": "docs: add release notes for 26.3.3",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "609399d86f4424eb3c0fc4185dc93ef5bef8b604",
+        "description": "glx/apple: Remove apple_glx_find_drawable",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "33d3cf0f452aed4b3c5c55972bae858e32604dac",
+        "description": "glx/apple: Cache a context's surface uid for the notify handler",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "91b7c38cc62c8bec9fab0c6ed444d0960fb3733e",
+        "description": "glx/apple: Do not hold the drawables list lock across XGetGeometry",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "b7bed79a8031564a05d795863e374d7f8ac230e5",
+        "description": "glx/apple: Count drawable references atomically",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "a3d1d866581e11f8a2384f3f7fb8482b1ba6f8bd",
+        "description": "glx/apple: Defer window-server work out of the Apple-DRI notify handler",
+        "nominated": true,
+        "nomination_type": 4,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "3b63fbe00ec402ac9a215b40f3e9c4194f30b8f6",
         "description": "glx: Route SGIX pbuffer entry points through the drawable vtable",
         "nominated": false,
