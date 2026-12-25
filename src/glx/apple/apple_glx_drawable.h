@@ -39,6 +39,13 @@ enum
 struct apple_glx_context;
 struct apple_glx_drawable;
 
+enum apple_glx_surface_hide
+{
+   APPLE_GLX_SURFACE_SHOWN,
+   APPLE_GLX_SURFACE_HIDDEN_LAYER,      /* the surface's CALayer is hidden */
+   APPLE_GLX_SURFACE_HIDDEN_ORDERED_OUT /* the surface is ordered out */
+};
+
 struct apple_glx_surface
 {
    xp_surface_id surface_id;
@@ -57,8 +64,8 @@ struct apple_glx_surface
    bool creating;
    /* Number of contexts currently bound to this surface. */
    unsigned int context_use_count;
-   /* True while the surface is ordered out (hidden) so it does not cover X11 contents. */
-   bool ordered_out;
+   /* How the surface is hidden when no context is bound to it so it does not cover X11 contents. */
+   enum apple_glx_surface_hide hide;
 };
 
 struct apple_glx_pbuffer
@@ -208,8 +215,8 @@ void apple_glx_surface_reap_destroyed(void);
 void apple_glx_surface_increment_context_use(struct apple_glx_drawable *d);
 void apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d);
 
-/* Like apple_glx_surface_decrement_context_use(), but also order the surface
- * out once no contexts remain bound to it. The next bind orders it back in.
+/* Like apple_glx_surface_decrement_context_use(), but also hide the surface
+ * once no contexts remain bound to it. The next bind shows it again.
  */
 void apple_glx_surface_decrement_context_use_and_hide(struct apple_glx_drawable *d);
 

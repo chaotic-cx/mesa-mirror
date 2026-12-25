@@ -52,6 +52,9 @@ struct mask_pending
 
 /* Lock order:
  *   GLX lock -> layer_lock -> { CGL drawable lock, mask_lock, CATransaction lock }
+ *   GLX drawable lock -> mask_lock
+ *   GLX drawable lock -> CATransaction lock
+ *   (apple_glx_surface_mask_set_hidden acquires these sequentially, dropping mask_lock before committing)
  *   display lock -> mask_lock
  *   apply_queue -> mask_lock
  *
@@ -422,6 +425,38 @@ apple_glx_surface_mask_forget(unsigned int uid)
             }
          });
       }
+   }
+}
+
+bool
+apple_glx_surface_mask_set_hidden(unsigned int uid, bool hidden)
+{
+   if (!mask_in_use())
+      return false;
+
+   @autoreleasepool {
+      struct mask_entry *e;
+      CALayer *layer = nil;
+
+      pthread_mutex_lock(&mask_lock);
+      e = find_entry(uid);
+      if (e != NULL && e->layer != NULL)
+         layer = (CALayer *) CFBridgingRelease(CFRetain(e->layer));
+      pthread_mutex_unlock(&mask_lock);
+
+      /* A layer without a superlayer is stale (SkyLight replaced it and no bind has discovered the new one yet),
+       * so skip hiding it.  Still allow unhiding so a layer that reattaches is not left hidden.
+       */
+      if (layer == nil || (hidden && layer.superlayer == nil))
+         return false;
+
+      [CATransaction begin];
+      [CATransaction setDisableActions:YES];
+      layer.hidden = hidden;
+      [CATransaction commit];
+      [CATransaction flush];
+
+      return true;
    }
 }
 

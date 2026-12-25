@@ -30,6 +30,11 @@ bool apple_glx_surface_mask_set_shape(unsigned int uid, unsigned int width, unsi
 /* Remove the entry and the pending region of a surface. */
 void apple_glx_surface_mask_forget(unsigned int uid);
 
+/* Hide or show a surface's layer.  Commits on the calling thread, which may hold the drawable lock.
+ * Returns false if no layer is tracked for the surface, or if hidden is true and the tracked layer is stale.
+ */
+bool apple_glx_surface_mask_set_hidden(unsigned int uid, bool hidden);
+
 /* Put begin before and end after each call that binds a surface, on the same thread.  end finds the layer of the
  * surface and masks it.  No Xlib call can come between them.
  */

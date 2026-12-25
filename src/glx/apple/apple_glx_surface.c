@@ -150,15 +150,50 @@ order_surface(const struct apple_glx_surface *s, CGSOrderOp op)
    return true;
 }
 
-/* Order the surface out when no context uses it.  The caller holds the drawable lock.  A surface that the server
- * already destroyed has nothing to hide.
+/* Hide the surface.  On macOS 26 and later, the surface's CALayer lives in this process and ordering the surface
+ * out removes it permanently (no order-in, bind, or update restores it), so hide the layer instead.  If the layer
+ * is not tracked, leave the surface visible.  Earlier macOS releases order the surface out.
+ */
+static void
+hide_surface(struct apple_glx_surface *s)
+{
+   if (apple_glx_surface_mask_set_hidden(atomic_load_explicit(&s->uid, memory_order_acquire), true)) {
+      s->hide = APPLE_GLX_SURFACE_HIDDEN_LAYER;
+      return;
+   }
+
+   /* Check the OS version rather than the workaround flag: disabling workarounds also disables layer tracking,
+    * and ordering the surface out is never safe on macOS 26 and later.
+    */
+   if (__builtin_available(macOS 26.0, *))
+      return;
+
+   if (order_surface(s, kCGSOrderOut))
+      s->hide = APPLE_GLX_SURFACE_HIDDEN_ORDERED_OUT;
+}
+
+/* Show the surface again.  If the tracked layer is already gone, there is nothing to unhide. */
+static void
+show_surface(struct apple_glx_surface *s)
+{
+   if (s->hide == APPLE_GLX_SURFACE_HIDDEN_LAYER) {
+      (void) apple_glx_surface_mask_set_hidden(atomic_load_explicit(&s->uid, memory_order_acquire), false);
+      s->hide = APPLE_GLX_SURFACE_SHOWN;
+   }
+   else if (s->hide == APPLE_GLX_SURFACE_HIDDEN_ORDERED_OUT && order_surface(s, kCGSOrderAbove)) {
+      s->hide = APPLE_GLX_SURFACE_SHOWN;
+   }
+}
+
+/* Hide the surface when no context is bound to it.  Caller must hold the drawable lock.  A surface already
+ * destroyed by the server has nothing to hide.
  */
 static void
 hide_if_unused_locked(struct apple_glx_surface *s)
 {
    if (!atomic_load_explicit(&s->pending_destroy, memory_order_acquire) && s->context_use_count == 0 &&
-       !s->ordered_out)
-      s->ordered_out = order_surface(s, kCGSOrderOut);
+       s->hide == APPLE_GLX_SURFACE_SHOWN)
+      hide_surface(s);
 }
 
 void
@@ -190,10 +225,10 @@ surface_make_current(struct apple_glx_context *ac,
    apple_glx_log_debug("%s: ac->context_obj %p s->surface_id %u",
                        __func__, (void *) ac->context_obj, s->surface_id);
 
-   /* Order the surface back above the window before attaching the context. */
+   /* Show the surface again before attaching the context. */
    d->lock(d);
-   if (s->ordered_out)
-      s->ordered_out = !order_surface(s, kCGSOrderAbove);
+   if (s->hide != APPLE_GLX_SURFACE_SHOWN)
+      show_surface(s);
    d->unlock(d);
 
    token = apple_glx_surface_mask_begin();
