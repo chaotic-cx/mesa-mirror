@@ -213,9 +213,6 @@ void apple_glx_surface_decrement_context_use(struct apple_glx_drawable *d);
  */
 void apple_glx_surface_decrement_context_use_and_hide(struct apple_glx_drawable *d);
 
-/* Order the surface out if no contexts are bound to it. */
-void apple_glx_surface_hide_if_unused(struct apple_glx_drawable *d);
-
 /* Workaround for a macOS 26 regression.  See https://gitlab.freedesktop.org/mesa/mesa/-/work_items/16523
  *
  * SkyLight places the surface at the window bottom after each CGLUpdateContext().  This function moves the surface to

@@ -177,21 +177,6 @@ apple_glx_surface_decrement_context_use_and_hide(struct apple_glx_drawable *d)
    d->unlock(d);
 }
 
-void
-apple_glx_surface_hide_if_unused(struct apple_glx_drawable *d)
-{
-   struct apple_glx_surface *s;
-
-   if (APPLE_GLX_DRAWABLE_SURFACE != d->type)
-      return;
-
-   s = &d->types.surface;
-
-   d->lock(d);
-   hide_if_unused_locked(s);
-   d->unlock(d);
-}
-
 static bool
 surface_make_current(struct apple_glx_context *ac,
                      struct apple_glx_drawable *d)

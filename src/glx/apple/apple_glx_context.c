@@ -361,9 +361,9 @@ apple_glx_destroy_context(void **ptr, Display * dpy)
 
 
 /* Return true if an error occurred. */
-static bool
-make_current_context(Display * dpy, void *oldptr, void *ptr,
-                     GLXDrawable drawable)
+bool
+apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
+                               GLXDrawable drawable)
 {
    struct apple_glx_context *oldac = oldptr;
    struct apple_glx_context *ac = ptr;
@@ -386,14 +386,16 @@ make_current_context(Display * dpy, void *oldptr, void *ptr,
                         (void *) (ac ? ac->context_obj : NULL));
 #endif
 
-   /* Switching to another context.  For a non-None drawable, apple_glx_make_current_context() already took the
-    * drawable of the old context and hides it after the bind.  Releases (ac == NULL) are handled below.
+   /* Switching to another context: keep the old window's last frame visible unless this call also releases the
+    * drawable (drawable == None).  A release without a new context (ac == NULL) is handled below.
     */
    if (oldac && ac && oldac != ac) {
       oldac->is_current = false;
 
       if (None == drawable)
          context_unbind_drawable_and_hide(oldac);
+      else
+         context_unbind_drawable(oldac);
 
       /* Invalidate this to prevent surface recreation. */
       oldac->last_surface_window = None;
@@ -481,11 +483,10 @@ make_current_context(Display * dpy, void *oldptr, void *ptr,
     * isn't the old. 
     */
    if (ac->drawable && !same_drawable) {
-      /* A call with oldac == ac swaps the read drawable for a moment.  Keep the surface visible then. */
-      if (oldac == ac)
-         context_unbind_drawable(ac);
-      else
-         context_unbind_drawable_and_hide(ac);
+      /* Moving a context to another window leaves the old window's last frame visible.  Rebinding a current context
+       * to a new drawable passes oldac == NULL, so oldac cannot distinguish a move from a release here.
+       */
+      context_unbind_drawable(ac);
    }
 
    if (NULL == newagd) {
@@ -571,35 +572,6 @@ make_current_context(Display * dpy, void *oldptr, void *ptr,
    }
 
    return false;
-}
-
-/* Return true if an error occurred. */
-bool
-apple_glx_make_current_context(Display * dpy, void *oldptr, void *ptr,
-                               GLXDrawable drawable)
-{
-   struct apple_glx_context *oldac = oldptr;
-   struct apple_glx_drawable *old_d = NULL;
-   bool error;
-
-   /* The old context leaves its window for another context.  Keep its
-    * drawable until the new context has bound its own, so that the surface
-    * stays visible when the new context takes over the same window.
-    */
-   if (oldac && ptr && oldac != ptr && None != drawable && oldac->drawable) {
-      old_d = oldac->drawable;
-      set_drawable(oldac, NULL);
-      apple_glx_surface_decrement_context_use(old_d);
-   }
-
-   error = make_current_context(dpy, oldptr, ptr, drawable);
-
-   if (old_d) {
-      apple_glx_surface_hide_if_unused(old_d);
-      old_d->destroy(old_d);
-   }
-
-   return error;
 }
 
 bool
