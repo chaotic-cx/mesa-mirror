@@ -694,7 +694,7 @@
         "description": "anv: Round the transform feedback buffer size down",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "fd10cb8cfccb8882e33a1ade047fc467b9716f54",
         "notes": null
