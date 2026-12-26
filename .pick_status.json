@@ -10574,7 +10574,7 @@
         "description": "etnaviv: Set the shadow compare key for vertex shaders",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 2,
         "main_sha": null,
         "because_sha": "07e9f12f45156cbf0e687f0c2079abf94afaf673",
         "notes": null
