@@ -1,5 +1,135 @@
 [
     {
+        "sha": "83f308a58e9c16c5730690944be77f639149bb1d",
+        "description": "anv: Re-enable page faults by default",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ee951695ecdf9c0fbcaea10a0c7cf431f2284b98",
+        "description": "anv: Always expose VK_KHR_device_fault on all platforms",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "dde0db57d98fd012a5ef47e8e99e6a2fffa5d15c",
+        "description": "intel: Fix some loads overfetching beyond the page",
+        "nominated": true,
+        "nomination_type": 2,
+        "resolution": 0,
+        "main_sha": null,
+        "because_sha": "5b7bcac9bab7044034a6031fdf46ea803f92e861",
+        "notes": null
+    },
+    {
+        "sha": "31b3f71fe3251fcda4623f1516deea306f957624",
+        "description": "anv: Ignore padding when checking the size of imported images",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "f18e13ae55d9c9bbfe29bf6eaeffae52dd8947f3",
+        "description": "anv: Ignore padding when suballocating multiple image planes",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "ec268744da1c8e879c9ec043bb94e81d5a758ef7",
+        "description": "isl: Store the number of padding bytes added to isl_surf",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "1945b29f93cb6a2f4a82dff8fc47f797ee251075",
+        "description": "anv: Pad imported buffers with an extra null page",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "7eb17b9d863627062c0e585f71b5144ef2b50350",
+        "description": "anv: Allow independant control of scratch page and surface padding",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "d7ca5deacea427ac7c11502ea80a4abb22a858ae",
+        "description": "blorp: Separate the surface padding option from ISL",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "31ffcd5c6056fe6c07d7fca86ecef1ba7fc49183",
+        "description": "mr-label-maker: Delete gfxstream",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "94975ba4b586cea7fb9fec6f693c234a48b32f56",
+        "description": "build: Remove gfxstream subprojects",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "bdeb6015364912cc72c07b94abd845f8c80378ee",
+        "description": "gfxstream: Delete gfxstream",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
+        "sha": "80b500ce96678ba025c26a8e80e5eef0956897f2",
+        "description": "util/ra: fail catastrophically if adjacency array gets too big",
+        "nominated": false,
+        "nomination_type": 0,
+        "resolution": 4,
+        "main_sha": null,
+        "because_sha": null,
+        "notes": null
+    },
+    {
         "sha": "14add24d6bee5c73feec77925fec4059091baf05",
         "description": "glx/apple: Hide a window surface when its last context releases it",
         "nominated": false,
