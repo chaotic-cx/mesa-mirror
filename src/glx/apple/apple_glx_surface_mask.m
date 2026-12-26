@@ -194,7 +194,8 @@ apply_mask(unsigned int uid)
 {
    struct mask_entry *e;
    struct mask_region r;
-   CALayer *layer = nil, *old = nil;
+   CALayer *layer = nil;
+   CFTypeRef old = NULL;
    uint64_t generation = 0;
    bool copy_failed = false;
 
@@ -236,11 +237,14 @@ apply_mask(unsigned int uid)
       pthread_mutex_lock(&mask_lock);
       e = find_entry(uid);
       if (e != NULL) {
-         old = CFBridgingRelease(e->masked_layer);
+         old = e->masked_layer;
          e->masked_layer = CFBridgingRetain(layer);
          e->mask_generation = generation;
       }
       pthread_mutex_unlock(&mask_lock);
+
+      if (old != NULL)
+         CFRelease(old);
 
       apple_glx_log_debug("%s: uid %u generation %llu boxes %d", __func__, uid,
                           (unsigned long long) generation, r.known ? r.nboxes : -1);
@@ -459,7 +463,7 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
    @autoreleasepool {
       NSSet<CALayer *> *before = (__bridge_transfer NSSet<CALayer *> *) token;
       NSSet<CALayer *> *after;
-      CALayer *old = nil;
+      CFTypeRef old = NULL;
 
       /* Read the layers here, so that no Core Animation call runs under mask_lock. */
       after = apple_os_workarounds_copy_surface_layers();
@@ -512,7 +516,7 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
          }
 
          if (chosen != nil && chosen != (__bridge CALayer *) e->layer) {
-            old = CFBridgingRelease(e->layer);
+            old = e->layer;
             e->layer = CFBridgingRetain(chosen);
          }
 
@@ -521,10 +525,11 @@ apple_glx_surface_mask_end(unsigned int uid, void *token)
       pthread_mutex_unlock(&mask_lock);
       pthread_mutex_unlock(&layer_lock);
 
+      if (old != NULL)
+         CFRelease(old);
       free(layers);
       free(sizes);
       free(is_new);
-      (void) old;
    }
 
    if (missing && !__atomic_exchange_n(&missing_logged, true, __ATOMIC_RELAXED))
