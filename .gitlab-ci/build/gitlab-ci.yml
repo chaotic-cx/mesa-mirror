@@ -863,6 +863,10 @@ macos-aarch64:
     GALLIUM_DRIVERS: "llvmpipe,softpipe,zink"
     GALLIUM_DUMP_CPU: "true"
     UNWIND: "enabled"
+    # Wayland is enabled by default on macOS, but the Brewfile below does not
+    # install Wayland dependencies.  Remove this and update the Brewfile once
+    # Homebrew can install the required dependencies for wayland support
+    DRI_LOADERS: -D platforms=x11,macos
     S3_JWT_FILE: $CI_PROJECT_DIR/s3_jwt
     OBJC: cc
   timeout: 1h
