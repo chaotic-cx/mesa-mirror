@@ -4086,10 +4086,12 @@ fail:
    for (mesa_shader_stage stage = MESA_SHADER_VERTEX; stage < MESA_SHADER_STAGES;
         stage = static_cast<mesa_shader_stage>(stage + 1)) {
       if (shaders[stage]) {
-         tu_shader_destroy(device, shaders[stage]);
+         vk_pipeline_cache_object_unref(&device->vk, &shaders[stage]->base);
+         shaders[stage] = NULL;
       }
       if (nir_out && nir_out[stage]) {
          ralloc_free(nir_out[stage]);
+         nir_out[stage] = NULL;
       }
    }
 
