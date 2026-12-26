@@ -902,6 +902,7 @@ macos-aarch64:
       brew "libxdamage"
       brew "libxext"
       brew "libxrandr"
+      brew "libxxf86vm"
       brew "llvm"
       brew "molten-vk"
       brew "ninja"
