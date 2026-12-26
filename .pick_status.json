@@ -664,7 +664,7 @@
         "description": "tu: unref cached shaders on graphics pipeline compile failure",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "a03525d8db7b0295c955aee04d1694a4a1b4493f",
         "notes": null
