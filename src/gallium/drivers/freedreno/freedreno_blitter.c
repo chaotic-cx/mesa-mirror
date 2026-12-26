@@ -80,7 +80,16 @@ fd_blitter_pipe_begin(struct fd_context *ctx, bool render_cond) assert_dt
                                 ctx->streamout.targets, MESA_PRIM_UNKNOWN);
    util_blitter_save_rasterizer(ctx->blitter, ctx->rasterizer);
    util_blitter_save_viewport(ctx->blitter, &ctx->viewport[0]);
-   util_blitter_save_scissor(ctx->blitter, &ctx->scissor[0]);
+   // `scissor` is passed to `fd_set_scissor_states` during restore,
+   // which assumes the gallium convention
+   // and converts it to the driver's internal convention
+   // (inclusive bounds) by subtracting one from maxx/maxy.
+   // Convert them back to gallium convention before the save
+   // to match that expectation.
+   struct pipe_scissor_state scissor = ctx->scissor[0];
+   scissor.maxx++;
+   scissor.maxy++;
+   util_blitter_save_scissor(ctx->blitter, &scissor);
    util_blitter_save_fragment_shader(ctx->blitter, ctx->prog.fs);
    util_blitter_save_blend(ctx->blitter, ctx->blend);
    util_blitter_save_depth_stencil_alpha(ctx->blitter, ctx->zsa);
