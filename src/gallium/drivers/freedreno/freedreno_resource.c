@@ -1442,14 +1442,19 @@ fd_resource_allocate_and_resolve(struct pipe_screen *pscreen,
       size = screen->layout_resource(rsc, layout);
    }
 
-   /* special case for hw-query buffer, which we need to allocate before we
-    * know the size:
-    */
    if (size == 0) {
-      /* note, semi-intention == instead of & */
-      assert(prsc->bind == PIPE_BIND_QUERY_BUFFER);
-      *psize = 0;
-      return prsc;
+      /* special case for hw-query buffer, which we need to allocate before we
+       * know the size:
+       *
+       * note, intentional == instead of &
+       */
+      if (prsc->bind == PIPE_BIND_QUERY_BUFFER) {
+         *psize = 0;
+         return prsc;
+      }
+
+      fd_resource_destroy(pscreen, prsc);
+      return NULL;
    }
 
    /* Set the layer size if the (non-a6xx) backend hasn't done so. */
@@ -1566,6 +1571,8 @@ fd_resource_create_with_modifiers(struct pipe_screen *pscreen,
       uv_rsc = fd_resource(uv_prsc);
 
       size = screen->layout_multiplanar_resource(rsc, uv_rsc);
+      if (!size)
+         goto fail;
    }
 
    realloc_bo(rsc, size);
