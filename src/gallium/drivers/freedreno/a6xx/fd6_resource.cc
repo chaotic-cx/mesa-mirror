@@ -257,8 +257,11 @@ fd6_layout_multiplanar_resource(struct fd_resource *y_rsc,
                                 struct fd_resource *uv_rsc)
 {
    struct pipe_resource *uv_prsc = &uv_rsc->b.b;
-   return (uint32_t)fdl6_layout_multiplanar_image(&y_rsc->layout, &uv_rsc->layout,
-                                                  uv_prsc->last_level + 1);
+   uint64_t size = fdl6_layout_multiplanar_image(&y_rsc->layout, &uv_rsc->layout,
+                                                 uv_prsc->last_level + 1);
+   if (size > UINT32_MAX)
+      return 0;
+   return size;
 }
 
 template <chip CHIP>
@@ -281,6 +284,9 @@ fd6_layout_resource(struct fd_resource *rsc, enum fd_layout_type type)
    struct fdl_image_params params = fd_image_params(prsc, ubwc, tile_mode, 0);
 
    fdl6_layout_image(&rsc->layout, screen->info, &params, NULL);
+
+   if (rsc->layout.size > UINT32_MAX)
+      return 0;
 
    if (!FD_DBG(NOLRZ) && has_depth(prsc->format) && !is_z32(prsc->format))
       setup_lrz<CHIP>(rsc);
