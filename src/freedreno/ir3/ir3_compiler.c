@@ -368,6 +368,10 @@ ir3_compiler_create(struct fd_device *dev, const struct fd_dev_id *dev_id,
 
    /* MEMSIZEPERITEM units; matches the a3xx/a4xx blobs' frame sizes. */
    compiler->pvtmem_per_fiber_align = compiler->gen >= 4 ? 512 : 128;
+   /* Max MEMSIZEPERITEM is 128 on a6xx+.. likely the same on earlier
+    * gens, the only different is the units it is in (128 vs 512)
+    */
+   compiler->max_pvtmem_size = 128 * compiler->pvtmem_per_fiber_align;
 
    compiler->has_isam_ssbo = compiler->gen >= 6;
 

@@ -6313,6 +6313,11 @@ ir3_compile_shader_nir(struct ir3_compiler *compiler,
    }
 
    so->pvtmem_size = align(so->pvtmem_size, compiler->pvtmem_per_fiber_align);
+   if (so->pvtmem_size > compiler->max_pvtmem_size) {
+      ret = -ENOMEM;
+      mesa_loge("pvtmem_size exceeds max");
+      goto out;
+   }
 
    /* Note that max_bary counts inputs that are not bary.f'd for FS: */
    if (so->type == MESA_SHADER_FRAGMENT)
