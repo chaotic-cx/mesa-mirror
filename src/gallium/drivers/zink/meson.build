@@ -90,6 +90,7 @@ if host_machine.system() == 'darwin'
   # the proper load commands to locate libvulkan.1.dylib at runtime.
   if with_vulkan_loader_rpath != ''
     zink_link_args += ['-Wl,-rpath,' + with_vulkan_loader_rpath]
+    zink_c_args += ['-DZINK_VULKAN_LOADER_DIR="' + with_vulkan_loader_rpath + '"']
   endif
 
 endif
