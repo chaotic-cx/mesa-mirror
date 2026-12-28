@@ -892,7 +892,7 @@ handle_candidate_triangle(nir_builder *b, struct radv_triangle_intersection *int
    }
    nir_push_else(b, NULL);
    {
-      nir_store_var(b, data->trav_vars.result.barycentrics, prev_barycentrics, 0x1);
+      nir_store_var(b, data->trav_vars.result.barycentrics, prev_barycentrics, 0x3);
    }
    nir_pop_if(b, NULL);
 }
