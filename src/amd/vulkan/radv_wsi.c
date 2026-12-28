@@ -38,6 +38,18 @@ radv_wsi_set_memory_ownership(VkDevice _device, VkDeviceMemory _mem, VkBool32 ow
    device->ws->buffer_make_resident(device->ws, mem->bo, ownership);
 }
 
+/* Use the highest priority for which a context exists. */
+static enum radeon_ctx_priority
+radv_wsi_get_blit_queue_priority(const struct radv_device *device)
+{
+   for (int i = RADV_NUM_HW_CTX - 1; i >= 0; i--) {
+      if (device->hw_ctx[i])
+         return i;
+   }
+
+   return RADEON_CTX_PRIORITY_INVALID;
+}
+
 static struct vk_queue *
 radv_wsi_get_prime_blit_queue(VkDevice _device)
 {
@@ -52,7 +64,10 @@ radv_wsi_get_prime_blit_queue(VkDevice _device)
       return &device->private_sdma_queue->vk;
    }
 
-   if (pdev->info.gfx_level >= GFX9 && !RADV_DEBUG(instance, NO_DMA_BLIT)) {
+   const enum radeon_ctx_priority priority = radv_wsi_get_blit_queue_priority(device);
+
+   if (pdev->info.gfx_level >= GFX9 && !RADV_DEBUG(instance, NO_DMA_BLIT) &&
+       priority != RADEON_CTX_PRIORITY_INVALID) {
 
       uint32_t queue_family_index = pdev->num_queues;
       for (uint32_t i = 0; i < pdev->num_queues; i++) {
@@ -67,8 +82,14 @@ radv_wsi_get_prime_blit_queue(VkDevice _device)
          pdev->vk_queue_to_radv[pdev->num_queues++] = RADV_QUEUE_TRANSFER;
       }
 
+      const VkDeviceQueueGlobalPriorityCreateInfo global_priority = {
+         .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_GLOBAL_PRIORITY_CREATE_INFO,
+         .globalPriority = radeon_to_vk_priority(priority),
+      };
+
       const VkDeviceQueueCreateInfo queue_create = {
          .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+         .pNext = &global_priority,
          .queueFamilyIndex = queue_family_index,
          .queueCount = 1,
       };
@@ -76,7 +97,7 @@ radv_wsi_get_prime_blit_queue(VkDevice _device)
       device->private_sdma_queue =
          vk_zalloc(&device->vk.alloc, sizeof(struct radv_queue), 8, VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
 
-      VkResult result = radv_queue_init(device, device->private_sdma_queue, 0, &queue_create, NULL);
+      VkResult result = radv_queue_init(device, device->private_sdma_queue, 0, &queue_create, &global_priority);
       if (result == VK_SUCCESS) {
          simple_mtx_unlock(&device->blit_queue_mtx);
          return &device->private_sdma_queue->vk;

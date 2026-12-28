@@ -864,7 +864,7 @@
         "description": "radv: use an existing context for the private blit queue",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "7650e6fc4cc7995cd7ccde860e481de3a506819b",
         "notes": null
