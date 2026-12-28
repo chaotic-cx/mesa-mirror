@@ -85,7 +85,7 @@ v3d-rpi4-gl:arm64:
     HWCI_START_WESTON: 1
     DEQP_SUITE: broadcom-rpi4-gl
 
-.ci-tron-v3d-rpi4-gl:arm64:
+v3d-rpi4-gl-ci-tron:arm64:
   extends:
     - .ci-tron-arm64-test-gl
     - .ci-tron-broadcom-rpi4:arm64
@@ -100,7 +100,7 @@ v3d-rpi4-gl:arm64:
 
 v3d-rpi4-gl-full:arm64:
   extends:
-    - .ci-tron-v3d-rpi4-gl:arm64
+    - v3d-rpi4-gl-ci-tron:arm64
     - .v3d-manual-rules
   timeout: 45m
   parallel: 8
