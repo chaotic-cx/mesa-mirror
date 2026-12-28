@@ -464,7 +464,7 @@
         "description": "glx: Initialize the drawable origin when drisw XGetGeometry() fails",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "ced5ef2cfb05257d1aa533657b88331fb64281bb",
         "notes": null

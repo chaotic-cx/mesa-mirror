@@ -164,6 +164,7 @@ get_drawable_geometry(struct dri_drawable * draw,
     * returning 0x0 causes drivers to try allocating zero-sized textures.
     */
    uw = uh = 1;
+   *x = *y = 0;
    XGetGeometry(dpy, drawable, &root, x, y, &uw, &uh, &bw, &depth);
    *w = uw;
    *h = uh;
