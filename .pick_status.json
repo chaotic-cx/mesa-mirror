@@ -444,7 +444,7 @@
         "description": "nir: don't assume that high bits of shuffle indices are unused",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "96303a59eaeb2a38ab04330fb6ad9bc75f9d7b36",
         "notes": null

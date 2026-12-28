@@ -2572,12 +2572,10 @@ ssa_def_bits_used(const nir_def *def, unsigned comp, int recur)
             if (src_idx == 0) {
                bits_used |= ssa_def_bits_used(&use_intrin->def, comp, recur);
             } else {
-               if (use_intrin->intrinsic == nir_intrinsic_quad_broadcast) {
-                  bits_used |= 3;
-               } else {
-                  /* Subgroups larger than 128 are not a thing */
-                  bits_used |= 127;
-               }
+               /* For shuffle/broadcast indices outside of the subgroup/quad
+                * mean undefined results, so we have to require all bits.
+                */
+               return all_bits;
             }
             break;
 
