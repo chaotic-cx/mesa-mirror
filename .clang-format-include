@@ -14,4 +14,3 @@ src/etnaviv/isa/**/*
 src/etnaviv/layout/**/*
 src/imagination/**/*
 src/kosmickrisp/**/*
-src/gfxstream/**/*
