@@ -306,19 +306,6 @@ v3d-rpi5-gl-asan:arm64:
 
 v3dv-rpi5-vk:arm64:
   extends:
-    - .igalia-bcm2712-rpi-5
-    - .broadcom-test:arm64-vk
-    - .v3dv-rules
-  timeout: 25m
-  parallel: 2
-  variables:
-    HWCI_START_WESTON: 1
-    DEQP_SUITE: broadcom-rpi5-vk
-    DEQP_FRACTION: 6
-    FLAKES_CHANNEL: "#videocore-ci"
-
-v3dv-rpi5-vk-ci-tron:arm64:
-  extends:
     - .ci-tron-arm64-test-vk
     - .ci-tron-broadcom-rpi5:arm64
     - .v3dv-rules
@@ -332,7 +319,7 @@ v3dv-rpi5-vk-ci-tron:arm64:
 
 v3dv-rpi5-vk-full:arm64:
   extends:
-    - v3dv-rpi5-vk-ci-tron:arm64
+    - v3dv-rpi5-vk:arm64
     - .v3dv-manual-rules
   timeout: 2h 30m
   variables:
