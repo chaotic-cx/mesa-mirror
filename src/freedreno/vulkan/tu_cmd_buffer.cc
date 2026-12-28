@@ -5252,6 +5252,9 @@ tu_set_descriptor_buffer_offsets(
       unsigned idx = i + info->firstSet;
       struct tu_descriptor_set_layout *set_layout = layout->set[idx].layout;
 
+      if (!set_layout)
+         continue;
+
       descriptors_state->set_iova[idx] =
          (cmd->state.descriptor_buffer_iova[info->pBufferIndices[i]] +
           info->pOffsets[i]) |
