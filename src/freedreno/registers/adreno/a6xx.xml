@@ -3767,7 +3767,10 @@ by a particular renderpass/blit.
 
 	<bitset name="a6xx_sp_xs_pvt_mem_param" inline="yes">
 		<bitfield name="MEMSIZEPERITEM" low="0" high="7" shr="9">
-			<doc>The size of memory that ldp/stp can address.</doc>
+			<doc>
+				The size of memory that ldp/stp can address.
+				Max 128.
+			</doc>
 		</bitfield>
 		<bitfield name="HWSTACKSIZEPERTHREAD" low="24" high="31">
                         <doc>
