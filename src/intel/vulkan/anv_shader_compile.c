@@ -1340,50 +1340,79 @@ lower_non_tg4_non_uniform_offsets(const nir_tex_instr *tex,
    return false;
 }
 
-static void
-fixup_large_workgroup_image_coherency(nir_shader *nir)
+static bool
+has_image_store_intrinic(nir_builder *b,
+                         nir_intrinsic_instr *intrin,
+                         void *data)
 {
-   nir_foreach_function_impl(impl, nir) {
-      nir_foreach_block(block, impl) {
-         nir_foreach_instr(instr, block) {
-            if (instr->type != nir_instr_type_intrinsic)
-               continue;
+   switch (intrin->intrinsic) {
+   case nir_intrinsic_image_store:
+   case nir_intrinsic_bindless_image_store:
+      return nir_intrinsic_image_dim(intrin) == GLSL_SAMPLER_DIM_3D;
 
-            nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
+   default:
+      return false;
+   }
+}
 
-            if (intr->intrinsic != nir_intrinsic_image_deref_store ||
-                nir_intrinsic_image_dim(intr) != GLSL_SAMPLER_DIM_3D)
-               continue;
+static bool
+fixup_large_workgroup_image_intrinic(nir_builder *b,
+                                     nir_intrinsic_instr *intrin,
+                                     void *data)
+{
+   switch (intrin->intrinsic) {
+   case nir_intrinsic_image_load:
+   case nir_intrinsic_image_sparse_load:
+   case nir_intrinsic_image_store:
+   case nir_intrinsic_bindless_image_load:
+   case nir_intrinsic_bindless_image_sparse_load:
+   case nir_intrinsic_bindless_image_store: {
+      if (nir_intrinsic_image_dim(intrin) != GLSL_SAMPLER_DIM_3D)
+         return false;
 
-            /* We have found image store access to 3D. */
-            nir_deref_instr *array_deref = nir_src_as_deref(intr->src[0]);
-            if (array_deref->deref_type != nir_deref_type_array)
-               continue;
+      nir_src *offset = nir_get_io_offset_src(intrin);
+      nir_alu_instr *alu = nir_src_as_alu(*offset);
+      if (!alu || !nir_op_is_vec(alu->op))
+         return false;
 
-            nir_alu_instr *alu = nir_src_as_alu(intr->src[1]);
-            if (!alu || !nir_op_is_vec(alu->op))
-               return;
+      /* Check if any src is from @load_local_invocation_id. */
+      bool found = false;
+      for (unsigned i = 0; i < nir_op_infos[alu->op].num_inputs; i++) {
+         nir_instr *parent = nir_def_instr(alu->src[i].src.ssa);
+         if (parent->type != nir_instr_type_intrinsic)
+            continue;
 
-            /* Check if any src is from @load_local_invocation_id. */
-            for (unsigned i = 0; i < nir_op_infos[alu->op].num_inputs; i++) {
-               nir_instr *parent = nir_def_instr(alu->src[i].src.ssa);
-               if (parent->type != nir_instr_type_intrinsic)
-                  continue;
+         nir_intrinsic_instr *parent_intr = nir_instr_as_intrinsic(parent);
+         if (parent_intr->intrinsic != nir_intrinsic_load_local_invocation_id)
+            continue;
 
-               nir_intrinsic_instr *parent_intr = nir_instr_as_intrinsic(parent);
-               if (parent_intr->intrinsic !=
-                   nir_intrinsic_load_local_invocation_id)
-                  continue;
+         found = true;
+         break;
+      }
 
-               /* Found a match, change image access qualifier coherent. */
-               nir_deref_instr *parent_deref =
-                  nir_src_as_deref(array_deref->parent);
-               parent_deref->var->data.access = ACCESS_COHERENT;
-               return;
-            }
-         }  /* instr */
-      } /* block */
-   } /* func */
+      if (!found)
+         return false;
+
+      nir_intrinsic_set_access(intrin, nir_intrinsic_access(intrin) | ACCESS_COHERENT);
+      return true;
+   }
+
+   default:
+      return false;
+   }
+}
+
+static bool
+anv_fixup_large_workgroup_image_coherency(nir_shader *nir)
+{
+   /* If there are no image stores in the shader, no need to make things
+    * coherent.
+    */
+   if (!nir_shader_intrinsics_pass(nir, has_image_store_intrinic,
+                                   nir_metadata_all, NULL))
+      return false;
+   return nir_shader_intrinsics_pass(nir, fixup_large_workgroup_image_intrinic,
+                                     nir_metadata_control_flow, NULL);
 }
 
 static void
@@ -1438,15 +1467,6 @@ anv_shader_lower_nir(struct anv_device *device,
    /* Workaround for R11G11B10 atomic accesses on Xe2+ */
    if (devinfo->ver >= 20 && pdevice->drirc.debug.r11g11b10_atomic_swap_wa)
       NIR_PASS(_, nir, anv_nir_xe2_r11g11b10_atomic_swap_wa);
-
-   if (nir->info.stage == MESA_SHADER_COMPUTE &&
-       pdevice->drirc.debug.large_workgroup_non_coherent_image_workaround) {
-      const unsigned local_size = nir->info.workgroup_size[0] *
-                                  nir->info.workgroup_size[1] *
-                                  nir->info.workgroup_size[2];
-      if (local_size == 64)
-         fixup_large_workgroup_image_coherency(nir);
-   }
 
    if (nir->info.stage == MESA_SHADER_FRAGMENT) {
       NIR_PASS(_, nir, nir_lower_wpos_center);
@@ -1675,6 +1695,18 @@ anv_shader_lower_nir(struct anv_device *device,
    if (nir->info.stage == MESA_SHADER_FRAGMENT &&
        pdevice->drirc.debug.fs_sampler_undef_derivatives_workaround)
       NIR_PASS(_, nir, brw_nir_apply_sampler_undef_derivatives_workaround);
+
+   /* Do this before brw_nir_lower_cs_intrinsics, so that
+    * @load_local_invocation_id is not lowered yet.
+    */
+   if (nir->info.stage == MESA_SHADER_COMPUTE &&
+       pdevice->drirc.debug.large_workgroup_non_coherent_image_workaround) {
+      const unsigned local_size = nir->info.workgroup_size[0] *
+                                  nir->info.workgroup_size[1] *
+                                  nir->info.workgroup_size[2];
+      if (local_size > 32)
+         NIR_PASS(_, nir, anv_fixup_large_workgroup_image_coherency);
+   }
 
    if (mesa_shader_stage_uses_workgroup(nir->info.stage)) {
       if (pdevice->drirc.debug.emulate_divergent_barriers)
