@@ -86,10 +86,10 @@ struct iris_resource {
       struct iris_bo *bo;
 
       /** Offset into 'bo' where the auxiliary surface starts. */
-      uint32_t offset;
+      uint64_t offset;
 
       /** Offset into 'bo' where the compression control surface starts. */
-      uint32_t comp_ctrl_surf_offset;
+      uint64_t comp_ctrl_surf_offset;
 
       /**
        * When importing resources with a clear color, we may not know the
