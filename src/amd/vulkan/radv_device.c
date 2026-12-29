@@ -1651,8 +1651,9 @@ radv_CreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCr
       goto fail;
    }
 
-   /* No-op for AMDGPU, but required for Windows */
-   vk_device_enable_threaded_submit(&device->vk);
+   /* Only the queues that use a submit thread need it, see radv_queue_init(). */
+   if (radv_dedicated_sparse_queue_enabled(pdev) || pdev->info.is_virtio)
+      vk_device_enable_threaded_submit(&device->vk);
 
    device->overallocation_disallowed = overallocation_disallowed;
    mtx_init(&device->overallocation_mutex, mtx_plain);
