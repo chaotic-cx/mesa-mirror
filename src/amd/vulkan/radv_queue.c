@@ -209,18 +209,17 @@ radv_queue_submit_bind_sparse_memory(struct radv_device *device, struct vk_queue
 }
 
 static VkResult
-radv_queue_submit_empty(struct radv_queue *queue, struct vk_queue_submit *submission)
+radv_queue_submit_empty(struct radv_queue *queue, uint32_t wait_count, const struct vk_sync_wait *waits,
+                        uint32_t signal_count, const struct vk_sync_signal *signals)
 {
    struct radv_device *device = radv_queue_device(queue);
    struct radeon_winsys_ctx *ctx = queue->hw_ctx;
    struct radv_winsys_submit_info submit = {
       .ip_type = radv_queue_ring(queue),
       .queue_index = queue->vk.index_in_family,
-      .secure = submission->is_protected,
    };
 
-   return device->ws->cs_submit(ctx, &submit, submission->wait_count, submission->waits, submission->signal_count,
-                                submission->signals);
+   return device->ws->cs_submit(ctx, &submit, wait_count, waits, signal_count, signals);
 }
 
 static void
@@ -2011,25 +2010,49 @@ fail:
 }
 
 static VkResult
+radv_queue_submit_bind(struct radv_queue *queue, struct vk_queue_submit *submission)
+{
+   struct radv_device *device = radv_queue_device(queue);
+   VkResult result;
+
+   /* The runtime never mixes binds and command buffers in a submission. */
+   assert(!submission->command_buffer_count);
+
+   if (submission->wait_count) {
+      result = radv_queue_submit_empty(queue, submission->wait_count, submission->waits, 0, NULL);
+      if (result != VK_SUCCESS)
+         return result;
+   }
+
+   result = radv_queue_submit_bind_sparse_memory(device, submission);
+   if (result != VK_SUCCESS)
+      return result;
+
+   if (submission->signal_count) {
+      result = radv_queue_submit_empty(queue, 0, NULL, submission->signal_count, submission->signals);
+   }
+
+   return result;
+}
+
+static VkResult
 radv_queue_submit(struct vk_queue *vqueue, struct vk_queue_submit *submission)
 {
    struct radv_queue *queue = (struct radv_queue *)vqueue;
-   struct radv_device *device = radv_queue_device(queue);
+   VkResult result;
 
-   VkResult result = radv_queue_submit_bind_sparse_memory(device, submission);
-   if (result != VK_SUCCESS)
-      goto fail;
+   if (vk_queue_submit_has_bind(submission)) {
+      result = radv_queue_submit_bind(queue, submission);
+   } else if (!submission->command_buffer_count) {
+      if (!submission->wait_count && !submission->signal_count)
+         return VK_SUCCESS;
 
-   if (!submission->command_buffer_count && !submission->wait_count && !submission->signal_count)
-      return VK_SUCCESS;
-
-   if (!submission->command_buffer_count) {
-      result = radv_queue_submit_empty(queue, submission);
+      result = radv_queue_submit_empty(queue, submission->wait_count, submission->waits,
+                                       submission->signal_count, submission->signals);
    } else {
       result = radv_queue_submit_normal(queue, submission);
    }
 
-fail:
    if (result != VK_SUCCESS) {
       /* When something bad happened during the submission, such as
        * an out of memory issue, it might be hard to recover from
