@@ -924,7 +924,7 @@
         "description": "ir3/analyze_ubo_ranges: fix range end overflow",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "893425a607a63a83e8a4c13fd963367c8d174678",
         "notes": null
