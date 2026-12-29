@@ -22,6 +22,8 @@ get_ubo_load_range(nir_shader *nir, nir_intrinsic_instr *instr,
     */
    if (nir_src_is_const(instr->src[1])) {
       offset = nir_src_as_uint(instr->src[1]);
+      if (nir_intrinsic_has_base(instr))
+         offset += nir_intrinsic_base(instr);
       if (nir_intrinsic_has_offset_shift(instr))
          offset <<= nir_intrinsic_offset_shift(instr);
       size = nir_intrinsic_dest_components(instr) * 4;

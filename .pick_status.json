@@ -784,7 +784,7 @@
         "description": "ir3/analyze_ubo_ranges: take global BASE into account",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "6d6efc332ad0ca9493339cd9852291f8da446a38",
         "notes": null
