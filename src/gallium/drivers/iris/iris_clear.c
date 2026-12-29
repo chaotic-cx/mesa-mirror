@@ -969,7 +969,7 @@ iris_clear_render_target(struct pipe_context *ctx,
                          bool render_condition_enabled)
 {
    struct iris_context *ice = (void *) ctx;
-   struct iris_surface *isurf = (void *) psurf;
+   struct iris_screen *screen = (void *) ctx->screen;
    struct pipe_box box = {
       .x = dst_x,
       .y = dst_y,
@@ -979,9 +979,13 @@ iris_clear_render_target(struct pipe_context *ctx,
       .depth = psurf->last_layer - psurf->first_layer + 1
    };
 
+   const struct iris_format_info fmt =
+      iris_format_for_usage(screen->devinfo, psurf->format,
+                            ISL_SURF_USAGE_RENDER_TARGET_BIT);
+
    clear_color(ice, psurf->texture, psurf->level, &box,
                render_condition_enabled,
-               isurf->view.format, isurf->view.swizzle,
+               fmt.fmt, ISL_SWIZZLE_IDENTITY,
                convert_clear_color(psurf->format, p_color));
 }
 
