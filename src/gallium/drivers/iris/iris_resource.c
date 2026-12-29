@@ -1260,14 +1260,14 @@ iris_resource_create_for_image(struct pipe_screen *pscreen,
 
    /* Allocate space for the aux buffer. */
    if (res->aux.surf.size_B > 0) {
-      res->aux.offset = (uint32_t)align64(bo_size, res->aux.surf.alignment_B);
+      res->aux.offset = align64(bo_size, res->aux.surf.alignment_B);
       bo_size = res->aux.offset + res->aux.surf.size_B;
    }
 
    /* Allocate space for the compression control surface. */
    if (devinfo->has_aux_map && isl_aux_usage_has_ccs(res->aux.usage)) {
       res->aux.comp_ctrl_surf_offset =
-         (uint32_t)align64(bo_size, INTEL_AUX_MAP_META_ALIGNMENT_B);
+         align64(bo_size, INTEL_AUX_MAP_META_ALIGNMENT_B);
       bo_size = res->aux.comp_ctrl_surf_offset +
                 res->surf.size_B / INTEL_AUX_MAP_MAIN_SIZE_SCALEDOWN;
    }
