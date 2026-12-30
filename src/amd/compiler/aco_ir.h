@@ -2031,7 +2031,7 @@ uint16_t is_atomic_or_control_instr(Program* program, const Instruction* instr,
 memory_sync_info get_sync_info(const Instruction* instr);
 
 inline bool
-is_dead(const std::vector<uint16_t>& uses, const Instruction* instr)
+is_dead(const std::vector<uint32_t>& uses, const Instruction* instr)
 {
    if (instr->definitions.empty() || instr->isBranch() || instr->isCall() ||
        instr->opcode == aco_opcode::p_startpgm || instr->opcode == aco_opcode::p_init_scratch ||
@@ -2473,7 +2473,7 @@ void lower_subdword(Program* program);
 void calc_min_waves(Program* program);
 void update_vgpr_sgpr_demand(Program* program, const RegisterDemand new_demand);
 void live_var_analysis(Program* program);
-std::vector<uint16_t> dead_code_analysis(Program* program);
+std::vector<uint32_t> dead_code_analysis(Program* program);
 void dominator_tree(Program* program);
 void insert_exec_mask(Program* program);
 void disable_wqm(Program* program);

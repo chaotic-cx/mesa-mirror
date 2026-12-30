@@ -258,7 +258,7 @@ struct opt_ctx {
    std::vector<aco_ptr<Instruction>> instructions;
    std::vector<ssa_info> info;
    std::vector<aco_ptr<Instruction>> pre_combine_instrs;
-   std::vector<uint16_t> uses;
+   std::vector<uint32_t> uses;
    std::vector<int32_t> cond_weights;
    std::unordered_map<Instruction*, aco_ptr<Instruction>> replacement_instr;
 };
@@ -6031,7 +6031,7 @@ validate_opt_ctx(opt_ctx& ctx, bool incorrect_uses_lits)
       }
    }
 
-   std::vector<uint16_t> actual_uses = dead_code_analysis(program);
+   std::vector<uint32_t> actual_uses = dead_code_analysis(program);
    check(ctx.uses.size() == actual_uses.size(), "ctx.uses has wrong size", nullptr);
    check(ctx.info.size() == actual_uses.size(), "ctx.info has wrong size", nullptr);
 

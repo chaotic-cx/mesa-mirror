@@ -83,7 +83,7 @@ struct pr_opt_ctx {
    Program* program;
    Block* current_block;
    uint32_t current_instr_idx;
-   std::vector<uint16_t> uses;
+   std::vector<uint32_t> uses;
    reg_writer_state linear_writes;
    reg_writer_state logical_writes;
 
