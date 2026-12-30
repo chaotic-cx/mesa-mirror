@@ -51,7 +51,6 @@ static const nir_shader_compiler_options vs_nir_options = {
    .lower_flrp64 = true,
    /* could be implemented by clamp */
    .lower_fsat = true,
-   .lower_bitops = true,
    .lower_sincos = true,
    .lower_fceil = true,
    .force_indirect_unrolling = nir_var_all,
@@ -71,7 +70,6 @@ static const nir_shader_compiler_options fs_nir_options = {
    .lower_flrp32 = true,
    .lower_flrp64 = true,
    .lower_fsign = true,
-   .lower_bitops = true,
    .force_indirect_unrolling = (nir_var_shader_out | nir_var_function_temp),
    .force_indirect_unrolling_sampler = true,
    .max_unroll_iterations = 32,

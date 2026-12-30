@@ -335,9 +335,6 @@ typedef struct nir_shader_compiler_options {
    /* lower {slt,sge,seq,sne} to {flt,fge,feq,fneu} + b2f: */
    bool lower_scmp;
 
-   /** enable rules to avoid bit ops */
-   bool lower_bitops;
-
    /** enables rules to lower isign to imin+imax */
    bool lower_isign;
 
@@ -839,6 +836,8 @@ typedef struct nir_shader_compiler_options {
     * varyings and also don't support integers. This setting helps us avoid
     * marking varyings as flat and potentially having them changed to ints via
     * varying packing.
+    *
+    * It also means shifts and bitwise operations must not be used.
     */
    bool no_integers;
 

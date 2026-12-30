@@ -59,11 +59,10 @@ try_extract_const_addition(nir_builder *b, opt_offsets_state *state, nir_scalar 
 
    /* Make sure that we aren't taking out an addition that could trigger
     * unsigned wrapping in a way that would change the semantics of the load.
-    * Ignored for ints-as-floats (lower_bitops is a proxy for that), where
-    * unsigned wrapping doesn't make sense.
+    * Ignored for ints-as-floats where unsigned wrapping doesn't make sense.
     */
    if (need_nuw && !alu->no_unsigned_wrap &&
-       !b->shader->options->lower_bitops) {
+       !b->shader->options->no_integers) {
       assert(is_unsigned);
       if (!state->range_ht) {
          /* Cache for nir_unsigned_upper_bound */

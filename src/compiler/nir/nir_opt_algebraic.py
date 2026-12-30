@@ -216,22 +216,22 @@ optimizations = [
     ('ishr', ('ishl', a, ('isub', ('iadd', get_bit_size(a), -16), ('imul', b, 16))),
      ('iadd', get_bit_size(a), -16))),
 
-   (('imul', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->lower_bitops'),
-   (('imul24_relaxed', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->lower_bitops'),
-   (('umul24_relaxed', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->lower_bitops'),
-   (('imul', 'a@8', 0x80), ('ishl', a, 7), '!options->lower_bitops'),
-   (('imul', 'a@16', 0x8000), ('ishl', a, 15), '!options->lower_bitops'),
-   (('imul', 'a@32', 0x80000000), ('ishl', a, 31), '!options->lower_bitops'),
-   (('imul', 'a@64', 0x8000000000000000), ('ishl', a, 63), '!options->lower_bitops'),
-   (('imul', a, '#b(is_neg_power_of_two)'), ('ineg', ('ishl', a, ('find_lsb', ('iabs', b)))), '!options->lower_bitops'),
-   (('ishl', a, '#b'), ('imul', a, ('ishl', 1, b)), 'options->lower_bitops'),
+   (('imul', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->no_integers'),
+   (('imul24_relaxed', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->no_integers'),
+   (('umul24_relaxed', a, '#b(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->no_integers'),
+   (('imul', 'a@8', 0x80), ('ishl', a, 7), '!options->no_integers'),
+   (('imul', 'a@16', 0x8000), ('ishl', a, 15), '!options->no_integers'),
+   (('imul', 'a@32', 0x80000000), ('ishl', a, 31), '!options->no_integers'),
+   (('imul', 'a@64', 0x8000000000000000), ('ishl', a, 63), '!options->no_integers'),
+   (('imul', a, '#b(is_neg_power_of_two)'), ('ineg', ('ishl', a, ('find_lsb', ('iabs', b)))), '!options->no_integers'),
+   (('ishl', a, '#b'), ('imul', a, ('ishl', 1, b)), 'options->no_integers'),
 
    # Only do this when there is no support for imad32 and if imul_2x32_64 also
    # gets lowered as otherwise this optimization will actually hurt. It won't
    # be able to beat a 3 instruction sequence (or 2 with zero high/low bits in
    # the constant).
    (('imul@64', a, '#b(is_bitcount2)'), ('iadd', ('ishl', a, ('ufind_msb', b)), ('ishl', a, ('find_lsb', b))),
-    '!options->lower_bitops && !options->has_imad32 && ' +
+    '!options->no_integers && !options->has_imad32 && ' +
     '(options->lower_int64_options & (nir_lower_imul64 | nir_lower_imul_2x32_64 | nir_lower_shift64)) == (nir_lower_imul64 | nir_lower_imul_2x32_64)'),
 
    (('unpack_64_2x32_split_x', ('imul_2x32_64(is_used_once)', a, b)), ('imul', a, b)),
@@ -245,17 +245,17 @@ optimizations = [
    (('imod', a, -1), 0),
    (('irem', a, 1), 0),
    (('irem', a, -1), 0),
-   (('udiv', a, '#b(is_pos_power_of_two)'), ('ushr', a, ('find_lsb', b)), '!options->lower_bitops'),
-   (('idiv', a, '#b(is_pos_power_of_two)'), ('imul', ('isign', a), ('ushr', ('iabs', a), ('find_lsb', b))), '!options->lower_bitops'),
-   (('idiv', a, '#b(is_neg_power_of_two)'), ('ineg', ('imul', ('isign', a), ('ushr', ('iabs', a), ('find_lsb', ('iabs', b))))), '!options->lower_bitops'),
-   (('umod', a, '#b(is_pos_power_of_two)'), ('iand', a, ('isub', b, 1)), '!options->lower_bitops'),
-   (('imod', a, '#b(is_pos_power_of_two)'), ('iand', a, ('isub', b, 1)), '!options->lower_bitops'),
-   (('imod', a, '#b(is_neg_power_of_two)'), ('bcsel', ('ieq', ('ior', a, b), b), 0, ('ior', a, b)), '!options->lower_bitops'),
+   (('udiv', a, '#b(is_pos_power_of_two)'), ('ushr', a, ('find_lsb', b)), '!options->no_integers'),
+   (('idiv', a, '#b(is_pos_power_of_two)'), ('imul', ('isign', a), ('ushr', ('iabs', a), ('find_lsb', b))), '!options->no_integers'),
+   (('idiv', a, '#b(is_neg_power_of_two)'), ('ineg', ('imul', ('isign', a), ('ushr', ('iabs', a), ('find_lsb', ('iabs', b))))), '!options->no_integers'),
+   (('umod', a, '#b(is_pos_power_of_two)'), ('iand', a, ('isub', b, 1)), '!options->no_integers'),
+   (('imod', a, '#b(is_pos_power_of_two)'), ('iand', a, ('isub', b, 1)), '!options->no_integers'),
+   (('imod', a, '#b(is_neg_power_of_two)'), ('bcsel', ('ieq', ('ior', a, b), b), 0, ('ior', a, b)), '!options->no_integers'),
    # 'irem(a, b)' -> 'a - ((a < 0 ? (a + b - 1) : a) & -b)'
    (('irem', a, '#b(is_pos_power_of_two)'),
     ('isub', a, ('iand', ('bcsel', ('ilt', a, 0), ('iadd', a, ('isub', b, 1)), a), ('ineg', b))),
-    '!options->lower_bitops'),
-   (('irem', a, '#b(is_neg_power_of_two)'), ('irem', a, ('iabs', b)), '!options->lower_bitops'),
+    '!options->no_integers'),
+   (('irem', a, '#b(is_neg_power_of_two)'), ('irem', a, ('iabs', b)), '!options->no_integers'),
 ]
 
 # An instruction with src = bcsel selecting between 2 constants makes that src
@@ -1502,13 +1502,13 @@ for s in [8, 16, 32, 64]:
     lower_umax = 'options->lower_umax'
     lower_imin = 'false'
     lower_imax = 'false'
-    lower_ior = 'options->lower_bitops'
+    lower_ior = 'options->no_integers'
     if s == 64:
        lower_umin = '(options->lower_umin || (options->lower_int64_options & nir_lower_minmax64) != 0)'
        lower_umax = '(options->lower_umax || (options->lower_int64_options & nir_lower_minmax64) != 0)'
        lower_imin = '((options->lower_int64_options & nir_lower_minmax64) != 0)'
        lower_imax = '((options->lower_int64_options & nir_lower_minmax64) != 0)'
-       lower_ior = '(options->lower_bitops || (options->lower_int64_options & nir_lower_logic64) != 0)'
+       lower_ior = '(options->no_integers || (options->lower_int64_options & nir_lower_logic64) != 0)'
 
     optimizations.extend([
        (('iand', ('ieq', 'a@{}'.format(s), 0), ('ieq', 'b@{}'.format(s), 0)), ('ieq', ('ior', a, b), 0), lower_umax + ' && !' + lower_ior),
@@ -1600,7 +1600,7 @@ optimizations.extend([
    (('bcsel', ('ine', ('iand@32', a, '#b(is_pos_power_of_two)'), 0), b, 0), ('iand', a, b)),
 
    (('b2i32', ('ine', ('iand', 'a@32', '#b(is_pos_power_of_two)'), 0)),
-    ('ushr', ('iand', a, b), ('find_lsb', b)), '!options->lower_bitops'),
+    ('ushr', ('iand', a, b), ('find_lsb', b)), '!options->no_integers'),
 
    (('ior',  ('b2i', a), ('iand', b, 1)), ('iand', ('ior', ('b2i', a), b), 1)),
    (('iand', ('b2i', a), ('iand', b, 1)), ('iand', ('b2i', a), b)),

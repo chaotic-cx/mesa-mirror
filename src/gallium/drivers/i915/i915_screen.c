@@ -110,7 +110,6 @@ i915_get_name(struct pipe_screen *screen)
 static const nir_shader_compiler_options i915_compiler_options = {
    .fdot_replicates = true,
    .float_mul_add32 = nir_float_muladd_support_has_fmad | nir_float_muladd_support_fuse,
-   .lower_bitops = true, /* required for !CAP_INTEGERS nir_to_tgsi */
    .lower_fdiv = true,
    .lower_flrp32 = true,
    .lower_fmod = true,
@@ -125,7 +124,6 @@ static const nir_shader_compiler_options i915_compiler_options = {
 };
 
 static const struct nir_shader_compiler_options gallivm_nir_options = {
-   .lower_bitops = true, /* required for !CAP_INTEGERS nir_to_tgsi */
    .lower_scmp = true,
    .lower_flrp32 = true,
    .lower_flrp64 = true,

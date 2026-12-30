@@ -108,7 +108,6 @@ static struct disk_cache* r300_get_disk_shader_cache(struct pipe_screen* pscreen
 }
 
 #define COMMON_NIR_OPTIONS_BASE               \
-   .lower_bitops = true,                      \
    .lower_fceil = true,                       \
    .lower_fdiv = true,                        \
    .lower_ffloor = true,                      \

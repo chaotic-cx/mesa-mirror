@@ -1172,7 +1172,7 @@ _nir_mul_imm(nir_builder *build, nir_def *x, uint64_t y, bool amul)
    } else if (amul) {
       return nir_amul(build, x, nir_imm_intN_t(build, y, x->bit_size));
    } else if ((!build->shader->options ||
-               !build->shader->options->lower_bitops) &&
+               !build->shader->options->no_integers) &&
               util_is_power_of_two_or_zero64(y)) {
       return nir_ishl(build, x, nir_imm_int(build, ffsll(y) - 1));
    } else {
