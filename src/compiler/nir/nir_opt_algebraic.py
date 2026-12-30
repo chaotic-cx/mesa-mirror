@@ -1973,6 +1973,7 @@ optimizations.extend([
    (('bcsel', ('ieq', ('iand', c, 0x1f), 0), a, ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c))), ('shfr', b, a, c), 'options->has_shfr32'),
    (('bcsel', ('ine', ('iand', c, 0x1f), 0), ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c)), a), ('shfr', b, a, c), 'options->has_shfr32'),
    (('ior', ('ishl', 'a@32', ('ineg', b)), ('ushr@32', a, b)), ('shfr', a, a, b), 'options->has_shfr32 && !options->has_rotate32'),
+   (('ior', ('ishl', 'a@32', b), ('ushr@32', a, ('ineg', b))), ('shfr', a, a, ('ineg', b)), 'options->has_shfr32 && !options->has_rotate32'),
 
    # bfi(X, a, b) = (b & ~X) | (a & X)
    # If X = ~0: (b & 0) | (a & 0xffffffff) = a
