@@ -1973,6 +1973,14 @@ optimizations.extend([
     ('shfr', b, a, d),  'options->has_shfr32',
     when('(c & 0x1f) + (d & 0x1f) == 32')),
 
+   (('iadd@32', ('ishl', b, '#c(uint)'), ('ushr', a, '#d(uint)')),
+    ('shfr', b, a, d),  'options->has_shfr32',
+    when('(c & 0x1f) + (d & 0x1f) == 32')),
+
+   (('ixor@32', ('ishl', b, '#c(uint)'), ('ushr', a, '#d(uint)')),
+    ('shfr', b, a, d),  'options->has_shfr32',
+    when('(c & 0x1f) + (d & 0x1f) == 32')),
+
    (('bcsel', ('ieq', ('iand', c, 0x1f), 0), a, ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c))), ('shfr', b, a, c), 'options->has_shfr32'),
    (('bcsel', ('ine', ('iand', c, 0x1f), 0), ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c)), a), ('shfr', b, a, c), 'options->has_shfr32'),
    (('ior', ('ishl', 'a@32', ('ineg', b)), ('ushr@32', a, b)), ('shfr', a, a, b), 'options->has_shfr32 && !options->has_rotate32'),
