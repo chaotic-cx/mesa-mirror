@@ -323,7 +323,7 @@ optimizations += [
    (('fmulz(nsz)', 'a(is_finite)', 'b(is_finite)'), ('fmul', a, b)),
    (('fmulz', a, a), ('fmul', a, a)),
    (('ffmaz(nsz)', a, 'b(is_finite_not_zero)', c), ('ffma', a, b, c)),
-   (('ffmaz', 'a(is_finite)', 'b(is_finite)', c), ('ffma', a, b, c)),
+   (('ffmaz(nsz)', 'a(is_finite)', 'b(is_finite)', c), ('ffma', a, b, c)),
    (('ffmaz', a, a, b), ('ffma', a, a, b)),
    (('imul', a, 0), 0),
    (('imul24_relaxed', a, 0), 0),
@@ -1413,7 +1413,7 @@ for s in [16, 32, 64]:
        (('~f2i{}'.format(s), ('f2f', a)), ('f2i{}'.format(s), a)),
 
        # HLSL's sign function returns an integer
-       (('i2f{}'.format(s), ('f2i', ('fsign', 'a@{}'.format(s)))), ('fsign', a)),
+       (('i2f{}(nsz)'.format(s), ('f2i', ('fsign', 'a@{}'.format(s)))), ('fsign', a)),
     ])
 
     if s == 32:
@@ -4007,7 +4007,7 @@ late_optimizations.extend([
    # Putting this in 'optimizations' interferes with the bcsel(a, op(b, c),
    # op(b, d)) => op(b, bcsel(a, c, d)) transformations.  I do not know why.
    (('bcsel@32', ('feq', ('fsqrt', 'a(is_a_number_not_negative)'), 0.0), intBitsToFloat(0x7f7fffff), ('frsq', a)),
-    ('fmin', ('frsq', a), intBitsToFloat(0x7f7fffff))),
+    ('fmin(preserve_nan_inf)', ('frsq(preserve_nan_inf_sz)', ('fabs(preserve_nan_inf_sz)', a)), intBitsToFloat(0x7f7fffff))),
 ])
 
 # Things that look like DPH in the source shader may get expanded to
