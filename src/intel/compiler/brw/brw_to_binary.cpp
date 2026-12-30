@@ -81,7 +81,8 @@ private:
    void generate_broadcast(const brw_reg &dst, const brw_reg &src, const brw_reg &idx);
    void generate_math(const brw_reg &dst, const brw_reg &src0, const brw_reg &src1, gen_math func);
 
-   void generate_float_controls_mode(unsigned mode, unsigned mask);
+   void generate_float_controls_mode(unsigned mode, unsigned mask,
+                                     bool uses_systolic);
 
    const struct brw_compiler *compiler;
    const struct brw_compile_params *params;
@@ -1263,7 +1264,8 @@ brw_generator::generate_scratch_header(brw_inst *inst,
 }
 
 void
-brw_generator::generate_float_controls_mode(unsigned mode, unsigned mask)
+brw_generator::generate_float_controls_mode(unsigned mode, unsigned mask,
+                                            bool uses_systolic)
 {
    assert(current_state()->no_mask == true);
 
@@ -1275,7 +1277,15 @@ brw_generator::generate_float_controls_mode(unsigned mode, unsigned mask)
     *   control register as an explicit operand."
     *
     * On Gfx12+ this is implemented in terms of SWSB annotations instead.
+    * Instructions writing cr0 must also wait for any in-flight DPAS
+    * instruction to complete, otherwise the EU can hang.
     */
+   if (devinfo->ver >= 12 && uses_systolic) {
+      current_state()->swsb = gen_swsb_null();
+      gen_inst *sync = append_SYNC(GEN_SYNC_ALLWR);
+      sync->exec_size = 1;
+   }
+
    current_state()->swsb = gen_swsb_regdist(1);
 
    gen_inst *inst = append(BRW_OPCODE_AND,
@@ -1641,6 +1651,7 @@ brw_generator::generate_code(const brw_shader &s,
 
       case BRW_OPCODE_DPAS: {
          assert(devinfo->verx10 >= 125);
+         assert(s.info.uses_systolic);
          const brw_dpas_inst *dpas = inst->as_dpas();
          gen_inst *gen = append(BRW_OPCODE_DPAS, dst, src[0], src[1], src[2]);
          gen->dpas.sdepth = dpas->sdepth;
@@ -2046,14 +2057,16 @@ brw_generator::generate_code(const brw_shader &s,
           */
          enum brw_rnd_mode mode =
             (enum brw_rnd_mode) (src[0].d << BRW_CR0_RND_MODE_SHIFT);
-         generate_float_controls_mode(mode, BRW_CR0_RND_MODE_MASK);
+         generate_float_controls_mode(mode, BRW_CR0_RND_MODE_MASK,
+                                      s.info.uses_systolic);
          break;
       }
 
       case SHADER_OPCODE_FLOAT_CONTROL_MODE:
          assert(src[0].file == IMM);
          assert(src[1].file == IMM);
-         generate_float_controls_mode(src[0].d, src[1].d);
+         generate_float_controls_mode(src[0].d, src[1].d,
+                                      s.info.uses_systolic);
          break;
 
       case SHADER_OPCODE_READ_ARCH_REG:
