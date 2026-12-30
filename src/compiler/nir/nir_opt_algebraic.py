@@ -1961,15 +1961,18 @@ optimizations.extend([
    (('uror@32', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b))), '!options->has_rotate32'),
    (('uror@64', a, b), ('ior', ('ushr', a, b), ('ishl', a, ('ineg', b)))),
 
-   (('bitfield_select', 0xff000000, ('ishl', 'b@32', 24), ('ushr', a, 8)),  ('shfr', b, a, 8),  'options->has_shfr32'),
-   (('bitfield_select', 0xffff0000, ('ishl', 'b@32', 16), ('ushr', a, 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
-   (('bitfield_select', 0xffffff00, ('ishl', 'b@32', 8),  ('ushr', a, 24)), ('shfr', b, a, 24), 'options->has_shfr32'),
-   (('bitfield_select', 0x00ffffff, ('ushr', a, 8),  ('ishl', 'b@32', 24)), ('shfr', b, a, 8),  'options->has_shfr32'),
-   (('bitfield_select', 0x0000ffff, ('ushr', a, 16), ('ishl', 'b@32', 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
-   (('bitfield_select', 0x000000ff, ('ushr', a, 24), ('ishl', 'b@32', 8)),  ('shfr', b, a, 24), 'options->has_shfr32'),
-   (('ior', ('ishl', 'b@32', 24), ('ushr', a, 8)),  ('shfr', b, a, 8),  'options->has_shfr32'),
-   (('ior', ('ishl', 'b@32', 16), ('ushr', a, 16)), ('shfr', b, a, 16), 'options->has_shfr32'),
-   (('ior', ('ishl', 'b@32', 8),  ('ushr', a, 24)), ('shfr', b, a, 24), 'options->has_shfr32'),
+   (('bitfield_select@32', '#e(uint,is_const_bfm)', ('ishl', b, '#c(uint)'), ('ushr', a, '#d(uint)')),
+    ('shfr', b, a, d),  'options->has_shfr32',
+    when('(c & 0x1f) + (d & 0x1f) == 32 && (e & 0x80000000) != 0 && util_bitcount64(e) == d')),
+
+   (('bitfield_select@32', '#e(uint,is_const_bfm)', ('ushr', a, '#d(uint)'), ('ishl', b, '#c(uint)')),
+    ('shfr', b, a, d), 'options->has_shfr32',
+    when('(c & 0x1f) + (d & 0x1f) == 32 && (e & 0x1) != 0 && util_bitcount64(e) == c')),
+
+   (('ior@32', ('ishl', b, '#c(uint)'), ('ushr', a, '#d(uint)')),
+    ('shfr', b, a, d),  'options->has_shfr32',
+    when('(c & 0x1f) + (d & 0x1f) == 32')),
+
    (('bcsel', ('ieq', ('iand', c, 0x1f), 0), a, ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c))), ('shfr', b, a, c), 'options->has_shfr32'),
    (('bcsel', ('ine', ('iand', c, 0x1f), 0), ('ior', ('ishl', 'b@32', ('ineg', c)), ('ushr@32', a, c)), a), ('shfr', b, a, c), 'options->has_shfr32'),
    (('ior', ('ishl', 'a@32', ('ineg', b)), ('ushr@32', a, b)), ('shfr', a, a, b), 'options->has_shfr32 && !options->has_rotate32'),
