@@ -2870,20 +2870,12 @@ optimizations.extend([
    (('umul24_relaxed', a, b), ('imul', a, b), '!options->has_mul24_relaxed && !options->has_umul24'),
 
    (('imad24_ir3', a, b, 0), ('imul24', a, b)),
-   (('imad24_ir3', a, 0, c), (c)),
-   (('imad24_ir3', a, 1, c), ('iadd', a, c)), # this is not correct -- a's sign extension gets dropped.
+   (('imad24_ir3', a, 0, c), c),
 
    # if first two srcs are const, crack apart the imad so constant folding
    # can clean up the imul:
-   # TODO ffma should probably get a similar rule:
    (('imad24_ir3', '#a', '#b', c), ('iadd', ('imul24', a, b), c)),
-
-   # These will turn 24b address/offset calc back into 32b shifts, but
-   # it should be safe to get back some of the bits of precision that we
-   # already decided were no necessary:
-   (('imul24', a, '#b@32(is_pos_power_of_two)'), ('ishl', a, ('find_lsb', b)), '!options->lower_bitops'),
-   (('imul24', a, '#b@32(is_neg_power_of_two)'), ('ineg', ('ishl', a, ('find_lsb', ('iabs', b)))), '!options->lower_bitops'),
-   (('imul24', a, 0), (0)),
+   (('imul24', a, 0), 0),
 
    (('imul_high@16', a, b), ('u2u16', ('ishr', ('imul24_relaxed', ('i2i32', a), ('i2i32', b)), 16)), 'options->lower_mul_high16'),
    (('umul_high@16', a, b), ('u2u16', ('ushr', ('umul24_relaxed', ('u2u32', a), ('u2u32', b)), 16)), 'options->lower_mul_high16'),
