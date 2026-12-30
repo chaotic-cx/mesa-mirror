@@ -195,10 +195,10 @@ static const double float_inputs[INPUT_VALUE_COUNT] = {
    1,
    -1,
    0.12345,
+   2,
    NAN,
    INFINITY,
    -INFINITY,
-   DBL_MIN,
 };
 
 void

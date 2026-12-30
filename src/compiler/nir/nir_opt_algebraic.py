@@ -3964,14 +3964,13 @@ late_optimizations.extend([
                            0.0))), 'options->lower_fround_even'),
 
    # b = 2, c = -1 and variants are common for expanding values stored in a
-   # texture from [0,1] to [-1,1]. The addition of the `isnormal(c)` clause
-   # causes the unit tests to be unsupported (instead of passing).
-   (('~ffma@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c),          a ), '!options->lower_flrp32', when('isnormal(c) && b == -2.0 * c'), TestStatus.UNSUPPORTED),
-   (('~ffma@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c), ('fneg', a)), '!options->lower_flrp32', when('isnormal(c) && b ==  2.0 * c'), TestStatus.UNSUPPORTED),
-   (('~fmad@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c),          a ), '!options->lower_flrp32', when('isnormal(c) && b == -2.0 * c'), TestStatus.UNSUPPORTED),
-   (('~fmad@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c), ('fneg', a)), '!options->lower_flrp32', when('isnormal(c) && b ==  2.0 * c'), TestStatus.UNSUPPORTED),
-   (('~fadd@32', ('fmul(is_used_once)', a, '#b(float)'), '#c(float)'), ('flrp', c, ('fneg', c),          a ), '!options->lower_flrp32', when('isnormal(c) && b == -2.0 * c'), TestStatus.UNSUPPORTED),
-   (('~fadd@32', ('fmul(is_used_once)', a, '#b(float)'), '#c(float)'), ('flrp', c, ('fneg', c), ('fneg', a)), '!options->lower_flrp32', when('isnormal(c) && b ==  2.0 * c'), TestStatus.UNSUPPORTED),
+   # texture from [0,1] to [-1,1].
+   (('~ffma@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c),          a ), '!options->lower_flrp32', when('isnormal(c) && b == -2.0 * c')),
+   (('~ffma@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c), ('fneg', a)), '!options->lower_flrp32', when('isnormal(c) && b ==  2.0 * c')),
+   (('~fmad@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c),          a ), '!options->lower_flrp32', when('isnormal(c) && b == -2.0 * c')),
+   (('~fmad@32', a, '#b(float)', '#c(float)'), ('flrp', c, ('fneg', c), ('fneg', a)), '!options->lower_flrp32', when('isnormal(c) && b ==  2.0 * c')),
+   (('~fadd@32', ('fmul(is_used_once)', a, '#b(float)'), '#c(float)'), ('flrp', c, ('fneg', c),          a ), '!options->lower_flrp32', when('isnormal(c) && b == -2.0 * c')),
+   (('~fadd@32', ('fmul(is_used_once)', a, '#b(float)'), '#c(float)'), ('flrp', c, ('fneg', c), ('fneg', a)), '!options->lower_flrp32', when('isnormal(c) && b ==  2.0 * c')),
 
     # flrp(a, b, a)
     # a*(1-a) + b*a
