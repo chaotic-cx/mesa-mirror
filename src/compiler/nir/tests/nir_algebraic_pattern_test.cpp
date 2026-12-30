@@ -171,11 +171,11 @@ map_input(nir_builder *b, nir_intrinsic_instr *intr, void *data)
 static const uint64_t uint_inputs[INPUT_VALUE_COUNT] = {
    0,
    1,
-   2,
    3,
    4,
    32,
    64,
+   0x80000000,
    UINT64_MAX,
 };
 

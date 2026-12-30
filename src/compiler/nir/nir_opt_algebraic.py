@@ -477,9 +477,9 @@ optimizations += [
     (('iand(is_only_used_as_float)', a, '#b(uint)'), ('fabs', a),
      when('a->bit_size >= 16 && b == BITFIELD64_MASK(a->bit_size - 1)'), TestStatus.UNSUPPORTED),
     (('ixor(is_only_used_as_float)', a, '#b(uint)'), ('fneg', a),
-     when('a->bit_size >= 16 && b == BITFIELD64_BIT(a->bit_size - 1)'), TestStatus.UNSUPPORTED),
+     when('a->bit_size >= 16 && b == BITFIELD64_BIT(a->bit_size - 1)')),
     (('ior(is_only_used_as_float)', a, '#b(uint)'), ('fneg', ('fabs', a)),
-     when('a->bit_size >= 16 && b == BITFIELD64_BIT(a->bit_size - 1)'), TestStatus.UNSUPPORTED),
+     when('a->bit_size >= 16 && b == BITFIELD64_BIT(a->bit_size - 1)')),
 ]
 
 # Shorthand for the expansion of just the dot product part of the [iu]dp4a
@@ -4237,8 +4237,8 @@ late_optimizations.extend([
    (('bitnz', ('inot', a), b), ('bitz', a, b)),
    (('bitz', ('inot', a), b), ('bitnz', a, b)),
 
-   (('ine', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('ult', ('inot', b), a), when('b < 0 && a->bit_size > 1'), TestStatus.UNSUPPORTED),
-   (('ieq', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('uge', ('inot', b), a), when('b < 0 && a->bit_size > 1'), TestStatus.UNSUPPORTED),
+   (('ine', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('ult', ('inot', b), a), when('b < 0 && a->bit_size > 1')),
+   (('ieq', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('uge', ('inot', b), a), when('b < 0 && a->bit_size > 1')),
    (('ine', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ine', ('extract_u8', a, 1), 0), '!options->lower_extract_byte'),
    (('ieq', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ieq', ('extract_u8', a, 1), 0), '!options->lower_extract_byte'),
    (('ine', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ine', ('extract_u8', a, 2), 0), '!options->lower_extract_byte'),
