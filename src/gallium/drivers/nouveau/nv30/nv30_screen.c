@@ -354,11 +354,7 @@ nv30_screen_is_format_supported(struct pipe_screen *pscreen,
 #define NIR_OPTIONS_COMMONS \
    .float_mul_add32 = nir_float_muladd_support_has_fmad | nir_float_muladd_support_fuse,\
    .lower_bitops = true,\
-   .lower_extract_byte = true,\
-   .lower_extract_word = true,\
    .lower_fdiv = true,\
-   .lower_insert_byte = true,\
-   .lower_insert_word = true,\
    .lower_flrp64 = true,\
    .lower_fmod = true, \
    .lower_fceil = true, \

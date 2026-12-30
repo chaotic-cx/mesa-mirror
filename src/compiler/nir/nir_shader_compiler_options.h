@@ -403,11 +403,6 @@ typedef struct nir_shader_compiler_options {
 
    bool lower_pack_split;
 
-   bool lower_extract_byte;
-   bool lower_extract_word;
-   bool lower_insert_byte;
-   bool lower_insert_word;
-
    /* Indicates that the driver only has zero-based vertex id */
    bool vertex_id_zero_based;
 
@@ -576,6 +571,18 @@ typedef struct nir_shader_compiler_options {
 
    /* Lowers when 32x32->64 bit multiplication is not supported */
    bool lower_mul_2x32_64;
+
+   /** Backend supports extract_u8 and extract_i8. */
+   bool has_extract_byte;
+
+   /** Backend supports extract_u16 and extract_i16. */
+   bool has_extract_word;
+
+   /** Backend supports insert_u8. */
+   bool has_insert_byte;
+
+   /** Backend supports insert_u16. */
+   bool has_insert_word;
 
    /* Indicates that ldexp is supported. */
    bool has_ldexp;

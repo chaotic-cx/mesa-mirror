@@ -3556,10 +3556,6 @@ nvir_nir_shader_compiler_options(int chipset, uint8_t shader_type)
    op.lower_unpack_unorm_4x8 = true;
    op.lower_unpack_snorm_4x8 = true;
    op.lower_pack_split = false;
-   op.lower_extract_byte = (chipset < NVISA_GM107_CHIPSET);
-   op.lower_extract_word = (chipset < NVISA_GM107_CHIPSET);
-   op.lower_insert_byte = true;
-   op.lower_insert_word = true;
    op.vertex_id_zero_based = false;
    op.lower_base_vertex = false;
    op.lower_helper_invocation = false;
@@ -3575,6 +3571,8 @@ nvir_nir_shader_compiler_options(int chipset, uint8_t shader_type)
    op.lower_to_scalar = false;
    op.unify_interfaces = false;
    op.lower_mul_2x32_64 = true; // TODO
+   op.has_extract_byte = (chipset >= NVISA_GM107_CHIPSET);
+   op.has_extract_word = (chipset >= NVISA_GM107_CHIPSET);
    op.has_rotate32 = (chipset >= NVISA_GV100_CHIPSET);
    op.has_imul24 = false;
    op.has_fmulz = (chipset > NVISA_G80_CHIPSET);

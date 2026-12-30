@@ -4109,32 +4109,32 @@ late_optimizations.extend([
    (('extract_u8', ('extract_u8', a, b), 0), ('extract_u8', a, b)),
 
    # Byte extraction
-   (('ushr', 'a@16',  8), ('extract_u8', a, 1), '!options->lower_extract_byte'),
-   (('ushr', 'a@32', 24), ('extract_u8', a, 3), '!options->lower_extract_byte'),
-   (('ushr', 'a@64', 56), ('extract_u8', a, 7), '!options->lower_extract_byte && ((options->lower_int64_options & nir_lower_extract64) == 0)'),
-   (('ishr', 'a@16',  8), ('extract_i8', a, 1), '!options->lower_extract_byte'),
-   (('ishr', 'a@32', 24), ('extract_i8', a, 3), '!options->lower_extract_byte'),
-   (('ishr', 'a@64', 56), ('extract_i8', a, 7), '!options->lower_extract_byte && ((options->lower_int64_options & nir_lower_extract64) == 0)'),
-   (('iand', 0xff, a), ('extract_u8', a, 0), '!options->lower_extract_byte',
+   (('ushr', 'a@16',  8), ('extract_u8', a, 1), 'options->has_extract_byte'),
+   (('ushr', 'a@32', 24), ('extract_u8', a, 3), 'options->has_extract_byte'),
+   (('ushr', 'a@64', 56), ('extract_u8', a, 7), 'options->has_extract_byte && ((options->lower_int64_options & nir_lower_extract64) == 0)'),
+   (('ishr', 'a@16',  8), ('extract_i8', a, 1), 'options->has_extract_byte'),
+   (('ishr', 'a@32', 24), ('extract_i8', a, 3), 'options->has_extract_byte'),
+   (('ishr', 'a@64', 56), ('extract_i8', a, 7), 'options->has_extract_byte && ((options->lower_int64_options & nir_lower_extract64) == 0)'),
+   (('iand', 0xff, a), ('extract_u8', a, 0), 'options->has_extract_byte',
      when('a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0)')),
-   (('ishr', ('iand',  a, '#b(uint)'), '#c(uint)'), ('extract_u8', a, ('ushr', c, 3)), '!options->lower_extract_byte',
+   (('ishr', ('iand',  a, '#b(uint)'), '#c(uint)'), ('extract_u8', a, ('ushr', c, 3)), 'options->has_extract_byte',
      when('c < (a->bit_size - 8) && (c % 8) == 0 && b == (0xffull << c) && (a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0))'),
      TestStatus.UNSUPPORTED),
 
    # Common pattern in many Vulkan CTS tests that read 8-bit integers from a
    # storage buffer.
-   (('u2u8', ('extract_u16', a, 1)), ('u2u8', ('extract_u8', a, 2)), '!options->lower_extract_byte'),
-   (('u2u8', ('ushr', a, 8)), ('u2u8', ('extract_u8', a, 1)), '!options->lower_extract_byte',
+   (('u2u8', ('extract_u16', a, 1)), ('u2u8', ('extract_u8', a, 2)), 'options->has_extract_byte'),
+   (('u2u8', ('ushr', a, 8)), ('u2u8', ('extract_u8', a, 1)), 'options->has_extract_byte',
      when('a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0)')),
 
-   (('ubfe', a,  0, 8), ('extract_u8', a, 0), '!options->lower_extract_byte'),
-   (('ubfe', a,  8, 8), ('extract_u8', a, 1), '!options->lower_extract_byte'),
-   (('ubfe', a, 16, 8), ('extract_u8', a, 2), '!options->lower_extract_byte'),
-   (('ubfe', a, 24, 8), ('extract_u8', a, 3), '!options->lower_extract_byte'),
-   (('ibfe', a,  0, 8), ('extract_i8', a, 0), '!options->lower_extract_byte'),
-   (('ibfe', a,  8, 8), ('extract_i8', a, 1), '!options->lower_extract_byte'),
-   (('ibfe', a, 16, 8), ('extract_i8', a, 2), '!options->lower_extract_byte'),
-   (('ibfe', a, 24, 8), ('extract_i8', a, 3), '!options->lower_extract_byte'),
+   (('ubfe', a,  0, 8), ('extract_u8', a, 0), 'options->has_extract_byte'),
+   (('ubfe', a,  8, 8), ('extract_u8', a, 1), 'options->has_extract_byte'),
+   (('ubfe', a, 16, 8), ('extract_u8', a, 2), 'options->has_extract_byte'),
+   (('ubfe', a, 24, 8), ('extract_u8', a, 3), 'options->has_extract_byte'),
+   (('ibfe', a,  0, 8), ('extract_i8', a, 0), 'options->has_extract_byte'),
+   (('ibfe', a,  8, 8), ('extract_i8', a, 1), 'options->has_extract_byte'),
+   (('ibfe', a, 16, 8), ('extract_i8', a, 2), 'options->has_extract_byte'),
+   (('ibfe', a, 24, 8), ('extract_i8', a, 3), 'options->has_extract_byte'),
 
    # The extract_X8(a & 0xff) patterns aren't included because the iand will
    # already be converted to extract_u8.
@@ -4165,20 +4165,20 @@ late_optimizations.extend([
    (('extract_u8', ('extract_u16', a, 1), 1), ('extract_u8', a, 3)),
 
    # Word extraction
-   (('ushr', ('ishl', 'a@32', 16), 16), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('ushr', 'a@32', 16), ('extract_u16', a, 1), '!options->lower_extract_word'),
-   (('ishr', ('ishl', 'a@32', 16), 16), ('extract_i16', a, 0), '!options->lower_extract_word'),
-   (('ishr', 'a@32', 16), ('extract_i16', a, 1), '!options->lower_extract_word'),
-   (('iand', 0xffff, a), ('extract_u16', a, 0), '!options->lower_extract_word',
+   (('ushr', ('ishl', 'a@32', 16), 16), ('extract_u16', a, 0), 'options->has_extract_word'),
+   (('ushr', 'a@32', 16), ('extract_u16', a, 1), 'options->has_extract_word'),
+   (('ishr', ('ishl', 'a@32', 16), 16), ('extract_i16', a, 0), 'options->has_extract_word'),
+   (('ishr', 'a@32', 16), ('extract_i16', a, 1), 'options->has_extract_word'),
+   (('iand', 0xffff, a), ('extract_u16', a, 0), 'options->has_extract_word',
     when('a->bit_size < 64 || ((options->lower_int64_options & nir_lower_extract64) == 0)')),
 
-   (('ubfe', a,  0, 16), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('ubfe', a, 16, 16), ('extract_u16', a, 1), '!options->lower_extract_word'),
-   (('ibfe', a,  0, 16), ('extract_i16', a, 0), '!options->lower_extract_word'),
-   (('ibfe', a, 16, 16), ('extract_i16', a, 1), '!options->lower_extract_word'),
+   (('ubfe', a,  0, 16), ('extract_u16', a, 0), 'options->has_extract_word'),
+   (('ubfe', a, 16, 16), ('extract_u16', a, 1), 'options->has_extract_word'),
+   (('ibfe', a,  0, 16), ('extract_i16', a, 0), 'options->has_extract_word'),
+   (('ibfe', a, 16, 16), ('extract_i16', a, 1), 'options->has_extract_word'),
 
-   (('u2u32', ('unpack_32_2x16_split_x', a)), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('u2u32', ('unpack_32_2x16_split_y', a)), ('extract_u16', a, 1), '!options->lower_extract_word'),
+   (('u2u32', ('unpack_32_2x16_split_x', a)), ('extract_u16', a, 0), 'options->has_extract_word'),
+   (('u2u32', ('unpack_32_2x16_split_y', a)), ('extract_u16', a, 1), 'options->has_extract_word'),
 
    (('ishr', ('ishl', ('extract_u8', a, b), '#c(uint)'), c), ('extract_u8', a, b), when('c < (a->bit_size - 8)')),
    (('ishr', ('ishl', ('extract_i8', a, b), '#c(uint)'), c), ('extract_i8', a, b), when('c <= (a->bit_size - 8)')),
@@ -4189,21 +4189,21 @@ late_optimizations.extend([
    (('extract_u16', ('extract_u16', a, b), 0), ('extract_u16', a, b)),
 
    # Downcast followed by upcast
-   (('u2u32', ('u2u8', 'a@32')), ('extract_u8', a, 0), '!options->lower_extract_byte'),
-   (('i2i32', ('u2u8', 'a@32')), ('extract_i8', a, 0), '!options->lower_extract_byte'),
-   (('u2u16', ('u2u8', 'a@16')), ('extract_u8', a, 0), '!options->lower_extract_byte'),
-   (('i2i16', ('u2u8', 'a@16')), ('extract_i8', a, 0), '!options->lower_extract_byte'),
-   (('u2u32', ('u2u16', 'a@32')), ('extract_u16', a, 0), '!options->lower_extract_word'),
-   (('i2i32', ('u2u16', 'a@32')), ('extract_i16', a, 0), '!options->lower_extract_word'),
+   (('u2u32', ('u2u8', 'a@32')), ('extract_u8', a, 0), 'options->has_extract_byte'),
+   (('i2i32', ('u2u8', 'a@32')), ('extract_i8', a, 0), 'options->has_extract_byte'),
+   (('u2u16', ('u2u8', 'a@16')), ('extract_u8', a, 0), 'options->has_extract_byte'),
+   (('i2i16', ('u2u8', 'a@16')), ('extract_i8', a, 0), 'options->has_extract_byte'),
+   (('u2u32', ('u2u16', 'a@32')), ('extract_u16', a, 0), 'options->has_extract_word'),
+   (('i2i32', ('u2u16', 'a@32')), ('extract_i16', a, 0), 'options->has_extract_word'),
 
    # The extract_X16(a & 0xff) patterns aren't included because the iand will
    # already be converted to extract_u8.
-   (('extract_i16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), '!options->lower_extract_byte'), # extract_u8 is correct
-   (('extract_u16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), '!options->lower_extract_byte'),
+   (('extract_i16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), 'options->has_extract_byte'), # extract_u8 is correct
+   (('extract_u16', ('iand', a, 0x00ff0000), 1), ('extract_u8', a, 2), 'options->has_extract_byte'),
 
    # Prefer 16bit unpack/extract because it's easier to vectorize
-   (('i2i16', ('unpack_32_4x8(xz_components_unused).y', a)), ('extract_i8', ('unpack_32_2x16.x', a), 1), '!options->lower_extract_byte'),
-   (('i2i16', ('unpack_32_4x8(xz_components_unused).w', a)), ('extract_i8', ('unpack_32_2x16.y', a), 1), '!options->lower_extract_byte'),
+   (('i2i16', ('unpack_32_4x8(xz_components_unused).y', a)), ('extract_i8', ('unpack_32_2x16.x', a), 1), 'options->has_extract_byte'),
+   (('i2i16', ('unpack_32_4x8(xz_components_unused).w', a)), ('extract_i8', ('unpack_32_2x16.y', a), 1), 'options->has_extract_byte'),
 
    (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 0), ('i2i', a)),
    (('extract_i8', ('pack_32_4x8_split', a, b, c, d), 1), ('i2i', b)),
@@ -4246,10 +4246,10 @@ late_optimizations.extend([
 
    (('ine', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('ult', ('inot', b), a), when('b < 0 && a->bit_size > 1')),
    (('ieq', ('iand(is_used_once)', a, '#b(int,is_const_bfm)'), 0), ('uge', ('inot', b), a), when('b < 0 && a->bit_size > 1')),
-   (('ine', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ine', ('extract_u8', a, 1), 0), '!options->lower_extract_byte'),
-   (('ieq', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ieq', ('extract_u8', a, 1), 0), '!options->lower_extract_byte'),
-   (('ine', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ine', ('extract_u8', a, 2), 0), '!options->lower_extract_byte'),
-   (('ieq', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ieq', ('extract_u8', a, 2), 0), '!options->lower_extract_byte'),
+   (('ine', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ine', ('extract_u8', a, 1), 0), 'options->has_extract_byte'),
+   (('ieq', ('iand(is_used_once)', 'a@32', 0x00ff00), 0), ('ieq', ('extract_u8', a, 1), 0), 'options->has_extract_byte'),
+   (('ine', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ine', ('extract_u8', a, 2), 0), 'options->has_extract_byte'),
+   (('ieq', ('iand(is_used_once)', 'a@32', 0xff0000), 0), ('ieq', ('extract_u8', a, 2), 0), 'options->has_extract_byte'),
 ])
 
 late_optimizations += [
@@ -4308,13 +4308,13 @@ for N in [16, 32]:
 late_optimizations += [
    # Byte insertion
    (('ishl', ('extract_u8', 'a@32', 0), '#b(uint)'), ('insert_u8', a, ('udiv', b, 8)),
-    '!options->lower_insert_byte', when('b != 0 && b < 32 && b % 8 == 0'), TestStatus.UNSUPPORTED),
+    'options->has_insert_byte', when('b != 0 && b < 32 && b % 8 == 0'), TestStatus.UNSUPPORTED),
    (('iand', ('ishl', 'a@32','#b(uint)'), '#c(uint)'), ('insert_u8', a, ('udiv', b, 8)),
-    '!options->lower_insert_byte', when('b != 0 && b < 32 && b % 8 == 0 && c == 0xff << b'), TestStatus.UNSUPPORTED),
-   (('ishl', 'a@32', 24), ('insert_u8', a, 3), '!options->lower_insert_byte'),
+    'options->has_insert_byte', when('b != 0 && b < 32 && b % 8 == 0 && c == 0xff << b'), TestStatus.UNSUPPORTED),
+   (('ishl', 'a@32', 24), ('insert_u8', a, 3), 'options->has_insert_byte'),
 
    # Word insertion
-   (('ishl', 'a@32', 16), ('insert_u16', a, 1), '!options->lower_insert_word'),
+   (('ishl', 'a@32', 16), ('insert_u16', a, 1), 'options->has_insert_word'),
 
    # Extract and then insert
    (('insert_u8', ('extract_u8', 'a', 0), b), ('insert_u8', a, b)),

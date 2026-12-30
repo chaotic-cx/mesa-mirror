@@ -134,10 +134,6 @@ get_bool_cap(struct svga_winsys_screen *sws, SVGA3dDevCapIndex cap,
 }
 
 #define COMMON_OPTIONS                                                        \
-   .lower_extract_byte = true,                                                \
-   .lower_extract_word = true,                                                \
-   .lower_insert_byte = true,                                                 \
-   .lower_insert_word = true,                                                 \
    .float_mul_add32 = nir_float_muladd_support_keep_weak_ffma,                \
    .lower_int64_options = nir_lower_imul_2x32_64 | nir_lower_divmod64,        \
    .lower_flrp64 = true,                                                      \

@@ -1100,10 +1100,6 @@ bool r600_common_screen_init(struct r600_common_screen *rscreen,
 		.lower_bitfield_extract16 = true,
 		.lower_bitfield_extract8 = true,
 		.lower_bitfield_insert = true,
-		.lower_extract_byte = true,
-		.lower_extract_word = true,
-		.lower_insert_byte = true,
-		.lower_insert_word = true,
 		/* due to a bug in the shader compiler, some loops hang
 		 * if they are not unrolled, see:
 		 *    https://bugs.freedesktop.org/show_bug.cgi?id=86720

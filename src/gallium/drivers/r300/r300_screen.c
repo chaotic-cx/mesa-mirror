@@ -109,8 +109,6 @@ static struct disk_cache* r300_get_disk_shader_cache(struct pipe_screen* pscreen
 
 #define COMMON_NIR_OPTIONS_BASE               \
    .lower_bitops = true,                      \
-   .lower_extract_byte = true,                \
-   .lower_extract_word = true,                \
    .lower_fceil = true,                       \
    .lower_fdiv = true,                        \
    .lower_ffloor = true,                      \
@@ -119,8 +117,6 @@ static struct disk_cache* r300_get_disk_shader_cache(struct pipe_screen* pscreen
    .lower_fmod = true,                        \
    .lower_fsign = true,                       \
    .lower_fsqrt = true,                       \
-   .lower_insert_byte = true,                 \
-   .lower_insert_word = true,                 \
    .lower_uniforms_to_ubo = true,             \
    .no_integers = true
 

@@ -1337,10 +1337,6 @@ svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
 
    if ((options->lower_int64_options & SVGA_LOWER_INT64_OPTIONS) !=
           SVGA_LOWER_INT64_OPTIONS ||
-       !options->lower_extract_byte ||
-       !options->lower_extract_word ||
-       !options->lower_insert_byte ||
-       !options->lower_insert_word ||
        !options->lower_flrp64 ||
        !options->lower_fmod ||
        !options->lower_uadd_sat ||
@@ -1356,10 +1352,6 @@ svga_nir_fix_options(struct pipe_screen *screen, struct nir_shader *nir)
       *new_options = *nir->options;
 
       new_options->lower_int64_options |= SVGA_LOWER_INT64_OPTIONS;
-      new_options->lower_extract_byte = true;
-      new_options->lower_extract_word = true;
-      new_options->lower_insert_byte = true;
-      new_options->lower_insert_word = true;
       new_options->lower_flrp64 = true;
       new_options->lower_fmod = true;
       new_options->lower_uadd_sat = true;

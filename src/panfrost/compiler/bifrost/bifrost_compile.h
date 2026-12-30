@@ -98,7 +98,6 @@ bool valhall_can_merge_workgroups(nir_shader *nir);
       .lower_bitfield_extract = true,                                          \
       .lower_bitfield_extract8 = true,                                         \
       .lower_bitfield_extract16 = true,                                        \
-      .lower_insert_byte = true,                                               \
       .has_bitfield_select = true,                                             \
                                                                                \
       .lower_pack_64_4x16 = true,                                              \
@@ -126,6 +125,9 @@ bool valhall_can_merge_workgroups(nir_shader *nir);
       .lower_mul_high = true,                                                  \
       .lower_fisnormal = true,                                                 \
                                                                                \
+      .has_extract_byte = true,                                                \
+      .has_extract_word = true,                                                \
+      .has_insert_word = true,                                                 \
       .has_ldexp = true,                                                       \
       .has_isub = true,                                                        \
       .vectorize_vec2_16bit = true,                                            \

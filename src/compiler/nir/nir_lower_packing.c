@@ -115,7 +115,7 @@ lower_unpack_32_to_8(nir_builder *b, nir_def *src)
     * is called. To prevent issues there, don't generate byte extraction
     * instructions when the lowering flag is set.
     */
-   if (b->shader->options->lower_extract_byte) {
+   if (!b->shader->options->has_extract_byte) {
       return nir_vec4(b, nir_u2u8(b, src),
                       nir_u2u8(b, nir_ushr_imm(b, src, 8)),
                       nir_u2u8(b, nir_ushr_imm(b, src, 16)),

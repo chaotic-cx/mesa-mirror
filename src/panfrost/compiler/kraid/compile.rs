@@ -37,6 +37,11 @@ fn nir_opts(arch: u8, merge_wg: bool) -> nir_shader_compiler_options {
         has_bitfield_select: true,
         has_uclz: true,
 
+        has_extract_byte: true,
+        has_extract_word: true,
+        has_insert_byte: true,
+        has_insert_word: true,
+
         has_rotate8: true,
         has_rotate16: true,
         // In v11 32-bit shift/lops are on the CVT, we're better off with the

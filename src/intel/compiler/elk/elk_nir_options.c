@@ -27,8 +27,6 @@
    .lower_device_index_to_zero = true,                                        \
    .vectorize_tess_levels = true,                                             \
    .scalarize_ddx = true,                                                     \
-   .lower_insert_byte = true,                                                 \
-   .lower_insert_word = true,                                                 \
    .vertex_id_zero_based = true,                                              \
    .lower_base_vertex = true,                                                 \
    .support_16bit_alu = true,                                                 \
@@ -52,6 +50,8 @@
    .lower_unpack_unorm_4x8 = true,                                            \
    .lower_hadd64 = true,                                                      \
    .avoid_ternary_with_two_constants = true,                                  \
+   .has_extract_byte = true,                                                  \
+   .has_extract_word = true,                                                  \
    .has_pack_32_4x8 = true,                                                   \
    .max_unroll_iterations = 32,                                               \
    .max_samples = 8,                                                          \
@@ -81,8 +81,6 @@ const struct nir_shader_compiler_options elk_vector_nir_options = {
    .lower_pack_unorm_2x16 = true,
    .lower_unpack_snorm_2x16 = true,
    .lower_unpack_unorm_2x16 = true,
-   .lower_extract_byte = true,
-   .lower_extract_word = true,
    .intel_vec4 = true,
    .max_unroll_iterations = 32,
 };

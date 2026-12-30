@@ -3682,11 +3682,7 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
 
    nir_variable_mode no_indirects_mask = ntt_no_indirects_mask(s, screen);
 
-   if (!options->lower_extract_byte ||
-       !options->lower_extract_word ||
-       !options->lower_insert_byte ||
-       !options->lower_insert_word ||
-       !options->lower_flrp64 ||
+   if (!options->lower_flrp64 ||
        !options->lower_fmod ||
        !options->lower_uadd_sat ||
        !options->lower_usub_sat ||
@@ -3699,6 +3695,10 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
        !options->lower_pack_snorm_4x8 ||
        !options->lower_unpack_unorm_4x8 ||
        !options->lower_unpack_snorm_4x8 ||
+       options->has_extract_byte ||
+       options->has_extract_word ||
+       options->has_insert_byte ||
+       options->has_insert_word ||
        options->has_rotate8 ||
        options->has_rotate16 ||
        options->has_rotate32 ||
@@ -3707,10 +3707,6 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
       nir_shader_compiler_options *new_options = ralloc(s, nir_shader_compiler_options);
       *new_options = *s->options;
 
-      new_options->lower_extract_byte = true;
-      new_options->lower_extract_word = true;
-      new_options->lower_insert_byte = true;
-      new_options->lower_insert_word = true;
       new_options->lower_flrp64 = true;
       new_options->lower_fmod = true;
       new_options->lower_uadd_sat = true;
@@ -3724,6 +3720,10 @@ ntt_fix_nir_options(struct pipe_screen *screen, struct nir_shader *s,
       new_options->lower_pack_snorm_4x8 = true;
       new_options->lower_unpack_unorm_4x8 = true;
       new_options->lower_unpack_snorm_4x8 = true;
+      new_options->has_extract_byte = false;
+      new_options->has_extract_word = false;
+      new_options->has_insert_byte = false;
+      new_options->has_insert_word = false;
       new_options->has_rotate8 = false;
       new_options->has_rotate16 = false;
       new_options->has_rotate32 = false;
@@ -4058,10 +4058,6 @@ const void *nir_to_tgsi_options(struct nir_shader *s,
 
 const nir_shader_compiler_options nir_to_tgsi_compiler_options = {
    .fdot_replicates = true,
-   .lower_extract_byte = true,
-   .lower_extract_word = true,
-   .lower_insert_byte = true,
-   .lower_insert_word = true,
    .lower_flrp64 = true,
    .lower_fmod = true,
    .lower_uniforms_to_ubo = true,

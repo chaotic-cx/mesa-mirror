@@ -510,10 +510,6 @@ static const struct nir_shader_compiler_options gallivm_nir_options = {
    .lower_unpack_unorm_2x16 = true,
    .lower_unpack_unorm_4x8 = true,
    .lower_unpack_half_2x16 = true,
-   .lower_extract_byte = true,
-   .lower_extract_word = true,
-   .lower_insert_byte = true,
-   .lower_insert_word = true,
    .lower_mul_2x32_64 = true,
    .lower_ifind_msb = true,
    /* LLVM calls into libgcc for a 64-bit division on a 32-bit target, and

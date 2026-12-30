@@ -81,6 +81,10 @@ void ac_nir_set_options(const struct ac_compiler_info *info, bool use_llvm,
    options->lower_iadd_sat = info->gfx_level <= GFX8;
    options->lower_hadd = true;
    options->lower_bfloat16_conversions = true;
+   options->has_extract_byte = true;
+   options->has_extract_word = true;
+   options->has_insert_byte = true;
+   options->has_insert_word = true;
    options->has_ldexp = true;
    options->has_bfe = true;
    options->has_bfm = true;

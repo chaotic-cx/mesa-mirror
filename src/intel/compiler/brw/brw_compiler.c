@@ -26,6 +26,8 @@ const struct nir_shader_compiler_options brw_scalar_nir_options = {
    .has_bfm = true,
    .has_f2i_sat = true,
    .has_f2u_sat = true,
+   .has_extract_byte = true,
+   .has_extract_word = true,
    .has_pack_32_4x8 = true,
    .has_uclz = true,
    .has_pixel_coord = true,
@@ -46,8 +48,6 @@ const struct nir_shader_compiler_options brw_scalar_nir_options = {
    .lower_fmod = true,
    .lower_fquantize2f16 = true,
    .lower_hadd64 = true,
-   .lower_insert_byte = true,
-   .lower_insert_word = true,
    .lower_isign = true,
    .lower_layer_fs_input_to_sysval = true,
    .lower_pack_half_2x16 = true,
@@ -197,7 +197,7 @@ brw_compiler_create(void *mem_ctx, const struct intel_device_info *devinfo)
 
    /* jay (>=xe2) shouldn't have this; brw (<=xe1) should */
    nir_options->avoid_ternary_with_two_constants = devinfo->ver < 20;
-   nir_options->lower_extract_word = devinfo->ver >= 20;
+   nir_options->has_extract_word = devinfo->ver < 20;
 
    nir_options->lower_int64_options = int64_options;
    nir_options->lower_doubles_options = fp64_options;

@@ -1272,10 +1272,6 @@ zink_screen_init_compiler(struct zink_screen *screen)
       .lower_hadd = true,
       .lower_iadd_sat = true,
       .lower_fisnormal = true,
-      .lower_extract_byte = true,
-      .lower_extract_word = true,
-      .lower_insert_byte = true,
-      .lower_insert_word = true,
 
       /* We can only support 32-bit ldexp, but NIR doesn't have a flag
        * distinguishing 64-bit ldexp support (radeonsi *does* support 64-bit

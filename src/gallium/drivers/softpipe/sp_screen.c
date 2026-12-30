@@ -83,10 +83,6 @@ static const nir_shader_compiler_options sp_compiler_options = {
    .float_mul_add64 =
       nir_float_muladd_support_has_fmad |
       nir_float_muladd_support_fuse,
-   .lower_extract_byte = true,
-   .lower_extract_word = true,
-   .lower_insert_byte = true,
-   .lower_insert_word = true,
    .lower_flrp64 = true,
    .lower_fmod = true,
    .lower_uniforms_to_ubo = true,
