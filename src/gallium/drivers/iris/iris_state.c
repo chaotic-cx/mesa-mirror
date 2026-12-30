@@ -4457,7 +4457,8 @@ iris_set_vertex_buffers(struct pipe_context *ctx,
          vb.AddressModifyEnable = true;
          /* vb.BufferPitch is merged in dynamically from VE state later */
          if (res) {
-            vb.BufferSize = res->base.b.width0 - (int) buffer->buffer_offset;
+            vb.BufferSize = MAX2((int64_t) res->base.b.width0 -
+                                 (int32_t) buffer->buffer_offset, 0);
             vb.BufferStartingAddress =
                ro_bo(NULL, res->bo->address + (int) buffer->buffer_offset);
             vb.MOCS = iris_mocs(res->bo, &screen->isl_dev,
