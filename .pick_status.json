@@ -34,7 +34,7 @@
         "description": "rusticl/memory: report the image command types for write and fill image",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "71a9af49107289439f281ab59b5f67f59064f0aa",
         "notes": null
