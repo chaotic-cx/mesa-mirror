@@ -3522,9 +3522,7 @@ nvir_nir_shader_compiler_options(int chipset, uint8_t shader_type)
    op.lower_flrp32 = true;
    op.lower_flrp64 = true;
    op.lower_fpow = true;
-   op.lower_fsat = false;
    op.lower_fsqrt = false; // TODO: only before gm200
-   op.lower_sincos = false;
    op.lower_fmod = true;
    op.lower_bitfield_extract = (chipset >= NVISA_GV100_CHIPSET || chipset < NVISA_GF100_CHIPSET);
    op.lower_bitfield_insert = (chipset >= NVISA_GV100_CHIPSET || chipset < NVISA_GF100_CHIPSET);
@@ -3533,9 +3531,6 @@ nvir_nir_shader_compiler_options(int chipset, uint8_t shader_type)
    op.lower_ifind_msb = (chipset < NVISA_GF100_CHIPSET);
    op.lower_ufind_msb = (chipset < NVISA_GF100_CHIPSET);
    op.lower_find_lsb = (chipset < NVISA_GF100_CHIPSET);
-   op.lower_mul_high = false;
-   op.lower_fneg = false;
-   op.lower_ineg = false;
    op.lower_scmp = true; // TODO: not implemented yet
    op.lower_isign = (chipset >= NVISA_GV100_CHIPSET);
    op.lower_fsign = (chipset >= NVISA_GV100_CHIPSET);
@@ -3543,7 +3538,6 @@ nvir_nir_shader_compiler_options(int chipset, uint8_t shader_type)
    op.lower_ffloor = false; // TODO
    op.lower_ffract = true;
    op.lower_fceil = false; // TODO
-   op.lower_ftrunc = false;
    op.lower_pack_half_2x16 = true;
    op.lower_pack_unorm_2x16 = true;
    op.lower_pack_snorm_2x16 = true;
@@ -3554,29 +3548,19 @@ nvir_nir_shader_compiler_options(int chipset, uint8_t shader_type)
    op.lower_unpack_snorm_2x16 = true;
    op.lower_unpack_unorm_4x8 = true;
    op.lower_unpack_snorm_4x8 = true;
-   op.lower_pack_split = false;
-   op.vertex_id_zero_based = false;
-   op.lower_base_vertex = false;
-   op.lower_helper_invocation = false;
-   op.optimize_sample_mask_in = false;
    op.lower_cs_local_index_to_id = true;
-   op.lower_cs_local_id_to_index = false;
    op.lower_device_index_to_zero = true;
    op.lower_wpos_pntc = false; // TODO
    op.lower_hadd = true; // TODO
    op.lower_uadd_sat = true; // TODO
    op.lower_usub_sat = true; // TODO
    op.lower_iadd_sat = true; // TODO
-   op.lower_to_scalar = false;
-   op.unify_interfaces = false;
    op.lower_mul_2x32_64 = true; // TODO
    op.has_extract_byte = (chipset >= NVISA_GM107_CHIPSET);
    op.has_extract_word = (chipset >= NVISA_GM107_CHIPSET);
    op.has_rotate32 = (chipset >= NVISA_GV100_CHIPSET);
-   op.has_imul24 = false;
    op.has_fmulz = (chipset > NVISA_G80_CHIPSET);
    op.has_ffmaz_no_denorms = (chipset >= NVISA_GF100_CHIPSET);
-   op.intel_vec4 = false;
    op.lower_uniforms_to_ubo = true;
    op.force_indirect_unrolling = (nir_variable_mode) (
       ((shader_type == MESA_SHADER_FRAGMENT) ? nir_var_shader_out : 0) |
