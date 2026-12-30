@@ -2127,7 +2127,7 @@ fn enqueue_write_image(
     let ptr = unsafe { ConstMemoryPtr::from_ptr(ptr) };
     create_and_queue(
         q,
-        CL_COMMAND_WRITE_BUFFER_RECT,
+        CL_COMMAND_WRITE_IMAGE,
         evs,
         event,
         block,
@@ -2276,7 +2276,7 @@ fn enqueue_fill_image(
     let dev = q.device;
     create_and_queue(
         q,
-        CL_COMMAND_FILL_BUFFER,
+        CL_COMMAND_FILL_IMAGE,
         evs,
         event,
         false,
