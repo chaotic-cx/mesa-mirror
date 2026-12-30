@@ -47,7 +47,6 @@ const struct nir_shader_compiler_options brw_scalar_nir_options = {
    .lower_flrp64 = true,
    .lower_fmod = true,
    .lower_fquantize2f16 = true,
-   .lower_hadd64 = true,
    .lower_isign = true,
    .lower_layer_fs_input_to_sysval = true,
    .lower_pack_half_2x16 = true,
@@ -132,7 +131,8 @@ brw_compiler_create(void *mem_ctx, const struct intel_device_info *devinfo)
       nir_lower_iadd3_64 |
       nir_lower_bitfield_extract64 |
       nir_lower_bitfield_reverse64 |
-      nir_lower_usub_sat64;
+      nir_lower_usub_sat64 |
+      nir_lower_hadd64;
    nir_lower_doubles_options fp64_options =
       nir_lower_drcp |
       nir_lower_dsqrt |

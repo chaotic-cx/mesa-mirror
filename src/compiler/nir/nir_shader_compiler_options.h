@@ -47,6 +47,7 @@ typedef enum {
    nir_lower_bitfield_reverse64 = (1 << 26),
    nir_lower_bitfield_extract64 = (1 << 27),
    nir_lower_imad64 = (1 << 28),
+   nir_lower_hadd64 = (1 << 29),
 } nir_lower_int64_options;
 
 typedef enum {
@@ -477,21 +478,8 @@ typedef struct nir_shader_compiler_options {
     *
     * If this flag is set, the lowering will be applied to all bit-sizes of
     * these instructions.
-    *
-    * :c:member:`lower_hadd64`
     */
    bool lower_hadd;
-
-   /**
-    * Set if only 64-bit nir_op_[iu]hadd and nir_op_[iu]rhadd instructions
-    * should be lowered to simple arithmetic.
-    *
-    * If this flag is set, the lowering will be applied to only 64-bit
-    * versions of these instructions.
-    *
-    * :c:member:`lower_hadd`
-    */
-   bool lower_hadd64;
 
    /**
     * Set if nir_op_uadd_sat should be lowered to simple arithmetic.

@@ -180,7 +180,6 @@ static const nir_shader_compiler_options ir3_base_options = {
    .lower_wpos_pntc = true,
 
    .lower_hadd = true,
-   .lower_hadd64 = true,
    .lower_fisnormal = true,
 
    .lower_int64_options = (nir_lower_int64_options)~0,
