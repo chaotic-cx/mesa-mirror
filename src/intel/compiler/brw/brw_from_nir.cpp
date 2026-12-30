@@ -44,6 +44,9 @@ struct nir_to_brw_state {
    struct brw_bind_info *ssa_bind_infos;
    brw_reg *system_values;
 
+   brw_rnd_mode default_rnd_mode;
+   brw_rnd_mode cur_rnd_mode;
+
    bool annotate;
 };
 
@@ -371,13 +374,27 @@ brw_from_nir_emit_loop(nir_to_brw_state &ntb, nir_loop *loop)
 }
 
 static void
+set_rnd_mode(nir_to_brw_state &ntb, const brw_builder &bld, brw_rnd_mode mode)
+{
+   if (ntb.cur_rnd_mode != mode) {
+      bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
+                          brw_imm_d(mode));
+      ntb.cur_rnd_mode = mode;
+   }
+}
+
+static void
 brw_from_nir_emit_block(nir_to_brw_state &ntb, nir_block *block)
 {
    brw_builder bld = ntb.bld;
 
+   assert(ntb.cur_rnd_mode == ntb.default_rnd_mode);
+
    nir_foreach_instr(instr, block) {
       brw_from_nir_emit_instr(ntb, instr);
    }
+
+   set_rnd_mode(ntb, ntb.bld, ntb.default_rnd_mode);
 
    ntb.bld = bld;
 }
@@ -619,16 +636,20 @@ optimize_frontfacing_ternary(nir_to_brw_state &ntb,
    return true;
 }
 
-static brw_rnd_mode
-brw_rnd_mode_from_nir_op (const nir_op op) {
-   switch (op) {
-   case nir_op_f2f16_rtz:
-      return BRW_RND_MODE_RTZ;
-   case nir_op_f2f16_rtne:
-      return BRW_RND_MODE_RTNE;
-   default:
-      UNREACHABLE("Operation doesn't support rounding mode");
+static bool
+nir_alu_instr_uses_float(const nir_alu_instr *instr)
+{
+   if (instr->op == nir_op_bfmul || instr->op == nir_op_bffma)
+      return true;
+
+   const nir_op_info &info = nir_op_infos[instr->op];
+   if (nir_alu_type_get_base_type(info.output_type) == nir_type_float)
+      return true;
+   for (unsigned i = 0; i < info.num_inputs; i++) {
+      if (nir_alu_type_get_base_type(info.input_types[i]) == nir_type_float)
+         return true;
    }
+   return false;
 }
 
 static brw_rnd_mode
@@ -803,8 +824,6 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
    const intel_device_info *devinfo = ntb.devinfo;
 
    brw_inst *inst;
-   unsigned execution_mode =
-      ntb.bld.shader->nir->info.float_controls_execution_mode;
 
    brw_reg op[NIR_MAX_VEC_COMPONENTS];
    brw_reg result = prepare_alu_destination_and_sources(ntb, ntb.bld, instr, op, need_dest);
@@ -843,6 +862,24 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
 #endif
 
    const brw_builder &bld = result.is_scalar ? ntb.bld.scalar_group() : ntb.bld;
+
+   brw_rnd_mode rnd = ntb.default_rnd_mode;
+   switch (instr->op) {
+   case nir_op_f2f16_rtz:
+      rnd = BRW_RND_MODE_RTZ;
+      break;
+   case nir_op_f2f16_rtne:
+   case nir_op_fadd_rtne:
+      rnd = BRW_RND_MODE_RTNE;
+      break;
+   default:
+      break;
+   }
+
+   if (rnd != ntb.cur_rnd_mode &&
+       (rnd != ntb.default_rnd_mode || nir_alu_instr_uses_float(instr))) {
+      set_rnd_mode(ntb, ntb.bld, rnd);
+   }
 
    switch (instr->op) {
    case nir_op_mov:
@@ -918,21 +955,10 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
 
    case nir_op_f2f16_rtne:
    case nir_op_f2f16_rtz:
-   case nir_op_f2f16: {
-      brw_rnd_mode rnd = BRW_RND_MODE_UNSPECIFIED;
-
-      if (nir_op_f2f16 == instr->op)
-         rnd = brw_rnd_mode_from_execution_mode(execution_mode);
-      else
-         rnd = brw_rnd_mode_from_nir_op(instr->op);
-
-      if (BRW_RND_MODE_UNSPECIFIED != rnd)
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(), brw_imm_d(rnd));
-
+   case nir_op_f2f16:
       assert(brw_type_size_bytes(op[0].type) < 8); /* nir_split_conversion */
       bld.MOV(result, op[0]);
       break;
-   }
 
    case nir_op_b2i8:
    case nir_op_b2i16:
@@ -1049,13 +1075,6 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
       break;
 
    case nir_op_f2f32:
-      if (nir_has_any_rounding_mode_enabled(execution_mode)) {
-         brw_rnd_mode rnd =
-            brw_rnd_mode_from_execution_mode(execution_mode);
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
-                             brw_imm_d(rnd));
-      }
-
       if (op[0].type == BRW_TYPE_HF)
          assert(brw_type_size_bytes(result.type) < 8); /* nir_split_conversion */
 
@@ -1091,16 +1110,6 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
 
    case nir_op_fadd:
    case nir_op_fadd_rtne:
-      if (instr->op == nir_op_fadd_rtne) {
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
-                             brw_imm_d(BRW_RND_MODE_RTNE));
-      } else if (nir_has_any_rounding_mode_enabled(execution_mode)) {
-         brw_rnd_mode rnd =
-            brw_rnd_mode_from_execution_mode(execution_mode);
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
-                             brw_imm_d(rnd));
-      }
-      FALLTHROUGH;
    case nir_op_iadd:
       bld.ADD(result, op[0], op[1]);
       break;
@@ -1145,13 +1154,6 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
    }
 
    case nir_op_fmul:
-      if (nir_has_any_rounding_mode_enabled(execution_mode)) {
-         brw_rnd_mode rnd =
-            brw_rnd_mode_from_execution_mode(execution_mode);
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
-                             brw_imm_d(rnd));
-      }
-
       bld.MUL(result, op[0], op[1]);
       break;
 
@@ -1633,24 +1635,10 @@ brw_from_nir_emit_alu(nir_to_brw_state &ntb, nir_alu_instr *instr,
       break;
 
    case nir_op_ffma:
-      if (nir_has_any_rounding_mode_enabled(execution_mode)) {
-         brw_rnd_mode rnd =
-            brw_rnd_mode_from_execution_mode(execution_mode);
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
-                             brw_imm_d(rnd));
-      }
-
       bld.MAD(result, op[2], op[1], op[0]);
       break;
 
    case nir_op_flrp:
-      if (nir_has_any_rounding_mode_enabled(execution_mode)) {
-         brw_rnd_mode rnd =
-            brw_rnd_mode_from_execution_mode(execution_mode);
-         bld.exec_all().emit(SHADER_OPCODE_RND_MODE, bld.null_reg_ud(),
-                             brw_imm_d(rnd));
-      }
-
       bld.LRP(result, op[0], op[1], op[2]);
       break;
 
@@ -6454,6 +6442,7 @@ brw_from_nir_emit_instr(nir_to_brw_state &ntb, nir_instr *instr)
       break;
 
    case nir_instr_type_intrinsic:
+      set_rnd_mode(ntb, ntb.bld, ntb.default_rnd_mode);
       switch (ntb.s.stage) {
       case MESA_SHADER_VERTEX:
          brw_from_nir_emit_vs_intrinsic(ntb, nir_instr_as_intrinsic(instr));
@@ -6493,6 +6482,7 @@ brw_from_nir_emit_instr(nir_to_brw_state &ntb, nir_instr *instr)
       break;
 
    case nir_instr_type_tex:
+      set_rnd_mode(ntb, ntb.bld, ntb.default_rnd_mode);
       brw_from_nir_emit_texture(ntb, nir_instr_as_tex(instr));
       break;
 
@@ -6508,6 +6498,7 @@ brw_from_nir_emit_instr(nir_to_brw_state &ntb, nir_instr *instr)
       break;
 
    case nir_instr_type_jump:
+      set_rnd_mode(ntb, ntb.bld, ntb.default_rnd_mode);
       brw_from_nir_emit_jump(ntb, nir_instr_as_jump(instr));
       break;
 
@@ -6635,6 +6626,12 @@ brw_from_nir(brw_shader *s)
       brw_test_dispatch_packing(ntb.bld);
 
    emit_shader_float_controls_execution_mode(ntb);
+
+   ntb.default_rnd_mode =
+      brw_rnd_mode_from_execution_mode(ntb.nir->info.float_controls_execution_mode);
+   if (ntb.default_rnd_mode == BRW_RND_MODE_UNSPECIFIED)
+      ntb.default_rnd_mode = BRW_RND_MODE_RTNE;
+   ntb.cur_rnd_mode = ntb.default_rnd_mode;
 
    /* emit the arrays used for inputs and outputs - load/store intrinsics will
     * be converted to reads/writes of these arrays
