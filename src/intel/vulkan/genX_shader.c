@@ -1169,12 +1169,12 @@ emit_cs_shader(struct anv_batch *batch,
           */
          .DispatchWalkOrder      = bin->info.cs.uses_sampler ?
                                    DWO_Morton2x2XYWalk :
-                                   bin->info.wg.uses_systolic ?
+                                   bin->info.uses_systolic ?
                                    DWO_Yorderwalk : DWO_LinearWalk,
          .ThreadGroupBatchSize   = bin->info.cs.uses_sampler ?
                                    TGBS_TG_BATCH_4 : TGBS_TG_BATCH_1,
          .OverDispatchControl    = anv_cs_over_dispatch(device->physical,
-                                                        bin->info.wg.uses_systolic,
+                                                        bin->info.uses_systolic,
                                                         bin->info.ray_queries),
          .ExecutionMask          = dispatch.right_mask,
          .LocalXMaximum          = bin->info.wg.local_size[0] - 1,
@@ -1221,7 +1221,7 @@ emit_cs_shader(struct anv_batch *batch,
           */
          .DispatchWalkOrder              = bin->info.cs.uses_sampler ?
                                            MortonWalk :
-                                           bin->info.wg.uses_systolic ?
+                                           bin->info.uses_systolic ?
                                            Yorderwalk : LinearWalk,
          .ThreadGroupBatchSize           = bin->info.cs.uses_sampler ?
                                            TG_BATCH_4 : TG_BATCH_1,

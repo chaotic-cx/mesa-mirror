@@ -2792,6 +2792,7 @@ brw_to_binary(const brw_to_binary_params *p)
       if (shader == NULL)
          continue;
       bin->info.has_ubo_pull |= shader->info.has_ubo_pull;
+      bin->info.uses_systolic |= shader->info.uses_systolic;
       bin->info.total_scratch =
          MAX2(bin->info.total_scratch, shader->info.total_scratch);
       bin->info.total_shared =
@@ -2812,7 +2813,6 @@ brw_to_binary(const brw_to_binary_params *p)
          dst->prog_mask |= src->prog_mask;
          dst->prog_spilled |= src->prog_spilled;
          dst->uses_barrier |= src->uses_barrier;
-         dst->uses_systolic |= src->uses_systolic;
          u_foreach_bit(simd, src->prog_mask)
             dst->prog_offset[simd] = shader->start_offset;
       }
@@ -2831,6 +2831,7 @@ brw_to_binary(const brw_to_binary_params *p)
    }
    for (unsigned i = 0; i < p->num_resume_shaders; i++) {
       bin->info.has_ubo_pull |= p->resume_shaders[i]->info.has_ubo_pull;
+      bin->info.uses_systolic |= p->resume_shaders[i]->info.uses_systolic;
       bin->info.total_scratch =
          MAX2(bin->info.total_scratch,
               p->resume_shaders[i]->info.total_scratch);

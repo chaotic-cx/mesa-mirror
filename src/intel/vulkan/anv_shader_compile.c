@@ -2271,6 +2271,7 @@ anv_shader_compile_jay(const struct intel_device_info *devinfo, void *mem_ctx,
    for (unsigned i = 0; i < params->bs.num_resume_shaders; i++) {
       const struct intel_shader_info *resume_info = &resume_shader_bins[i]->info;
       main_bin->info.has_ubo_pull |= resume_info->has_ubo_pull;
+      main_bin->info.uses_systolic |= resume_info->uses_systolic;
       main_bin->info.total_scratch = MAX2(main_bin->info.total_scratch,
                                           resume_info->total_scratch);
       main_bin->info.bs.max_stack_size =

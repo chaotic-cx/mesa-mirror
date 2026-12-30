@@ -172,7 +172,7 @@ write_cs_set_entry(struct anv_device *device,
           &descriptor, sizeof(descriptor));
 
    indirect_set->uses_systolic |=
-      shader->bin->info.wg.uses_systolic;
+      shader->bin->info.uses_systolic;
    indirect_set->max_scratch = MAX2(indirect_set->max_scratch,
                                     shader->bin->info.total_scratch);
    indirect_set->max_ray_queries = MAX2(indirect_set->max_ray_queries,

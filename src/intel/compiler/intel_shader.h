@@ -688,7 +688,10 @@ struct intel_shader_info {
    /** Does this shader pull from any UBO or other constant buffers? */
    bool has_ubo_pull;
 
-   uint8_t pad0[5];
+   /** Does this shader execute systolic (DPAS) instructions? */
+   bool uses_systolic;
+
+   uint8_t pad0[4];
 
    /* Fields common to subset of stages */
    union {
@@ -727,9 +730,8 @@ struct intel_shader_info {
          uint8_t prog_spilled;
 
          bool uses_barrier;
-         bool uses_systolic;
 
-         uint8_t pad0[252];
+         uint8_t pad0[253];
       } wg; /* CS, KERNEL, TASK, MESH */
    };
 

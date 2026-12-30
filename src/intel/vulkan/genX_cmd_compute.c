@@ -121,7 +121,7 @@ cmd_buffer_flush_compute_state(struct anv_cmd_buffer *cmd_buffer,
 
    genX(flush_binding_mode)(cmd_buffer, bind_state, VK_SHADER_STAGE_COMPUTE_BIT);
 
-   const bool uses_systolic = comp_state->shader->bin->info.wg.uses_systolic;
+   const bool uses_systolic = comp_state->shader->bin->info.uses_systolic;
    genX(flush_pipeline_select_gpgpu)(cmd_buffer, uses_systolic);
 
    /* Apply any pending pipeline flushes we may have.  We want to apply them
@@ -762,7 +762,7 @@ emit_compute_walker(struct anv_cmd_buffer *cmd_buffer,
             .PredicateEnable                = predicate,
 #if GFX_VERx10 == 125
             .SystolicModeEnable             =
-               comp_state->shader->bin->info.wg.uses_systolic,
+               comp_state->shader->bin->info.uses_systolic,
 #endif
             .body                           = body);
    }

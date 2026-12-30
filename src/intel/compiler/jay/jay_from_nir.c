@@ -2234,7 +2234,7 @@ jay_emit_dpas(struct nir_to_jay_state *nj, nir_intrinsic_instr *intr)
             jay_type_for_glsl_base_type(nir_intrinsic_src_base_type(intr)))
       ->saturate = nir_intrinsic_saturate(intr);
 
-   nj->s->info.wg.uses_systolic = true;
+   nj->s->info.uses_systolic = true;
 }
 
 static void
@@ -5281,6 +5281,7 @@ jay_merge_shader_info(struct intel_shader_info *dst,
    assert(dst->stage == src->stage);
 
    dst->has_ubo_pull |= src->has_ubo_pull;
+   dst->uses_systolic |= src->uses_systolic;
    dst->total_scratch = MAX2(dst->total_scratch, src->total_scratch);
    dst->total_shared = MAX2(dst->total_shared, src->total_shared);
    dst->grf_used = MAX2(dst->grf_used, src->grf_used);

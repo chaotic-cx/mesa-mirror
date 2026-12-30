@@ -4311,7 +4311,7 @@ brw_from_nir_emit_cs_intrinsic(nir_to_brw_state &ntb,
          ->saturate = nir_intrinsic_saturate(instr);
 
       if (!ntb.s.compiler->lower_dpas)
-         s.info.wg.uses_systolic = true;
+         s.info.uses_systolic = true;
 
       break;
    }
