@@ -463,10 +463,13 @@ nir_algebraic_pattern_test::set_inputs(uint32_t seed)
             load->value[comp] = nir_const_value_for_raw_uint(uint_inputs[val & INPUT_VALUE_MASK],
                                                              load->def.bit_size);
             break;
-         case INT:
-            load->value[comp] = nir_const_value_for_raw_uint(int_inputs[val & INPUT_VALUE_MASK],
-                                                             load->def.bit_size);
+         case INT: {
+            int64_t test_input = int_inputs[val & INPUT_VALUE_MASK];
+            test_input = MAX2(test_input, u_intN_min(load->def.bit_size));
+            test_input = MIN2(test_input, u_intN_max(load->def.bit_size));
+            load->value[comp] = nir_const_value_for_int(test_input, load->def.bit_size);
             break;
+         }
          }
       }
    }
