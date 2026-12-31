@@ -195,7 +195,7 @@ jay_base_index(jay_def d)
 static inline bool
 jay_is_null(jay_def d)
 {
-   return d._payload == 0 && d.file != J_IMM;
+   return d._payload == 0 && d.file != J_IMM && !d.collect;
 }
 
 static inline bool
