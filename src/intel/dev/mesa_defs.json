@@ -4207,6 +4207,22 @@
       }
     }
   },
+  "16013164648": {
+    "mesa_platforms": {
+      "INTEL_PLATFORM_ATSM_G11": {
+        "ids": [
+          14013973496
+        ],
+        "steppings": "all"
+      },
+      "INTEL_PLATFORM_DG2_G11": {
+        "ids": [
+          14013973496
+        ],
+        "steppings": "all"
+      }
+    }
+  },
   "16013994831": {
     "mesa_platforms": {
       "INTEL_PLATFORM_ADL": {

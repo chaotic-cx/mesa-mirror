@@ -882,7 +882,8 @@ get_features(const struct anv_physical_device *pdevice,
       .meshShader = mesh_shader,
       .multiviewMeshShader = false,
       .primitiveFragmentShadingRateMeshShader = mesh_shader,
-      .meshShaderQueries = mesh_shader,
+      .meshShaderQueries = mesh_shader &&
+                           !intel_needs_workaround(&pdevice->info, 16013164648),
 
       /* VK_EXT_mutable_descriptor_type */
       .mutableDescriptorType = true,
