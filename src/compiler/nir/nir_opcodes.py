@@ -1815,7 +1815,7 @@ binop("umul24", tint32, _2src_commutative,
 
 # relaxed versions of the above, which assume input is in the 24bit range (no clamping).
 binop("imul24_relaxed", tint32, _2src_commutative, """
-dst = src0 * src1;
+dst = (uint32_t)src0 * (uint32_t)src1;
 if (util_mask_sign_extend(src0, 24) != src0 || util_mask_sign_extend(src1, 24) != src1)
     poison = true;
 """)
