@@ -855,7 +855,7 @@ Multiply low 16-bits of the sources, with zero extension, producing a 32-bit
 result
       """)
 
-binop("imul_32x16", tint32, "", "src0 * (int16_t) src1",
+binop("imul_32x16", tint32, "", "(uint32_t)src0 * (uint32_t)(int16_t) src1",
       description = "Multiply 32-bits with low 16-bits, with sign extension")
 binop("umul_32x16", tuint32, "", "src0 * (uint16_t) src1",
       description = "Multiply 32-bits with low 16-bits, with zero extension")
@@ -1761,7 +1761,7 @@ signed value for its bit size.  The result is undefined otherwise.
 
 # Intel multiply-adds
 opcode("imad_32x16_intel", 0, tint32, [0, 0, 0], [tint32, tint16, tint32],
-       False, "", "(src0 * src1) + src2",
+       False, "", "((uint32_t)src0 * (uint32_t)src1) + (uint32_t)src2",
       description = "Multiply 32-bits with 16-bits, with sign extension, then add a 32-bit value")
 opcode("umad_32x16_intel", 0, tuint32, [0, 0, 0], [tuint32, tuint16, tuint32],
        False, "", "(src0 * src1) + src2",
