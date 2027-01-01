@@ -450,15 +450,21 @@ gmem_stateobj_init(struct fd_screen *screen, struct gmem_key *key)
 void
 __fd_gmem_destroy(struct fd_gmem_stateobj *gmem)
 {
-   struct fd_gmem_cache *cache = &gmem->screen->gmem_cache;
-
    fd_screen_assert_locked(gmem->screen);
-
-   _mesa_hash_table_remove_key(cache->ht, gmem->key);
-   list_del(&gmem->node);
 
    ralloc_free(gmem->key);
    ralloc_free(gmem);
+}
+
+static void
+gmem_cache_evict(struct fd_gmem_cache *cache, struct fd_gmem_stateobj *gmem)
+{
+   fd_screen_assert_locked(gmem->screen);
+
+   _mesa_hash_table_remove_key(cache->ht, gmem->key);
+   list_delinit(&gmem->node);
+
+   fd_gmem_reference(&gmem, NULL);
 }
 
 /* Calculate LCM of tile alignment and UV stride alignment for YUV formats.
@@ -618,7 +624,7 @@ lookup_gmem_state(struct fd_batch *batch, bool assume_zs, bool no_scis_opt)
    if (cache->ht->entries >= 20) {
       struct fd_gmem_stateobj *last =
          list_last_entry(&cache->lru, struct fd_gmem_stateobj, node);
-      fd_gmem_reference(&last, NULL);
+      gmem_cache_evict(cache, last);
    }
 
    entry = _mesa_hash_table_insert_pre_hashed(cache->ht, hash, key,
