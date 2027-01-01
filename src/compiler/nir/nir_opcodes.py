@@ -1977,14 +1977,14 @@ unop_convert("unpack_half_x_dxil", tfloat32, tuint32,
 # the resulting vectors.  src2 is added to the result of the dot-product.
 opcode("sdot_4x8_iadd", 0, tint32, [0, 0, 0], [tuint32, tuint32, tint32],
        False, _2src_commutative, """
-   const int32_t v0x = (int8_t)(src0      );
-   const int32_t v0y = (int8_t)(src0 >>  8);
-   const int32_t v0z = (int8_t)(src0 >> 16);
-   const int32_t v0w = (int8_t)(src0 >> 24);
-   const int32_t v1x = (int8_t)(src1      );
-   const int32_t v1y = (int8_t)(src1 >>  8);
-   const int32_t v1z = (int8_t)(src1 >> 16);
-   const int32_t v1w = (int8_t)(src1 >> 24);
+   const int64_t v0x = (int8_t)(src0      );
+   const int64_t v0y = (int8_t)(src0 >>  8);
+   const int64_t v0z = (int8_t)(src0 >> 16);
+   const int64_t v0w = (int8_t)(src0 >> 24);
+   const int64_t v1x = (int8_t)(src1      );
+   const int64_t v1y = (int8_t)(src1 >>  8);
+   const int64_t v1z = (int8_t)(src1 >> 16);
+   const int64_t v1w = (int8_t)(src1 >> 24);
 
    dst = (v0x * v1x) + (v0y * v1y) + (v0z * v1z) + (v0w * v1w) + src2;
 """)
@@ -2013,10 +2013,10 @@ opcode("udot_4x8_uadd", 0, tuint32, [0, 0, 0], [tuint32, tuint32, tuint32],
 # and source 1 mean that this opcode is not 2-source commutative
 opcode("sudot_4x8_iadd", 0, tint32, [0, 0, 0], [tuint32, tuint32, tint32],
        False, "", """
-   const int32_t v0x = (int8_t)(src0      );
-   const int32_t v0y = (int8_t)(src0 >>  8);
-   const int32_t v0z = (int8_t)(src0 >> 16);
-   const int32_t v0w = (int8_t)(src0 >> 24);
+   const int64_t v0x = (int8_t)(src0      );
+   const int64_t v0y = (int8_t)(src0 >>  8);
+   const int64_t v0z = (int8_t)(src0 >> 16);
+   const int64_t v0w = (int8_t)(src0 >> 24);
    const uint32_t v1x = (uint8_t)(src1      );
    const uint32_t v1y = (uint8_t)(src1 >>  8);
    const uint32_t v1z = (uint8_t)(src1 >> 16);
@@ -2084,10 +2084,10 @@ opcode("sudot_4x8_iadd_sat", 0, tint32, [0, 0, 0], [tuint32, tuint32, tint32],
 # the resulting vectors.  src2 is added to the result of the dot-product.
 opcode("sdot_2x16_iadd", 0, tint32, [0, 0, 0], [tuint32, tuint32, tint32],
        False, _2src_commutative, """
-   const int32_t v0x = (int16_t)(src0      );
-   const int32_t v0y = (int16_t)(src0 >> 16);
-   const int32_t v1x = (int16_t)(src1      );
-   const int32_t v1y = (int16_t)(src1 >> 16);
+   const int64_t v0x = (int16_t)(src0      );
+   const int64_t v0y = (int16_t)(src0 >> 16);
+   const int64_t v1x = (int16_t)(src1      );
+   const int64_t v1y = (int16_t)(src1 >> 16);
 
    dst = (v0x * v1x) + (v0y * v1y) + src2;
 """)
