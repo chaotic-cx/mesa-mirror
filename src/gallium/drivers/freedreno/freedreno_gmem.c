@@ -271,7 +271,7 @@ static struct fd_gmem_stateobj *
 gmem_stateobj_init(struct fd_screen *screen, struct gmem_key *key)
 {
    struct fd_gmem_stateobj *gmem =
-      rzalloc(screen->gmem_cache.ht, struct fd_gmem_stateobj);
+      rzalloc(NULL, struct fd_gmem_stateobj);
    pipe_reference_init(&gmem->reference, 1);
    gmem->screen = screen;
    gmem->key = key;
@@ -450,8 +450,6 @@ gmem_stateobj_init(struct fd_screen *screen, struct gmem_key *key)
 void
 __fd_gmem_destroy(struct fd_gmem_stateobj *gmem)
 {
-   fd_screen_assert_locked(gmem->screen);
-
    ralloc_free(gmem->key);
    ralloc_free(gmem);
 }
@@ -497,7 +495,7 @@ gmem_key_init(struct fd_batch *batch, bool assume_zs, bool no_scis_opt)
    bool has_zs = pfb->zsbuf.texture &&
       !!(batch->gmem_reason & (FD_GMEM_DEPTH_ENABLED | FD_GMEM_STENCIL_ENABLED |
                                FD_GMEM_CLEARS_DEPTH_STENCIL));
-   struct gmem_key *key = rzalloc(screen->gmem_cache.ht, struct gmem_key);
+   struct gmem_key *key = rzalloc(NULL, struct gmem_key);
 
    if (has_zs || assume_zs) {
       struct fd_resource *rsc = fd_resource(pfb->zsbuf.texture);
@@ -603,9 +601,6 @@ lookup_gmem_state(struct fd_batch *batch, bool assume_zs, bool no_scis_opt)
    struct fd_gmem_cache *cache = &screen->gmem_cache;
    struct fd_gmem_stateobj *gmem = NULL;
 
-   /* Lock before allocating gmem_key, since that a screen-wide
-    * ralloc pool and ralloc itself is not thread-safe.
-    */
    fd_screen_lock(screen);
 
    struct gmem_key *key = gmem_key_init(batch, assume_zs, no_scis_opt);
@@ -851,9 +846,7 @@ fd_gmem_render_tiles(struct fd_batch *batch)
       trace_end_render_pass(&batch->trace, batch->gmem);
       batch->gmem_state = NULL;
 
-      fd_screen_lock(ctx->screen);
       fd_gmem_reference(&gmem, NULL);
-      fd_screen_unlock(ctx->screen);
 
       ctx->stats.batch_gmem++;
    }
@@ -870,13 +863,10 @@ unsigned
 fd_gmem_estimate_bins_per_pipe(struct fd_batch *batch)
 {
    struct pipe_framebuffer_state *pfb = &batch->framebuffer;
-   struct fd_screen *screen = batch->ctx->screen;
    struct fd_gmem_stateobj *gmem = lookup_gmem_state(batch, !!pfb->zsbuf.texture, true);
    unsigned nbins = gmem->maxpw * gmem->maxph;
 
-   fd_screen_lock(screen);
    fd_gmem_reference(&gmem, NULL);
-   fd_screen_unlock(screen);
 
    return nbins;
 }
@@ -908,7 +898,13 @@ fd_gmem_screen_init(struct pipe_screen *pscreen)
 void
 fd_gmem_screen_fini(struct pipe_screen *pscreen)
 {
-   struct fd_gmem_cache *cache = &fd_screen(pscreen)->gmem_cache;
+   struct fd_screen *screen = fd_screen(pscreen);
+   struct fd_gmem_cache *cache = &screen->gmem_cache;
+
+   fd_screen_lock(screen);
+   list_for_each_entry_safe (struct fd_gmem_stateobj, gmem, &cache->lru, node)
+      gmem_cache_evict(cache, gmem);
+   fd_screen_unlock(screen);
 
    _mesa_hash_table_destroy(cache->ht, NULL);
 }
