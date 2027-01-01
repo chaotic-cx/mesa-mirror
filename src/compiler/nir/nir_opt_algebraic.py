@@ -1969,6 +1969,10 @@ optimizations.extend([
     ('shfr', b, a, d), 'options->has_shfr32',
     when('(c & 0x1f) + (d & 0x1f) == 32 && (e & 0x1) != 0 && util_bitcount64(e) == c')),
 
+   (('bitfield_select@32', '#e(uint,is_const_bfm)', ('ishr', a, '#d(uint)'), ('ishl', b, '#c(uint)')),
+    ('shfr', b, a, d), 'options->has_shfr32',
+    when('(c & 0x1f) + (d & 0x1f) == 32 && (e & 0x1) != 0 && util_bitcount64(e) == c')),
+
    (('ior@32', ('ishl', b, '#c(uint)'), ('ushr', a, '#d(uint)')),
     ('shfr', b, a, d),  'options->has_shfr32',
     when('(c & 0x1f) + (d & 0x1f) == 32')),
