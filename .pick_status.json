@@ -54,7 +54,7 @@
         "description": "freedreno: fix use-after-free in the gmem state cache",
         "nominated": true,
         "nomination_type": 2,
-        "resolution": 0,
+        "resolution": 1,
         "main_sha": null,
         "because_sha": "91f9bb99c5e0db38a1ac26dd9e6a967312f5e8b0",
         "notes": null
