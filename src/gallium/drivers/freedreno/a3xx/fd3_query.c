@@ -63,17 +63,14 @@ occlusion_get_sample(struct fd_batch *batch, struct fd_ringbuffer *ring)
 }
 
 static uint64_t
-count_samples(const struct fd_rb_samp_ctrs *start,
+count_samples(struct fd_context *ctx, const struct fd_rb_samp_ctrs *start,
               const struct fd_rb_samp_ctrs *end)
 {
    uint64_t n = 0;
-   unsigned i;
 
-   /* not quite sure what all of these are, possibly different
-    * counters for each MRT render target:
-    */
-   for (i = 0; i < 16; i += 4)
-      n += end->ctr[i] - start->ctr[i];
+   /* on a306, only the first counter gets written.  On a330 all 4 do. */
+   for (unsigned i = 0; i < ctx->screen->info->num_sp_cores; i++)
+      n += end->ctr[i * 4] - start->ctr[i * 4];
 
    return n;
 }
@@ -83,7 +80,7 @@ occlusion_counter_accumulate_result(struct fd_context *ctx, const void *start,
                                     const void *end,
                                     union pipe_query_result *result)
 {
-   uint64_t n = count_samples(start, end);
+   uint64_t n = count_samples(ctx, start, end);
    result->u64 += n;
 }
 
@@ -92,7 +89,7 @@ occlusion_predicate_accumulate_result(struct fd_context *ctx, const void *start,
                                       const void *end,
                                       union pipe_query_result *result)
 {
-   uint64_t n = count_samples(start, end);
+   uint64_t n = count_samples(ctx, start, end);
    result->b |= (n > 0);
 }
 
