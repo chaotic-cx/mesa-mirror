@@ -2181,10 +2181,14 @@ private:
       /* TODO: Add TGM 2D block message restrictions. */
    }
 
-   static void
+   void
    sendg_descriptor_restrictions()
    {
-      /* TODO: add sendg validations */
+      ERROR_IF(!is_null(inst->send.indirect_desc[1]) &&
+               GET_BITS_64(inst->send.combined_desc, 46, 42) != 0,
+               "SENDG combined_desc[46:42] must be zero when indirect_desc[1] is present.");
+
+      /* TODO: add more sendg validations */
    }
 
    void

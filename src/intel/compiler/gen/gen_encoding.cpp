@@ -918,7 +918,10 @@ struct gen_encoder {
             set(bits(65, 64), GET_BITS_64(val, 31, 30));
             set(bits(55, 48), GET_BITS_64(val, 39, 32));
             set(bits(37, 36), GET_BITS_64(val, 41, 40));
-            set(bits(42, 38), GET_BITS_64(val, 46, 42));
+            if (is_null(inst->send.indirect_desc[1]))
+               set(bits(42, 38), GET_BITS_64(val, 46, 42));
+            else
+               assert(GET_BITS_64(val, 46, 42) == 0);
          } else if (!inst->send.desc_is_reg) {
             set(bits(123, 122), GET_BITS(inst->send.desc_imm, 31, 30));
             set(bits( 71,  67), GET_BITS(inst->send.desc_imm, 29, 25));
@@ -1575,8 +1578,9 @@ struct gen_decoder {
                get(bits(97, 96)) << 28 |
                get(bits(65, 64)) << 30 |
                get(bits(55, 48)) << 32 |
-               get(bits(37, 36)) << 40 |
-               get(bits(42, 38)) << 42;
+               get(bits(37, 36)) << 40;
+            if (!get(E::SENDG_INDMSGDESC1_ISPRESENT))
+               inst->send.combined_desc |= get(bits(42, 38)) << 42;
          } else if (!inst->send.desc_is_reg) {
             inst->send.desc_imm = get(bits(123, 122)) << 30 |
                                   get(bits( 71,  67)) << 25 |
